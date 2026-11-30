@@ -1,6 +1,6 @@
 # Technical design: Page shifts keep pen edits (quick fix), a fuller report, layer experiments
 
-Status: **draft for review** (2026-11-30). Goes into the repo as
+Status: **built** (S1–S3 on `fix/page-shift-sync`); device test open. Goes into the repo as
 `docs/dev/history/technical-design-page-shift-fix.md`. The fuller design (page ids in layer names,
 page map, copies) follows after the experiments: `technical-design-page-ids.md`.
 
@@ -247,3 +247,25 @@ One branch `fix/page-shift-sync` from the merged `main`, one commit per step.
 - X5 needs a geometry on a non-main layer; if `insertElements` refuses it, the page-id design does
   not need it (the id is the layer name), only the question "does the Review read other layers"
   stays open.
+
+## As built
+
+- **S1** as designed, with these details:
+  - `lostAt` and `dropReason` are written only when set, so older entries read back unchanged.
+    Found entries lose both (and `doneAt`).
+  - `changePenEditIndex` writes nothing when the change returns the index it was given: the page
+    sync now asks on every page read, and a write per read would cost time
+    (`page.penContext`).
+  - `setPenEditsState` takes only `applied` or `dropped`; `dropped` sets `dropReason: 'user'`
+    (Review Drop and Drop all ignored); `dropNote` (comments, images) too.
+- **S2** as designed. The sections live in `domain/reportSections.ts`; the report's own module
+  (`domain/problemReport.ts`) adds `pageNumbering`, `penEdits`, `pages`, `syncLog`. Reading the
+  pages shows "Reading page n of m…" under Report a problem. The crash card's report (ScreenFrame)
+  reads the pages too.
+- **S3** as designed. `supernote/noteLayers.ts` (the layer wrappers, kept for the page-id design)
+  also holds `insertProbeGeometry` for X5 (temporary). The SDK's own checks refuse `layerId`
+  outside 0–3 in `insertLayer`/`modifyLayers`, so `modifyPageLayers` leaves the background out.
+  X4 passes only the test layer to `modifyLayers` (the SDK docs: layers not passed are ignored).
+  Stated exception to "preview and backup before a change": the experiments never touch the
+  user's textboxes, strokes or layers; they add and remove only their own layers and a scratch
+  page, on a note the user picked for testing (two taps).
