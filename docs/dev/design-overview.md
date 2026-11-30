@@ -212,8 +212,11 @@ Every stage of a marker preview is also recorded in memory (`utils/editMarkerLog
 **Report a problem** (Manuscript → Settings → Diagnostics, technical-design-release-readiness.md
 §4) writes one JSON file to EXPORT - only when the user taps it: build label, device, the open
 note's name and size, settings, that trace (with the stroke's raw sample points next to the
-points recognition used), the timings and the session's errors, built by
-`domain/problemReport.ts`. Without "Include the text of this page" every text preview is replaced
+points recognition used), the open note's pen-edit entries in every state, every page's layers
+and tagged elements read at that moment (`domain/reportSections.ts`), the page sync's decisions
+(`utils/penEditSyncLog.ts`), the timings and the session's errors, built by
+`domain/problemReport.ts`. Its page numbers count from 1 except in the marker trace
+(`pageNumbering`). Without "Include the text of this page" every text preview is replaced
 by its length and every path by its file name. The version line at the top of Diagnostics comes
 from `src/generated/buildInfo.ts`.
 

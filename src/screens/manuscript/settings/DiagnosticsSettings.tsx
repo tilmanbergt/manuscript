@@ -38,7 +38,8 @@ function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
   const [result, setResult] = useState<string | null>(null);
   const report = useCallback(() => {
     setWriting(true);
-    writeProblemReport(includeText)
+    setResult(null);
+    writeProblemReport(includeText, setResult)
       .then(path => setResult(`Saved to EXPORT: ${fileNameOf(path)}. Attach it to your bug report.`))
       .catch(error => {
         console.warn('[Report] not written', String(error));
@@ -50,8 +51,8 @@ function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
     <Section title="Report a problem">
       <Hint>{currentVersionLine()}</Hint>
       <Hint>
-        Writes one file to EXPORT for a bug report: versions, settings, the last marks read, timings and errors. Your
-        text only if ticked.
+        Writes one file to EXPORT for a bug report: versions, settings, the last marks read, the tagged texts and
+        layers of every page, timings and errors. Your text only if ticked.
       </Hint>
       <Checkbox label="Include the text of this page" checked={includeText} onChange={setIncludeText} disabled={writing} />
       <Row>

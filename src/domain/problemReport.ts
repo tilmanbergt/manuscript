@@ -1,11 +1,14 @@
 /**
  * The file "Report a problem" writes to EXPORT (technical-design-release-readiness.md §4.1): build,
- * device, the open note, settings, the last marks read, timings and the session's errors. The
+ * device, the open note, settings, the last marks read, the pen-edit entries, every page's layers and
+ * tagged elements, the page sync's decisions, timings and the session's errors. The
  * user's text is in it only when they tick "Include the text of this page": otherwise every text
  * preview in the marker diagnostics is emptied and note paths are cut to the note's file name.
  */
 import type {DiagnosticSnapshot} from './diagnosticLog';
 import type {ErrorEntry} from './errorRing';
+import type {PageSyncLogEntry} from './penEditSync';
+import {PAGE_NUMBERING, type ReportPage, type ReportPenEdit} from './reportSections';
 
 export type ReportBuild = {label: string; version: string; versionCode: number; commit: string; snPluginLib: string};
 
@@ -40,6 +43,13 @@ export type ProblemReportInput = {
   errors: {entries: ErrorEntry[]; droppedCount: number};
   /** The current page's textboxes' text, only when the user ticked it. */
   pageText: string[] | null;
+  /** The open note's pen-edit entries (`reportPenEdits`), already without text unless ticked. */
+  penEdits?: ReportPenEdit[] | null;
+  penEditsError?: string;
+  /** Every page's layers and tagged elements (`reportPage`). */
+  pages?: ReportPage[] | null;
+  /** The page sync's decisions of this JS context. */
+  syncLog?: {entries: PageSyncLogEntry[]; droppedCount: number};
 };
 
 export const REPORT_KIND = 'manuscript-report';
@@ -69,6 +79,11 @@ export function buildProblemReport(input: ProblemReportInput): Record<string, un
       entries: includeText ? input.markers.entries : redactText(input.markers.entries),
     },
     timings: input.timings,
+    pageNumbering: PAGE_NUMBERING,
+    ...(input.penEdits !== undefined ? {penEdits: input.penEdits} : {}),
+    ...(input.penEditsError ? {penEditsError: input.penEditsError} : {}),
+    ...(input.pages !== undefined ? {pages: input.pages} : {}),
+    ...(input.syncLog ? {syncLog: input.syncLog} : {}),
     ...(includeText ? {text: input.pageText} : {}),
   };
 }

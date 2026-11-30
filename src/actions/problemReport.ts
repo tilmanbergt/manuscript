@@ -1,7 +1,8 @@
 /**
  * Report a problem (technical-design-release-readiness.md §4): one JSON file in EXPORT for a bug
- * report - build, device, the open note, settings, the last marks read, timings and the session's
- * errors; the current page's text only when `includeText`. Reading the note may fail (no note
+ * report - build, device, the open note, settings, the last marks read, the note's pen-edit entries,
+ * every page's layers and tagged elements, the page sync's decisions, timings and the session's
+ * errors (technical-design-page-shift-fix.md §3); the current page's text only when `includeText`. Reading the note may fail (no note
  * open, a host error): the report is written anyway and says why.
  */
 import {Dimensions, Platform} from 'react-native';
@@ -16,14 +17,27 @@ import {
   type ReportDevice,
   type ReportNote,
 } from '../domain/problemReport';
+import {
+  reportPage,
+  reportPenEdits,
+  REPORT_PAGE_LIMIT,
+  type ReportElementInput,
+  type ReportPage,
+  type ReportPageInput,
+  type ReportPenEdit,
+} from '../domain/reportSections';
+import {readPenEditIndex} from '../storage/penEditStore';
 import {readNoteLinks} from '../storage/sourceStore';
 import {getSettings} from '../storage/settingsFile';
 import {writeJsonExportFile} from '../storage/exportFile';
-import {getCurrentNoteContext, readNotePageCount} from '../supernote/noteElements';
+import {getCurrentNoteContext, readNotePageCount, readPageElements, recycleElements} from '../supernote/noteElements';
+import {getPageLayers} from '../supernote/noteLayers';
 import {markerDiagnostics} from '../utils/editMarkerLog';
 import {sessionErrorSnapshot} from '../utils/errorLog';
-import {perfLog} from '../utils/perf';
+import {perfLog, timed} from '../utils/perf';
+import {pageSyncLogSnapshot} from '../utils/penEditSyncLog';
 import {diagnosticsPagesRead} from './markerCalibration';
+import {elementRect} from './penEditReview';
 
 export function reportBuild(): ReportBuild {
   return {
@@ -60,7 +74,9 @@ export function currentVersionLine(): string {
   return versionLine(reportBuild(), reportDevice());
 }
 
-async function readNote(includeText: boolean): Promise<{note: ReportNote | null; noteError?: string; pageText: string[] | null}> {
+type NoteRead = {note: ReportNote | null; noteError?: string; pageText: string[] | null; notePath: string | null};
+
+async function readNote(includeText: boolean): Promise<NoteRead> {
   try {
     const context = await getCurrentNoteContext();
     const pageCount = await readNotePageCount(context.notePath).catch(() => null);
@@ -79,16 +95,96 @@ async function readNote(includeText: boolean): Promise<{note: ReportNote | null;
         linked: links ? {mode: links.mode, count: links.sources.length} : null,
       },
       pageText,
+      notePath: context.notePath,
     };
   } catch (error) {
-    return {note: null, noteError: String(error), pageText: includeText ? [] : null};
+    return {note: null, noteError: String(error), pageText: includeText ? [] : null, notePath: null};
   }
 }
 
-/** Writes the report to EXPORT and returns its path. */
-export async function writeProblemReport(includeText: boolean): Promise<string> {
+const elapsed = (start: number) => Math.round((Date.now() - start) * 10) / 10;
+
+/** One page's layers and elements as the report needs them; a failed call is recorded, not thrown. */
+async function readReportPage(notePath: string, page: number): Promise<ReportPageInput> {
+  const input: ReportPageInput = {page, layers: null, layersMs: null, elements: null, elementsMs: null};
+  let start = Date.now();
+  try {
+    input.layers = await getPageLayers(notePath, page);
+    input.layersMs = elapsed(start);
+  } catch (error) {
+    input.layersError = String(error);
+  }
+  start = Date.now();
+  let elements: Awaited<ReturnType<typeof readPageElements>> = [];
+  try {
+    elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
+    input.elementsMs = elapsed(start);
+    input.elements = elements.map(
+      (element): ReportElementInput => ({
+        type: element.type,
+        layerNum: typeof element.layerNum === 'number' ? element.layerNum : null,
+        numInPage: typeof element.numInPage === 'number' ? element.numInPage : null,
+        userData: element.userData,
+        rect: elementRect(element),
+      }),
+    );
+  } catch (error) {
+    input.elementsError = String(error);
+  } finally {
+    await recycleElements(elements);
+  }
+  return input;
+}
+
+/**
+ * Every page's layers and tagged elements (technical-design-page-shift-fix.md §3), read now so the
+ * report doesn't depend on what the Review has cached. At most `REPORT_PAGE_LIMIT` pages.
+ */
+async function readReportPages(
+  notePath: string,
+  pageCount: number,
+  includeText: boolean,
+  onProgress?: (text: string) => void,
+): Promise<ReportPage[]> {
+  const count = Math.min(pageCount, REPORT_PAGE_LIMIT);
+  return timed(
+    'report.pages',
+    async () => {
+      const pages: ReportPage[] = [];
+      for (let page = 0; page < count; page++) {
+        onProgress?.(`Reading page ${page + 1} of ${count}…`);
+        pages.push(reportPage(await readReportPage(notePath, page), includeText));
+      }
+      return pages;
+    },
+    {pages: count},
+  );
+}
+
+async function readReportPenEdits(
+  notePath: string,
+  includeText: boolean,
+): Promise<{penEdits: ReportPenEdit[] | null; penEditsError?: string}> {
+  try {
+    const {index} = await readPenEditIndex();
+    return {penEdits: reportPenEdits(index.entries, notePath, includeText)};
+  } catch (error) {
+    return {penEdits: null, penEditsError: String(error)};
+  }
+}
+
+/** Writes the report to EXPORT and returns its path; `onProgress` hears which page is being read. */
+export async function writeProblemReport(includeText: boolean, onProgress?: (text: string) => void): Promise<string> {
   const createdAt = new Date().toISOString();
-  const {note, noteError, pageText} = await readNote(includeText);
+  const {note, noteError, pageText, notePath} = await readNote(includeText);
+  const penEdits = notePath ? await readReportPenEdits(notePath, includeText) : {penEdits: null};
+  const pages =
+    notePath && note?.pageCount
+      ? await readReportPages(notePath, note.pageCount, includeText, onProgress).catch(error => {
+          console.warn('[Report] pages not read', String(error));
+          return null;
+        })
+      : null;
   const perfEntries = perfLog.entries();
   const report = buildProblemReport({
     createdAt,
@@ -106,6 +202,9 @@ export async function writeProblemReport(includeText: boolean): Promise<string> 
     },
     errors: sessionErrorSnapshot(),
     pageText,
+    ...penEdits,
+    pages,
+    syncLog: pageSyncLogSnapshot(),
   });
   return writeJsonExportFile(reportFileName(createdAt), report);
 }
