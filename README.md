@@ -111,6 +111,7 @@ The Manuscript card's Files tab lists the linked files and opens the import and 
 without textboxes opens there.
 
 - Import plain text into NOTE textboxes, from a `.txt` file in any folder (for example `INBOX`), chosen with the Supernote file selector
+- Import from URL: download a plain text or Markdown file (for example the session VoiceDraft shares on your phone at `http://<phone>:8787/current.md`), save it as a new `.txt` in INBOX or a folder you choose, then import it like any text file. This is the only time Manuscript uses the network: one request when you tap Download
 - Split imported text into paragraph-based textboxes
 - Link the import to its file: one textbox per heading, paragraph or list; frontmatter, code, tables, callouts and other blocks are kept exactly as they are and shown as framed placeholders
 - Every linked file starts on a new page; headings can too (Settings → Layout)
@@ -162,7 +163,8 @@ read and the errors of this session - your text only if you tick it. Attach it t
 
 - Bugs, ideas and questions: [GitHub Issues](https://github.com/tilmanbergt/manuscript/issues)
   (the forms ask for what helps).
-- What the plugin reads and writes: [PRIVACY.md](PRIVACY.md). It has no network permission.
+- What the plugin reads and writes: [PRIVACY.md](PRIVACY.md). It uses the network only when you
+  tap Download in Import from URL.
 - Security problems, privately: [SECURITY.md](SECURITY.md).
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 
