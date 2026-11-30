@@ -6,7 +6,6 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Added
 
-- **Import from URL** (Manuscript → Files): download a plain text or Markdown file from an address, for example the session VoiceDraft shares on your phone, and import it. It is saved as a new .txt file in INBOX (or a folder you choose; EXPORT when that folder can't be written), never over an existing file; then Import opens on it with its preview. The last five addresses are remembered and can be edited or removed. Manuscript uses the network only here: one request when you tap Download, after asking for internet access the first time in a session. Web pages and other files are refused.
 - **Cheat sheet**: Getting started has "Put cheat sheet on this page": a picture "Manuscript · editing marks" with eight examples whose text says what the mark does (delete, replace, insert, one letter, exact letters, space, close up, swap), "+ text" where the mark takes new words, goes onto the current page, to move with the lasso and erase like any picture. Manuscript never reads it as a mark. Where the picture can't be inserted, it is saved to EXPORT as manuscript-cheatsheet.png instead.
 - **Getting started**: the help (?) in Manuscript starts with what Manuscript does, the toolbar buttons, the core marks and the first things to do; it opens by itself once, the first time Manuscript opens. Its last line shows the plugin version.
 - **Report a problem** (Manuscript → Settings → Diagnostics): one file in EXPORT for a bug report, with the version, device, settings, how the last marks were read, the timings and the errors of this session. Your text is only in it when you tick "Include the text of this page". It replaces Save Diagnostics and Save timings.
@@ -100,7 +99,6 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Fixed
 
-- A permission dialog closed without a choice no longer counts as allowed: Manuscript shows its permission screen instead of failing on the first file or note call.
 - Manuscript Outline: the status (open, review, final) of the selected block can be set again; a long block shows its pages with ‹ › in the panel.
 - Manuscript Review: a selected row's frame no longer cuts the page line at its bottom or runs into the row above.
 - Imported textboxes are now written in NOTE's system font and sized for it, so their line spacing no longer changes when you edit one, and the last line is no longer cut off. Edit markers in textboxes without a font are measured in the same font, so the right words are struck.
