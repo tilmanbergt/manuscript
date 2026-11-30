@@ -88,6 +88,19 @@ Library: `sn-plugin-lib` 0.2.3.
   when the user inserts, deletes or moves a page; the SDK has no page id, no page insert/delete
   event and no page copy or move API. The pen-edit index therefore stores a page only as a hint
   and goes by the badges (`domain/penEditSync.ts`).
+- **Layers belong to one page** (device, A5 X, Layer experiments): a new page has only the main
+  layer (0) and the background (-1); at most three custom layers (1–3), a used id is refused
+  ("Layer already exists"). `insertLayer` sets name and visibility in one call, leaves the user's
+  current layer current and changes no element number (about 90 ms); `getLayers` takes about
+  30–40 ms per page; `deleteLayers` about 320 ms. A hidden layer shows in NOTE's layer panel as
+  hidden. Copying or moving a page takes its layers along; names up to 40 characters (with `-`)
+  work; empty layers survive a save and reopening.
+- **`modifyLayers` is not to be trusted by its answer:** a rename + show took effect, yet the call
+  reported failure. Read the layers back instead.
+- **`layerNum` on an inserted element is ignored:** an element inserted with a custom layer's
+  number lands on the main layer.
+- **Plugin writes are not in NOTE's undo history:** after the plugin's layer and page changes,
+  undo was not available.
 - **Element numbers change.** Inserting elements and saving can renumber a page (a tag's number
   textbox got a lower `numInPage` than strokes written before it), and NOTE replaces a textbox the
   user edits (it comes back with a new number). A number is only valid until the next insert,
