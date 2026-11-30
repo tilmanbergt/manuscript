@@ -8,6 +8,11 @@ import type {PenEditEntry, PenEditIndex} from './penEditModel';
 export const HOUSEKEEPING_LIMITS = {
   /** Applied or dropped pen edits, folders without an entry and broken indexes. */
   penEditDays: 3,
+  /**
+   * Lost pen edits (badge not found on their page): kept long enough to come back with their
+   * recognized text when the page that holds the badge is read (technical-design-page-shift-fix.md §2.4).
+   */
+  lostPenEditDays: 30,
   /** Lasso pictures left in `pen-edits/tmp/`. */
   tmpPictureHours: 24,
   /** Backups: none older than this … */
@@ -41,11 +46,22 @@ function doneTime(entry: PenEditEntry): number {
   return Number.isFinite(done) ? done : timeOf(entry.createdAt);
 }
 
-/** Applied or dropped entries whose limit has passed. Active entries are never in it. */
+/** When the entry became lost; entries without `lostAt` use `createdAt`. */
+function lostTime(entry: PenEditEntry): number {
+  const lost = timeOf(entry.lostAt);
+  return Number.isFinite(lost) ? lost : timeOf(entry.createdAt);
+}
+
+/** Applied, dropped or lost entries whose limit has passed. Active entries are never in it. */
 export function donePenEditIds(index: PenEditIndex, nowMs: number): string[] {
-  const limit = HOUSEKEEPING_LIMITS.penEditDays * DAY_MS;
+  const doneLimit = HOUSEKEEPING_LIMITS.penEditDays * DAY_MS;
+  const lostLimit = HOUSEKEEPING_LIMITS.lostPenEditDays * DAY_MS;
   return index.entries
-    .filter(entry => entry.state !== 'active' && olderThan(doneTime(entry), limit, nowMs))
+    .filter(entry =>
+      entry.state === 'lost'
+        ? olderThan(lostTime(entry), lostLimit, nowMs)
+        : entry.state !== 'active' && olderThan(doneTime(entry), doneLimit, nowMs),
+    )
     .map(entry => entry.id);
 }
 

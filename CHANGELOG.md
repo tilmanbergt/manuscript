@@ -66,6 +66,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Changed
 
+- Report a problem also lists the open note's tagged texts with their state and page, and for every page its layers and tagged elements, read when the report is written. User layer names are left out unless you include the text.
 - The help says plainly when tagged words belong to a mark: write them as the very next thing after the mark, anywhere on the page ("right after" could be read as "to the right of").
 - The plugin is now called **Manuscript** (it was Textbox Tools); the lasso panel for split, join and clean-up keeps the name Textbox Tools. It installs over the old version, with your settings and pen edits. **Move fonts you copied to `MyStyle/TextboxHelper/fonts` to `MyStyle/Manuscript/fonts`**: the old folder is no longer read. Files the plugin saves to EXPORT start with `manuscript-`.
 - Tagged text without a mark keeps a "?" on the page instead of a number; numbers are given only when the text is linked to its mark and count only linked texts, so they stay in order. Select mark turns the "?" into the next number. The card after tagging says "No mark found for this text" and offers Select mark now or Later.
@@ -99,6 +100,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Fixed
 
+- Tagged texts (insertions and replacements) are no longer lost when a page is inserted, deleted or moved before their page: the Review finds them on their new page. Texts already lost this way come back the next time the Review reads their page, if their badge is still there.
 - Manuscript Outline: the status (open, review, final) of the selected block can be set again; a long block shows its pages with ‹ › in the panel.
 - Manuscript Review: a selected row's frame no longer cuts the page line at its bottom or runs into the row above.
 - Imported textboxes are now written in NOTE's system font and sized for it, so their line spacing no longer changes when you edit one, and the last line is no longer cut off. Edit markers in textboxes without a font are measured in the same font, so the right words are struck.

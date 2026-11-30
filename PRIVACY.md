@@ -60,9 +60,11 @@ never removed by the clean-up.
 `manuscript-report-<time>.json`, for a bug report. It contains the plugin version, the device model
 and Android version, the open note's file name (no folders), page count and page size, the
 settings, how the last marks were read (positions, decisions, the length of the text they touch),
-the recorded timings and the errors and warnings of this session. Your text is in it only when
-you tick **Include the text of this page**: then the textboxes of the current page and the text
-previews of the marks are in it too.
+the open note's tagged texts (state, page, number, the length of the recognized text), every
+page's layers and the positions of its tagged elements, the recorded timings and the errors and
+warnings of this session. Your text is in it only when you tick **Include the text of this
+page**: then the textboxes of the current page, the text previews of the marks, the recognized
+tagged texts and the names of your layers are in it too.
 
 The session's errors and warnings are kept in memory only (the newest 50) and are gone when the
 plugin is closed. Messages also go to the Android system log (`logcat`) on the device. Nothing is

@@ -81,6 +81,13 @@ Library: `sn-plugin-lib` 0.2.3.
   They are handles of the SDK's element cache (`recycleElement`). What stays with an element is
   its `userData`: pen edits write it onto their badges and numbers and onto the user's tagged
   strokes, and find them by it.
+- **`userData` travels with copies.** Lasso copy and paste, on the same page or onto another page,
+  keeps every copied element's `userData` (tagged strokes, mark strokes, badges, number
+  textboxes; device, A5 X): a copied tag carries the same entry id as its original.
+- **Page numbers are not identities.** Pages are addressed by their 0-based index, which changes
+  when the user inserts, deletes or moves a page; the SDK has no page id, no page insert/delete
+  event and no page copy or move API. The pen-edit index therefore stores a page only as a hint
+  and goes by the badges (`domain/penEditSync.ts`).
 - **Element numbers change.** Inserting elements and saving can renumber a page (a tag's number
   textbox got a lower `numInPage` than strokes written before it), and NOTE replaces a textbox the
   user edits (it comes back with a new number). A number is only valid until the next insert,

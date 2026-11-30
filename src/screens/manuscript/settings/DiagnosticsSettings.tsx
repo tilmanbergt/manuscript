@@ -1,6 +1,7 @@
 /** Settings → Diagnostics: the version, Report a problem, the timings (Speed) and the plugin's files (Storage). */
 import React, {useCallback, useEffect, useState} from 'react';
 import {pluginStorage, runHousekeeping} from '../../../actions/housekeeping';
+import {removeTestLayers, runLayerExperiments} from '../../../actions/layerExperiments';
 import {currentVersionLine, writeProblemReport} from '../../../actions/problemReport';
 import {housekeepingResultText, storageSummaryText} from '../../../domain/housekeeping';
 import {fileNameOf, userMessage} from '../../../domain/userMessage';
@@ -27,6 +28,7 @@ export default function DiagnosticsSettings({review}: {review: ManuscriptReview}
         </Row>
       </Section>
       <StorageSection busy={busy} />
+      <LayerExperimentsSection busy={busy} />
     </>
   );
 }
@@ -38,7 +40,8 @@ function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
   const [result, setResult] = useState<string | null>(null);
   const report = useCallback(() => {
     setWriting(true);
-    writeProblemReport(includeText)
+    setResult(null);
+    writeProblemReport(includeText, setResult)
       .then(path => setResult(`Saved to EXPORT: ${fileNameOf(path)}. Attach it to your bug report.`))
       .catch(error => {
         console.warn('[Report] not written', String(error));
@@ -50,8 +53,8 @@ function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
     <Section title="Report a problem">
       <Hint>{currentVersionLine()}</Hint>
       <Hint>
-        Writes one file to EXPORT for a bug report: versions, settings, the last marks read, timings and errors. Your
-        text only if ticked.
+        Writes one file to EXPORT for a bug report: versions, settings, the last marks read, the tagged texts and
+        layers of every page, timings and errors. Your text only if ticked.
       </Hint>
       <Checkbox label="Include the text of this page" checked={includeText} onChange={setIncludeText} disabled={writing} />
       <Row>
@@ -96,6 +99,60 @@ function StorageSection({busy}: {busy: boolean}): React.JSX.Element {
       <Row>
         <PillButton size="small" label="Clean up now" disabled={busy || cleaning} onPress={clean} />
       </Row>
+    </Section>
+  );
+}
+
+/**
+ * TEMPORARY - Layer experiments (technical-design-page-shift-fix.md §4): measures the layer API for
+ * the page-id design. Removed before the next release (RELEASING.md). The first tap arms it, the
+ * second runs it, because it writes test layers and a scratch page to the open note.
+ */
+function LayerExperimentsSection({busy}: {busy: boolean}): React.JSX.Element {
+  const [keep, setKeep] = useState(false);
+  const [armed, setArmed] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+  const run = useCallback(() => {
+    if (!armed) {
+      setArmed(true);
+      setResult('Tap again to run on this note.');
+      return;
+    }
+    setArmed(false);
+    setRunning(true);
+    runLayerExperiments(keep, setResult)
+      .then(({path, summary}) =>
+        setResult(
+          `${summary}. Saved to EXPORT: ${fileNameOf(path)}.${keep ? ' The test layer stays on this page: look at the layer panel, then Remove test layers.' : ''}`,
+        ),
+      )
+      .catch(error => {
+        console.warn('[LayerExperiments] not run', String(error));
+        setResult(userMessage(error, 'The layer experiments could not run.'));
+      })
+      .finally(() => setRunning(false));
+  }, [armed, keep]);
+  const remove = useCallback(() => {
+    setArmed(false);
+    setRunning(true);
+    removeTestLayers(setResult)
+      .then(count => setResult(count > 0 ? `Removed ${count} test layer${count === 1 ? '' : 's'}.` : 'No test layers found.'))
+      .catch(error => {
+        console.warn('[LayerExperiments] test layers not removed', String(error));
+        setResult(userMessage(error, 'The test layers could not be removed.'));
+      })
+      .finally(() => setRunning(false));
+  }, []);
+  return (
+    <Section title="Layer experiments (temporary)">
+      <Hint>Writes test layers and a scratch page to this note, then removes them. Use a test note.</Hint>
+      <Checkbox label="Keep the test layer on this page" checked={keep} onChange={setKeep} disabled={running} />
+      <Row>
+        <PillButton size="small" label={running ? 'Running…' : armed ? 'Tap again to run' : 'Layer experiments'} disabled={busy || running} onPress={run} />
+        <PillButton size="small" label="Remove test layers" disabled={busy || running} onPress={remove} />
+      </Row>
+      {result ? <Hint>{result}</Hint> : null}
     </Section>
   );
 }

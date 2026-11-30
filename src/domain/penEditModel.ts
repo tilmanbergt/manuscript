@@ -68,7 +68,15 @@ export type PenEditRecognition = {
   ms: number;
 };
 
-export type PenEditState = 'active' | 'applied' | 'dropped';
+/**
+ * `lost`: the entry's badge was not on the page it was last seen on, and it hasn't been found
+ * elsewhere yet (pages inserted, deleted or moved; badge erased). It shows nowhere and comes back
+ * as soon as a page read finds its badge (technical-design-page-shift-fix.md §2).
+ */
+export type PenEditState = 'active' | 'applied' | 'dropped' | 'lost';
+
+/** Why an entry is dropped: 'user' for a Drop; null for older entries (dropped by the page sync). */
+export type DropReason = 'user' | null;
 
 /**
  * What a comment or an image knows besides its handwriting (technical-design-comments-images.md
@@ -115,6 +123,10 @@ export type PenEditEntry = {
   state: PenEditState;
   /** ISO time the entry was applied or dropped; housekeeping removes it some days after. */
   doneAt?: string | null;
+  /** ISO time the entry became `lost`; housekeeping keeps it longer than a done entry. */
+  lostAt?: string | null;
+  /** Set with `dropped`: a user's Drop is never undone by the page sync. */
+  dropReason?: DropReason;
   /**
    * Set while the user is asked to draw or lasso this snippet's mark (Select mark,
    * technical-design-pen-edits-2.md §4): the next tap on a few strokes becomes its mark.
@@ -234,7 +246,7 @@ export function parsePenEditEntry(value: unknown): PenEditEntry | null {
   ) {
     return null;
   }
-  const states: PenEditState[] = ['active', 'applied', 'dropped'];
+  const states: PenEditState[] = ['active', 'applied', 'dropped', 'lost'];
   return {
     id: value.id,
     kind,
@@ -253,6 +265,9 @@ export function parsePenEditEntry(value: unknown): PenEditEntry | null {
     correctedText: isString(value.correctedText) ? value.correctedText : null,
     state: states.includes(value.state as PenEditState) ? (value.state as PenEditState) : 'active',
     doneAt: isString(value.doneAt) ? value.doneAt : null,
+    // Written only when set, so entries without them read back unchanged.
+    ...(isString(value.lostAt) ? {lostAt: value.lostAt} : {}),
+    ...(value.dropReason === 'user' ? {dropReason: 'user' as const} : {}),
     awaitingMark: parseAwaitingMark(value.awaitingMark),
     edges: parseEdges(value.edges),
     ...(value.placement === 'here' ? {placement: 'here' as const} : {}),
