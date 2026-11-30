@@ -110,12 +110,18 @@ export function readPenEditIndex(): Promise<{index: PenEditIndex; warning: strin
   return serial(async () => readIndexUnqueued(await pluginDir()));
 }
 
-/** Changes the index on a fresh read and writes it; returns the new index. */
+/**
+ * Changes the index on a fresh read and writes it; returns the new index. A change that returns
+ * the index it was given writes nothing (the page sync asks on every page read).
+ */
 export function changePenEditIndex(change: (index: PenEditIndex) => PenEditIndex): Promise<PenEditIndex> {
   return serial(async () => {
     const dir = await pluginDir();
     const {index} = await readIndexUnqueued(dir);
     const next = change(index);
+    if (next === index) {
+      return index;
+    }
     await writeIndexUnqueued(dir, {...next, version: PEN_EDIT_INDEX_VERSION});
     return next;
   });

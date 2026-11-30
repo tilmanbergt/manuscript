@@ -165,6 +165,11 @@ anything is put on the page. A snippet without a mark can be given one later (Se
 `readDeclared`, which turns its "?" into the next number), or go in as a new paragraph
 where its handwriting starts (Insert right here, `domain/marks/place/here.ts`). The tagged strokes and a picture are stored in the plugin folder (`pen-edits/`);
 the review recognizes them while it is open and the user can edit the text in place.
+An entry's page is only a hint: page numbers change when pages are inserted, deleted or moved.
+Every page read syncs the index with the badges on the page (`domain/penEditSync.ts`): an active
+entry whose badge is missing from its page becomes `lost` (shown nowhere), and an entry whose
+badge is on the page belongs to it, also when it was lost or dropped by an older build's sync. A
+user's Drop (`dropReason: 'user'`) and an applied entry never come back.
 
 **Comments and images** (`actions/noteTag.ts`, `screens/penEdit/NoteKindCard.tsx`,
 technical-design-comments-images.md): the "Comment or Image" lasso button keeps handwriting as a
@@ -196,7 +201,7 @@ pen-edit tag, so the export and the write-back skip it (`isPenEditNumberElement`
 **Housekeeping** (`domain/housekeeping.ts`, `storage/housekeepingStore.ts`,
 `actions/housekeeping.ts`) keeps the plugin folder small: once per JS context, a few seconds after
 the Manuscript card shows its first list, it removes pen edits applied or dropped more than 3 days
-ago (entry and folder; `doneAt` says when), pen-edit folders without an entry and broken indexes
+ago (entry and folder; `doneAt` says when) and lost ones after 30 days (`lostAt`), pen-edit folders without an entry and broken indexes
 older than 3 days, and lasso pictures left in `pen-edits/tmp/` for more than a day. Backups are
 pruned after every backup write. Unlinking a file removes its two text copies; exports remove
 their temporary file after the copy into EXPORT. Settings → Diagnostics → Storage shows the plugin

@@ -141,3 +141,28 @@ describe('texts', () => {
     );
   });
 });
+
+describe('lost pen edits', () => {
+  it('stay 30 days after they were lost', () => {
+    const ids = donePenEditIds(
+      index(
+        entry('lost-29', {state: 'lost', lostAt: iso(29 * DAY)}),
+        entry('lost-31', {state: 'lost', lostAt: iso(31 * DAY)}),
+      ),
+      NOW,
+    );
+    expect(HOUSEKEEPING_LIMITS.lostPenEditDays).toBe(30);
+    expect(ids).toEqual(['lost-31']);
+  });
+
+  it('count from createdAt without lostAt', () => {
+    const ids = donePenEditIds(
+      index(
+        entry('young', {state: 'lost', createdAt: iso(10 * DAY)}),
+        entry('old', {state: 'lost', createdAt: iso(40 * DAY)}),
+      ),
+      NOW,
+    );
+    expect(ids).toEqual(['old']);
+  });
+});

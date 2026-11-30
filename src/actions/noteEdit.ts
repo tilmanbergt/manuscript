@@ -74,7 +74,7 @@ export async function dropNote(id: string): Promise<void> {
     throw new Error(`Could not take the sign off the page (${removed.error ?? 'unknown error'}).`);
   }
   const doneAt = new Date().toISOString();
-  await changePenEditIndex(current => updatePenEdit(current, id, item => ({...item, state: 'dropped', doneAt})));
+  await changePenEditIndex(current => updatePenEdit(current, id, item => ({...item, state: 'dropped', doneAt, dropReason: 'user'})));
 }
 
 /**

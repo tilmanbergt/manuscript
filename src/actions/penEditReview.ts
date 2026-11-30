@@ -29,6 +29,14 @@ import {
 } from '../domain/penEditTags';
 import {isNoShift, type EdgeShift} from '../domain/edgeShift';
 import {normalizeRecognizedText} from '../domain/penEditText';
+import {
+  applyPageSync,
+  isEmptyPageSync,
+  pageSyncLogEntry,
+  planPageSync,
+  type PageSyncPlan,
+} from '../domain/penEditSync';
+import {recordPageSync} from '../utils/penEditSyncLog';
 import {DEFAULT_FONT_SIZE, type Rect, type TextboxData, type TextElementData} from '../domain/textboxModel';
 import {fontLockedReason, NOTE_SYSTEM_FONT_PATH} from '../domain/fontPaths';
 import {locateOnPage} from '../domain/marks/pass2';
@@ -193,51 +201,29 @@ function width(rect: Rect | null): number {
 }
 
 /**
- * Brings the stored entries in line with the page as it is now: an active entry of this page
- * whose badge is gone (erased, or tagged by an earlier build) is dropped, so the next tag's number
- * counts only what is on the page; an entry whose badge is on this page but stored elsewhere (the
- * page moved) gets this page. Returns the new index when something changed.
+ * Brings the stored entries in line with the page as it is now
+ * (technical-design-page-shift-fix.md §2, `domain/penEditSync.ts`): an active entry of this page
+ * whose badge is not on it becomes `lost`; an entry whose badge is on this page belongs here
+ * (moved, or found again). The plan is made inside the store's queue, from the index as it is
+ * then. Returns the new index when something changed.
  */
 async function syncPenEditsWithPage(
   notePath: string,
   page: number,
   idsOnPage: Set<string>,
 ) {
-  const {index} = await readPenEditIndex();
-  const stale = index.entries.filter(
-    entry =>
-      entry.state === 'active' &&
-      entry.notePath === notePath &&
-      entry.page === page &&
-      !idsOnPage.has(entry.id),
-  );
-  const moved = index.entries.filter(
-    entry =>
-      entry.state === 'active' &&
-      idsOnPage.has(entry.id) &&
-      (entry.notePath !== notePath || entry.page !== page),
-  );
-  if (stale.length === 0 && moved.length === 0) {
+  let plan: PageSyncPlan = {lost: [], found: []};
+  const next = await changePenEditIndex(current => {
+    plan = planPageSync(current, notePath, page, idsOnPage);
+    return isEmptyPageSync(plan) ? current : applyPageSync(current, plan, notePath, page, new Date().toISOString());
+  });
+  if (isEmptyPageSync(plan)) {
     return null;
   }
-  console.log(
-    '[PenEditReview] synced with page',
-    JSON.stringify({page, dropped: stale.length, moved: moved.length}),
-  );
-  return changePenEditIndex(current => {
-    let next = current;
-    stale.forEach(entry => {
-      next = updatePenEdit(next, entry.id, item => ({
-        ...item,
-        state: 'dropped',
-        doneAt: new Date().toISOString(),
-      }));
-    });
-    moved.forEach(entry => {
-      next = updatePenEdit(next, entry.id, item => ({...item, notePath, page}));
-    });
-    return next;
-  });
+  const entry = pageSyncLogEntry(plan, page, new Date().toISOString());
+  recordPageSync(entry);
+  console.log('[PenEditReview] synced with page', JSON.stringify(entry));
+  return next;
 }
 
 /**
@@ -763,7 +749,7 @@ export async function markPenEditsDropped(ids: string[]): Promise<void> {
 
 async function setPenEditsState(
   ids: string[],
-  state: PenEditEntry['state'],
+  state: 'applied' | 'dropped',
 ): Promise<void> {
   if (ids.length === 0) {
     return;
@@ -772,7 +758,8 @@ async function setPenEditsState(
   await changePenEditIndex(current => {
     let next = current;
     for (const id of ids) {
-      next = updatePenEdit(next, id, entry => ({...entry, state, doneAt}));
+      // A user's Drop is never undone by the page sync (`domain/penEditSync.ts`).
+      next = updatePenEdit(next, id, entry => ({...entry, state, doneAt, ...(state === 'dropped' ? {dropReason: 'user' as const} : {})}));
     }
     return next;
   });
