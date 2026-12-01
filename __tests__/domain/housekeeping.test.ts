@@ -2,6 +2,7 @@ import {
   backupsToRemove,
   donePenEditIds,
   HOUSEKEEPING_LIMITS,
+  lostEntryNotes,
   housekeepingResultText,
   penEditFilesToRemove,
   storageSummaryText,
@@ -48,16 +49,17 @@ const file = (name: string, msAgo: number, isDirectory = false): StoredFile => (
 });
 
 describe('done pen edits', () => {
-  it('go 3 days after they were applied or dropped', () => {
+  it('applied go after 3 days, dropped after 30 (their text may be tagged again)', () => {
     const ids = donePenEditIds(
       index(
         entry('old-applied', {state: 'applied', doneAt: iso(4 * DAY)}),
-        entry('old-dropped', {state: 'dropped', doneAt: iso(3 * DAY + HOUR)}),
+        entry('dropped-4', {state: 'dropped', doneAt: iso(4 * DAY)}),
+        entry('dropped-31', {state: 'dropped', dropReason: 'user', doneAt: iso(31 * DAY)}),
         entry('fresh-applied', {state: 'applied', doneAt: iso(2 * DAY)}),
       ),
       NOW,
     );
-    expect(ids).toEqual(['old-applied', 'old-dropped']);
+    expect(ids).toEqual(['old-applied', 'dropped-31']);
   });
 
   it('never include an active entry, however old', () => {
@@ -143,13 +145,21 @@ describe('texts', () => {
 });
 
 describe('lost pen edits', () => {
-  it('stay 30 days after they were lost', () => {
+  const gone = () => false;
+
+  it('stay as long as their note exists, however old', () => {
+    const ids = donePenEditIds(index(entry('lost', {state: 'lost', lostAt: iso(400 * DAY)})), NOW);
+    expect(ids).toEqual([]);
+  });
+
+  it('go 30 days after they were lost once their note no longer exists', () => {
     const ids = donePenEditIds(
       index(
         entry('lost-29', {state: 'lost', lostAt: iso(29 * DAY)}),
         entry('lost-31', {state: 'lost', lostAt: iso(31 * DAY)}),
       ),
       NOW,
+      gone,
     );
     expect(HOUSEKEEPING_LIMITS.lostPenEditDays).toBe(30);
     expect(ids).toEqual(['lost-31']);
@@ -162,7 +172,12 @@ describe('lost pen edits', () => {
         entry('old', {state: 'lost', createdAt: iso(40 * DAY)}),
       ),
       NOW,
+      gone,
     );
     expect(ids).toEqual(['old']);
+  });
+
+  it('name the notes to ask about once', () => {
+    expect(lostEntryNotes(index(entry('a', {state: 'lost'}), entry('b', {state: 'lost'}), entry('c')))).toEqual(['/storage/emulated/0/Note/a.note']);
   });
 });

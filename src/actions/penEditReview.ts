@@ -20,7 +20,8 @@ import {
   storageId,
   tagId,
   updatePenEdit,
-  updateTagRecognition,
+  askRecognizeAgain,
+  storeTagReading,
   type PenEditEntry,
   setAwaitingMark,
   setPlaceHere,
@@ -727,21 +728,34 @@ export async function recognizePenEdit(
         error: null,
         ms: result.ms,
       };
-  const next = await storeRecognition(id, recognition);
-  return next ? stateOf(next) : null;
+  const stored = await storeRecognition(id, recognition);
+  return stored ? {...stateOf(stored.entry), ...(stored.keptEarlier ? {keptEarlier: true} : {})} : null;
 }
 
-/** Stores a recognition on the entry and on every other occurrence of its tag. */
+/**
+ * Stores a reading on the entry and on every other occurrence of its tag; a failed or empty reading
+ * never replaces an earlier text (`storeTagReading`).
+ */
 async function storeRecognition(
   id: string,
   recognition: PenEditEntry['recognition'],
-): Promise<PenEditEntry | null> {
+): Promise<{entry: PenEditEntry; keptEarlier: boolean} | null> {
   try {
+    let keptEarlier = false;
     const index = await changePenEditIndex(current => {
       const entry = current.entries.find(item => item.id === id);
-      return entry ? updateTagRecognition(current, tagId(entry), recognition) : current;
+      if (!entry) {
+        return current;
+      }
+      const stored = storeTagReading(current, tagId(entry), recognition);
+      keptEarlier = stored.keptEarlier;
+      return stored.index;
     });
-    return index.entries.find(entry => entry.id === id) ?? null;
+    const entry = index.entries.find(item => item.id === id);
+    if (keptEarlier) {
+      console.log('[PenEditReview] reading again kept the earlier text', JSON.stringify({id, status: recognition.status}));
+    }
+    return entry ? {entry, keptEarlier} : null;
   } catch (error) {
     console.warn(
       '[PenEditReview] recognition not stored',
@@ -751,12 +765,12 @@ async function storeRecognition(
   }
 }
 
-/** Marks a pen edit (and every occurrence of its tag) as waiting to be recognized again. */
+/**
+ * Recognize again: the tag waits to be recognized, keeping its text and corrections until a new
+ * text arrives (`askRecognizeAgain`).
+ */
 export async function resetRecognition(id: string): Promise<void> {
-  await changePenEditIndex(current => {
-    const entry = current.entries.find(item => item.id === id);
-    return entry ? updateTagRecognition(current, tagId(entry), {status: 'waiting', text: '', error: null, ms: 0}) : current;
-  });
+  await changePenEditIndex(current => askRecognizeAgain(current, id));
 }
 
 /** The user's character nudges of a pen edit's edges; no nudge is stored as none. */

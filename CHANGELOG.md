@@ -72,6 +72,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
   - After pages are inserted, deleted or moved, the pages read before are found again where they are now, with their changes, instead of being read again.
   - After an Outline apply or Clean up that adds pages, the Review shows the new page count at once.
   - Pages created by an import, an Outline apply or Clean up show ✓ at once (faint until checked).
+- A recognized text is kept: tagged texts that were lost (their sign not found) stay as long as their note exists, dropped ones 30 days; tagging the same handwriting again brings back its recognized text and your correction.
 - Report a problem also lists the open note's tagged texts with their state and page, and for every page its layers and tagged elements, read when the report is written. User layer names are left out unless you include the text.
 - The help says plainly when tagged words belong to a mark: write them as the very next thing after the mark, anywhere on the page ("right after" could be read as "to the right of").
 - The plugin is now called **Manuscript** (it was Textbox Tools); the lasso panel for split, join and clean-up keeps the name Textbox Tools. It installs over the old version, with your settings and pen edits. **Move fonts you copied to `MyStyle/TextboxHelper/fonts` to `MyStyle/Manuscript/fonts`**: the old folder is no longer read. Files the plugin saves to EXPORT start with `manuscript-`.
@@ -107,6 +108,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 ### Fixed
 
 - Tagged texts (insertions and replacements) are no longer lost when a page is inserted, deleted or moved before their page: the Review finds them on their new page. Texts already lost this way come back the next time the Review reads their page, if their badge is still there.
+- Recognize again keeps the earlier text and your correction while it reads; if it reads nothing usable, the earlier text stays ("Could not read it again: the earlier text stays."). A new text replaces the correction.
 - Copied tagged text works as its own change: a lasso copy, a copied page or a copied note keeps the tags, and the Review now lists each copy ("③ copy", same number and text) next to the original instead of moving the original back and forth between the pages. Apply and Drop take only their own copy's strokes and signs.
 - Ignored marks stay ignored after pages are inserted, deleted or moved, and on a copy of their page.
 - Comments and images: Drop and Update image find the page that holds their sign, also after pages were inserted, deleted or moved before it.

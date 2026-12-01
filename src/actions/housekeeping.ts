@@ -2,6 +2,7 @@ import {buildPenEditDir, SOURCE_DIR_NAME} from '../domain/backupPaths';
 import {
   addResults,
   donePenEditIds,
+  lostEntryNotes,
   penEditFoldersInUse,
   NOTHING_REMOVED,
   PEN_EDIT_TMP_DIR,
@@ -21,7 +22,7 @@ import {
   readTextFile,
   removeFromFolder,
 } from '../storage/housekeepingStore';
-import {changePenEditIndex} from '../storage/penEditStore';
+import {changePenEditIndex, readPenEditIndex} from '../storage/penEditStore';
 
 /**
  * Housekeeping (technical-design-housekeeping.md): removes done pen edits, left-over pictures,
@@ -31,8 +32,17 @@ import {changePenEditIndex} from '../storage/penEditStore';
 
 async function prunePenEdits(nowMs: number): Promise<HousekeepingResult> {
   let removedIds: string[] = [];
+  // Lost entries stay while their note exists: asked before the store's queue.
+  // A note not asked about (an entry lost meanwhile) counts as existing.
+  const asked = lostEntryNotes((await readPenEditIndex()).index);
+  const gone = new Set<string>();
+  for (const notePath of asked) {
+    if (!(await fileExists(notePath).catch(() => true))) {
+      gone.add(notePath);
+    }
+  }
   const index = await changePenEditIndex(current => {
-    removedIds = donePenEditIds(current, nowMs);
+    removedIds = donePenEditIds(current, nowMs, notePath => !gone.has(notePath));
     return withoutPenEdits(current, removedIds);
   });
   const dir = buildPenEditDir(await pluginFolder());

@@ -154,6 +154,11 @@ export type PenEditEntry = {
    */
   copyOf?: string;
   /**
+   * Recognize again was asked on this occurrence: a new text clears its correction; a failed or
+   * empty reading leaves it (technical-design-review-speed.md §6.1).
+   */
+  clearCorrection?: boolean;
+  /**
    * Where this occurrence's badge was last seen, when that is not `iconRect` (a copy, or a badge
    * moved on its page): tells two occurrences of one tag on a page apart. `iconRect` stays the
    * tag-time anchor the stored rects are shifted from.
@@ -287,6 +292,7 @@ export function parsePenEditEntry(value: unknown): PenEditEntry | null {
     ...(value.confirmed === true ? {confirmed: true} : {}),
     ...(isNoteKind(kind) ? {note: parseNoteInfo(value.note)} : {}),
     ...(isString(value.copyOf) && value.copyOf ? {copyOf: value.copyOf} : {}),
+    ...(value.clearCorrection === true ? {clearCorrection: true} : {}),
     ...(parseRect(value.at) ? {at: parseRect(value.at) as Rect} : {}),
   };
 }
@@ -347,18 +353,105 @@ export function newCopyEntry(
 }
 
 /**
- * The recognized text of a tag, kept the same on the original and every copy (they share the
- * handwriting): set on each entry carrying `tag`.
+ * Recognize again (technical-design-review-speed.md §6.1): the tag waits to be recognized, but keeps
+ * its text and every correction until a new text arrives; the occurrence asked on is marked so its
+ * correction gives way to a new text.
  */
-export function updateTagRecognition(
-  index: PenEditIndex,
-  tag: string,
-  recognition: PenEditRecognition,
-): PenEditIndex {
+export function askRecognizeAgain(index: PenEditIndex, id: string): PenEditIndex {
+  const asked = index.entries.find(entry => entry.id === id);
+  if (!asked) {
+    return index;
+  }
+  const tag = tagId(asked);
   return {
     version: PEN_EDIT_INDEX_VERSION,
-    entries: index.entries.map(entry => (tagId(entry) === tag ? {...entry, recognition} : entry)),
+    entries: index.entries.map(entry =>
+      tagId(entry) !== tag
+        ? entry
+        : {
+            ...entry,
+            recognition: {...entry.recognition, status: 'waiting', error: null},
+            ...(entry.id === id ? {clearCorrection: true} : {}),
+          },
+    ),
   };
+}
+
+/**
+ * A reading stored for a tag (on the original and every copy). A new text replaces the earlier one
+ * and clears the correction where Recognize again was asked. A failed or empty reading never
+ * replaces an earlier text: that stays, and `keptEarlier` says so.
+ */
+export function storeTagReading(
+  index: PenEditIndex,
+  tag: string,
+  reading: PenEditRecognition,
+): {index: PenEditIndex; keptEarlier: boolean} {
+  const own = index.entries.filter(entry => tagId(entry) === tag);
+  const earlier = own.find(entry => entry.recognition.text)?.recognition.text ?? '';
+  const keep = reading.status !== 'done' && earlier !== '';
+  const recognition: PenEditRecognition = keep ? {status: 'done', text: earlier, error: null, ms: reading.ms} : reading;
+  return {
+    keptEarlier: keep,
+    index: {
+      version: PEN_EDIT_INDEX_VERSION,
+      entries: index.entries.map(entry => {
+        if (tagId(entry) !== tag) {
+          return entry;
+        }
+        const next: PenEditEntry = {...entry, recognition};
+        if (entry.clearCorrection) {
+          delete next.clearCorrection;
+          if (!keep) {
+            next.correctedText = null;
+          }
+        }
+        return next;
+      }),
+    },
+  };
+}
+
+/**
+ * Tagging handwriting again that belonged to a dropped or lost tagged text
+ * (technical-design-review-speed.md §6.3): when every handwriting stroke carries the tag of that one
+ * earlier text and their number matches, the new entry takes over its recognized text (the
+ * original's, shared by all copies) and the correction of the occurrence nearest to the new lasso.
+ * `strokeTags`: the tag id on each handwriting stroke, null for an untagged one. Null: nothing to
+ * take over.
+ */
+export function inheritedText(
+  index: PenEditIndex,
+  strokeTags: Array<string | null>,
+  at: {notePath: string; page: number; rect: Rect},
+): {recognition: PenEditRecognition; correctedText: string | null} | null {
+  const tag = strokeTags[0];
+  if (!tag || strokeTags.some(item => item !== tag)) {
+    return null;
+  }
+  const earlier = index.entries.filter(
+    entry =>
+      tagId(entry) === tag &&
+      (entry.state === 'dropped' || entry.state === 'lost') &&
+      entry.strokeRects.length === strokeTags.length &&
+      (entry.recognition.status === 'done' || entry.correctedText !== null),
+  );
+  if (earlier.length === 0) {
+    return null;
+  }
+  const centre = (rect: Rect) => ({x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2});
+  const distance = (entry: PenEditEntry) => {
+    if (entry.notePath !== at.notePath || entry.page !== at.page) {
+      return Number.MAX_SAFE_INTEGER;
+    }
+    const a = centre(entry.rect);
+    const b = centre(at.rect);
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  const nearest = [...earlier].sort((a, b) => distance(a) - distance(b))[0];
+  const original = index.entries.find(entry => entry.id === tag && entry.recognition.status === 'done');
+  const recognition = original?.recognition ?? (nearest.recognition.status === 'done' ? nearest.recognition : WAITING_RECOGNITION);
+  return {recognition, correctedText: nearest.correctedText};
 }
 
 /** A note's info; anything unreadable is left out, so the defaults apply. */

@@ -311,6 +311,9 @@ export function useManuscriptReview(): ManuscriptReview {
   const shownStatus = status ?? (view.fontWarning ? {text: view.fontWarning} : null);
 
   const updatePenState = useCallback((id: string, state: PenTextState) => {
+    if (state.keptEarlier) {
+      setStatus({text: 'Could not read it again: the earlier text stays.'});
+    }
     setPenStates(current => ({...current, [id]: state}));
   }, []);
 
@@ -347,8 +350,8 @@ export function useManuscriptReview(): ManuscriptReview {
     (id: string) => {
       const current = penStates[id];
       if (current) {
-        store(id, () => resetRecognition(id), {...current, status: 'waiting', text: '', correctedText: null});
-        setPenEditCorrection(id, null).catch(() => undefined);
+        // The text and the correction stay until a new text arrives (review-speed §6.1).
+        store(id, () => resetRecognition(id), {...current, status: 'waiting'});
       }
     },
     [penStates, store],

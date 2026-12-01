@@ -176,6 +176,8 @@ export type PenTextState = {
   correctedText: string | null;
   /** Character nudges of the change's edges, stored with the pen edit. */
   edges: EdgeShift | null;
+  /** Recognize again read nothing usable: the earlier text stays (technical-design-review-speed.md §6.1). */
+  keptEarlier?: boolean;
 };
 
 /** One edge of a change for the edge control: its name and the characters on each side. */
