@@ -1,6 +1,6 @@
 import type {Element} from 'sn-plugin-lib';
 import type {PageParagraph} from '../domain/notes/noteRows';
-import {badgeAnchor, tagId, updatePenEdit, type NoteInfo, type PenEditEntry, type StoredStroke} from '../domain/penEditModel';
+import {badgeAnchor, storageId, tagId, updatePenEdit, type NoteInfo, type PenEditEntry, type StoredStroke} from '../domain/penEditModel';
 import {isNoteKind, parsePenEditUserData} from '../domain/penEditTags';
 import {checkOrder} from '../domain/manuscriptPages';
 import {changePenEditIndex, readPenEditIndex, replacePenEditStrokes} from '../storage/penEditStore';
@@ -124,8 +124,13 @@ export async function updateNoteImage(id: string): Promise<void> {
     if (read.length === 0) {
       throw new Error('The image\'s handwriting is no longer on the page.');
     }
-    await replacePenEditStrokes({version: 1, id, pageSize: null, strokes: read});
-    await changePenEditIndex(current => updatePenEdit(current, id, item => ({...item, hasPicture: false})));
+    // A copy's handwriting is stored once, with its original: the image changes on every occurrence.
+    const stored = storageId(entry);
+    await replacePenEditStrokes({version: 1, id: stored, pageSize: null, strokes: read});
+    await changePenEditIndex(current => ({
+      ...current,
+      entries: current.entries.map(item => (storageId(item) === stored ? {...item, hasPicture: false} : item)),
+    }));
     console.log('[NoteEdit] image updated', JSON.stringify({id, strokes: read.length}));
   } finally {
     await recycleElements(elements);
