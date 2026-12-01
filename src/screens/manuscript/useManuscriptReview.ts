@@ -16,7 +16,7 @@ import {
   setEditMarkerCalibration,
 } from '../../actions/markerCalibration';
 import {forgetPages, openCachedNote} from '../../actions/manuscriptCache';
-import {currentPenStates, readMarkerPage, type MarkerPageRead} from '../../actions/markerPageAnalysis';
+import {currentPenStates, forgetPageSizes, readMarkerPage, type MarkerPageRead} from '../../actions/markerPageAnalysis';
 import {
   confirmPenEditPlace,
   placePenEditHere,
@@ -187,6 +187,7 @@ export function useManuscriptReview(): ManuscriptReview {
   // (technical-design-manuscript-cache.md §4).
   useEffect(() => {
     clearMarkerDiagnostics();
+    forgetPageSizes();
     const endFirstList = startTiming('card.firstList');
     timed('card.noteInfo', readNoteInfo)
       .then(async info => {
