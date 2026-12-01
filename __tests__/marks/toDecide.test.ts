@@ -4,7 +4,7 @@ import {
   isIgnored,
   leftOutItem,
   parseIgnoredMarks,
-  ignoredOnPage,
+  ignoredInNote,
   strokesById,
   unclearItems,
   withIgnored,
@@ -138,7 +138,7 @@ describe('a change left out (§13.3 Q5)', () => {
   });
 });
 
-describe('Ignore remembers an item per note and page (§5.4)', () => {
+describe('Ignore remembers an item per note (§5.4, copies design §2)', () => {
   const key = {rect: {left: 100, top: 200, right: 160, bottom: 240}, hash: 'abc'};
 
   it('knows it again within 4 px, with the same strokes', () => {
@@ -147,13 +147,20 @@ describe('Ignore remembers an item per note and page (§5.4)', () => {
     expect(isIgnored({...key, hash: 'abd'}, [key])).toBe(false);
   });
 
-  it('stores per note and page, and reads what it wrote', () => {
-    const file = withIgnored(withIgnored(parseIgnoredMarks(null), '/a.note', 2, key), '/b.note', 0, key);
+  it('stores under note and page, reads per note, and reads what it wrote', () => {
+    const other = {...key, hash: 'xyz'};
+    const file = withIgnored(withIgnored(withIgnored(parseIgnoredMarks(null), '/a.note', 2, key), '/a.note', 5, other), '/b.note', 0, key);
     const read = parseIgnoredMarks(JSON.stringify(file));
-    expect(ignoredOnPage(read, '/a.note', 2)).toEqual([key]);
-    expect(ignoredOnPage(read, '/a.note', 1)).toEqual([]);
-    expect(ignoredOnPage(read, '/b.note', 0)).toEqual([key]);
+    expect(ignoredInNote(read, '/a.note')).toEqual([key, other]);
+    expect(ignoredInNote(read, '/b.note')).toEqual([key]);
+    expect(ignoredInNote(read, '/c.note')).toEqual([]);
     expect(parseIgnoredMarks('not json')).toEqual({version: 1, notes: {}});
+  });
+
+  it('an item ignored on p.4 stays ignored when its page is now p.5', () => {
+    const file = withIgnored(parseIgnoredMarks(null), '/a.note', 3, key);
+    // The same strokes read on the page after: same rect, same hash.
+    expect(isIgnored({...key}, ignoredInNote(file, '/a.note'))).toBe(true);
   });
 });
 

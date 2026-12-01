@@ -101,6 +101,8 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 ### Fixed
 
 - Tagged texts (insertions and replacements) are no longer lost when a page is inserted, deleted or moved before their page: the Review finds them on their new page. Texts already lost this way come back the next time the Review reads their page, if their badge is still there.
+- Ignored marks stay ignored after pages are inserted, deleted or moved, and on a copy of their page.
+- Comments and images: Drop and Update image find the page that holds their sign, also after pages were inserted, deleted or moved before it.
 - Manuscript Outline: the status (open, review, final) of the selected block can be set again; a long block shows its pages with ‹ › in the panel.
 - Manuscript Review: a selected row's frame no longer cuts the page line at its bottom or runs into the row above.
 - Imported textboxes are now written in NOTE's system font and sized for it, so their line spacing no longer changes when you edit one, and the last line is no longer cut off. Edit markers in textboxes without a font are measured in the same font, so the right words are struck.

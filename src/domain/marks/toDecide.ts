@@ -341,9 +341,13 @@ export function parseIgnoredMarks(json: string | null): IgnoredMarks {
   }
 }
 
-/** The ignored items of one page. */
-export function ignoredOnPage(file: IgnoredMarks, notePath: string, page: number): IgnoreKey[] {
-  return file.notes[notePath]?.[String(page)] ?? [];
+/**
+ * The ignored items of a note, whatever page they were stored under: a key is a rect and a hash of
+ * the strokes, which is enough to find the same strokes again after pages were inserted, deleted or
+ * moved, and on a copy of the page (technical-design-copies-and-insert-here.md §2).
+ */
+export function ignoredInNote(file: IgnoredMarks, notePath: string): IgnoreKey[] {
+  return Object.values(file.notes[notePath] ?? {}).flat();
 }
 
 /** The file with one more item ignored on a page. */

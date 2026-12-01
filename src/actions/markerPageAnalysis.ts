@@ -182,7 +182,7 @@ async function analyzePage(
   const linkedElements = [...pen.marks.values()].flat();
   const [strokes, linkedStrokes, ignoredKeys] = await timed(
     'page.strokes',
-    () => Promise.all([readPageStrokes(markers), readPageStrokes(linkedElements), readIgnoredMarks(notePath, page)]),
+    () => Promise.all([readPageStrokes(markers), readPageStrokes(linkedElements), readIgnoredMarks(notePath)]),
     {page, markers: markers.length},
   );
   const linkedById = new Map(linkedStrokes.map(item => [item.id, item]));

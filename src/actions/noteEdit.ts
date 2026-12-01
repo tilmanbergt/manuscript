@@ -1,10 +1,11 @@
 import type {Element} from 'sn-plugin-lib';
 import type {PageParagraph} from '../domain/notes/noteRows';
 import {updatePenEdit, type NoteInfo, type PenEditEntry, type StoredStroke} from '../domain/penEditModel';
-import {isNoteKind} from '../domain/penEditTags';
+import {isNoteKind, parsePenEditUserData} from '../domain/penEditTags';
+import {checkOrder} from '../domain/manuscriptPages';
 import {changePenEditIndex, readPenEditIndex, replacePenEditStrokes} from '../storage/penEditStore';
 import {readStoredStroke} from '../supernote/lassoRead';
-import {readPageElements, recycleElements} from '../supernote/noteElements';
+import {readNotePageCount, readPageElements, recycleElements} from '../supernote/noteElements';
 import {removeSidemarkTags} from '../supernote/penEditElements';
 import {ensureBlockId} from './blockStatus';
 import {pageParagraphs} from './notesRead';
@@ -64,12 +65,42 @@ async function noteEntry(id: string): Promise<PenEditEntry> {
 }
 
 /**
+ * The page that holds an entry's badge now (technical-design-copies-and-insert-here.md §3): the
+ * stored page first, then the others nearest first. Pages may have been inserted, deleted or moved
+ * since the entry was last read. The page found is written back to the entry.
+ */
+export async function findBadgePage(entry: PenEditEntry, tagId: string = entry.id): Promise<number> {
+  const pageCount = await readNotePageCount(entry.notePath);
+  for (const page of checkOrder(entry.page, Array.from({length: pageCount}, (_, index) => index))) {
+    let elements: Element[] = [];
+    try {
+      elements = await readPageElements(entry.notePath, page, `Could not read page ${page + 1}.`);
+      const found = elements.some(element => {
+        const tag = parsePenEditUserData(element.userData);
+        return tag?.role === 'snippet' && tag.id === tagId;
+      });
+      if (found) {
+        if (page !== entry.page) {
+          await changePenEditIndex(current => updatePenEdit(current, entry.id, item => ({...item, page})));
+          console.log('[NoteEdit] badge found on another page', JSON.stringify({id: entry.id, from: entry.page, page}));
+        }
+        return page;
+      }
+    } finally {
+      await recycleElements(elements);
+    }
+  }
+  throw new Error('The sign of this comment or image is no longer in the note.');
+}
+
+/**
  * Drop (§5.4): the sign goes, the strokes lose their tag and are plain handwriting again, the
  * entry is dropped (housekeeping removes it later).
  */
 export async function dropNote(id: string): Promise<void> {
   const entry = await noteEntry(id);
-  const removed = await removeSidemarkTags(entry.notePath, entry.page, id);
+  const page = await findBadgePage(entry);
+  const removed = await removeSidemarkTags(entry.notePath, page, id);
   if (!removed.done) {
     throw new Error(`Could not take the sign off the page (${removed.error ?? 'unknown error'}).`);
   }
@@ -82,7 +113,8 @@ export async function dropNote(id: string): Promise<void> {
  * those from tag time, and drawn as its picture (the picture from tag time goes).
  */
 export async function updateNoteImage(id: string): Promise<void> {
-  const entry = await noteEntry(id);
+  const found = await noteEntry(id);
+  const entry = {...found, page: await findBadgePage(found)};
   let elements: Element[] = [];
   try {
     elements = await readPageElements(entry.notePath, entry.page, `Could not read page ${entry.page + 1}.`);
