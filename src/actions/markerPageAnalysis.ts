@@ -32,7 +32,7 @@ import {loadMarkerStrokeStats, readStrokePath} from '../supernote/markerStrokeRe
 import {readPageContext, recycleElements, type PageContext} from '../supernote/noteElements';
 import {resetFontWarnings} from '../supernote/textboxMetrics';
 import {readIgnoredMarks} from '../storage/ignoredMarks';
-import {readPenEditIndex} from '../storage/penEditStore';
+import {peekPenEditIndex, readPenEditIndex} from '../storage/penEditStore';
 import {logEditMarker} from '../utils/editMarkerLog';
 import {perfEvent, startTiming, timed} from '../utils/perf';
 import {getEditMarkerCalibration, noteDiagnosticsPage} from './markerCalibration';
@@ -178,13 +178,13 @@ async function reuseReading(
   reading: EditMarkerPreview,
 ): Promise<EditMarkerPreview | null> {
   const badges = pageBadges(elements);
-  const {index} = await readPenEditIndex();
+  const index = await peekPenEditIndex();
   const tags = new Set(badges.map(badge => badge.tagId));
   const hasEntries = index.entries.some(entry => entry.state === 'active' && entry.notePath === notePath && entry.page === page);
   if ((badges.length > 0 || hasEntries) && (await syncPenEditsWithPage(notePath, page, badges))) {
     return null;
   }
-  const now = (await readPenEditIndex()).index.entries.filter(
+  const now = (await peekPenEditIndex()).entries.filter(
     entry => entry.state === 'active' && entry.notePath === notePath && entry.page === page && tags.has(tagId(entry)),
   );
   const ids = Object.keys(reading.base?.penStates ?? {}).sort();
@@ -209,8 +209,8 @@ async function fingerprintOf(
     const tag = parsePenEditUserData(userData);
     return tag?.role === 'snippet' ? tag.id : null;
   });
-  // The index is kept in memory (`penEditStore.ts`): this costs one file stat.
-  const {index} = await readPenEditIndex();
+  // The index as kept in memory, without waiting behind a write (`peekPenEditIndex`).
+  const index = await peekPenEditIndex();
   const active = index.entries.filter(entry => entry.state === 'active');
   // Every occurrence of the tags on the page, whatever page it is recorded on: a moved page keeps
   // its fingerprint until its sync has run (technical-design-review-speed.md §13.2).

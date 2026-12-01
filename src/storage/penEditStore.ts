@@ -111,6 +111,17 @@ export function readPenEditIndex(): Promise<{index: PenEditIndex; warning: strin
 }
 
 /**
+ * The index as this JS context last read or wrote it, without waiting for the store's queue: for
+ * reads that only look (the Review's fingerprint and quiet check), which must not wait seconds
+ * behind a write. Every write of the plugin goes through this module and updates the copy, so it is
+ * current; while a write is running it is the index from before it. Reads the file (through the
+ * queue) when there is no copy yet (technical-design-review-speed.md §14).
+ */
+export async function peekPenEditIndex(): Promise<PenEditIndex> {
+  return cachedIndex ? cachedIndex.index : (await readPenEditIndex()).index;
+}
+
+/**
  * Changes the index on a fresh read and writes it; returns the new index. A change that returns
  * the index it was given writes nothing (the page sync asks on every page read).
  */
