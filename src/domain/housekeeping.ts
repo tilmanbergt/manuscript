@@ -3,7 +3,7 @@
  * left-over pictures and broken indexes, and old backups. Pure: the listings come in, the names
  * to remove go out.
  */
-import type {PenEditEntry, PenEditIndex} from './penEditModel';
+import {storageId, type PenEditEntry, type PenEditIndex} from './penEditModel';
 
 export const HOUSEKEEPING_LIMITS = {
   /** Applied or dropped pen edits, folders without an entry and broken indexes. */
@@ -63,6 +63,15 @@ export function donePenEditIds(index: PenEditIndex, nowMs: number): string[] {
         : entry.state !== 'active' && olderThan(doneTime(entry), doneLimit, nowMs),
     )
     .map(entry => entry.id);
+}
+
+/**
+ * The entry folders still in use: every entry's own, and a copy's original's (a copy's stored
+ * strokes and picture are its original's, technical-design-copies-and-insert-here.md §1.6), so an
+ * original's folder stays while a copy of it is kept.
+ */
+export function penEditFoldersInUse(index: PenEditIndex): Set<string> {
+  return new Set(index.entries.flatMap(entry => [entry.id, storageId(entry)]));
 }
 
 export function withoutPenEdits(index: PenEditIndex, ids: string[]): PenEditIndex {

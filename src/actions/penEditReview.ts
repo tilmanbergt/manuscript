@@ -15,12 +15,18 @@ import type {
   PenTextState,
 } from '../domain/markerTypes';
 import {
+  badgeAnchor,
+  originalIdOf,
+  storageId,
+  tagId,
   updatePenEdit,
+  updateTagRecognition,
   type PenEditEntry,
   setAwaitingMark,
   setPlaceHere,
   type PenEditStrokeData,
 } from '../domain/penEditModel';
+import {occurrenceItems, type TaggedItem} from '../domain/penEditOccurrence';
 import {
   boundsOfPoints,
   isPenEditDecoration,
@@ -33,9 +39,16 @@ import {
   applyPageSync,
   isEmptyPageSync,
   pageSyncLogEntry,
+  placeDistance,
   planPageSync,
+  SAME_PLACE_PX,
+  syncQuestions,
+  type CopyAnswer,
+  type PageBadge,
   type PageSyncPlan,
 } from '../domain/penEditSync';
+import {fileExists} from '../storage/housekeepingStore';
+import {readNotePageCount, readPageElements, recycleElements} from '../supernote/noteElements';
 import {recordPageSync} from '../utils/penEditSyncLog';
 import {DEFAULT_FONT_SIZE, type Rect, type TextboxData, type TextElementData} from '../domain/textboxModel';
 import {fontLockedReason, NOTE_SYSTEM_FONT_PATH} from '../domain/fontPaths';
@@ -146,6 +159,7 @@ export function resolvePenEdit(
   const taggedStrokes: Element[] = [];
   const markElements: Element[] = [];
   const untagged: Array<{element: Element; rect: Rect | null}> = [];
+  const tagged: Array<TaggedItem<Element>> = [];
   for (const element of elements) {
     const tag = parsePenEditUserData(element.userData);
     if (!tag) {
@@ -154,15 +168,18 @@ export function resolvePenEdit(
       }
       continue;
     }
-    if (tag.id !== entry.id) {
-      continue;
-    }
-    if (tag.role === 'snippet') {
+    tagged.push({item: element, tagId: tag.id, role: tag.role, rect: taggedRect(element)});
+  }
+  // Only this occurrence's elements: a copy on the same page carries the same tag
+  // (technical-design-copies-and-insert-here.md §1.5).
+  for (const element of occurrenceItems(tagged, tagId(entry), badgeAnchor(entry))) {
+    const role = parsePenEditUserData(element.userData)?.role;
+    if (role === 'snippet') {
       badge = element;
       decorations.push(element);
-    } else if (tag.role === 'stroke') {
+    } else if (role === 'stroke') {
       taggedStrokes.push(element);
-    } else if (tag.role === 'mark') {
+    } else if (role === 'mark') {
       markElements.push(element);
     } else {
       decorations.push(element);
@@ -185,7 +202,7 @@ export function resolvePenEdit(
       markElements.length > 0
         ? markElements.map(element => ({element, rect: elementRect(element)}))
         : untagged;
-    strike = matchByRects([strikeRect], candidates)[0]?.element ?? null;
+    strike = matchByRects([strikeRect], candidates, shift)[0]?.element ?? null;
     if (!strike && markElements.length > 0) {
       // Tagged but moved: the widest tagged stroke is the strike.
       strike = [...markElements].sort(
@@ -196,25 +213,34 @@ export function resolvePenEdit(
   return {badge, decorations, strokes, strike, markElements, shift};
 }
 
+/** A tagged element's rect: its own, or a number's textbox. */
+function taggedRect(element: Element): Rect | null {
+  return elementRect(element) ?? (element.textBox?.textRect ? {...element.textBox.textRect} : null);
+}
+
 function width(rect: Rect | null): number {
   return rect ? rect.right - rect.left : 0;
 }
 
 /**
  * Brings the stored entries in line with the page as it is now
- * (technical-design-page-shift-fix.md §2, `domain/penEditSync.ts`): an active entry of this page
- * whose badge is not on it becomes `lost`; an entry whose badge is on this page belongs here
- * (moved, or found again). The plan is made inside the store's queue, from the index as it is
- * then. Returns the new index when something changed.
+ * (technical-design-page-shift-fix.md §2, technical-design-copies-and-insert-here.md §1.3,
+ * `domain/penEditSync.ts`): an active entry of this page whose badge is not on it becomes `lost`;
+ * an entry whose badge is on this page belongs here (moved, or found again); a badge no entry takes
+ * is a copy. An entry recorded on another page whose tag is here is moved or copied: its recorded
+ * page is read first (outside the store's queue) to see whether its badge is still there. The plan
+ * is made inside the queue, from the index as it is then. Returns the new index when something
+ * changed.
  */
-async function syncPenEditsWithPage(
+export async function syncPenEditsWithPage(
   notePath: string,
   page: number,
-  idsOnPage: Set<string>,
+  badges: PageBadge[],
 ) {
-  let plan: PageSyncPlan = {lost: [], found: []};
+  const answers = await answerSyncQuestions(notePath, syncQuestions((await readPenEditIndex()).index, notePath, page, badges));
+  let plan: PageSyncPlan = {lost: [], found: [], copied: [], moved: []};
   const next = await changePenEditIndex(current => {
-    plan = planPageSync(current, notePath, page, idsOnPage);
+    plan = planPageSync(current, notePath, page, badges, answers);
     return isEmptyPageSync(plan) ? current : applyPageSync(current, plan, notePath, page, new Date().toISOString());
   });
   if (isEmptyPageSync(plan)) {
@@ -222,8 +248,68 @@ async function syncPenEditsWithPage(
   }
   const entry = pageSyncLogEntry(plan, page, new Date().toISOString());
   recordPageSync(entry);
-  console.log('[PenEditReview] synced with page', JSON.stringify(entry));
+  console.log('[PenEditReview] synced with page', JSON.stringify({...entry, moved: plan.moved.length}));
   return next;
+}
+
+/**
+ * Moved or copied (technical-design-copies-and-insert-here.md §1.4): an entry whose badge is still
+ * where it was on its recorded page has been copied; one whose page or note is gone, or whose badge
+ * isn't there any more, has moved. Each page is read once.
+ */
+async function answerSyncQuestions(
+  notePath: string,
+  questions: ReturnType<typeof syncQuestions>,
+): Promise<Record<string, CopyAnswer>> {
+  const answers: Record<string, CopyAnswer> = {};
+  if (questions.length === 0) {
+    return answers;
+  }
+  const pages = new Map<string, Array<{tagId: string; rect: Rect | null}> | null>();
+  let pageCount: number | null = null;
+  for (const question of questions) {
+    if (question.notePath !== notePath) {
+      answers[question.id] = (await fileExists(question.notePath).catch(() => false)) ? 'copy' : 'moved';
+      continue;
+    }
+    const key = String(question.page);
+    if (!pages.has(key)) {
+      pageCount = pageCount ?? (await readNotePageCount(notePath));
+      pages.set(key, question.page < pageCount ? await badgesOfPage(notePath, question.page) : null);
+    }
+    const there = pages.get(key) ?? [];
+    answers[question.id] = there.some(badge => badge.tagId === question.tagId && placeDistance(badge.rect, question.anchor) <= SAME_PLACE_PX)
+      ? 'copy'
+      : 'moved';
+  }
+  console.log('[PenEditReview] moved or copied', JSON.stringify(answers));
+  return answers;
+}
+
+/** The badges of a page; none when the page can't be read. */
+async function badgesOfPage(notePath: string, page: number): Promise<PageBadge[]> {
+  let elements: Element[] = [];
+  try {
+    elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
+    return pageBadges(elements);
+  } catch (error) {
+    console.warn('[PenEditReview] page not read for moved or copied', JSON.stringify({page, error: String(error)}));
+    return [];
+  } finally {
+    await recycleElements(elements);
+  }
+}
+
+/** The badges (`snippet` elements) on a page, with their tag and place. */
+export function pageBadges(elements: Element[]): PageBadge[] {
+  const badges: PageBadge[] = [];
+  for (const element of elements) {
+    const tag = parsePenEditUserData(element.userData);
+    if (tag?.role === 'snippet') {
+      badges.push({tagId: tag.id, rect: elementRect(element)});
+    }
+  }
+  return badges;
 }
 
 /**
@@ -234,18 +320,13 @@ export async function loadPenEditContext(
   page: number,
   pageElements: Element[],
 ): Promise<PenEditContext> {
-  const idsOnPage = new Set<string>();
-  for (const element of pageElements) {
-    const tag = parsePenEditUserData(element.userData);
-    if (tag?.role === 'snippet') {
-      idsOnPage.add(tag.id);
-    }
-  }
+  const badges = pageBadges(pageElements);
+  const idsOnPage = new Set(badges.map(badge => badge.tagId));
   let index;
   const warning: string | null = null;
   try {
     index =
-      (await syncPenEditsWithPage(notePath, page, idsOnPage)) ??
+      (await syncPenEditsWithPage(notePath, page, badges)) ??
       (await readPenEditIndex()).index;
   } catch (error) {
     console.warn('[PenEditReview] index not read', String(error));
@@ -259,8 +340,9 @@ export async function loadPenEditContext(
   if (idsOnPage.size === 0) {
     return EMPTY_PEN_EDIT_CONTEXT;
   }
+  // After the sync, the active entries of this page are exactly the occurrences of its badges.
   const onPage = index.entries.filter(
-    entry => entry.state === 'active' && idsOnPage.has(entry.id),
+    entry => entry.state === 'active' && entry.notePath === notePath && entry.page === page && idsOnPage.has(tagId(entry)),
   );
 
   // Every tagged snippet's strokes stay out of the markers. Without a tag, the fallback compares
@@ -328,7 +410,7 @@ export async function loadPenEditContext(
       });
     }
   }
-  const onPageIds = new Set(onPage.map(entry => entry.id));
+  const onPageIds = new Set(onPage.map(entry => tagId(entry)));
 
   // Every linked mark's strokes stay out of pass 1: they are placed from the stored mark.
   const isExcluded = (element: Element): boolean => {
@@ -349,7 +431,7 @@ export async function loadPenEditContext(
       id: entry.id,
       kind: entry.kind,
       number: entry.number,
-      pictureUri: entry.hasPicture ? await penEditPictureUri(entry.id) : null,
+      pictureUri: entry.hasPicture ? await penEditPictureUri(storageId(entry)) : null,
     });
   }
   return {
@@ -615,7 +697,16 @@ export async function recognizePenEdit(
   id: string,
   page: number,
 ): Promise<PenTextState | null> {
-  const data = await readPenEditStrokes(id);
+  const {index} = await readPenEditIndex();
+  const entry = index.entries.find(item => item.id === id);
+  if (!entry) {
+    return null;
+  }
+  // A copy shares its original's handwriting and recognized text: recognized once for all.
+  if (entry.recognition.status !== 'waiting') {
+    return stateOf(entry);
+  }
+  const data = await readPenEditStrokes(storageId(entry));
   if (!data) {
     const failed = {
       status: 'failed' as const,
@@ -640,14 +731,16 @@ export async function recognizePenEdit(
   return next ? stateOf(next) : null;
 }
 
+/** Stores a recognition on the entry and on every other occurrence of its tag. */
 async function storeRecognition(
   id: string,
   recognition: PenEditEntry['recognition'],
 ): Promise<PenEditEntry | null> {
   try {
-    const index = await changePenEditIndex(current =>
-      updatePenEdit(current, id, entry => ({...entry, recognition})),
-    );
+    const index = await changePenEditIndex(current => {
+      const entry = current.entries.find(item => item.id === id);
+      return entry ? updateTagRecognition(current, tagId(entry), recognition) : current;
+    });
     return index.entries.find(entry => entry.id === id) ?? null;
   } catch (error) {
     console.warn(
@@ -658,14 +751,12 @@ async function storeRecognition(
   }
 }
 
-/** Marks a pen edit as waiting to be recognized again. */
+/** Marks a pen edit (and every occurrence of its tag) as waiting to be recognized again. */
 export async function resetRecognition(id: string): Promise<void> {
-  await changePenEditIndex(current =>
-    updatePenEdit(current, id, entry => ({
-      ...entry,
-      recognition: {status: 'waiting', text: '', error: null, ms: 0},
-    })),
-  );
+  await changePenEditIndex(current => {
+    const entry = current.entries.find(item => item.id === id);
+    return entry ? updateTagRecognition(current, tagId(entry), {status: 'waiting', text: '', error: null, ms: 0}) : current;
+  });
 }
 
 /** The user's character nudges of a pen edit's edges; no nudge is stored as none. */
@@ -728,7 +819,8 @@ export async function penEditBackupData(
   const {index} = await readPenEditIndex();
   const entries = index.entries.filter(entry => ids.includes(entry.id));
   const strokes: PenEditStrokeData[] = [];
-  for (const id of ids) {
+  // A copy's handwriting is its original's: stored once.
+  for (const id of new Set(entries.map(storageId))) {
     const data = await readPenEditStrokes(id);
     if (data) {
       strokes.push(data);
@@ -809,7 +901,7 @@ export function penEditElementNums(
 export async function loadPenEditStrokePoints(
   id: string,
 ): Promise<number[][] | null> {
-  const data = await readPenEditStrokes(id);
+  const data = await readPenEditStrokes(originalIdOf(id));
   return data
     ? data.strokes
         .map(stroke => stroke.points)

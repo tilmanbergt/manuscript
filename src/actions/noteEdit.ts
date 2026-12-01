@@ -1,6 +1,6 @@
 import type {Element} from 'sn-plugin-lib';
 import type {PageParagraph} from '../domain/notes/noteRows';
-import {updatePenEdit, type NoteInfo, type PenEditEntry, type StoredStroke} from '../domain/penEditModel';
+import {badgeAnchor, tagId, updatePenEdit, type NoteInfo, type PenEditEntry, type StoredStroke} from '../domain/penEditModel';
 import {isNoteKind, parsePenEditUserData} from '../domain/penEditTags';
 import {checkOrder} from '../domain/manuscriptPages';
 import {changePenEditIndex, readPenEditIndex, replacePenEditStrokes} from '../storage/penEditStore';
@@ -69,15 +69,16 @@ async function noteEntry(id: string): Promise<PenEditEntry> {
  * stored page first, then the others nearest first. Pages may have been inserted, deleted or moved
  * since the entry was last read. The page found is written back to the entry.
  */
-export async function findBadgePage(entry: PenEditEntry, tagId: string = entry.id): Promise<number> {
+export async function findBadgePage(entry: PenEditEntry): Promise<number> {
+  const tag = tagId(entry);
   const pageCount = await readNotePageCount(entry.notePath);
   for (const page of checkOrder(entry.page, Array.from({length: pageCount}, (_, index) => index))) {
     let elements: Element[] = [];
     try {
       elements = await readPageElements(entry.notePath, page, `Could not read page ${page + 1}.`);
       const found = elements.some(element => {
-        const tag = parsePenEditUserData(element.userData);
-        return tag?.role === 'snippet' && tag.id === tagId;
+        const badge = parsePenEditUserData(element.userData);
+        return badge?.role === 'snippet' && badge.id === tag;
       });
       if (found) {
         if (page !== entry.page) {
@@ -100,7 +101,7 @@ export async function findBadgePage(entry: PenEditEntry, tagId: string = entry.i
 export async function dropNote(id: string): Promise<void> {
   const entry = await noteEntry(id);
   const page = await findBadgePage(entry);
-  const removed = await removeSidemarkTags(entry.notePath, page, id);
+  const removed = await removeSidemarkTags(entry.notePath, page, tagId(entry), badgeAnchor(entry));
   if (!removed.done) {
     throw new Error(`Could not take the sign off the page (${removed.error ?? 'unknown error'}).`);
   }

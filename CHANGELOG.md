@@ -101,6 +101,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 ### Fixed
 
 - Tagged texts (insertions and replacements) are no longer lost when a page is inserted, deleted or moved before their page: the Review finds them on their new page. Texts already lost this way come back the next time the Review reads their page, if their badge is still there.
+- Copied tagged text works as its own change: a lasso copy, a copied page or a copied note keeps the tags, and the Review now lists each copy ("③ copy", same number and text) next to the original instead of moving the original back and forth between the pages. Apply and Drop take only their own copy's strokes and signs.
 - Ignored marks stay ignored after pages are inserted, deleted or moved, and on a copy of their page.
 - Comments and images: Drop and Update image find the page that holds their sign, also after pages were inserted, deleted or moved before it.
 - Manuscript Outline: the status (open, review, final) of the selected block can be set again; a long block shows its pages with ‹ › in the panel.

@@ -23,7 +23,7 @@ import {decideOptions} from '../domain/marks/decide';
 import {boundsOfFlat, isIgnored, paragraphOf, strokesById, unclearItems, type ToDecideItem} from '../domain/marks/toDecide';
 import type {TextboxView} from '../domain/marks/textboxView';
 import {readPageSizeForDiagnostics} from '../supernote/noteElements';
-import type {PenEditEntry} from '../domain/penEditModel';
+import {originalIdOf, tagId, type PenEditEntry} from '../domain/penEditModel';
 import {parsePenEditUserData, penEditNumberText} from '../domain/penEditTags';
 import {isNormalTextElement, sortTextElements} from '../domain/textboxEditPlan';
 import {pageFingerprint, snippetIdsOnPage, type FingerprintElement} from '../domain/pageFingerprint';
@@ -164,7 +164,9 @@ async function fingerprintOf(
   // The index is kept in memory (`penEditStore.ts`): this costs one file stat.
   const {index} = await readPenEditIndex();
   const active = index.entries.filter(entry => entry.state === 'active');
-  const penEntries = ids.size === 0 ? [] : active.filter(entry => ids.has(entry.id));
+  // Every occurrence of the tags on the page, whatever page it is recorded on: a moved page keeps
+  // its fingerprint until its sync has run (technical-design-review-speed.md §13.2).
+  const penEntries = ids.size === 0 ? [] : active.filter(entry => ids.has(tagId(entry)));
   return {
     fingerprint: pageFingerprint(elements as unknown as FingerprintElement[], penEntries, calibration),
     penEntries,
@@ -299,7 +301,7 @@ async function analyzePage(
     toDecide.push({
       kind: 'placeOpen',
       key: `open:${entry.id}`,
-      summary: `Insertion ${penEditNumberText(entry.number)}`,
+      summary: `Insertion ${penEditNumberText(entry.number)}${entry.copyOf ? ' · copy' : ''}`,
       reason,
       penEditId: entry.id,
       number: entry.number,
@@ -520,7 +522,7 @@ function noMarkItem(entry: PenEditEntry, rect: Rect): ToDecideItem {
   return {
     kind: 'noMark',
     key: `nomark:${entry.id}`,
-    summary: `Text ${penEditNumberText(entry.number)}`,
+    summary: `Text ${penEditNumberText(entry.number)}${entry.copyOf ? ' · copy' : ''}`,
     reason: NO_MARK_FOR_TEXT,
     penEditId: entry.id,
     number: entry.number,
@@ -557,7 +559,7 @@ function placeOpenOfLinked(item: LinkedMark, place: Extract<LinkedPlace, {kind: 
   return {
     kind: 'placeOpen',
     key: `open:${item.owner.id}`,
-    summary: `Replacement ${penEditNumberText(item.owner.number)}`,
+    summary: `Replacement ${penEditNumberText(item.owner.number)}${originalIdOf(item.owner.id) !== item.owner.id ? ' · copy' : ''}`,
     reason: place.reason,
     penEditId: item.owner.id,
     number: item.owner.number,

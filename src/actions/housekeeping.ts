@@ -2,6 +2,7 @@ import {buildPenEditDir, SOURCE_DIR_NAME} from '../domain/backupPaths';
 import {
   addResults,
   donePenEditIds,
+  penEditFoldersInUse,
   NOTHING_REMOVED,
   PEN_EDIT_TMP_DIR,
   penEditFilesToRemove,
@@ -35,12 +36,13 @@ async function prunePenEdits(nowMs: number): Promise<HousekeepingResult> {
     return withoutPenEdits(current, removedIds);
   });
   const dir = buildPenEditDir(await pluginFolder());
-  const keptIds = new Set(index.entries.map(entry => entry.id));
+  const keptIds = penEditFoldersInUse(index);
   const listing = await listFolder(dir);
   const present = new Set(listing.map(file => file.name));
-  // A done entry's folder goes with it, whatever its age; other strays wait for the limit.
+  // A done entry's folder goes with it, whatever its age, unless a copy still uses it; other
+  // strays wait for the limit.
   const names = [
-    ...removedIds.filter(id => present.has(id)),
+    ...removedIds.filter(id => present.has(id) && !keptIds.has(id)),
     ...penEditFilesToRemove(listing, keptIds, nowMs).filter(name => !removedIds.includes(name)),
   ];
   const folders = await removeFromFolder(dir, names);

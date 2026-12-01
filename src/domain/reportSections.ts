@@ -26,6 +26,8 @@ export type ReportPenEdit = {
   dropReason: string | null;
   recognizedLength: number;
   recognized?: string;
+  /** A copy: the entry whose tag it carries. */
+  copyOf?: string;
 };
 
 /** The note's entries in every state, newest first; the recognized text only with `includeText`. */
@@ -50,6 +52,7 @@ export function reportPenEdits(entries: PenEditEntry[], notePath: string, includ
         dropReason: entry.dropReason ?? null,
         recognizedLength: text.length,
         ...(includeText ? {recognized: text} : {}),
+        ...(entry.copyOf ? {copyOf: entry.copyOf} : {}),
       };
     });
 }

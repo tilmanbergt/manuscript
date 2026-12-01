@@ -146,6 +146,19 @@ export type PenEditEntry = {
   confirmed?: boolean;
   /** Comments and images only: their paragraph, place and Done. */
   note?: NoteInfo;
+  /**
+   * A copy (technical-design-copies-and-insert-here.md §1): the entry whose tags this occurrence
+   * carries on the page (lasso copy, page copy, note copy keep `userData`). A copy has its own
+   * state, page, number place, correction and edges; its recognized text is kept in step with the
+   * original's, and its stored strokes and picture are the original's.
+   */
+  copyOf?: string;
+  /**
+   * Where this occurrence's badge was last seen, when that is not `iconRect` (a copy, or a badge
+   * moved on its page): tells two occurrences of one tag on a page apart. `iconRect` stays the
+   * tag-time anchor the stored rects are shifted from.
+   */
+  at?: Rect;
 };
 
 /** Where Select mark was started: the tag's result card, or the review (which opens again). */
@@ -273,6 +286,78 @@ export function parsePenEditEntry(value: unknown): PenEditEntry | null {
     ...(value.placement === 'here' ? {placement: 'here' as const} : {}),
     ...(value.confirmed === true ? {confirmed: true} : {}),
     ...(isNoteKind(kind) ? {note: parseNoteInfo(value.note)} : {}),
+    ...(isString(value.copyOf) && value.copyOf ? {copyOf: value.copyOf} : {}),
+    ...(parseRect(value.at) ? {at: parseRect(value.at) as Rect} : {}),
+  };
+}
+
+/** The id the occurrence's elements carry on the page: the original's for a copy. */
+export function tagId(entry: Pick<PenEditEntry, 'id' | 'copyOf'>): string {
+  return entry.copyOf ?? entry.id;
+}
+
+/** The id whose folder holds the stored strokes and picture: the original's for a copy. */
+export const storageId = tagId;
+
+/** The original's id from an entry id alone: a copy's id is `<original id>-c<n>`. */
+export function originalIdOf(id: string): string {
+  return id.replace(/-c\d+$/, '');
+}
+
+/** Where the occurrence's badge is expected: where it was last seen, else where it was tagged. */
+export function badgeAnchor(entry: Pick<PenEditEntry, 'at' | 'iconRect'>): Rect {
+  return entry.at ?? entry.iconRect;
+}
+
+/** The next free copy id of a tag: `<id>-c1`, `<id>-c2`, … */
+export function nextCopyId(index: PenEditIndex, original: string, taken: ReadonlySet<string> = new Set()): string {
+  const used = new Set([...index.entries.map(entry => entry.id), ...taken]);
+  let n = 1;
+  while (used.has(`${original}-c${n}`)) {
+    n += 1;
+  }
+  return `${original}-c${n}`;
+}
+
+/**
+ * A new copy of an occurrence, found at `at` on a page: it works like the one it was copied from
+ * (kind, mark, number, recognized text, correction, edges, placement, note), active, waiting for
+ * nothing.
+ */
+export function newCopyEntry(
+  from: PenEditEntry,
+  copy: {id: string; notePath: string; page: number; at: Rect | null; now: string},
+): PenEditEntry {
+  const rest: PenEditEntry = {...from};
+  delete rest.lostAt;
+  delete rest.dropReason;
+  delete rest.at;
+  return {
+    ...rest,
+    id: copy.id,
+    copyOf: tagId(from),
+    notePath: copy.notePath,
+    page: copy.page,
+    createdAt: copy.now,
+    state: 'active',
+    doneAt: null,
+    awaitingMark: null,
+    ...(copy.at ? {at: copy.at} : {}),
+  };
+}
+
+/**
+ * The recognized text of a tag, kept the same on the original and every copy (they share the
+ * handwriting): set on each entry carrying `tag`.
+ */
+export function updateTagRecognition(
+  index: PenEditIndex,
+  tag: string,
+  recognition: PenEditRecognition,
+): PenEditIndex {
+  return {
+    version: PEN_EDIT_INDEX_VERSION,
+    entries: index.entries.map(entry => (tagId(entry) === tag ? {...entry, recognition} : entry)),
   };
 }
 
