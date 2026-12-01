@@ -72,6 +72,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
   - After pages are inserted, deleted or moved, the pages read before are found again where they are now, with their changes, instead of being read again.
   - After an Outline apply or Clean up that adds pages, the Review shows the new page count at once.
   - Pages created by an import, an Outline apply or Clean up show ✓ at once (faint until checked).
+- To decide no longer lists specks: strokes a few pixels small (the pen touching the page by accident) stay on the page and are not asked about.
 - A recognized text is kept: tagged texts that were lost (their sign not found) stay as long as their note exists, dropped ones 30 days; tagging the same handwriting again brings back its recognized text and your correction.
 - Report a problem also lists the open note's tagged texts with their state and page, and for every page its layers and tagged elements, read when the report is written. User layer names are left out unless you include the text.
 - The help says plainly when tagged words belong to a mark: write them as the very next thing after the mark, anywhere on the page ("right after" could be read as "to the right of").

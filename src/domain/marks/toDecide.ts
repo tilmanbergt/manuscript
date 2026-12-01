@@ -1,6 +1,6 @@
 import type {RecognizedEditOperation} from '../markerTypes';
 import type {Rect} from '../textboxModel';
-import {intersects, type MarkStroke} from './markStroke';
+import {boundsOf, intersects, pathLength, type MarkStroke} from './markStroke';
 import type {PlaceAt} from './place';
 import type {Refusal, StrokeRef} from './pass2';
 import type {MarkKind, Reading} from './reading';
@@ -189,8 +189,32 @@ function together(a: Rect, b: Rect, gap: number): boolean {
 }
 
 /**
+ * A speck: a stroke so small it can't be meant - a pen touching the screen by accident. Its drawn
+ * points fit in SPECK_MAX_PX square and its path is at most SPECK_MAX_PATH_PX long. Measured on the
+ * A5 X: an accidental touch is about 5 × 5 px of ink (its points 1–3 px), a dot written on purpose
+ * (an i's) 7 × 16 px; the smallest part of any mark is 8–10 px (a space cross, a short strike, a
+ * slash). The dots inside a punctuation circle are taken by its caret's reading before To decide.
+ * Without points the host's rect decides, which includes the pen's width
+ * (technical-design-review-speed.md §14).
+ */
+export const SPECK_MAX_PX = 6;
+export const SPECK_MAX_PATH_PX = 12;
+
+export function isSpeck(stroke: MarkStroke): boolean {
+  if (stroke.straightLine) {
+    return false;
+  }
+  const box = (stroke.points ? boundsOf(stroke.points) : null) ?? stroke.rect;
+  if (box.right - box.left > SPECK_MAX_PX || box.bottom - box.top > SPECK_MAX_PX) {
+    return false;
+  }
+  return !stroke.points || pathLength(stroke.points) <= SPECK_MAX_PATH_PX;
+}
+
+/**
  * The unclear items of a page from pass 2's refusals: only strokes on or over a textbox; strokes
- * the strike family refused stroke by stroke are joined when close together over one line.
+ * the strike family refused stroke by stroke are joined when close together over one line. A
+ * refusal of specks only (`isSpeck`) is not listed: the strokes stay on the page, unasked.
  * `consumed`: strokes a change took along (a loop, a vertical), whose own refusal isn't shown.
  */
 export function unclearItems(
@@ -212,7 +236,7 @@ export function unclearItems(
       .filter(ref => !consumed.has(ref.numInPage))
       .map(ref => strokes.get(ref.id))
       .filter((stroke): stroke is MarkStroke => !!stroke);
-    if (parts.length === 0 || !onOrBeside(parts, refusal, views)) {
+    if (parts.length === 0 || parts.every(isSpeck) || !onOrBeside(parts, refusal, views)) {
       continue;
     }
     const rect = union(parts.map(part => part.rect));

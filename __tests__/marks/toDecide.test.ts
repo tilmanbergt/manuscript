@@ -27,7 +27,13 @@ const MID = at(A, 0).mid;
 
 type Case = {name: string; strokes: Drawn[]; box?: typeof A; items: Array<{summary: string; strokes: number[]; words?: string; reason?: string}>};
 
+// An accidental touch: a few points within 2 px. A written i-dot: a short tick about 12 px tall.
+const speck = (cx: number, cy: number): Drawn => [[{x: cx, y: cy}, {x: cx + 1, y: cy + 1}, {x: cx + 2, y: cy}]];
+const iDot = (cx: number, cy: number): Drawn => [[{x: cx, y: cy}, {x: cx + 1, y: cy + 6}, {x: cx + 2, y: cy + 12}]];
+
 const CASES: Case[] = [
+  {name: 'a speck on the text is not listed (review-speed §14)', strokes: [speck(x(5), MID)], items: []},
+  {name: 'two specks on the text are not listed', strokes: [speck(x(5), MID), speck(x(20), MID - 10)], items: []},
   {name: 'handwriting beside the text is not listed', strokes: [hand('note', 20, 100), hand('later', 300, 600)], items: []},
   {
     name: 'a handwritten word over the text is one item (§13.3 Q7)',
@@ -70,6 +76,31 @@ const CASES: Case[] = [
     items: [{summary: 'Strokes over the text', strokes: [2], reason: 'A swap middle piece (or a step)'}],
   },
 ];
+
+describe('specks (review-speed §14)', () => {
+  const {isSpeck, SPECK_MAX_PX} = require('../../src/domain/marks/toDecide') as typeof import('../../src/domain/marks/toDecide');
+  const stroke = (points: Array<{x: number; y: number}> | null, rect = {left: 0, top: 0, right: 5, bottom: 5}) => ({id: 's', numInPage: 1, rect, points, straightLine: false});
+
+  it('an accidental touch is a speck; a written i-dot, a tiny scribble with a long path and a straight line are not', () => {
+    expect(isSpeck(stroke(speck(100, 100)[0]))).toBe(true);
+    expect(isSpeck(stroke(iDot(100, 100)[0]))).toBe(false);
+    const scribble = [0, 5, 0, 5, 0, 5, 0].map((dx, index) => ({x: 100 + dx, y: 100 + (index % 2) * 5}));
+    expect(isSpeck(stroke(scribble))).toBe(false);
+    expect(isSpeck({...stroke(null), straightLine: true})).toBe(false);
+  });
+
+  it('without points, the host rect decides: the measured accidental dot (5 × 5) is a speck, the i-dot (7 × 16) is not', () => {
+    expect(isSpeck(stroke(null, {left: 556, top: 1143, right: 561, bottom: 1148}))).toBe(true);
+    expect(isSpeck(stroke(null, {left: 819, top: 1247, right: 826, bottom: 1263}))).toBe(false);
+    expect(SPECK_MAX_PX).toBeLessThan(8);
+  });
+
+  it('a written i-dot on the text is still listed', () => {
+    const strokes = page(iDot(x(5), MID - 6)).map(item => ({...item, numInPage: item.numInPage + 1, stroke: item.stroke && {...item.stroke, numInPage: item.numInPage + 1}}));
+    const views = [view(A)];
+    expect(unclearItems(resolvePage(strokes, views).refused, strokesById(strokes), views)).toHaveLength(1);
+  });
+});
 
 describe('To decide from a page', () => {
   it.each(CASES.map(item => [item.name, item] as const))('%s', (_name, item) => {

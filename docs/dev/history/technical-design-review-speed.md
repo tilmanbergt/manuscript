@@ -426,3 +426,29 @@ Branch `feature/review-speed-copies`, together with the copies design, in the or
 - **§12 Q3:** Layer experiments removed (button, `actions/` and `domain/layerExperiments.ts`, the
   layer write wrappers, the `RELEASING.md` line); `getPageLayers` and `PageLayer` stay for Report a
   problem.
+
+## 14. Addition: specks, and the fingerprint without waiting (agreed with Tilman, 2026-12-01)
+
+**Specks.** A tiny stroke - the pen touching the screen by accident - showed under To decide,
+though it can't be seen and is no mark. Measured on the A5 X (Tilman's screenshot and report):
+- an accidental touch: 5 × 5 px of ink (its drawn points 1–3 px);
+- a dot written on purpose (the i in a tagged comment): 7 × 16 px in the host's rect;
+- the smallest part of any mark is 8–10 px (`CROSS_MIN_SIZE`, `SHORT_STRIKE_MIN_WIDTH`,
+  `SLASH_MIN_LENGTH`); the dots in a punctuation circle are taken by its caret's reading in pass 1,
+  before To decide.
+
+Rule (`domain/marks/toDecide.ts` `isSpeck`): a stroke whose drawn points fit in 6 × 6 px and whose
+path is at most 12 px long (without points: the host's rect, which includes the pen's width, within
+6 × 6). A refusal of specks only is not listed under To decide; the strokes stay on the page.
+Passes 1 and 2 are unchanged. A period dabbed on its own may be a speck too: a lone dot is never a
+mark. The quiet rule still counts specks as strokes (to keep it exact).
+
+**The fingerprint without waiting.** The timings showed `page.fingerprint` up to 1.35 s: since R1 it
+reads the pen-edit index, through the store's queue, so it waited behind writes (recognition
+results). The fingerprint and the reuse check now read the index as the store last read or wrote
+it (`peekPenEditIndex`), without the queue; every write of the plugin goes through the store, so
+the copy is current.
+
+Tests: specks in `__tests__/marks/toDecide.test.ts` (the measured dot is a speck; the i-dot, a
+tiny scribble with a long path and a straight line are not; a speck on the text is not listed, an
+i-dot is).
