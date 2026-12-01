@@ -47,7 +47,7 @@ export const MARK_HELP: MarkHelpEntry[] = [
     draw: 'Strike the words, then a small circle at the end of the line or just above it. Then, as the very next thing, write the new words anywhere on the page and tag them.',
     keep: [
       'Write the new words as the very next thing after the mark: the text pairs with the mark drawn just before it.',
-      'No mark found? The card offers Select mark; nothing needs writing again.',
+      'No mark found? The card offers Select mark or Insert right here.',
     ],
   },
   {
