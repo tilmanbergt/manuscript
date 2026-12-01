@@ -197,4 +197,5 @@ passes; the device test (§8) is open.
   - The Review: "· copy" after the row's label and in To decide's summaries; the report's
     `penEdits` has `copyOf`, the sync log `copied`.
   - Housekeeping keeps an original's folder while a copy is kept (see review-speed As built for the
-    stored text).
+    stored text). Update image on a copy stores the strokes in the original's folder: the original
+    and its copies share one picture.
