@@ -71,6 +71,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
   - After the current page, the other pages are checked in the background: pages without anything to review turn from "?" into ✓ by themselves; "?" stays only on pages that need reading.
   - After pages are inserted, deleted or moved, the pages read before are found again where they are now, with their changes, instead of being read again.
   - After an Outline apply or Clean up that adds pages, the Review shows the new page count at once.
+  - Pages created by an import, an Outline apply or Clean up show ✓ at once (faint until checked).
 - Report a problem also lists the open note's tagged texts with their state and page, and for every page its layers and tagged elements, read when the report is written. User layer names are left out unless you include the text.
 - The help says plainly when tagged words belong to a mark: write them as the very next thing after the mark, anywhere on the page ("right after" could be read as "to the right of").
 - The plugin is now called **Manuscript** (it was Textbox Tools); the lasso panel for split, join and clean-up keeps the name Textbox Tools. It installs over the old version, with your settings and pen edits. **Move fonts you copied to `MyStyle/TextboxHelper/fonts` to `MyStyle/Manuscript/fonts`**: the old folder is no longer read. Files the plugin saves to EXPORT start with `manuscript-`.
