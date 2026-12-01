@@ -8,7 +8,7 @@ import {
   rememberPage,
 } from '../../src/actions/manuscriptCache';
 import type {ScannedTextBox} from '../../src/domain/exportClassification';
-import {checkOrder, listChanged} from '../../src/domain/manuscriptPages';
+import {checkOrder, listChanged, openingQueue} from '../../src/domain/manuscriptPages';
 import type {EditMarkerPreview} from '../../src/domain/markerTypes';
 import {pageFingerprint, snippetIdsOnPage, type FingerprintElement} from '../../src/domain/pageFingerprint';
 import {countEvents, createPerfLog, summarizePerf} from '../../src/domain/perfLog';
@@ -87,6 +87,21 @@ describe('check order and list changes', () => {
   it('checks the current page first, then the nearest', () => {
     expect(checkOrder(4, [0, 2, 4, 5, 9, 3])).toEqual([4, 3, 5, 2, 0, 9]);
     expect(checkOrder(0, [3, 3, 1])).toEqual([1, 3]);
+  });
+
+  it('opening: every other page, nearest first; cached pages checked, the rest probed', () => {
+    expect(openingQueue(2, 5, [0, 3], 2)).toEqual([
+      {page: 1, mode: 'probe'},
+      {page: 3, mode: 'check'},
+      {page: 0, mode: 'check'},
+      {page: 4, mode: 'probe'},
+    ]);
+    // The current page shown from the cache is checked first.
+    expect(openingQueue(1, 3, [1], null)).toEqual([
+      {page: 1, mode: 'check'},
+      {page: 0, mode: 'probe'},
+      {page: 2, mode: 'probe'},
+    ]);
   });
 
   const preview = (labels: string[]): EditMarkerPreview =>

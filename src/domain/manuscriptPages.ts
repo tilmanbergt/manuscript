@@ -136,6 +136,24 @@ export function checkOrder(current: number, pages: number[]): number[] {
   });
 }
 
+/** A page for the card's background queue: checked again (shown from the cache) or probed (not read). */
+export type CheckItem = {page: number; mode: 'check' | 'probe'};
+
+/**
+ * The background queue when the card opens (technical-design-review-speed.md §3.2): every page but
+ * the one read in the foreground, nearest to the current page first; pages shown from the cache
+ * are checked, the others probed. The current page is checked first when it is shown from the
+ * cache.
+ */
+export function openingQueue(current: number, pageCount: number, cached: number[], foreground: number | null): CheckItem[] {
+  const known = new Set(cached);
+  const pages = checkOrder(
+    current,
+    Array.from({length: pageCount}, (_, page) => page),
+  ).filter(page => page !== foreground);
+  return pages.map(page => ({page, mode: known.has(page) ? 'check' : 'probe'}));
+}
+
 /** True when two reads of a page show different lists (changes or marks needing attention). */
 export function listChanged(before: PageReview | undefined, after: EditMarkerPreview): boolean {
   if (before?.state !== 'read') {

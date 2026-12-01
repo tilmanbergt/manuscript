@@ -27,9 +27,9 @@ import {
 } from '../../actions/penEditReview';
 import {nudgeShift, type EdgeShift} from '../../domain/edgeShift';
 import {
-  checkOrder,
   combinePages,
   listChanged,
+  openingQueue,
   readPages as readPageList,
   type ManuscriptView,
   type PageReview,
@@ -41,7 +41,7 @@ import {updateSettings} from '../../storage/settingsFile';
 import {readNoteInfo, type NoteInfo} from '../../supernote/noteElements';
 import type {FrameStatus} from '../../ui/ScreenFrame';
 import {perfEvent, startTiming, timed} from '../../utils/perf';
-import {usePageChecks} from './usePageChecks';
+import {usePageChecks, type CheckMode} from './usePageChecks';
 import {usePenRecognitionQueue} from './usePenRecognitionQueue';
 import {useTimingsExport} from './useTimingsExport';
 import type {PunctuationChar} from '../../domain/marks/shapes/punct';
@@ -174,17 +174,17 @@ export function useManuscriptReview(): ManuscriptReview {
     setLoading(false);
   }, []);
 
-  const onCheckedRef = useRef<(page: number, result: MarkerPageRead) => void>(() => undefined);
+  const onCheckedRef = useRef<(page: number, result: MarkerPageRead | null, mode: CheckMode) => void>(() => undefined);
   const checks = usePageChecks(
     useCallback(() => noteRef.current?.notePath ?? null, []),
-    useCallback((page: number, result: MarkerPageRead) => onCheckedRef.current(page, result), []),
+    useCallback((page: number, result: MarkerPageRead | null, mode: CheckMode) => onCheckedRef.current(page, result, mode), []),
     useCallback(() => undefined, []),
   );
-  const {enqueue, pause, resume, stop} = checks;
+  const {enqueue, forget, pause, resume, stop} = checks;
 
   // Opening: pages read before show at once from the cache; the current page is read (or checked,
-  // when cached) first, then the cached pages are checked nearest first
-  // (technical-design-manuscript-cache.md §4).
+  // when cached) first, then the cached pages are checked and the others probed, nearest first
+  // (technical-design-manuscript-cache.md §4, technical-design-review-speed.md §3).
   useEffect(() => {
     clearMarkerDiagnostics();
     forgetPageSizes();
@@ -207,14 +207,16 @@ export function useManuscriptReview(): ManuscriptReview {
           setPenStates(states);
         }
         setNote(info);
-        if (!cached.has(info.currentPage)) {
-          await read([info.currentPage]);
+        const foreground = cached.has(info.currentPage) ? null : info.currentPage;
+        if (foreground !== null) {
+          await read([foreground]);
         } else {
           setLoading(false);
           setStatus(null);
         }
-        endFirstList({fromCache: cached.has(info.currentPage)});
-        enqueue(checkOrder(info.currentPage, [...cached.keys()]));
+        endFirstList({fromCache: foreground === null});
+        // Then every other page in the background: cached pages checked, the rest probed.
+        enqueue(openingQueue(info.currentPage, info.pageCount, [...cached.keys()], foreground));
       })
       .catch(error => {
         console.warn('[Manuscript] note not read', String(error));
@@ -225,7 +227,12 @@ export function useManuscriptReview(): ManuscriptReview {
 
   // A page checked in the background: unchanged → only its pen edits' states are new; changed →
   // its new analysis replaces the shown one, and the status line says so when the list differs.
-  onCheckedRef.current = (page: number, result: MarkerPageRead) => {
+  // A probe that found nothing leaves the page unread ("?"): it needs the full analysis.
+  onCheckedRef.current = (page: number, result: MarkerPageRead | null, mode: CheckMode) => {
+    if (!result) {
+      setAnalyses(current => (current[page]?.state === 'read' ? {...current, [page]: {state: 'unread'}} : current));
+      return;
+    }
     const {preview, reused} = result;
     const before = analyses[page];
     setPenStates(current => {
@@ -237,7 +244,8 @@ export function useManuscriptReview(): ManuscriptReview {
       });
       return next;
     });
-    if (reused) {
+    // Unchanged and shown already: only the pen states were new.
+    if (reused && before?.state === 'read') {
       return;
     }
     if (before?.state === 'read') {
@@ -247,7 +255,7 @@ export function useManuscriptReview(): ManuscriptReview {
       );
     }
     setAnalyses(current => ({...current, [page]: {state: 'read', preview}}));
-    if (listChanged(before, preview)) {
+    if (mode === 'check' && listChanged(before, preview)) {
       setStatus({text: `Page ${page + 1} changed since it was read: its list is updated.`});
     }
   };
@@ -422,18 +430,19 @@ export function useManuscriptReview(): ManuscriptReview {
     (list: number[]) => {
       if (!loading && !busy) {
         // A foreground read waits for the page being checked; the checks go on after it.
+        forget(list);
         void pause()
           .then(() => read(list))
           .finally(resume);
       }
     },
-    [busy, loading, pause, read, resume],
+    [busy, forget, loading, pause, read, resume],
   );
 
   const recheckPage = useCallback(
     (page: number) => {
       if (!busy && analyses[page]?.state === 'read') {
-        enqueue([page], true);
+        enqueue([{page, mode: 'check'}], true);
       }
     },
     [analyses, busy, enqueue],

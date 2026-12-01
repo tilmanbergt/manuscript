@@ -77,10 +77,26 @@ export async function readMarkerPage(
   page: number,
   options: {reuse: boolean},
 ): Promise<MarkerPageRead> {
+  return (await readPage(notePath, page, {...options, full: true})) as MarkerPageRead;
+}
+
+/**
+ * A probe of a page not read yet (technical-design-review-speed.md §3): the page as cached, or a
+ * quiet page; null when the page needs the full analysis, which a probe never runs.
+ */
+export async function probeMarkerPage(notePath: string, page: number): Promise<MarkerPageRead | null> {
+  return readPage(notePath, page, {reuse: true, full: false});
+}
+
+async function readPage(
+  notePath: string,
+  page: number,
+  options: {reuse: boolean; full: boolean},
+): Promise<MarkerPageRead | null> {
   resetFontWarnings();
   let pageElements: Element[] = [];
   const calibration = getEditMarkerCalibration();
-  const endRead = startTiming('page.read', {page, reuse: options.reuse});
+  const endRead = startTiming(options.full ? 'page.read' : 'page.probe', {page, reuse: options.reuse});
   try {
     const context = await timed('page.getElements', () => readPageContext(notePath, page), {page});
     pageElements = context.pageElements;
@@ -104,6 +120,10 @@ export async function readMarkerPage(
       rememberPage(notePath, page, check.fingerprint, preview);
       endRead({reused: false, quiet: true, elements: pageElements.length});
       return {preview, reused: false};
+    }
+    if (!options.full) {
+      endRead({reused: false, needsRead: true, elements: pageElements.length});
+      return null;
     }
     noteDiagnosticsPage(page);
     logEditMarker('previewStart', {page, calibration});
