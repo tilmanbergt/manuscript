@@ -1,6 +1,6 @@
 # Technical design: Review speed — quiet pages, the cache across page shifts, recognized texts kept
 
-Status: **design, for approval** (2026-12-01); implemented together with
+Status: **built** (2026-12-01; device test open); implemented together with
 `technical-design-copies-and-insert-here.md` (§13). Goes into the repo as
 `docs/dev/history/technical-design-review-speed.md`. Builds on `technical-design-manuscript-cache.md`
 (the cache, the fingerprint, the check queue) and `technical-design-page-shift-fix.md` (the `lost`
@@ -378,3 +378,51 @@ sync, the pen-edit model, housekeeping, ignored marks. Checked against each othe
 
 Device test: §11 of this design and §8 of the copies design, on the one build at the end; after C3
 a short check of copies alone (copies design §8.3, §8.4) is worth an intermediate build.
+
+## As built
+
+Branch `feature/review-speed-copies`, together with the copies design, in the order of §13.4.
+`npm run check` passes after every step; the device test (§11) is open.
+
+- **R1** `domain/quietPage.ts` as in §2.1 (`isQuietPage`, `quietSummary`). `readMarkerPage` takes
+  the fingerprint on every read now (one `stat` of the index file, which is kept in memory), and
+  with it the count of active entries of this page; a quiet page is remembered with an empty
+  preview, logged as `quietPage` and timed as `page.quiet`. The equivalence test runs passes 1 and
+  2 on every kind of mark with no textbox (nothing) and with one (a change, as control). The page
+  size is asked once per note while the card is open (`pageSizeOf`, `forgetPageSizes`).
+- **R2** `probeMarkerPage` (timed `page.probe`) and `readMarkerPage` share one reader with a `full`
+  switch. The queue holds `{page, mode}` (`domain/manuscriptPages.ts` `CheckItem`,
+  `openingQueue`); a page read in the foreground leaves the queue (`forget`); "changed since it was
+  read" is said for checks only.
+- **R3** The cache (`actions/manuscriptCache.ts`) keeps page numbers → fingerprint and a pool
+  fingerprint → reading, capped at 2 × pages + 20. A reading is reused (`reuseReading`) only when
+  - the page sync (now exported, `syncPenEditsWithPage`) changes nothing - otherwise the page is
+    read in full, so new copies and moved entries show;
+  - the reading's pen edits are exactly the active entries of this page now: a copied page has the
+    same fingerprint as its original (the fingerprint takes the tag's entries whatever page they
+    are recorded on, §13.2) but its own entries;
+  - it can be moved to this page number (`relocatePreview`): not a page with comments or images,
+    whose rows carry their page and paragraphs; those are read again.
+  Timed as `page.relocated` when the reading came from another page number. `recheck` reads the
+  note info and, with another page count, opens the card's pages again (`openCard`).
+- **R4** `rememberWrittenPages` from the import (the pages it created), Outline apply (inserted and
+  appended pages) and Clean up (the same); the aside area writes through those two. Written pages
+  show as read with an empty preview and are probed first (`openingQueue`'s `written`).
+- **R5**
+  - Recognize again: `askRecognizeAgain` (status waiting, text and corrections kept, the asked
+    occurrence marked `clearCorrection`), `storeTagReading` (a new text clears that correction; a
+    failed or empty one keeps the earlier text and returns `keptEarlier`, which the Review shows in
+    the status line).
+  - Housekeeping: `droppedPenEditDays: 30`; lost entries only when `noteExists` says no (asked per
+    note before the store's queue, `lostEntryNotes`), 30 days after `lostAt`.
+  - Tagging again: `inheritedText`, applied inside the index write of `writeSidemark`; the
+    strokes' earlier tags are read before `tagUserStrokes` replaces them. It works for both lasso
+    buttons.
+- **§13.3.1 differs:** a copy's recognized text is stored on every occurrence of its tag (written
+  together by `storeTagReading`), so a copy never needs its original's entry; housekeeping keeps
+  only the original's folder (strokes, picture) while a copy is kept (`penEditFoldersInUse`).
+- **§8:** `useManuscriptReview.ts` stays one file (about 750 lines, under the limit); the opening
+  became `openCard`, used again by `recheck`.
+- **§12 Q3:** Layer experiments removed (button, `actions/` and `domain/layerExperiments.ts`, the
+  layer write wrappers, the `RELEASING.md` line); `getPageLayers` and `PageLayer` stay for Report a
+  problem.

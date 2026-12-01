@@ -57,7 +57,7 @@ check fail if the SDK types drift away from them.
 it opens one screen per button, keyed by the press,
 so a screen opened again starts fresh. The button listener subscribes once and calls the latest
 router through a ref. Screens are built on `ui/ScreenFrame.tsx` and own their state in a hook next
-to them: `screens/manuscript/` (the Manuscript card: `ReviewTab` with its page strip, its tabs New text, Marks and To decide (`domain/reviewLists.ts`) and side bar `ChangeSide`, the Outline in `outline/`, the Files tab in `files/` and Settings in `settings/`; the page states are `domain/manuscriptPages.ts`; the outline is `domain/outlineModel.ts` (what a block is: a file's divider, a heading by its `#`s — `domain/headingText.ts` — or a paragraph; statuses in `storage/blockStatusStore.ts`, block tags `domain/blockTag.ts`), what its panes show `domain/outlineContents.ts` (the Contents, each entry's own paragraphs, the filter, the moves offered), planned moves, levels, set-asides and deletes `domain/outlinePlan.ts`, their new places `domain/outlineLayout.ts`, and `actions/outlineApply.ts` checks and writes them; the tab (`outline/OutlineTab.tsx`) renders `outline/useOutline.ts` (data and plan) through `outline/useOutlineView.ts` (filter or Set aside view, open entry, panel subject, Move to and Move back) in `ContentsColumn`, `ParagraphList` and `DetailsPanel` (its actions from `domain/outlineActions.ts`), with the shared light controls `ui/TextChoices.tsx`, `ui/ActionBar.tsx`, `ui/TextLink.tsx`, `ui/EmptyState.tsx` and the symbols in `ui/glyphs.ts`; what was read is kept in memory by `actions/manuscriptCache.ts` with a page fingerprint, `domain/pageFingerprint.ts`, and checked again in the background by `usePageChecks.ts`; timings are `utils/perf.ts`, summarized in the report of `actions/problemReport.ts`), `screens/tools/` (the lasso screen,
+to them: `screens/manuscript/` (the Manuscript card: `ReviewTab` with its page strip, its tabs New text, Marks and To decide (`domain/reviewLists.ts`) and side bar `ChangeSide`, the Outline in `outline/`, the Files tab in `files/` and Settings in `settings/`; the page states are `domain/manuscriptPages.ts`; the outline is `domain/outlineModel.ts` (what a block is: a file's divider, a heading by its `#`s — `domain/headingText.ts` — or a paragraph; statuses in `storage/blockStatusStore.ts`, block tags `domain/blockTag.ts`), what its panes show `domain/outlineContents.ts` (the Contents, each entry's own paragraphs, the filter, the moves offered), planned moves, levels, set-asides and deletes `domain/outlinePlan.ts`, their new places `domain/outlineLayout.ts`, and `actions/outlineApply.ts` checks and writes them; the tab (`outline/OutlineTab.tsx`) renders `outline/useOutline.ts` (data and plan) through `outline/useOutlineView.ts` (filter or Set aside view, open entry, panel subject, Move to and Move back) in `ContentsColumn`, `ParagraphList` and `DetailsPanel` (its actions from `domain/outlineActions.ts`), with the shared light controls `ui/TextChoices.tsx`, `ui/ActionBar.tsx`, `ui/TextLink.tsx`, `ui/EmptyState.tsx` and the symbols in `ui/glyphs.ts`; what was read is kept in memory by `actions/manuscriptCache.ts` with a page fingerprint, `domain/pageFingerprint.ts` - per note the page numbers and a pool of readings by fingerprint, which survives inserted, deleted and moved pages (a reading is reused only when the page sync changes nothing and its pen edits are the page's entries; one from another page number takes the new one, `relocatePreview`), and the pages the plugin created (import, Outline apply, Clean up), shown as done until checked; a page with no tagged text and either no textbox or no stroke is quiet (`domain/quietPage.ts`) and shows as done from its elements alone; `usePageChecks.ts` checks the cached pages again and probes every other page in the background (a probe never runs the analysis, so a page that needs it stays "?"); timings are `utils/perf.ts`, summarized in the report of `actions/problemReport.ts`), `screens/tools/` (the lasso screen,
 its Details with "Log All Textboxes"),
 `screens/import/` (Import with the page drawing) and `screens/export/` (Export), both opened as
 sub-screens from the Manuscript card's Files tab. Every sub-screen (Settings, Import, Export) is
@@ -130,7 +130,8 @@ nearest sensible place. What the review can't make a change of is `toDecide`
 (`marks/toDecide.ts`): place open, text without a mark ("?"), and unclear marks - strokes on or over
 the text no family placed (strike-family scribbles close together over a line as one item), with
 the readings pass 1 found; handwriting beside the text isn't listed. Ignore is remembered per note
-and page (`storage/ignoredMarks.ts`). The user layer (`marks/userLayer.ts`: Here, ‹ ›, a chosen
+(`storage/ignoredMarks.ts`: stored under the page, found again by the strokes' rect and hash on
+any page of the note, also after pages moved). The user layer (`marks/userLayer.ts`: Here, ‹ ›, a chosen
 reading) goes on top; a pen edit stores Here as `confirmed`. The Review tab shows Changes and To
 decide (`screens/manuscript/ToDecideList.tsx`, `ToDecideSide.tsx` with `ui/PageMap.tsx`); the
 options an unclear mark offers and the edges and result of a place are `marks/decide.ts`.
@@ -163,13 +164,26 @@ at the mark holds the number). Numbers are given at link time and count only the
 texts; text without a mark shows "?" (`number: null`), and the index entry is written before
 anything is put on the page. A snippet without a mark can be given one later (Select mark, pass 1's
 `readDeclared`, which turns its "?" into the next number), or go in as a new paragraph
-where its handwriting starts (Insert right here, `domain/marks/place/here.ts`). The tagged strokes and a picture are stored in the plugin folder (`pen-edits/`);
-the review recognizes them while it is open and the user can edit the text in place.
+where its handwriting starts (Insert right here, `domain/marks/place/here.ts`, offered on the "No
+mark found" card and under To decide). The tagged strokes and a picture are stored in the plugin folder (`pen-edits/`);
+the review recognizes them while it is open and the user can edit the text in place. A recognized
+text is never thrown away by the plugin: Recognize again keeps the earlier text and correction until
+a new text arrives and keeps them when the new reading fails (`storeTagReading`); tagging the same
+handwriting again takes over a dropped or lost text's text and correction (`inheritedText`).
 An entry's page is only a hint: page numbers change when pages are inserted, deleted or moved.
 Every page read syncs the index with the badges on the page (`domain/penEditSync.ts`): an active
 entry whose badge is missing from its page becomes `lost` (shown nowhere), and an entry whose
 badge is on the page belongs to it, also when it was lost or dropped by an older build's sync. A
-user's Drop (`dropReason: 'user'`) and an applied entry never come back.
+user's Drop (`dropReason: 'user'`) and an applied entry never come back. Lasso copy, page copy and
+note copy keep `userData`, so a tag can be on a page more than once and on several pages: each
+badge is an occurrence. The sync pairs the badges of a tag with the original and its copies,
+nearest first (`at` is where an occurrence's badge was last seen, `iconRect` stays the tag-time
+anchor); an entry recorded on another page is moved here, or - when its badge is still on its
+recorded page, which the sync reads first (`syncQuestions`) - copied: a new entry `<id>-c<n>` with
+`copyOf`. A copy keeps the original's number and text; its recognized text is stored on every
+occurrence, its strokes and picture are the original's (`storageId`). Everything that acts on one
+occurrence's elements (resolving, Apply, Drop, number, sign) takes the elements nearest to its
+badge (`domain/penEditOccurrence.ts`).
 
 **Comments and images** (`actions/noteTag.ts`, `screens/penEdit/NoteKindCard.tsx`,
 technical-design-comments-images.md): the "Comment or Image" lasso button keeps handwriting as a
@@ -200,8 +214,9 @@ pen-edit tag, so the export and the write-back skip it (`isPenEditNumberElement`
 
 **Housekeeping** (`domain/housekeeping.ts`, `storage/housekeepingStore.ts`,
 `actions/housekeeping.ts`) keeps the plugin folder small: once per JS context, a few seconds after
-the Manuscript card shows its first list, it removes pen edits applied or dropped more than 3 days
-ago (entry and folder; `doneAt` says when) and lost ones after 30 days (`lostAt`), pen-edit folders without an entry and broken indexes
+the Manuscript card shows its first list, it removes pen edits applied more than 3 days ago
+and dropped more than 30 days ago (entry and folder; `doneAt` says when; a folder stays while a copy
+uses it), lost ones only once their note no longer exists, 30 days after `lostAt`, pen-edit folders without an entry and broken indexes
 older than 3 days, and lasso pictures left in `pen-edits/tmp/` for more than a day. Backups are
 pruned after every backup write. Unlinking a file removes its two text copies; exports remove
 their temporary file after the copy into EXPORT. Settings → Diagnostics → Storage shows the plugin

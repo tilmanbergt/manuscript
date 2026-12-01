@@ -1,6 +1,6 @@
 # Technical design: Copies, page-free keys, and "Insert right here" on the card
 
-Status: **agreed** (2026-12-01, Q1–Q4 answered by Tilman). Builds on the page-shift fix
+Status: **built** (2026-12-01; device test open; Q1–Q4 answered by Tilman). Builds on the page-shift fix
 (`technical-design-page-shift-fix.md`, device-tested 2026-12-01). Implemented together with
 `technical-design-review-speed.md` (its §13 says how the two fit).
 
@@ -168,3 +168,33 @@ The order with the review-speed steps: `technical-design-review-speed.md` §13.4
 - **Q3** No page check when tagging: Insertion or Replacement must stay quick.
 - **Q4** Insert right here also for an insertion with an unclear place: yes; it is already offered
   in the Review (the card can't know the place, §5.3).
+
+## As built
+
+Branch `feature/review-speed-copies` (steps C1–C3 between the review-speed steps). `npm run check`
+passes; the device test (§8) is open.
+
+- **C1** The card: Later · Insert right here · Select mark now in the button row, and below them
+  "Or keep it as a note on the paragraph beside it:" with Comment · Image (five buttons don't fit
+  one row of the card).
+- **C2** `ignoredInNote`; `readIgnoredMarks(notePath)` without a page. `findBadgePage(entry)` in
+  `actions/noteEdit.ts` looks for the occurrence's tag (the original's for a copy), nearest pages
+  first, and writes the page found back.
+- **C3**
+  - Model: `copyOf`, `at` (where an occurrence's badge was last seen, written only when it is more
+    than `SAME_PLACE_PX` = 12 px from `iconRect`), `tagId`, `storageId`, `badgeAnchor`,
+    `nextCopyId`, `newCopyEntry`, `originalIdOf` (from an id alone, for pictures and strokes).
+  - Sync (`domain/penEditSync.ts`): badges with rects instead of a set of ids; steps 0–4 of its
+    header; `syncQuestions` collects the "moved or copied" questions, `answerSyncQuestions` reads
+    each recorded page once (another note: copy when its file exists). A question without an answer
+    counts as moved, as before. The plan has `copied` and `moved` (badge moved on its page).
+  - `domain/penEditOccurrence.ts` `occurrenceItems`: each tagged element goes to the nearest badge of
+    its tag; used by `resolvePenEdit` (and so by Apply and Drop), `setSnippetNumber`,
+    `replaceSnippetSign`, `removeSidemarkTags`. The strike of a replace mark is now matched with the
+    badge's shift.
+  - Recognition: a copy is recognized once with its original's strokes; a waiting entry whose tag
+    was recognized meanwhile takes that text without recognizing again.
+  - The Review: "· copy" after the row's label and in To decide's summaries; the report's
+    `penEdits` has `copyOf`, the sync log `copied`.
+  - Housekeeping keeps an original's folder while a copy is kept (see review-speed As built for the
+    stored text).
