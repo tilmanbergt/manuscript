@@ -5,6 +5,7 @@ import type {
   RecognizedEditOperation,
 } from './markerTypes';
 import type {ToDecideItem} from './marks/toDecide';
+import {assembleMarkerPreview} from './markerAssembly';
 import type {NoteRow} from './notes/noteRows';
 import {plural} from './plural';
 
@@ -136,22 +137,48 @@ export function checkOrder(current: number, pages: number[]): number[] {
   });
 }
 
+/**
+ * A reading of a page that moved (technical-design-review-speed.md §4.2), for its new page number:
+ * the apply plan takes its page from the base, so the preview is assembled again. A page with
+ * comments or images is not moved this way (their rows carry their page and paragraph); null then,
+ * and the page is read again.
+ */
+export function relocatePreview(preview: EditMarkerPreview, page: number): EditMarkerPreview | null {
+  const base = preview.base;
+  if (!base || base.page === page) {
+    return preview;
+  }
+  if ((base.notes ?? []).length > 0) {
+    return null;
+  }
+  const moved = {...base, page, ...(base.paragraphs ? {paragraphs: base.paragraphs.map(item => ({...item, page}))} : {})};
+  return assembleMarkerPreview(moved, base.penStates, preview.fontWarning);
+}
+
 /** A page for the card's background queue: checked again (shown from the cache) or probed (not read). */
 export type CheckItem = {page: number; mode: 'check' | 'probe'};
 
 /**
- * The background queue when the card opens (technical-design-review-speed.md §3.2): every page but
- * the one read in the foreground, nearest to the current page first; pages shown from the cache
- * are checked, the others probed. The current page is checked first when it is shown from the
- * cache.
+ * The background queue when the card opens (technical-design-review-speed.md §3.2, §5): every page
+ * but the one read in the foreground, nearest to the current page first; pages shown from the cache
+ * are checked, the others probed. Pages the plugin created (`written`, shown as done) are probed
+ * first. The current page is checked first when it is shown from the cache.
  */
-export function openingQueue(current: number, pageCount: number, cached: number[], foreground: number | null): CheckItem[] {
+export function openingQueue(
+  current: number,
+  pageCount: number,
+  cached: number[],
+  foreground: number | null,
+  written: number[] = [],
+): CheckItem[] {
   const known = new Set(cached);
+  const first = new Set(written);
   const pages = checkOrder(
     current,
     Array.from({length: pageCount}, (_, page) => page),
   ).filter(page => page !== foreground);
-  return pages.map(page => ({page, mode: known.has(page) ? 'check' : 'probe'}));
+  const items = pages.map(page => ({page, mode: known.has(page) ? ('check' as const) : ('probe' as const)}));
+  return [...items.filter(item => first.has(item.page)), ...items.filter(item => !first.has(item.page))];
 }
 
 /** True when two reads of a page show different lists (changes or marks needing attention). */

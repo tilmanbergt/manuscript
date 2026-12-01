@@ -37,8 +37,9 @@ import {logEditMarker} from '../utils/editMarkerLog';
 import {perfEvent, startTiming, timed} from '../utils/perf';
 import {getEditMarkerCalibration, noteDiagnosticsPage} from './markerCalibration';
 import {createTextboxMeasurer, type MeasuredTextbox, type TextboxMeasurer} from './markerMeasure';
-import {cachedPage, rememberPage} from './manuscriptCache';
-import {loadPenEditContext, placeCaretInsertions, stateOf} from './penEditReview';
+import {cachedPage, poolHit, rememberPage} from './manuscriptCache';
+import {loadPenEditContext, pageBadges, placeCaretInsertions, stateOf, syncPenEditsWithPage} from './penEditReview';
+import {relocatePreview} from '../domain/manuscriptPages';
 import {readNotesOfPage} from './notesRead';
 import type {NoteRow} from '../domain/notes/noteRows';
 
@@ -102,12 +103,27 @@ async function readPage(
     pageElements = context.pageElements;
     const cached = options.reuse ? cachedPage(notePath, page) : null;
     const check = await timed('page.fingerprint', () => fingerprintOf(pageElements, calibration, notePath, page), {page});
-    if (cached) {
-      if (check.fingerprint === cached.fingerprint) {
-        perfEvent('page.cacheHit', {page});
+    // The page as read before: under this page number, or - pages inserted, deleted or moved -
+    // under another (technical-design-review-speed.md §4).
+    const known =
+      cached && check.fingerprint === cached.fingerprint
+        ? cached.preview
+        : options.reuse
+        ? poolHit(notePath, check.fingerprint)
+        : null;
+    if (known) {
+      const reused = await reuseReading(notePath, page, pageElements, known);
+      if (reused) {
+        perfEvent(reused.base && known.base && known.base.page !== page ? 'page.relocated' : 'page.cacheHit', {
+          page,
+          ...(known.base && known.base.page !== page ? {from: known.base.page} : {}),
+        });
+        rememberPage(notePath, page, check.fingerprint, reused);
         endRead({reused: true, elements: pageElements.length});
-        return {preview: withPenStates(cached.preview, check.penEntries), reused: true};
+        return {preview: reused, reused: true};
       }
+    }
+    if (cached || known) {
       perfEvent('page.cacheMiss', {page});
     }
     // A quiet page has nothing for the Review: no pen-edit context, no strokes, no measuring
@@ -145,6 +161,38 @@ async function readPage(
   } finally {
     await timed('page.recycle', () => recycleElements(pageElements), {page});
   }
+}
+
+/**
+ * A reading kept for this page's fingerprint, if it still holds here
+ * (technical-design-review-speed.md §4.2): the page sync runs first (tagged texts follow their
+ * badges; copies get their entries) and must change nothing; the reading's pen edits must be
+ * exactly the entries of this page now (a copied page has the same fingerprint as its original but
+ * its own entries); a reading from another page number is moved to this one. Null: read the page
+ * again.
+ */
+async function reuseReading(
+  notePath: string,
+  page: number,
+  elements: Element[],
+  reading: EditMarkerPreview,
+): Promise<EditMarkerPreview | null> {
+  const badges = pageBadges(elements);
+  const {index} = await readPenEditIndex();
+  const tags = new Set(badges.map(badge => badge.tagId));
+  const hasEntries = index.entries.some(entry => entry.state === 'active' && entry.notePath === notePath && entry.page === page);
+  if ((badges.length > 0 || hasEntries) && (await syncPenEditsWithPage(notePath, page, badges))) {
+    return null;
+  }
+  const now = (await readPenEditIndex()).index.entries.filter(
+    entry => entry.state === 'active' && entry.notePath === notePath && entry.page === page && tags.has(tagId(entry)),
+  );
+  const ids = Object.keys(reading.base?.penStates ?? {}).sort();
+  if (ids.join('|') !== now.map(entry => entry.id).sort().join('|')) {
+    return null;
+  }
+  const moved = relocatePreview(reading, page);
+  return moved ? withPenStates(moved, now) : null;
 }
 
 /**

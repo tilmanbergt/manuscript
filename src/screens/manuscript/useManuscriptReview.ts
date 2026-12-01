@@ -35,6 +35,7 @@ import {
   type PageReview,
 } from '../../domain/manuscriptPages';
 import {assembleMarkerPreview, type RowOptions} from '../../domain/markerAssembly';
+import {createEmptyPreview} from '../../domain/markerText';
 import type {EditMarkerCalibration, PenTextState, RecognizedEditOperation} from '../../domain/markerTypes';
 import {fileNameOf, userMessage} from '../../domain/userMessage';
 import {updateSettings} from '../../storage/settingsFile';
@@ -185,27 +186,34 @@ export function useManuscriptReview(): ManuscriptReview {
   // Opening: pages read before show at once from the cache; the current page is read (or checked,
   // when cached) first, then the cached pages are checked and the others probed, nearest first
   // (technical-design-manuscript-cache.md §4, technical-design-review-speed.md §3).
-  useEffect(() => {
+  const openCard = useCallback(() => {
     clearMarkerDiagnostics();
     forgetPageSizes();
     const endFirstList = startTiming('card.firstList');
-    timed('card.noteInfo', readNoteInfo)
+    return timed('card.noteInfo', readNoteInfo)
       .then(async info => {
         noteRef.current = info;
-        const cached = openCachedNote(info.notePath, info.pageCount);
+        const opened = openCachedNote(info.notePath, info.pageCount);
+        const cached = opened.pages;
         perfEvent('card.open', {
           page: info.currentPage,
           pageCount: info.pageCount,
           cachedPages: cached.size,
           currentCached: cached.has(info.currentPage),
+          shifted: opened.shifted,
+          written: opened.written.length,
         });
         if (cached.size > 0) {
           const states = await currentPenStates(
             [...cached.values()].flatMap(preview => Object.keys(preview.base?.penStates ?? {})),
           );
-          setAnalyses(Object.fromEntries([...cached].map(([page, preview]) => [page, {state: 'read', preview}])));
           setPenStates(states);
         }
+        // Pages the plugin created show as done until their probe says otherwise (§5).
+        setAnalyses({
+          ...Object.fromEntries(opened.written.map(page => [page, {state: 'read', preview: createEmptyPreview()}])),
+          ...Object.fromEntries([...cached].map(([page, preview]) => [page, {state: 'read', preview}])),
+        });
         setNote(info);
         const foreground = cached.has(info.currentPage) ? null : info.currentPage;
         if (foreground !== null) {
@@ -215,8 +223,9 @@ export function useManuscriptReview(): ManuscriptReview {
           setStatus(null);
         }
         endFirstList({fromCache: foreground === null});
-        // Then every other page in the background: cached pages checked, the rest probed.
-        enqueue(openingQueue(info.currentPage, info.pageCount, [...cached.keys()], foreground));
+        // Then every other page in the background: written pages first, cached pages checked, the
+        // rest probed (after a page-count change they are found again by their fingerprint).
+        enqueue(openingQueue(info.currentPage, info.pageCount, [...cached.keys()], foreground, opened.written));
       })
       .catch(error => {
         console.warn('[Manuscript] note not read', String(error));
@@ -224,6 +233,10 @@ export function useManuscriptReview(): ManuscriptReview {
         setStatus({kind: 'error', text: userMessage(error, 'Could not read this note.')});
       });
   }, [enqueue, read]);
+
+  useEffect(() => {
+    void openCard();
+  }, [openCard]);
 
   // A page checked in the background: unchanged → only its pen edits' states are new; changed →
   // its new analysis replaces the shown one, and the status line says so when the list differs.
@@ -479,11 +492,33 @@ export function useManuscriptReview(): ManuscriptReview {
     }
   }, [busy, loading, rereadAll]);
 
+  /**
+   * After an Outline apply or a Clean up, which may have inserted pages: the same page count keeps
+   * the pages read and checks them; another page count opens the card's pages again, found by
+   * their fingerprint wherever they are now (technical-design-review-speed.md §4.3).
+   */
   const recheck = useCallback(() => {
-    if (!loading && !busy) {
-      void rereadAll(false, true);
+    if (loading || busy) {
+      return;
     }
-  }, [busy, loading, rereadAll]);
+    void stop()
+      .then(readNoteInfo)
+      .then(info => {
+        if (info.pageCount === noteRef.current?.pageCount && info.notePath === noteRef.current?.notePath) {
+          return rereadAll(false, true);
+        }
+        setLoading(true);
+        setAnalyses({});
+        setPlainShifts({});
+        setSwapOptions({});
+        setChosen({});
+        return openCard();
+      })
+      .catch(error => {
+        console.warn('[Manuscript] recheck failed', String(error));
+        setStatus({kind: 'error', text: userMessage(error, 'Could not read this note.')});
+      });
+  }, [busy, loading, openCard, rereadAll, stop]);
 
   const timings = useTimingsExport(setStatus);
 
