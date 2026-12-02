@@ -47,4 +47,5 @@ Release (R8): the InkHub build comes from the release script, which sets the ver
 - `reportTextboxes` lists every element that carries a textbox, not only normal main-layer ones,
   in page order; the ticked page text lists the same elements in the same order (empty text
   included), so entry i of both is the same textbox.
-- C7 waits for device test D1.
+- D1 on the device (write-back into INBOX): the host's `FileUtils.copyFile` wrote the file. C7
+  keeps that method; the direct write and the C1 warning are gone.

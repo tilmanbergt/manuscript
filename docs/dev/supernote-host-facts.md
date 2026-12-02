@@ -33,8 +33,9 @@ Library: `sn-plugin-lib` 0.2.3.
   folders it offers without `limitPath` is not.
 - **Linked files** keep their record in `<pluginDir>/sources/`. A plugin with FILE:WRITE may write
   a linked file back where it is, in the shared folders (Note, INBOX, Document; device A5 X).
-  `storage/sourceFile.ts` tries the host's `FileUtils.copyFile` first and a direct write second;
-  a fallback to the direct write leaves a warning in the session's errors.
+  `storage/sourceFile.ts` writes through the host: a temporary file in the plugin's storage,
+  `FileUtils.copyFile` to the target, then a read-back check. Confirmed on the device for INBOX
+  (the copy wrote the file, no direct write was needed); EXPORT works the same way.
 
 ## 2. Permissions
 

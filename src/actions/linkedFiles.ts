@@ -19,7 +19,6 @@ import {
   readTextFileIfExists,
   writeTextFile,
   writeTextToExport,
-  type WriteMethod,
 } from '../storage/sourceFile';
 import {
   deleteSourceRecord,
@@ -397,25 +396,24 @@ async function writeOneFile(
   record: SourceRecord,
   regeneration: SourceRegeneration,
   mode: SourceWriteMode,
-): Promise<{path: string; method: WriteMethod; unchanged: boolean}> {
+): Promise<{path: string; unchanged: boolean}> {
   const text = regeneration.text;
   if (mode === 'copy') {
     const path = copyPath(record.filePath, new Date());
-    const method = await writeTextFile(path, text);
-    logWrite(record, mode, method, regeneration);
-    return {path, method, unchanged: false};
+    await writeTextFile(path, text);
+    logWrite(record, mode, regeneration);
+    return {path, unchanged: false};
   }
   if (mode === 'export') {
     const path = await writeTextToExport(sourceFileName(record), text);
-    logWrite(record, mode, 'host copy', regeneration);
-    return {path, method: 'host copy', unchanged: false};
+    logWrite(record, mode, regeneration);
+    return {path, unchanged: false};
   }
   const current = await readTextFileIfExists(record.filePath);
   if (current !== null && fingerprint(current) !== record.fileFingerprint) {
     // Read again just now: changed since the card looked.
     throw new Error(`${sourceFileName(record)} was changed outside since the last write, so it wasn't overwritten.`);
   }
-  let method: WriteMethod = 'direct';
   const unchanged = current === text;
   if (!unchanged) {
     // Nothing of the file is lost: its original once, and what it held before this write.
@@ -423,7 +421,7 @@ async function writeOneFile(
     if (current !== null) {
       await keepPreviousCopy(record, current);
     }
-    method = await writeTextFile(record.filePath, text);
+    await writeTextFile(record.filePath, text);
   }
   await writeSourceRecord({
     ...record,
@@ -431,8 +429,8 @@ async function writeOneFile(
     lastWrittenText: text,
     fileFingerprint: fingerprint(text),
   });
-  logWrite(record, mode, method, regeneration);
-  return {path: record.filePath, method, unchanged};
+  logWrite(record, mode, regeneration);
+  return {path: record.filePath, unchanged};
 }
 
 /** Save as copy / Save to EXPORT for one file, from the note as it is now. */
@@ -453,10 +451,10 @@ export async function saveFileCopy(params: {
   return params.mode === 'copy' ? `Saved as ${name}.` : `Saved ${name} to EXPORT.`;
 }
 
-function logWrite(record: SourceRecord, mode: SourceWriteMode, method: WriteMethod, result: SourceRegeneration): void {
+function logWrite(record: SourceRecord, mode: SourceWriteMode, result: SourceRegeneration): void {
   console.log(
     '[SourceLink] written',
-    JSON.stringify({sourceId: record.sourceId, mode, method, counts: result.counts, warnings: result.warnings.length}),
+    JSON.stringify({sourceId: record.sourceId, mode, counts: result.counts, warnings: result.warnings.length}),
   );
 }
 
