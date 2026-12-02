@@ -31,10 +31,10 @@ Library: `sn-plugin-lib` 0.2.3.
   opening in the current note's folder (`supernote/fileSelector.ts`); the returned path is checked
   again (`chosenTextFilePath`). Opening in INBOX, `.txt` only, is confirmed on the device; which
   folders it offers without `limitPath` is not.
-- **Linked files** keep their record in `<pluginDir>/sources/`. Whether a plugin may write next to
-  a linked file outside its own folder (INBOX, Document, a synced folder) is checked on the device
-  with Manuscript → Files → Check write access, which tries the host's `FileUtils.copyFile`
-  first and a direct write second.
+- **Linked files** keep their record in `<pluginDir>/sources/`. A plugin with FILE:WRITE may write
+  a linked file back where it is, in the shared folders (Note, INBOX, Document; device A5 X).
+  `storage/sourceFile.ts` tries the host's `FileUtils.copyFile` first and a direct write second;
+  a fallback to the direct write leaves a warning in the session's errors.
 
 ## 2. Permissions
 

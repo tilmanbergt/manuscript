@@ -7,7 +7,7 @@ import {FileUtils} from 'sn-plugin-lib';
  * The host lets plugins copy files into EXPORT through `FileUtils.copyFile`; whether a plugin may
  * write into other user folders is a device question (host facts §1), so a write tries the host's
  * copy first and writing directly second, and only counts as done when the file reads back with
- * the new text. "Check write access" runs the same write on a probe file.
+ * the new text.
  */
 
 export type WriteMethod = 'host copy' | 'direct';
@@ -53,40 +53,6 @@ export async function writeTextFile(path: string, text: string): Promise<WriteMe
     throw new Error("Can't write to this folder.");
   } finally {
     RNFS.unlink(temporary).catch(() => undefined);
-  }
-}
-
-async function deleteFile(path: string): Promise<boolean> {
-  try {
-    if (await FileUtils.deleteFile(path)) {
-      return !(await RNFS.exists(path));
-    }
-  } catch (error) {
-    console.warn('[SourceFile] host delete failed', String(error));
-  }
-  try {
-    await RNFS.unlink(path);
-    return !(await RNFS.exists(path));
-  } catch {
-    return false;
-  }
-}
-
-export type WriteAccess = {
-  folder: string;
-  written: WriteMethod | null;
-  deleted: boolean;
-  error: string | null;
-};
-
-/** Writes, reads back and deletes a small probe file in `folder` (Check write access). */
-export async function checkWriteAccess(folder: string): Promise<WriteAccess> {
-  const probe = `${folder}/.manuscript-probe.txt`;
-  try {
-    const written = await writeTextFile(probe, `Manuscript write check ${new Date().toISOString()}\n`);
-    return {folder, written, deleted: await deleteFile(probe), error: null};
-  } catch (error) {
-    return {folder, written: null, deleted: false, error: error instanceof Error ? error.message : String(error)};
   }
 }
 

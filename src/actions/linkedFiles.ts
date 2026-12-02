@@ -13,14 +13,12 @@ import {
   type SourceItem,
   type SourceRegeneration,
 } from '../domain/sourceExport';
-import {copyPath, sourceFileName, sourceFolder, type SourceRecord} from '../domain/sourceRecord';
+import {copyPath, sourceFileName, type SourceRecord} from '../domain/sourceRecord';
 import {getSettings} from '../storage/settingsFile';
 import {
-  checkWriteAccess,
   readTextFileIfExists,
   writeTextFile,
   writeTextToExport,
-  type WriteAccess,
   type WriteMethod,
 } from '../storage/sourceFile';
 import {
@@ -217,13 +215,6 @@ export function filesHeldBack(note: LinkedNote | null): LinkedFile[] {
   return (note?.files ?? []).filter(file => file.diff.differs && !isWritable(file.state) && file.state !== 'inSync');
 }
 
-/** Check write access: writes, reads back and deletes a probe file next to the linked file. */
-export async function checkSourceWriteAccess(record: SourceRecord): Promise<WriteAccess> {
-  const result = await checkWriteAccess(sourceFolder(record.filePath));
-  console.log('[SourceLink] write access', JSON.stringify(result));
-  return result;
-}
-
 /** Forgets one file's link: its record goes; the tags left on the textboxes are harmless. */
 export async function unlinkFile(record: SourceRecord): Promise<void> {
   await deleteSourceRecord(record.sourceId);
@@ -232,14 +223,6 @@ export async function unlinkFile(record: SourceRecord): Promise<void> {
     await writeNoteLinks(withoutSource(links, record.sourceId));
   }
   console.log('[SourceLink] unlinked', record.sourceId);
-}
-
-/** "Can write here (host copy), probe deleted." — for the Files tab. */
-export function writeAccessText(access: WriteAccess): string {
-  if (!access.written) {
-    return `Can't write in ${access.folder.split('/').slice(-1)[0] || access.folder}: ${access.error ?? 'unknown reason'}`;
-  }
-  return `Can write here (${access.written}).${access.deleted ? '' : ' The probe file could not be deleted: .manuscript-probe.txt'}`;
 }
 
 export type SourceWriteMode = 'file' | 'copy' | 'export';

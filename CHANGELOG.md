@@ -126,6 +126,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 - Replacement text in a typed line starting with # is no longer read: tag the handwritten new words with Insertion or Replacement. A replace mark without tagged text shows under To decide with how to give it some.
 - The second import folder `MyStyle/TextboxHelper/inbox`: text files are imported from INBOX only.
 - Log All Textboxes (Textbox Tools → Details), with its Details screen: Report a problem holds the page's textboxes.
+- Check write access (Manuscript → Files): writing back shows by itself whether a folder can be written; when it can't, Save to EXPORT is offered as before. It was the only place where Manuscript removed a file outside its own folder (a small probe file).
 - The summary of each backup on the clipboard: Manuscript no longer touches the clipboard, so what you copied stays there. The backup itself is written as before.
 
 ## [0.2.2] - 2026-11-15
