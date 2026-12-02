@@ -42,6 +42,11 @@ or code comment) and why. Silent exceptions are not allowed.
   beyond that request, keeps no connection open, runs nothing in the background and never polls.
   Its permissions are file read and write, asked at start, and INTERNET, asked right before the
   first download of a session.
+- **No side effects outside the task.** The plugin never touches the clipboard (an ESLint rule
+  refuses it), writes only the files the user's action is about (the note, a linked or chosen
+  file, EXPORT) and its own private folder, and deletes files only in its own private folder.
+  Permissions follow least privilege: no FILE:DELETE. `docs/REVIEW-NOTES.md` lists every file
+  operation for the InkHub review; a change to them updates it.
 - **Heuristics are explained.** Marker recognition, text measurement and splitting rely on
   heuristics and calibration values. Each one says in a comment why it works this way, and a
   change to one is tested on the device.

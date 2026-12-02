@@ -165,6 +165,8 @@ read and the errors of this session - your text only if you tick it. Attach it t
   (the forms ask for what helps).
 - What the plugin reads and writes: [PRIVACY.md](PRIVACY.md). It uses the network only when you
   tap Download in Import from URL.
+- Permissions and every file operation, as given to the InkHub review:
+  [docs/REVIEW-NOTES.md](docs/REVIEW-NOTES.md).
 - Security problems, privately: [SECURITY.md](SECURITY.md).
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 

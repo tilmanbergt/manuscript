@@ -3,7 +3,8 @@
 Manuscript (formerly Textbox Tools) is a local plugin for the Supernote. There is no
 account, no server and no telemetry. It reads and writes files, and it uses the network for one
 thing only: **Import from URL**, when you tap Download. Nothing it reads or writes leaves the
-device.
+device. It never reads or writes the clipboard, and it works only in the folders the Supernote
+grants plugins (Document, EXPORT, INBOX, MyStyle, Note, SCREENSHOT) and in its own private folder.
 
 ## Network
 
@@ -32,11 +33,11 @@ used are kept in `settings.json`; you can remove them on the Import from URL scr
   - `manuscript-cheatsheet.png` - the cheat sheet picture, written when you put it on a page;
   - `sources/` - for a note linked to a text file: which file and note belong together, and a copy
     of the file's text before the plugin first writes to it and before its latest write.
-- **Text files you import or link**, wherever you choose them with the Supernote file selector
-  (it opens in INBOX or the folder of your last file). A linked file is written back only when
-  you apply changes or tap "Update", and never when it was changed outside the plugin since.
-  "Check write access" writes and removes a small probe file (`.manuscript-probe.txt`) in that
-  folder.
+- **Text files you import or link**, which you choose with the Supernote file selector (it opens
+  in INBOX or the folder of your last file). A linked file is written back only when you apply
+  changes or tap "Update", and never when it was changed outside the plugin since; the plugin
+  keeps a copy of its text from before the first and before the latest write in its own folder.
+  "Save as copy" writes a new file next to it.
 - **Folders you link**: the `.txt` files directly in them are listed.
 - **Downloads** (Import from URL): each is saved as a new `.txt` file in the folder you chose
   (INBOX unless you change it), or in EXPORT when that folder can't be written. An existing file
@@ -48,7 +49,8 @@ used are kept in `settings.json`; you can remove them on the Import from URL scr
 
 ## Cleaning up
 
-The plugin removes what it no longer needs: pen edits applied or dropped more than 3 days ago,
+Manuscript deletes files only in its own private folder, never in your folders. A few seconds
+after Manuscript opens, it removes what it no longer needs: pen edits applied or dropped more than 3 days ago,
 with their handwriting and picture; backups beyond the 3 newest of the last 14 days; the copies
 of a file's text when you unlink it. Manuscript → Settings → Diagnostics → Storage shows how much
 the plugin keeps and has **Clean up now**. Your notes, your text files and anything in EXPORT are
