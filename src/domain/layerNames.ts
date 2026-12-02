@@ -10,5 +10,5 @@ export type PageLayer = {
   isCurrentLayer: boolean;
 };
 
-/** Every layer the plugin would name starts with this; Report a problem shows such names. */
+/** Every layer the plugin would name starts with this; Write Diagnostic Data shows such names. */
 export const MANUSCRIPT_LAYER_PREFIX = 'ManuscriptID-';

@@ -41,7 +41,7 @@ used are kept in `settings.json`; you can remove them on the Import from URL scr
 - **Downloads** (Import from URL): each is saved as a new `.txt` file in the folder you chose
   (INBOX unless you change it), or in EXPORT when that folder can't be written. An existing file
   is never overwritten: the new one gets "(Supernote <date> <time>)" in its name.
-- **EXPORT**: DOCX exports, the file of **Report a problem** when you write one (below), and
+- **EXPORT**: DOCX exports, the file of **Write Diagnostic Data** when you write one (below), and
   the cheat sheet picture when it can't be put on the page.
 - **`MyStyle/Manuscript/fonts`** (and `MyStyle/fonts`): only read, to measure text in fonts
   you copied there.
@@ -54,10 +54,10 @@ of a file's text when you unlink it. Manuscript → Settings → Diagnostics →
 the plugin keeps and has **Clean up now**. Your notes, your text files and anything in EXPORT are
 never removed by the clean-up.
 
-## Report a problem
+## Diagnostic data
 
-**Report a problem** (Manuscript → Settings → Diagnostics) writes one file to EXPORT,
-`manuscript-report-<time>.json`, for a bug report. It contains the plugin version, the device model
+**Write Diagnostic Data** (Manuscript → Settings → Diagnostics) writes one file to EXPORT,
+`manuscript-diagnostics-<time>.json`, for a bug report. It contains the plugin version, the device model
 and Android version, the open note's file name (no folders), page count and page size, the
 settings, how the last marks were read (positions, decisions, the length of the text they touch),
 the open note's tagged texts (state, page, number, the length of the recognized text), every

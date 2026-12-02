@@ -1,5 +1,5 @@
 /**
- * The file "Report a problem" writes to EXPORT (technical-design-release-readiness.md §4.1): build,
+ * The file "Write Diagnostic Data" writes to EXPORT (technical-design-release-readiness.md §4.1): build,
  * device, the open note, settings, the last marks read, the pen-edit entries, every page's layers and
  * tagged elements, the page sync's decisions, timings and the session's errors. The
  * user's text is in it only when they tick "Include the text of this page": otherwise every text
@@ -57,7 +57,7 @@ export type ProblemReportInput = {
 export const REPORT_KIND = 'manuscript-report';
 
 export function reportFileName(createdAt: string): string {
-  return `manuscript-report-${createdAt.replace(/[:.]/g, '-')}.json`;
+  return `manuscript-diagnostics-${createdAt.replace(/[:.]/g, '-')}.json`;
 }
 
 export function buildProblemReport(input: ProblemReportInput): Record<string, unknown> {

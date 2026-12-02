@@ -216,7 +216,7 @@ export const REVIEW_HELP: HelpBlock[] = [
   },
   {
     title: 'Wrong words picked?',
-    text: 'If the status line says a font can’t be read, the marks on those textboxes are ignored: copy the font file (same file name) to MyStyle/Manuscript/fonts and open Manuscript again. Settings has the calibration and, under Diagnostics, Report a problem: one file for a bug report.',
+    text: 'If the status line says a font can’t be read, the marks on those textboxes are ignored: copy the font file (same file name) to MyStyle/Manuscript/fonts and open Manuscript again. Settings has the calibration and, under Diagnostics, Write Diagnostic Data: one file for a bug report.',
   },
 ];
 
@@ -242,6 +242,6 @@ export const GETTING_STARTED: StartBlock[] = [
   },
   {
     title: 'Good to know',
-    text: 'Your text is backed up before every change. Manuscript is developed on the A5 X; other devices are beta. Something wrong? Settings → Diagnostics → Report a problem writes one file for a bug report.',
+    text: 'Your text is backed up before every change. Manuscript is developed on the A5 X; other devices are beta. Something wrong? Settings → Diagnostics → Write Diagnostic Data writes one file for a bug report.',
   },
 ];

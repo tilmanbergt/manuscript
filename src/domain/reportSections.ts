@@ -1,5 +1,5 @@
 /**
- * The pen-edit, page and textbox sections of Report a problem (technical-design-page-shift-fix.md
+ * The pen-edit, page and textbox sections of Write Diagnostic Data (technical-design-page-shift-fix.md
  * §3, technical-design-inkhub-review.md §3): every pen-edit entry of the open note, for every page
  * its layers and tagged elements, and the current page's textboxes, read when the report is written. Page numbers are 1-based, as in the UI. Pure: entries and page
  * readings come in, plain objects go out.

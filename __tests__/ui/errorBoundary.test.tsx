@@ -11,9 +11,9 @@ function Broken(): React.JSX.Element {
 }
 
 describe('ErrorBoundary', () => {
-  it('shows the card with Report a problem and Close, and records the crash', async () => {
+  it('shows the card with Write Diagnostic Data and Close, and records the crash', async () => {
     const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
-    const onReport = jest.fn().mockResolvedValue('Saved to EXPORT: manuscript-report-x.json');
+    const onReport = jest.fn().mockResolvedValue('Saved to EXPORT: manuscript-diagnostics-x.json');
     let tree!: renderer.ReactTestRenderer;
     act(() => {
       tree = renderer.create(
@@ -24,14 +24,14 @@ describe('ErrorBoundary', () => {
     });
     const shown = () => tree.root.findAllByType(Text).map(t => ([] as unknown[]).concat(t.props.children).join(''));
     expect(shown()).toContain('Something went wrong on this screen.');
-    expect(shown()).toEqual(expect.arrayContaining(['Report a problem', 'Close']));
+    expect(shown()).toEqual(expect.arrayContaining(['Write Diagnostic Data', 'Close']));
     expect(sessionErrors.entries().some(e => e.module === 'screen' && e.message.includes('render failed'))).toBe(true);
-    const report = tree.root.findAll(n => n.props.label === 'Report a problem')[0];
+    const report = tree.root.findAll(n => n.props.label === 'Write Diagnostic Data')[0];
     await act(async () => {
       report.props.onPress();
     });
     expect(onReport).toHaveBeenCalled();
-    expect(shown()).toContain('Saved to EXPORT: manuscript-report-x.json');
+    expect(shown()).toContain('Saved to EXPORT: manuscript-diagnostics-x.json');
     spy.mockRestore();
   });
 

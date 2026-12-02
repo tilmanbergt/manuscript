@@ -37,7 +37,7 @@ import which (`DEVELOPMENT-POLICY.md` §3).
 | `supernote/` | Everything that talks to the device: `sn-plugin-lib` calls (`noteElements.ts`, `noteTextInsertion.ts`, `markerStrokeRead.ts`, `exportNoteContext.ts`), the native measurement (`textboxMetrics.ts`), routing and permissions, and the plugin's only network call (`httpFetch.ts`, Import from URL). | `domain/`, `utils/` |
 | `storage/` | File I/O: backups (`backupFile.ts`), JSON into EXPORT (`exportFile.ts`), the import text file (`importFile.ts`), DOCX (`docxExport.ts`), pen edits (`penEditStore.ts`). | the three above |
 | `actions/` | The flows behind the buttons: preview, backup, change. | everything above |
-| `ui/` | Shared building blocks of the screens: `ScreenFrame`, `PillButton`, `Segmented`, `Checkbox`, `CountTabs`, paging (`pagination.ts`, `PagedSection`, `PagedText`), `HelpOverlay`, `MarkHelp` (Getting started and the edit-marker help with pictures, technical-design-mark-help.md), `ErrorBoundary` (in `ScreenFrame`: a screen crash shows a card with Report a problem), `NumberField`, `theme.ts` (technical-design-calmer-screens.md). | everything above |
+| `ui/` | Shared building blocks of the screens: `ScreenFrame`, `PillButton`, `Segmented`, `Checkbox`, `CountTabs`, paging (`pagination.ts`, `PagedSection`, `PagedText`), `HelpOverlay`, `MarkHelp` (Getting started and the edit-marker help with pictures, technical-design-mark-help.md), `ErrorBoundary` (in `ScreenFrame`: a screen crash shows a card with Write Diagnostic Data), `NumberField`, `theme.ts` (technical-design-calmer-screens.md). | everything above |
 | `screens/` | One file per screen or dialog. | everything |
 
 An action has three parts: what changes (`domain/`), reading and changing the note
@@ -223,7 +223,7 @@ folder's size and runs it on demand (Clean up now).
 
 Every stage of a marker preview is also recorded in memory (`utils/editMarkerLog.ts`), and every
 `console.error` and `console.warn` goes into a ring of the session's newest 50 (`utils/errorLog.ts`).
-**Report a problem** (Manuscript → Settings → Diagnostics, technical-design-release-readiness.md
+**Write Diagnostic Data** (Manuscript → Settings → Diagnostics, technical-design-release-readiness.md
 §4) writes one JSON file to EXPORT - only when the user taps it: build label, device, the open
 note's name and size, settings, that trace (with the stroke's raw sample points next to the
 points recognition used), the open note's pen-edit entries in every state, every page's layers

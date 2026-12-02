@@ -1,4 +1,4 @@
-/** Settings → Diagnostics: the version, Report a problem, the timings (Speed) and the plugin's files (Storage). */
+/** Settings → Diagnostics: the version, Write Diagnostic Data, the timings (Speed) and the plugin's files (Storage). */
 import React, {useCallback, useEffect, useState} from 'react';
 import {pluginStorage, runHousekeeping} from '../../../actions/housekeeping';
 import {currentVersionLine, writeProblemReport} from '../../../actions/problemReport';
@@ -18,7 +18,7 @@ export default function DiagnosticsSettings({review}: {review: ManuscriptReview}
       <ReportSection busy={busy} />
       <Section title="Speed">
         <Hint>
-          Records how long reading pages, recognizing and applying take; Report a problem includes them. No text is in
+          Records how long reading pages, recognizing and applying take; Write Diagnostic Data includes them. No text is in
           them.
         </Hint>
         <Hint>{timings.summary}</Hint>
@@ -31,7 +31,7 @@ export default function DiagnosticsSettings({review}: {review: ManuscriptReview}
   );
 }
 
-/** Report a problem (technical-design-release-readiness.md §4): one file in EXPORT for a bug report. */
+/** Write Diagnostic Data (technical-design-release-readiness.md §4): one file in EXPORT for a bug report. */
 function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
   const [includeText, setIncludeText] = useState(false);
   const [writing, setWriting] = useState(false);
@@ -43,12 +43,12 @@ function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
       .then(path => setResult(`Saved to EXPORT: ${fileNameOf(path)}. Attach it to your bug report.`))
       .catch(error => {
         console.warn('[Report] not written', String(error));
-        setResult(userMessage(error, 'The report could not be written.'));
+        setResult(userMessage(error, 'The diagnostic data could not be written.'));
       })
       .finally(() => setWriting(false));
   }, [includeText]);
   return (
-    <Section title="Report a problem">
+    <Section title="Diagnostic data">
       <Hint>{currentVersionLine()}</Hint>
       <Hint>
         Writes one file to EXPORT for a bug report: versions, settings, the last marks read, the tagged texts and
@@ -56,7 +56,7 @@ function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
       </Hint>
       <Checkbox label="Include the text of this page" checked={includeText} onChange={setIncludeText} disabled={writing} />
       <Row>
-        <PillButton size="small" label={writing ? 'Writing…' : 'Report a problem'} disabled={busy || writing} onPress={report} />
+        <PillButton size="small" label={writing ? 'Writing…' : 'Write Diagnostic Data'} disabled={busy || writing} onPress={report} />
       </Row>
       {result ? <Hint>{result}</Hint> : null}
     </Section>

@@ -4,7 +4,7 @@ import {logEditMarker, markerDiagnostics} from '../utils/editMarkerLog';
 
 /**
  * The edit-marker calibration (where NOTE draws a textbox's text, tuned in Settings → Calibration)
- * and the pages in the diagnostics trace of the last marker preview (Report a problem writes it). The calibration is kept for the session here and
+ * and the pages in the diagnostics trace of the last marker preview (Write Diagnostic Data writes it). The calibration is kept for the session here and
  * stored by the review in `settings.json`.
  */
 
@@ -46,7 +46,7 @@ export function noteDiagnosticsPage(page: number): void {
   }
 }
 
-/** The pages (1-based) whose reading is in the diagnostics trace, for Report a problem. */
+/** The pages (1-based) whose reading is in the diagnostics trace, for Write Diagnostic Data. */
 export function diagnosticsPagesRead(): number[] {
   return diagnosticsPages.map(page => page + 1);
 }

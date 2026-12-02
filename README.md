@@ -70,7 +70,7 @@ For a quick reference on the page, use **Put cheat sheet on this page** in Getti
 - Put in punctuation with a caret and a small circle holding the mark, without tagging
 - Support both freehand strokes and Supernote straight-line geometry
 - Review all changes before applying them: removed words struck through, replacements in bold, one textbox at a time
-- Calibrate the text measurement (Manuscript → Settings → Calibration); Report a problem (Settings → Diagnostics) saves how the last marks were read, for bug reports
+- Calibrate the text measurement (Manuscript → Settings → Calibration); Write Diagnostic Data (Settings → Diagnostics) saves how the last marks were read, for bug reports
 
 ### Replacement and Insertion
 

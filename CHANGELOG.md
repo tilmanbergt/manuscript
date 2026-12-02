@@ -8,9 +8,9 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 - **Cheat sheet**: Getting started has "Put cheat sheet on this page": a picture "Manuscript · editing marks" with eight examples whose text says what the mark does (delete, replace, insert, one letter, exact letters, space, close up, swap), "+ text" where the mark takes new words, goes onto the current page, to move with the lasso and erase like any picture. Manuscript never reads it as a mark. Where the picture can't be inserted, it is saved to EXPORT as manuscript-cheatsheet.png instead.
 - **Getting started**: the help (?) in Manuscript starts with what Manuscript does, the toolbar buttons, the core marks and the first things to do; it opens by itself once, the first time Manuscript opens. Its last line shows the plugin version.
-- **Report a problem** (Manuscript → Settings → Diagnostics): one file in EXPORT for a bug report, with the version, device, settings, how the last marks were read, the timings and the errors of this session. Your text is only in it when you tick "Include the text of this page". It replaces Save Diagnostics and Save timings.
+- **Write Diagnostic Data** (Manuscript → Settings → Diagnostics): one file in EXPORT for a bug report, with the version, device, settings, how the last marks were read, the timings and the errors of this session. Your text is only in it when you tick "Include the text of this page". It replaces Save Diagnostics and Save timings.
 - Settings → Diagnostics shows the plugin version and the device in its first line.
-- When a screen fails, it shows "Something went wrong on this screen" with Report a problem and Close instead of an empty card.
+- When a screen fails, it shows "Something went wrong on this screen" with Write Diagnostic Data and Close instead of an empty card.
 - Comments and images: the new lasso button "Comment or Image" keeps handwriting beside the text as a comment or an image. A small card asks Comment · Image (or Cancel); a comment gets a speech bubble with "C" on the page, an image a plain double frame. They have no number and never change the text: Apply leaves them and their signs alone.
   - Text tagged with "Insertion or Replacement" that has no mark can become a comment or an image, and back: on the "No mark found" card (Comment · Image, below Select mark now · Insert right here · Later), on "Not a clear mark" for the text that waits for its mark (the strokes you just selected stay plain handwriting), and in the review under To decide. Its "?" becomes the bubble or the frame.
   - Each comment and image belongs to the paragraph beside it: the one it is written next to, else the one above it, else the one below, on its own page, in the text or the "Set aside" area, and within its own linked file. Headings count.
@@ -63,7 +63,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 - Drop: a change you don't want, or an unused mark or tagged text under To decide, can be taken off the page without applying it. Drop asks first; for tagged text you choose to keep your handwriting (only the numbers and the mark go) or to erase it too (a backup is written first). Strokes away from any textbox are never offered, so your own handwriting stays.
 - Fine-tune every change by one character: below the selected change, Start and End (or Place for an insertion or paragraph break) show the characters around its edges; ‹ › move them, and a line shows how the text will read. A comma right after a crossed-out word now stays unless the line reaches it.
 - "Check place" marks an insertion whose caret's tip was between two lines or inside a word, with the reason.
-- Report a problem lists the current page's textboxes: position, size, font and frame settings, element number and length. Their text is only in the file when you tick "Include the text of this page".
+- Write Diagnostic Data lists the current page's textboxes: position, size, font and frame settings, element number and length. Their text is only in the file when you tick "Include the text of this page".
 
 ### Changed
 
@@ -75,7 +75,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
   - Pages created by an import, an Outline apply or Clean up show ✓ at once (faint until checked).
 - To decide no longer lists specks: strokes a few pixels small (the pen touching the page by accident) stay on the page and are not asked about.
 - A recognized text is kept: tagged texts that were lost (their sign not found) stay as long as their note exists, dropped ones 30 days; tagging the same handwriting again brings back its recognized text and your correction.
-- Report a problem also lists the open note's tagged texts with their state and page, and for every page its layers and tagged elements, read when the report is written. User layer names are left out unless you include the text.
+- Write Diagnostic Data also lists the open note's tagged texts with their state and page, and for every page its layers and tagged elements, read when the report is written. User layer names are left out unless you include the text.
 - The help says plainly when tagged words belong to a mark: write them as the very next thing after the mark, anywhere on the page ("right after" could be read as "to the right of").
 - The plugin is now called **Manuscript** (it was Textbox Tools); the lasso panel for split, join and clean-up keeps the name Textbox Tools. It installs over the old version, with your settings and pen edits. **Move fonts you copied to `MyStyle/TextboxHelper/fonts` to `MyStyle/Manuscript/fonts`**: the old folder is no longer read. Files the plugin saves to EXPORT start with `manuscript-`.
 - Tagged text without a mark keeps a "?" on the page instead of a number; numbers are given only when the text is linked to its mark and count only linked texts, so they stay in order. Select mark turns the "?" into the next number. The card after tagging says "No mark found for this text" and offers Select mark now or Later.
@@ -125,7 +125,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 - The lasso toolbar buttons Split Sentences, Split Paragraphs, Join Text Boxes, Clean Spaces and Remove Line Breaks, with their progress card: the same actions are in the Textbox Tools panel, with a preview first. The lasso toolbar now has Textbox Tools and Insertion or Replacement.
 - Replacement text in a typed line starting with # is no longer read: tag the handwritten new words with Insertion or Replacement. A replace mark without tagged text shows under To decide with how to give it some.
 - The second import folder `MyStyle/TextboxHelper/inbox`: text files are imported from INBOX only.
-- Log All Textboxes (Textbox Tools → Details), with its Details screen: Report a problem holds the page's textboxes.
+- Log All Textboxes (Textbox Tools → Details), with its Details screen: Write Diagnostic Data holds the page's textboxes.
 - Check write access (Manuscript → Files): writing back shows by itself whether a folder can be written; when it can't, Save to EXPORT is offered as before. It was the only place where Manuscript removed a file outside its own folder (a small probe file).
 - The summary of each backup on the clipboard: Manuscript no longer touches the clipboard, so what you copied stays there. The backup itself is written as before.
 

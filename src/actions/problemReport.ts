@@ -1,5 +1,5 @@
 /**
- * Report a problem (technical-design-release-readiness.md §4): one JSON file in EXPORT for a bug
+ * Write Diagnostic Data (technical-design-release-readiness.md §4): one JSON file in EXPORT for a bug
  * report - build, device, the open note, settings, the last marks read, the note's pen-edit entries,
  * every page's layers and tagged elements, the page sync's decisions, timings and the session's
  * errors (technical-design-page-shift-fix.md §3), the current page's textboxes without their words; the

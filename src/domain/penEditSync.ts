@@ -283,7 +283,7 @@ export function applyPageSync(
   return next;
 }
 
-/** One line of the sync log in Report a problem; pages 1-based as in the UI. */
+/** One line of the sync log in Write Diagnostic Data; pages 1-based as in the UI. */
 export type PageSyncLogEntry = {
   at: string;
   page: number;

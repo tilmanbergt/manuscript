@@ -3,7 +3,7 @@ import type {PageLayer} from '../domain/layerNames';
 import {assertApiSuccess, withTimeout} from './sdkResult';
 
 /**
- * A note page's layers through the SDK, for Report a problem (technical-design-page-shift-fix.md
+ * A note page's layers through the SDK, for Write Diagnostic Data (technical-design-page-shift-fix.md
  * §3). Layers belong to one page: ids -1 background, 0 main, 1–3 custom.
  */
 
