@@ -8,7 +8,7 @@
 import type {DiagnosticSnapshot} from './diagnosticLog';
 import type {ErrorEntry} from './errorRing';
 import type {PageSyncLogEntry} from './penEditSync';
-import {PAGE_NUMBERING, type ReportPage, type ReportPenEdit} from './reportSections';
+import {PAGE_NUMBERING, type ReportPage, type ReportPenEdit, type ReportTextbox} from './reportSections';
 
 export type ReportBuild = {label: string; version: string; versionCode: number; commit: string; snPluginLib: string};
 
@@ -41,8 +41,10 @@ export type ProblemReportInput = {
   markers: DiagnosticSnapshot & {pages: number[]};
   timings: {entryCount: number; droppedCount: number; summary: unknown; events: unknown};
   errors: {entries: ErrorEntry[]; droppedCount: number};
-  /** The current page's textboxes' text, only when the user ticked it. */
+  /** The current page's textboxes' text, only when the user ticked it; same order as `textboxes`. */
   pageText: string[] | null;
+  /** The current page's textboxes without their words (`reportTextboxes`); null without a note. */
+  textboxes?: ReportTextbox[] | null;
   /** The open note's pen-edit entries (`reportPenEdits`), already without text unless ticked. */
   penEdits?: ReportPenEdit[] | null;
   penEditsError?: string;
@@ -82,6 +84,7 @@ export function buildProblemReport(input: ProblemReportInput): Record<string, un
     pageNumbering: PAGE_NUMBERING,
     ...(input.penEdits !== undefined ? {penEdits: input.penEdits} : {}),
     ...(input.penEditsError ? {penEditsError: input.penEditsError} : {}),
+    ...(input.textboxes !== undefined ? {textboxes: input.textboxes} : {}),
     ...(input.pages !== undefined ? {pages: input.pages} : {}),
     ...(input.syncLog ? {syncLog: input.syncLog} : {}),
     ...(includeText ? {text: input.pageText} : {}),

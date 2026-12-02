@@ -2,7 +2,8 @@
  * Report a problem (technical-design-release-readiness.md §4): one JSON file in EXPORT for a bug
  * report - build, device, the open note, settings, the last marks read, the note's pen-edit entries,
  * every page's layers and tagged elements, the page sync's decisions, timings and the session's
- * errors (technical-design-page-shift-fix.md §3); the current page's text only when `includeText`. Reading the note may fail (no note
+ * errors (technical-design-page-shift-fix.md §3), the current page's textboxes without their words; the
+ * current page's text only when `includeText`. Reading the note may fail (no note
  * open, a host error): the report is written anyway and says why.
  */
 import {Dimensions, Platform} from 'react-native';
@@ -20,11 +21,13 @@ import {
 import {
   reportPage,
   reportPenEdits,
+  reportTextboxes,
   REPORT_PAGE_LIMIT,
   type ReportElementInput,
   type ReportPage,
   type ReportPageInput,
   type ReportPenEdit,
+  type ReportTextbox,
 } from '../domain/reportSections';
 import {readPenEditIndex} from '../storage/penEditStore';
 import {readNoteLinks} from '../storage/sourceStore';
@@ -74,18 +77,24 @@ export function currentVersionLine(): string {
   return versionLine(reportBuild(), reportDevice());
 }
 
-type NoteRead = {note: ReportNote | null; noteError?: string; pageText: string[] | null; notePath: string | null};
+type NoteRead = {
+  note: ReportNote | null;
+  noteError?: string;
+  pageText: string[] | null;
+  textboxes: ReportTextbox[] | null;
+  notePath: string | null;
+};
 
 async function readNote(includeText: boolean): Promise<NoteRead> {
   try {
     const context = await getCurrentNoteContext();
     const pageCount = await readNotePageCount(context.notePath).catch(() => null);
     const links = await readNoteLinks(context.notePath).catch(() => null);
+    // Same elements and order as `reportTextboxes`, so text i belongs to textbox i.
     const pageText = includeText
-      ? context.pageElements
-          .map(element => element.textBox?.textContentFull)
-          .filter((text): text is string => typeof text === 'string')
+      ? context.pageElements.filter(element => element.textBox).map(element => element.textBox?.textContentFull ?? '')
       : null;
+    const textboxes = reportTextboxes(context.pageElements);
     return {
       note: {
         name: fileName(context.notePath),
@@ -95,10 +104,11 @@ async function readNote(includeText: boolean): Promise<NoteRead> {
         linked: links ? {mode: links.mode, count: links.sources.length} : null,
       },
       pageText,
+      textboxes,
       notePath: context.notePath,
     };
   } catch (error) {
-    return {note: null, noteError: String(error), pageText: includeText ? [] : null, notePath: null};
+    return {note: null, noteError: String(error), pageText: includeText ? [] : null, textboxes: null, notePath: null};
   }
 }
 
@@ -176,7 +186,7 @@ async function readReportPenEdits(
 /** Writes the report to EXPORT and returns its path; `onProgress` hears which page is being read. */
 export async function writeProblemReport(includeText: boolean, onProgress?: (text: string) => void): Promise<string> {
   const createdAt = new Date().toISOString();
-  const {note, noteError, pageText, notePath} = await readNote(includeText);
+  const {note, noteError, pageText, textboxes, notePath} = await readNote(includeText);
   const penEdits = notePath ? await readReportPenEdits(notePath, includeText) : {penEdits: null};
   const pages =
     notePath && note?.pageCount
@@ -202,6 +212,7 @@ export async function writeProblemReport(includeText: boolean, onProgress?: (tex
     },
     errors: sessionErrorSnapshot(),
     pageText,
+    textboxes,
     ...penEdits,
     pages,
     syncLog: pageSyncLogSnapshot(),

@@ -63,6 +63,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 - Drop: a change you don't want, or an unused mark or tagged text under To decide, can be taken off the page without applying it. Drop asks first; for tagged text you choose to keep your handwriting (only the numbers and the mark go) or to erase it too (a backup is written first). Strokes away from any textbox are never offered, so your own handwriting stays.
 - Fine-tune every change by one character: below the selected change, Start and End (or Place for an insertion or paragraph break) show the characters around its edges; ‹ › move them, and a line shows how the text will read. A comma right after a crossed-out word now stays unless the line reaches it.
 - "Check place" marks an insertion whose caret's tip was between two lines or inside a word, with the reason.
+- Report a problem lists the current page's textboxes: position, size, font and frame settings, element number and length. Their text is only in the file when you tick "Include the text of this page".
 
 ### Changed
 
@@ -124,6 +125,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 - The lasso toolbar buttons Split Sentences, Split Paragraphs, Join Text Boxes, Clean Spaces and Remove Line Breaks, with their progress card: the same actions are in the Textbox Tools panel, with a preview first. The lasso toolbar now has Textbox Tools and Insertion or Replacement.
 - Replacement text in a typed line starting with # is no longer read: tag the handwritten new words with Insertion or Replacement. A replace mark without tagged text shows under To decide with how to give it some.
 - The second import folder `MyStyle/TextboxHelper/inbox`: text files are imported from INBOX only.
+- Log All Textboxes (Textbox Tools → Details), with its Details screen: Report a problem holds the page's textboxes.
 
 ## [0.2.2] - 2026-11-15
 

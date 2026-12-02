@@ -56,7 +56,6 @@ describe('action preview', () => {
       clean: true,
       unwrap: true,
       splitParagraphs: true,
-      log: true,
     });
     expect(preview.afterBlocksByAction.split).toEqual(['One sentence here.', 'Two sentences here.']);
     expect(preview.selectionMessage).toBe('1 textbox selected');

@@ -1,13 +1,13 @@
 /**
- * The pen-edit and page sections of Report a problem (technical-design-page-shift-fix.md §3):
- * every pen-edit entry of the open note and, for every page, its layers and tagged elements, read
- * when the report is written. Page numbers are 1-based, as in the UI. Pure: entries and page
+ * The pen-edit, page and textbox sections of Report a problem (technical-design-page-shift-fix.md
+ * §3, technical-design-inkhub-review.md §3): every pen-edit entry of the open note, for every page
+ * its layers and tagged elements, and the current page's textboxes, read when the report is written. Page numbers are 1-based, as in the UI. Pure: entries and page
  * readings come in, plain objects go out.
  */
 import {MANUSCRIPT_LAYER_PREFIX, type PageLayer} from './layerNames';
 import type {PenEditEntry} from './penEditModel';
 import {parsePenEditUserData} from './penEditTags';
-import type {Rect} from './textboxModel';
+import {DEFAULT_FONT_SIZE, type PageElementData, type Rect} from './textboxModel';
 
 export const REPORT_PEN_EDIT_LIMIT = 200;
 export const REPORT_PAGE_LIMIT = 60;
@@ -55,6 +55,57 @@ export function reportPenEdits(entries: PenEditEntry[], notePath: string, includ
         ...(entry.copyOf ? {copyOf: entry.copyOf} : {}),
       };
     });
+}
+
+/** One textbox of the current page: where it is and how it is set, never its words. */
+export type ReportTextbox = {
+  type: number;
+  layerNum: number;
+  numInPage: number;
+  rect: Rect;
+  fontSize: number;
+  /** The font's file name, without folders. */
+  font: string | null;
+  align: number;
+  bold: number;
+  italics: number;
+  frameWidthType: number;
+  frameStyle: number;
+  editable: number;
+  textLength: number;
+  lines: number;
+};
+
+/**
+ * Every element of the page that carries a textbox, in page order: the same elements and order as
+ * the report's `text` (the page's words, only when ticked), so entry i of both is the same box.
+ */
+export function reportTextboxes(elements: PageElementData[]): ReportTextbox[] {
+  return elements.flatMap(element => {
+    const box = element.textBox;
+    if (!box) {
+      return [];
+    }
+    const text = box.textContentFull ?? '';
+    return [
+      {
+        type: element.type,
+        layerNum: element.layerNum,
+        numInPage: element.numInPage,
+        rect: {left: box.textRect.left, top: box.textRect.top, right: box.textRect.right, bottom: box.textRect.bottom},
+        fontSize: box.fontSize || DEFAULT_FONT_SIZE,
+        font: box.fontPath ? box.fontPath.slice(box.fontPath.lastIndexOf('/') + 1) : null,
+        align: box.textAlign ?? 0,
+        bold: box.textBold ?? 0,
+        italics: box.textItalics ?? 0,
+        frameWidthType: box.textFrameWidthType ?? 0,
+        frameStyle: box.textFrameStyle ?? 0,
+        editable: box.textEditable ?? 0,
+        textLength: text.length,
+        lines: text.split('\n').length,
+      },
+    ];
+  });
 }
 
 /** One element as the report needs it; `rect` from the recognize rect or the geometry's points. */

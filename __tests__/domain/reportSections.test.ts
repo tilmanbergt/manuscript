@@ -5,6 +5,7 @@ import {
   REPORT_PEN_EDIT_LIMIT,
   reportPage,
   reportPenEdits,
+  reportTextboxes,
   type ReportPageInput,
 } from '../../src/domain/reportSections';
 
@@ -110,6 +111,64 @@ describe('report: pages', () => {
   });
 });
 
+describe('report: textboxes of the current page', () => {
+  const box = (text: string | null, fontPath: string | null = null) => ({
+    fontSize: 0,
+    fontPath,
+    textContentFull: text,
+    textRect: {left: 10, top: 20, right: 300, bottom: 80},
+    textAlign: 1,
+    textBold: 0,
+    textItalics: 1,
+    textFrameWidthType: 2,
+    textFrameStyle: 0,
+    textEditable: 1,
+  });
+  const element = (numInPage: number, textBox: ReturnType<typeof box> | null, type = 500, layerNum = 0) => ({
+    uuid: `u${numInPage}`,
+    type,
+    layerNum,
+    numInPage,
+    textBox,
+    title: null,
+    link: null,
+    picture: null,
+    geometry: null,
+  });
+
+  it('lists every element with a textbox in page order, other elements left out', () => {
+    const boxes = reportTextboxes([
+      element(1, box('Zweite Zeile\nund mehr', '/system/fonts/Serif.ttf')),
+      element(2, null, 0),
+      element(3, box('oben', null), 500, 2),
+    ]);
+    expect(boxes.map(b => b.numInPage)).toEqual([1, 3]);
+    expect(boxes[0]).toEqual({
+      type: 500,
+      layerNum: 0,
+      numInPage: 1,
+      rect: {left: 10, top: 20, right: 300, bottom: 80},
+      fontSize: 32,
+      font: 'Serif.ttf',
+      align: 1,
+      bold: 0,
+      italics: 1,
+      frameWidthType: 2,
+      frameStyle: 0,
+      editable: 1,
+      textLength: 21,
+      lines: 2,
+    });
+    expect(boxes[1]).toMatchObject({layerNum: 2, font: null, textLength: 4, lines: 1});
+  });
+
+  it('never carries the words', () => {
+    const json = JSON.stringify(reportTextboxes([element(1, box('my secret words')), element(2, box(null))]));
+    expect(json).not.toContain('secret');
+    expect(JSON.parse(json)[1]).toMatchObject({textLength: 0, lines: 1});
+  });
+});
+
 describe('report: new sections in the file', () => {
   const base: ProblemReportInput = {
     createdAt: '2026-11-30T10:00:00.000Z',
@@ -136,9 +195,15 @@ describe('report: new sections in the file', () => {
     expect(report.syncLog.entries[0].page).toBe(5);
   });
 
+  it('carries the textboxes when the note was read', () => {
+    const report = buildProblemReport({...base, textboxes: []}) as any;
+    expect(report.textboxes).toEqual([]);
+  });
+
   it('leaves them out when they were not read', () => {
     const report = buildProblemReport(base) as any;
     expect('penEdits' in report).toBe(false);
     expect('pages' in report).toBe(false);
+    expect('textboxes' in report).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 /**
  * The lasso screen, "Textbox Tools" (technical-design-calmer-screens.md §3.5, canvas "Lasso
  * actions"). Left: the actions; one that doesn't fit the selection is greyed with its reason.
- * Right: After / Before of the chosen action as paged text. Details holds "Log All Textboxes".
+ * Right: After / Before of the chosen action as paged text.
  */
 import React, {useMemo, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
@@ -13,7 +13,6 @@ import CountTabs from '../../ui/CountTabs';
 import PagedText from '../../ui/PagedText';
 import ScreenFrame from '../../ui/ScreenFrame';
 import {COLORS, FONT, SPACING} from '../../ui/theme';
-import ToolsDetailsScreen from './ToolsDetailsScreen';
 import {useTextboxTools, type ScreenAction} from './useTextboxTools';
 
 type PreviewTab = 'after' | 'before';
@@ -25,7 +24,6 @@ interface Props {
 export default function TextboxToolsScreen({onClose}: Props): React.JSX.Element {
   const tools = useTextboxTools();
   const {preview, action, applied, busy, loading} = tools;
-  const [view, setView] = useState<'tools' | 'details'>('tools');
   const [tab, setTab] = useState<PreviewTab>('after');
 
   const before = useMemo(() => preview?.beforeBlocks ?? [], [preview]);
@@ -35,10 +33,6 @@ export default function TextboxToolsScreen({onClose}: Props): React.JSX.Element 
   );
   const shownTab: PreviewTab = action ? tab : 'before';
   const segments = useMemo(() => blocksToSegments(shownTab === 'after' ? after : before), [after, before, shownTab]);
-
-  if (view === 'details') {
-    return <ToolsDetailsScreen tools={tools} onBack={() => setView('tools')} onClose={onClose} />;
-  }
 
   const primary = applied
     ? {label: 'Close', onPress: onClose}
@@ -54,7 +48,6 @@ export default function TextboxToolsScreen({onClose}: Props): React.JSX.Element 
     <ScreenFrame
       title="Textbox Tools"
       context={preview ? plural(preview.selectedCount, 'textbox', 'textboxes') + ' selected' : undefined}
-      actions={[{label: 'Details', onPress: () => setView('details')}]}
       help={{title: 'Textbox Tools', text: TEXTBOX_TOOLS_HELP}}
       onClose={onClose}
       status={tools.status}
