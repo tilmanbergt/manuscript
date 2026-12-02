@@ -52,7 +52,6 @@ import {
 export type TextboxActionResult = {
   message: string;
   backupPath: string;
-  clipboardSummary: string;
   insertedCount: number;
   selectedCount: number;
 };
@@ -273,7 +272,7 @@ async function runTextboxAction(
       context.page,
       textElements,
     );
-    const {backupPath, clipboardSummary} = await writeBackupFile(backupPayload);
+    const {backupPath} = await writeBackupFile(backupPayload);
 
     if (action === 'clean') {
       const sourceTextBox = textElements[0].textBox;
@@ -299,7 +298,6 @@ async function runTextboxAction(
       return {
         message: 'Cleaned unnecessary spaces in one textbox.',
         backupPath,
-        clipboardSummary,
         insertedCount: 1,
         selectedCount: textElements.length,
       };
@@ -329,7 +327,6 @@ async function runTextboxAction(
       return {
         message: 'Removed line breaks in one textbox.',
         backupPath,
-        clipboardSummary,
         insertedCount: 1,
         selectedCount: textElements.length,
       };
@@ -370,7 +367,6 @@ async function runTextboxAction(
           ? `Split one textbox into ${inserts.length} textboxes.`
           : `Joined ${textElements.length} textboxes into one.`,
       backupPath,
-      clipboardSummary,
       insertedCount: inserts.length,
       selectedCount: textElements.length,
     };

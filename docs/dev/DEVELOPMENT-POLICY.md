@@ -30,7 +30,7 @@ or code comment) and why. Silent exceptions are not allowed.
 
 - **Your text is never lost.** Every action that changes a note shows a preview first and asks
   for confirmation. Before the first change to a page, the affected text is written to a backup file
-  in the plugin folder and summarized on the clipboard. If the backup fails, nothing is changed.
+  in the plugin folder. If the backup fails, nothing is changed.
 - **Built on Supernote features.** The plugin works with the NOTE app's own textboxes, pages,
   lasso and toolbar, and with plain files (text import, DOCX export) - no data of its own that
   only the plugin can read.

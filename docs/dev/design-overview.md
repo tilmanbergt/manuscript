@@ -21,7 +21,7 @@ confirmed change to the open note - rather than around a generic editor architec
 4. The action flow in `src/actions/` builds a **preview**: it reads the lassoed or page elements
    through `src/supernote/`, lets `src/domain/` compute what would change, and the screen shows it.
 5. After the user confirms, the flow writes a **backup** of the affected text
-   (`src/storage/backupFile.ts`: a JSON file in the plugin folder plus a summary on the clipboard),
+   (`src/storage/backupFile.ts`: a JSON file in the plugin folder),
    then changes the page elements through `src/supernote/` and saves the note. The result message
    names the backup file. Only the 3 newest backups of the last 14 days are kept.
 

@@ -27,7 +27,7 @@ used are kept in `settings.json`; you can remove them on the Import from URL scr
   - `pen-edits/` - for every piece of handwriting you tag with "Insertion or Replacement": its
     strokes, a picture of it and the recognized text, until the change is applied or dropped;
   - backups - a JSON copy of the textboxes of the pages a change touches, written before the
-    change (their summary is also put on the clipboard);
+    change;
   - `block-status.json` - the Outline's statuses (open, review, final);
   - `manuscript-cheatsheet.png` - the cheat sheet picture, written when you put it on a page;
   - `sources/` - for a note linked to a text file: which file and note belong together, and a copy
