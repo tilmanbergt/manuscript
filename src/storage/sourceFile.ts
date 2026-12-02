@@ -20,6 +20,10 @@ async function readsBack(path: string, text: string): Promise<boolean> {
   }
 }
 
+function folderOf(path: string): string {
+  return path.slice(0, Math.max(0, path.lastIndexOf('/')));
+}
+
 /** The file's text, or null when it doesn't exist. */
 export async function readTextFileIfExists(path: string): Promise<string | null> {
   return (await RNFS.exists(path)) ? RNFS.readFile(path, 'utf8') : null;
@@ -37,6 +41,7 @@ export async function writeTextFile(path: string, text: string): Promise<WriteMe
     } catch (error) {
       console.warn('[SourceFile] host copy failed', String(error));
     }
+    console.warn('[SourceFile] host copy did not write the file, writing directly', folderOf(path));
     try {
       await RNFS.writeFile(path, text, 'utf8');
       if (await readsBack(path, text)) {
