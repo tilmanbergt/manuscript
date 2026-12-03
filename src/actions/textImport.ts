@@ -39,9 +39,11 @@ import {readNoteLinks} from '../storage/sourceStore';
 import {
   getCurrentNoteContext,
   readNoteInfo,
+  readNotePageCount,
   recycleElements,
   type CurrentNoteContext,
 } from '../supernote/noteElements';
+import {rememberWrittenPages} from './manuscriptCache';
 import {insertTextboxPages} from '../supernote/noteTextInsertion';
 import {getSettings} from '../storage/settingsFile';
 import {startsPage, textArea, type PageLayout} from '../domain/pageLayout';
@@ -479,6 +481,8 @@ async function runTextboxImport(
       },
     });
 
+    await rememberCreatedPages(context.notePath, pages.filter(page => page.createPage !== false).map(page => page.pageNumber));
+
     options?.onProgress?.({message: 'Adding the titles...'});
     let titleNote = await addTitles(context.notePath, pages);
     if (linked?.links.folder?.ordered && request.folder) {
@@ -503,6 +507,21 @@ async function runTextboxImport(
     };
   } finally {
     await recycleElements(noteContext.pageElements);
+  }
+}
+
+/**
+ * The pages an import created hold only its textboxes: the Review shows them as done at once and
+ * checks them first (technical-design-review-speed.md §5). A failure here only costs that.
+ */
+async function rememberCreatedPages(notePath: string, pages: number[]): Promise<void> {
+  if (pages.length === 0) {
+    return;
+  }
+  try {
+    rememberWrittenPages(notePath, await readNotePageCount(notePath), pages);
+  } catch (error) {
+    console.warn('[TextImport] created pages not remembered', String(error));
   }
 }
 

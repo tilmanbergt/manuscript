@@ -66,7 +66,7 @@ describe('problemReport', () => {
   });
 
   it('file name and version line', () => {
-    expect(reportFileName('2026-11-25T20:00:00.000Z')).toBe('manuscript-report-2026-11-25T20-00-00-000Z.json');
+    expect(reportFileName('2026-11-25T20:00:00.000Z')).toBe('manuscript-diagnostics-2026-11-25T20-00-00-000Z.json');
     expect(versionLine(INPUT.build, {...INPUT.device, os: 'Android 8.1'})).toBe(
       'Manuscript 0.3.0-alpha+a1b2c3d · build 473462 · Ratta A5 X · Android 8.1',
     );

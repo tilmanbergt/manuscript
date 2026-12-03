@@ -11,6 +11,7 @@ import {
   type PenEditKind,
   type PenEditRole,
 } from '../domain/penEditTags';
+import {occurrenceItems} from '../domain/penEditOccurrence';
 import {readPageElements, recycleElements} from './noteElements';
 import {ELEMENT_TYPE_GEO, MAIN_LAYER, TEXT_TYPE_NORMAL, type Point, type Rect} from '../domain/textboxModel';
 import {sdkErrorText, type SdkResponse} from './sdkResult';
@@ -199,6 +200,30 @@ export async function tagUserStrokes(
 }
 
 /**
+ * The elements of one occurrence of a tag on a page: with a copy on the same page, those nearest
+ * to the badge expected at `anchor` (technical-design-copies-and-insert-here.md §1.5).
+ */
+function occurrenceOf(elements: Element[], id: string, anchor: Rect | null): Element[] {
+  const tagged = elements.flatMap(element => {
+    const tag = parsePenEditUserData(element.userData);
+    if (!tag) {
+      return [];
+    }
+    const rect = boundsOfPoints(element.geometry?.points ?? []) ?? (element.textBox?.textRect ? {...element.textBox.textRect} : null) ?? recognizedRect(element);
+    return [{item: element, tagId: tag.id, role: tag.role, rect}];
+  });
+  return occurrenceItems(tagged, id, anchor);
+}
+
+function recognizedRect(element: Element): Rect | null {
+  const result = element.recognizeResult;
+  if (!result || typeof result.up_left_point_x !== 'number') {
+    return null;
+  }
+  return {left: result.up_left_point_x, top: result.up_left_point_y, right: result.down_right_point_x, bottom: result.down_right_point_y};
+}
+
+/**
  * Select mark (technical-design-mark-dialogue.md §4.2): the snippet's "?" becomes its number (or
  * back to "?" when the mark couldn't be put on the page). One
  * read of the page's elements finds the snippet's number textbox by its `userData`; its text and
@@ -209,11 +234,12 @@ export async function setSnippetNumber(
   page: number,
   id: string,
   number: number | null,
+  anchor: Rect | null = null,
 ): Promise<{changed: boolean; error: string | null}> {
   let elements: Element[] = [];
   try {
     elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
-    const own = elements.filter(element => parsePenEditUserData(element.userData)?.id === id);
+    const own = occurrenceOf(elements, id, anchor);
     const numberBox = own.find(element => parsePenEditUserData(element.userData)?.role === 'snippetnum');
     if (!numberBox?.textBox) {
       return {changed: false, error: 'the text\'s "?" is not on the page'};
@@ -246,14 +272,14 @@ export async function replaceSnippetSign(
   notePath: string,
   page: number,
   id: string,
-  change: {from: PenEditKind; to: PenEditKind; fallback: Rect},
+  change: {from: PenEditKind; to: PenEditKind; fallback: Rect; anchor?: Rect | null},
 ): Promise<{changed: boolean; error: string | null}> {
   let elements: Element[] = [];
   try {
     elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
-    const own = elements.filter(element => {
-      const role = parsePenEditUserData(element.userData);
-      return role?.id === id && (role.role === 'snippet' || role.role === 'snippetnum');
+    const own = occurrenceOf(elements, id, change.anchor ?? null).filter(element => {
+      const role = parsePenEditUserData(element.userData)?.role;
+      return role === 'snippet' || role === 'snippetnum';
     });
     const badge = own.find(element => parsePenEditUserData(element.userData)?.role === 'snippet');
     const box = boundsOfPoints(badge?.geometry?.points ?? []) ?? change.fallback;
@@ -293,11 +319,16 @@ export async function replaceSnippetSign(
  * text are deleted, and its strokes lose their tag, so they are plain handwriting again. Strokes
  * first (a change in place), then the delete (which renumbers), then save. Never throws.
  */
-export async function removeSidemarkTags(notePath: string, page: number, id: string): Promise<{done: boolean; error: string | null}> {
+export async function removeSidemarkTags(
+  notePath: string,
+  page: number,
+  id: string,
+  anchor: Rect | null = null,
+): Promise<{done: boolean; error: string | null}> {
   let elements: Element[] = [];
   try {
     elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
-    const own = elements.filter(element => parsePenEditUserData(element.userData)?.id === id);
+    const own = occurrenceOf(elements, id, anchor);
     const strokes = own.filter(element => {
       const role = parsePenEditUserData(element.userData)?.role;
       return role === 'stroke' || role === 'mark';

@@ -4,6 +4,7 @@ import {cloneRect} from '../domain/geometry';
 import {assembleMarkerPreview} from '../domain/markerAssembly';
 import {buildRecognizeRect, isStraightLineGeometryElement, isSupportedEditMarkerElement} from '../domain/markerStrokes';
 import {buildTextboxLogSummary, countElementTypes, createEmptyPreview} from '../domain/markerText';
+import {isQuietPage, quietSummary} from '../domain/quietPage';
 import type {
   EditMarkerPreview,
   MarkerPreviewBase,
@@ -22,22 +23,23 @@ import {decideOptions} from '../domain/marks/decide';
 import {boundsOfFlat, isIgnored, paragraphOf, strokesById, unclearItems, type ToDecideItem} from '../domain/marks/toDecide';
 import type {TextboxView} from '../domain/marks/textboxView';
 import {readPageSizeForDiagnostics} from '../supernote/noteElements';
-import type {PenEditEntry} from '../domain/penEditModel';
+import {originalIdOf, tagId, type PenEditEntry} from '../domain/penEditModel';
 import {parsePenEditUserData, penEditNumberText} from '../domain/penEditTags';
 import {isNormalTextElement, sortTextElements} from '../domain/textboxEditPlan';
 import {pageFingerprint, snippetIdsOnPage, type FingerprintElement} from '../domain/pageFingerprint';
-import {DEFAULT_FONT_SIZE, type Rect} from '../domain/textboxModel';
+import {DEFAULT_FONT_SIZE, type PageElementData, type Rect} from '../domain/textboxModel';
 import {loadMarkerStrokeStats, readStrokePath} from '../supernote/markerStrokeRead';
 import {readPageContext, recycleElements, type PageContext} from '../supernote/noteElements';
 import {resetFontWarnings} from '../supernote/textboxMetrics';
 import {readIgnoredMarks} from '../storage/ignoredMarks';
-import {readPenEditIndex} from '../storage/penEditStore';
+import {peekPenEditIndex, readPenEditIndex} from '../storage/penEditStore';
 import {logEditMarker} from '../utils/editMarkerLog';
 import {perfEvent, startTiming, timed} from '../utils/perf';
 import {getEditMarkerCalibration, noteDiagnosticsPage} from './markerCalibration';
 import {createTextboxMeasurer, type MeasuredTextbox, type TextboxMeasurer} from './markerMeasure';
-import {cachedPage, rememberPage} from './manuscriptCache';
-import {loadPenEditContext, placeCaretInsertions, stateOf} from './penEditReview';
+import {cachedPage, poolHit, rememberPage} from './manuscriptCache';
+import {loadPenEditContext, pageBadges, placeCaretInsertions, stateOf, syncPenEditsWithPage} from './penEditReview';
+import {relocatePreview} from '../domain/manuscriptPages';
 import {readNotesOfPage} from './notesRead';
 import type {NoteRow} from '../domain/notes/noteRows';
 
@@ -76,22 +78,68 @@ export async function readMarkerPage(
   page: number,
   options: {reuse: boolean},
 ): Promise<MarkerPageRead> {
+  return (await readPage(notePath, page, {...options, full: true})) as MarkerPageRead;
+}
+
+/**
+ * A probe of a page not read yet (technical-design-review-speed.md §3): the page as cached, or a
+ * quiet page; null when the page needs the full analysis, which a probe never runs.
+ */
+export async function probeMarkerPage(notePath: string, page: number): Promise<MarkerPageRead | null> {
+  return readPage(notePath, page, {reuse: true, full: false});
+}
+
+async function readPage(
+  notePath: string,
+  page: number,
+  options: {reuse: boolean; full: boolean},
+): Promise<MarkerPageRead | null> {
   resetFontWarnings();
   let pageElements: Element[] = [];
   const calibration = getEditMarkerCalibration();
-  const endRead = startTiming('page.read', {page, reuse: options.reuse});
+  const endRead = startTiming(options.full ? 'page.read' : 'page.probe', {page, reuse: options.reuse});
   try {
     const context = await timed('page.getElements', () => readPageContext(notePath, page), {page});
     pageElements = context.pageElements;
     const cached = options.reuse ? cachedPage(notePath, page) : null;
-    if (cached) {
-      const check = await timed('page.fingerprint', () => fingerprintOf(pageElements, calibration), {page});
-      if (check.fingerprint === cached.fingerprint) {
-        perfEvent('page.cacheHit', {page});
+    const check = await timed('page.fingerprint', () => fingerprintOf(pageElements, calibration, notePath, page), {page});
+    // The page as read before: under this page number, or - pages inserted, deleted or moved -
+    // under another (technical-design-review-speed.md §4).
+    const known =
+      cached && check.fingerprint === cached.fingerprint
+        ? cached.preview
+        : options.reuse
+        ? poolHit(notePath, check.fingerprint)
+        : null;
+    if (known) {
+      const reused = await reuseReading(notePath, page, pageElements, known);
+      if (reused) {
+        perfEvent(reused.base && known.base && known.base.page !== page ? 'page.relocated' : 'page.cacheHit', {
+          page,
+          ...(known.base && known.base.page !== page ? {from: known.base.page} : {}),
+        });
+        rememberPage(notePath, page, check.fingerprint, reused);
         endRead({reused: true, elements: pageElements.length});
-        return {preview: withPenStates(cached.preview, check.penEntries), reused: true};
+        return {preview: reused, reused: true};
       }
+    }
+    if (cached || known) {
       perfEvent('page.cacheMiss', {page});
+    }
+    // A quiet page has nothing for the Review: no pen-edit context, no strokes, no measuring
+    // (technical-design-review-speed.md §2).
+    if (isQuietPage(pageElements as unknown as PageElementData[], check.activeOnPage)) {
+      const summary = quietSummary(pageElements as unknown as PageElementData[]);
+      perfEvent('page.quiet', {page, ...summary});
+      logEditMarker('quietPage', {page, ...summary});
+      const preview = createEmptyPreview();
+      rememberPage(notePath, page, check.fingerprint, preview);
+      endRead({reused: false, quiet: true, elements: pageElements.length});
+      return {preview, reused: false};
+    }
+    if (!options.full) {
+      endRead({reused: false, needsRead: true, elements: pageElements.length});
+      return null;
     }
     noteDiagnosticsPage(page);
     logEditMarker('previewStart', {page, calibration});
@@ -100,7 +148,7 @@ export async function readMarkerPage(
       logEditMarker('fontWarning', {fontWarning: preview.fontWarning});
     }
     // After the analysis: it may have moved pen edits to this page in the index.
-    const {fingerprint} = await timed('page.fingerprint', () => fingerprintOf(pageElements, calibration), {page});
+    const {fingerprint} = await timed('page.fingerprint', () => fingerprintOf(pageElements, calibration, notePath, page), {page});
     rememberPage(notePath, page, fingerprint, preview);
     endRead({
       reused: false,
@@ -115,22 +163,62 @@ export async function readMarkerPage(
   }
 }
 
-/** The page's fingerprint, with the pen edits tagged on it (their states refresh a cached preview). */
+/**
+ * A reading kept for this page's fingerprint, if it still holds here
+ * (technical-design-review-speed.md §4.2): the page sync runs first (tagged texts follow their
+ * badges; copies get their entries) and must change nothing; the reading's pen edits must be
+ * exactly the entries of this page now (a copied page has the same fingerprint as its original but
+ * its own entries); a reading from another page number is moved to this one. Null: read the page
+ * again.
+ */
+async function reuseReading(
+  notePath: string,
+  page: number,
+  elements: Element[],
+  reading: EditMarkerPreview,
+): Promise<EditMarkerPreview | null> {
+  const badges = pageBadges(elements);
+  const index = await peekPenEditIndex();
+  const tags = new Set(badges.map(badge => badge.tagId));
+  const hasEntries = index.entries.some(entry => entry.state === 'active' && entry.notePath === notePath && entry.page === page);
+  if ((badges.length > 0 || hasEntries) && (await syncPenEditsWithPage(notePath, page, badges))) {
+    return null;
+  }
+  const now = (await peekPenEditIndex()).entries.filter(
+    entry => entry.state === 'active' && entry.notePath === notePath && entry.page === page && tags.has(tagId(entry)),
+  );
+  const ids = Object.keys(reading.base?.penStates ?? {}).sort();
+  if (ids.join('|') !== now.map(entry => entry.id).sort().join('|')) {
+    return null;
+  }
+  const moved = relocatePreview(reading, page);
+  return moved ? withPenStates(moved, now) : null;
+}
+
+/**
+ * The page's fingerprint, with the pen edits tagged on it (their states refresh a cached preview),
+ * and how many active entries of the note the index has on this page (the quiet rule).
+ */
 async function fingerprintOf(
   elements: Element[],
   calibration: ReturnType<typeof getEditMarkerCalibration>,
-): Promise<{fingerprint: string; penEntries: PenEditEntry[]}> {
+  notePath: string,
+  page: number,
+): Promise<{fingerprint: string; penEntries: PenEditEntry[]; activeOnPage: number}> {
   const ids = snippetIdsOnPage(elements, userData => {
     const tag = parsePenEditUserData(userData);
     return tag?.role === 'snippet' ? tag.id : null;
   });
-  const penEntries =
-    ids.size === 0
-      ? []
-      : (await readPenEditIndex()).index.entries.filter(entry => entry.state === 'active' && ids.has(entry.id));
+  // The index as kept in memory, without waiting behind a write (`peekPenEditIndex`).
+  const index = await peekPenEditIndex();
+  const active = index.entries.filter(entry => entry.state === 'active');
+  // Every occurrence of the tags on the page, whatever page it is recorded on: a moved page keeps
+  // its fingerprint until its sync has run (technical-design-review-speed.md §13.2).
+  const penEntries = ids.size === 0 ? [] : active.filter(entry => ids.has(tagId(entry)));
   return {
     fingerprint: pageFingerprint(elements as unknown as FingerprintElement[], penEntries, calibration),
     penEntries,
+    activeOnPage: active.filter(entry => entry.notePath === notePath && entry.page === page).length,
   };
 }
 
@@ -182,7 +270,7 @@ async function analyzePage(
   const linkedElements = [...pen.marks.values()].flat();
   const [strokes, linkedStrokes, ignoredKeys] = await timed(
     'page.strokes',
-    () => Promise.all([readPageStrokes(markers), readPageStrokes(linkedElements), readIgnoredMarks(notePath, page)]),
+    () => Promise.all([readPageStrokes(markers), readPageStrokes(linkedElements), readIgnoredMarks(notePath)]),
     {page, markers: markers.length},
   );
   const linkedById = new Map(linkedStrokes.map(item => [item.id, item]));
@@ -261,7 +349,7 @@ async function analyzePage(
     toDecide.push({
       kind: 'placeOpen',
       key: `open:${entry.id}`,
-      summary: `Insertion ${penEditNumberText(entry.number)}`,
+      summary: `Insertion ${penEditNumberText(entry.number)}${entry.copyOf ? ' · copy' : ''}`,
       reason,
       penEditId: entry.id,
       number: entry.number,
@@ -423,12 +511,35 @@ async function readPageStrokes(markers: Element[]): Promise<PageStroke[]> {
   );
 }
 
+/**
+ * The note's page size, asked once per note while the card is open (every page of a note has the
+ * same size); an error answer is not kept.
+ */
+const pageSizes = new Map<string, {width: number; height: number}>();
+
+async function pageSizeOf(notePath: string, page: number): Promise<{width: number; height: number} | string> {
+  const known = pageSizes.get(notePath);
+  if (known) {
+    return known;
+  }
+  const size = await readPageSizeForDiagnostics(notePath, page);
+  if (typeof size !== 'string') {
+    pageSizes.set(notePath, size);
+  }
+  return size;
+}
+
+/** Forgets the page sizes (the card opens again: the note may be another one). */
+export function forgetPageSizes(): void {
+  pageSizes.clear();
+}
+
 async function logContext(context: PageContext, markers: Element[], textboxes: TextElement[]): Promise<void> {
   const {notePath, page, pageElements} = context;
   logEditMarker('previewContext', {
     notePath,
     page,
-    pageSize: await readPageSizeForDiagnostics(notePath, page),
+    pageSize: await pageSizeOf(notePath, page),
     pageElementCount: pageElements.length,
     elementTypes: countElementTypes(pageElements),
     textboxes: textboxes.map(buildTextboxLogSummary),
@@ -459,7 +570,7 @@ function noMarkItem(entry: PenEditEntry, rect: Rect): ToDecideItem {
   return {
     kind: 'noMark',
     key: `nomark:${entry.id}`,
-    summary: `Text ${penEditNumberText(entry.number)}`,
+    summary: `Text ${penEditNumberText(entry.number)}${entry.copyOf ? ' · copy' : ''}`,
     reason: NO_MARK_FOR_TEXT,
     penEditId: entry.id,
     number: entry.number,
@@ -496,7 +607,7 @@ function placeOpenOfLinked(item: LinkedMark, place: Extract<LinkedPlace, {kind: 
   return {
     kind: 'placeOpen',
     key: `open:${item.owner.id}`,
-    summary: `Replacement ${penEditNumberText(item.owner.number)}`,
+    summary: `Replacement ${penEditNumberText(item.owner.number)}${originalIdOf(item.owner.id) !== item.owner.id ? ' · copy' : ''}`,
     reason: place.reason,
     penEditId: item.owner.id,
     number: item.owner.number,
@@ -570,6 +681,6 @@ function toTextboxBase(textbox: TextElement): MarkerTextboxBase {
 
 /** The page's width for a new textbox; 0 when the host doesn't say. */
 async function pageWidthOf(notePath: string, page: number): Promise<number> {
-  const size = await readPageSizeForDiagnostics(notePath, page);
+  const size = await pageSizeOf(notePath, page);
   return typeof size === 'string' ? 0 : size.width;
 }

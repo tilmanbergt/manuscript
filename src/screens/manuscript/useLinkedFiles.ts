@@ -3,12 +3,10 @@
  * dividers and tags point to and how each stands, read in the background once the current page is
  * shown; "Also update changed files" (on every time the card opens, not remembered); the write
  * after an Apply or from "Update"; the question before protected blocks leave their files; and
- * what the Files tab offers per file (Save as copy, Save to EXPORT, Check write access, Unlink) and for
- * the note (Restore titles).
+ * what the Files tab offers per file (Save as copy, Save to EXPORT, Unlink) and for the note (Restore titles).
  */
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {
-  checkSourceWriteAccess,
   filesToWrite,
   indexToWrite,
   setFilesLeftOut,
@@ -16,7 +14,6 @@ import {
   readLinkedNote,
   saveFileCopy,
   unlinkFile,
-  writeAccessText,
   writeLinkedFiles,
   writeResultText,
   type LinkedFile,
@@ -42,8 +39,6 @@ export interface LinkedFiles {
   finding: boolean;
   busy: boolean;
   status: FrameStatus | null;
-  /** The answer of the last Check write access, by source id. */
-  access: Record<string, string>;
   /** The warnings of the last write (or the dry run until then). */
   warnings: string[];
   /** "Also update changed files" next to Apply. */
@@ -58,7 +53,6 @@ export interface LinkedFiles {
   /** Writes every file that changed here. */
   write: () => void;
   saveCopy: (sourceId: string, mode: 'copy' | 'export') => void;
-  checkAccess: (file: LinkedFile) => void;
   unlink: (file: LinkedFile) => void;
   restoreTitles: () => void;
   /** Folder mode: add files of the folder after the last page. */
@@ -92,7 +86,6 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
   const [finding, setFinding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<FrameStatus | null>(null);
-  const [access, setAccess] = useState<Record<string, string>>({});
   const [warnings, setWarnings] = useState<string[]>([]);
   const [alsoUpdate, setAlsoUpdate] = useState(true);
   const [confirm, setConfirm] = useState<Question | null>(null);
@@ -217,22 +210,6 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
     [info, step],
   );
 
-  const checkAccess = useCallback(
-    (file: LinkedFile) => {
-      if (busy) {
-        return;
-      }
-      const id = file.record.sourceId;
-      setBusy(true);
-      setAccess(current => ({...current, [id]: 'Checking…'}));
-      checkSourceWriteAccess(file.record)
-        .then(result => setAccess(current => ({...current, [id]: writeAccessText(result)})))
-        .catch(error => setAccess(current => ({...current, [id]: userMessage(error, 'The check failed.')})))
-        .finally(() => setBusy(false));
-    },
-    [busy],
-  );
-
   const unlink = useCallback(
     (file: LinkedFile) => {
       step(
@@ -328,7 +305,6 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
     finding,
     busy,
     status,
-    access,
     warnings,
     alsoUpdate,
     setAlsoUpdate,
@@ -337,7 +313,6 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
     refind,
     write,
     saveCopy,
-    checkAccess,
     unlink,
     restoreTitles,
   };

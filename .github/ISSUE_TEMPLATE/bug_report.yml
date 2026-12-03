@@ -61,8 +61,8 @@ body:
   - type: textarea
     id: report
     attributes:
-      label: Report file
+      label: Diagnostic data file
       description: |
-        Right after the problem: Manuscript → Settings → Diagnostics → **Report a problem** saves
-        `manuscript-report-….json` to EXPORT. Drag it here. Your text is in it only if you ticked
+        Right after the problem: Manuscript → Settings → Diagnostics → **Write Diagnostic Data** saves
+        `manuscript-diagnostics-….json` to EXPORT. Drag it here. Your text is in it only if you ticked
         "Include the text of this page"; please look through it first.

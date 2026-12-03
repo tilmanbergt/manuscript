@@ -2,7 +2,7 @@ import type {Element, TextBox} from 'sn-plugin-lib';
 import {parseBlockTag} from '../domain/blockTag';
 import {movedNote, paragraphAt, type NoteRow, type PageParagraph} from '../domain/notes/noteRows';
 import {paragraphOf, sectionAt, sectionsOf, type ParagraphResult, type Section} from '../domain/notes/paragraphOf';
-import {updatePenEdit, type PenEditEntry} from '../domain/penEditModel';
+import {storageId, updatePenEdit, type PenEditEntry} from '../domain/penEditModel';
 import {isNoteKind} from '../domain/penEditTags';
 import {isNormalTextElement, sortTextElements} from '../domain/textboxEditPlan';
 import type {Rect} from '../domain/textboxModel';
@@ -107,7 +107,7 @@ export async function readNotesOfPage(
       note: entry.note ?? {},
       paragraph: result,
       at: paragraphAt(result, known),
-      pictureUri: entry.hasPicture ? await penEditPictureUri(entry.id) : null,
+      pictureUri: entry.hasPicture ? await penEditPictureUri(storageId(entry)) : null,
     });
     const now = entry.strokesTagged ? movedNote(entry, rect) : null;
     if (now) {

@@ -3,14 +3,20 @@
  * left-over pictures and broken indexes, and old backups. Pure: the listings come in, the names
  * to remove go out.
  */
-import type {PenEditEntry, PenEditIndex} from './penEditModel';
+import {storageId, type PenEditEntry, type PenEditIndex} from './penEditModel';
 
 export const HOUSEKEEPING_LIMITS = {
-  /** Applied or dropped pen edits, folders without an entry and broken indexes. */
+  /** Applied pen edits (their text is in the paragraph), folders without an entry, broken indexes. */
   penEditDays: 3,
   /**
-   * Lost pen edits (badge not found on their page): kept long enough to come back with their
-   * recognized text when the page that holds the badge is read (technical-design-page-shift-fix.md §2.4).
+   * Dropped pen edits: kept so that tagging the same handwriting again takes over their recognized
+   * text and correction (technical-design-review-speed.md §6.2).
+   */
+  droppedPenEditDays: 30,
+  /**
+   * Lost pen edits (badge not found on their page) are kept while their note exists: their badge may
+   * come back, and a recognized text is never forgotten (technical-design-review-speed.md §6.2).
+   * Once the note is gone, they go this long after they were lost.
    */
   lostPenEditDays: 30,
   /** Lasso pictures left in `pen-edits/tmp/`. */
@@ -52,17 +58,42 @@ function lostTime(entry: PenEditEntry): number {
   return Number.isFinite(lost) ? lost : timeOf(entry.createdAt);
 }
 
-/** Applied, dropped or lost entries whose limit has passed. Active entries are never in it. */
-export function donePenEditIds(index: PenEditIndex, nowMs: number): string[] {
+/**
+ * Applied, dropped or lost entries whose limit has passed. Active entries are never in it; lost
+ * entries only when their note no longer exists (`noteExists`).
+ */
+export function donePenEditIds(index: PenEditIndex, nowMs: number, noteExists: (notePath: string) => boolean = () => true): string[] {
   const doneLimit = HOUSEKEEPING_LIMITS.penEditDays * DAY_MS;
+  const droppedLimit = HOUSEKEEPING_LIMITS.droppedPenEditDays * DAY_MS;
   const lostLimit = HOUSEKEEPING_LIMITS.lostPenEditDays * DAY_MS;
   return index.entries
-    .filter(entry =>
-      entry.state === 'lost'
-        ? olderThan(lostTime(entry), lostLimit, nowMs)
-        : entry.state !== 'active' && olderThan(doneTime(entry), doneLimit, nowMs),
-    )
+    .filter(entry => {
+      switch (entry.state) {
+        case 'active':
+          return false;
+        case 'lost':
+          return !noteExists(entry.notePath) && olderThan(lostTime(entry), lostLimit, nowMs);
+        case 'dropped':
+          return olderThan(doneTime(entry), droppedLimit, nowMs);
+        default:
+          return olderThan(doneTime(entry), doneLimit, nowMs);
+      }
+    })
     .map(entry => entry.id);
+}
+
+/** The notes the lost entries belong to: housekeeping asks whether each still exists. */
+export function lostEntryNotes(index: PenEditIndex): string[] {
+  return [...new Set(index.entries.filter(entry => entry.state === 'lost').map(entry => entry.notePath))];
+}
+
+/**
+ * The entry folders still in use: every entry's own, and a copy's original's (a copy's stored
+ * strokes and picture are its original's, technical-design-copies-and-insert-here.md §1.6), so an
+ * original's folder stays while a copy of it is kept.
+ */
+export function penEditFoldersInUse(index: PenEditIndex): Set<string> {
+  return new Set(index.entries.flatMap(entry => [entry.id, storageId(entry)]));
 }
 
 export function withoutPenEdits(index: PenEditIndex, ids: string[]): PenEditIndex {

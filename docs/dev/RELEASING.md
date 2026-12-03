@@ -160,9 +160,7 @@ tag) if it was a mistake.
    git pull
    git status --short           # must be empty
    ```
-2. **Check** the release checklist in `DEVELOPMENT-POLICY.md` §8. While Settings → Diagnostics
-   has **Layer experiments (temporary)** (`actions/layerExperiments.ts`,
-   technical-design-page-shift-fix.md §4), remove it first: it is a test tool, not a feature.
+2. **Check** the release checklist in `DEVELOPMENT-POLICY.md` §8.
 3. **Dry run** - shows the new version and what would happen, changes nothing (it checks CI on
    `main` and runs `npm run check`):
    ```powershell

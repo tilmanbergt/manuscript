@@ -1,5 +1,5 @@
 /**
- * The session's errors and warnings for Report a problem (technical-design-release-readiness.md
+ * The session's errors and warnings for Write Diagnostic Data (technical-design-release-readiness.md
  * §4.2). `installErrorCapture()` (index.js) passes every console.error and console.warn on to the
  * console as before and keeps a copy in a ring of the newest 50, in memory only; the error
  * boundary adds screen crashes with `recordCrash`.

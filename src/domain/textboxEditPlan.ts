@@ -1,4 +1,3 @@
-import {CLIPBOARD_PREVIEW_LIMIT} from './backupPayload';
 import {isPenEditElement, looksLikePenEditNumber} from './penEditTags';
 import {plural} from './plural';
 import {
@@ -11,7 +10,6 @@ import {
 } from './geometry';
 import {
   cleanupTextboxWhitespace,
-  countWords,
   normalizeJoinBoundary,
   removeLineBreaks,
   splitIntoParagraphCandidates,
@@ -35,8 +33,7 @@ import {
 /**
  * What a textbox action will do, worked out without the device: which actions the selection
  * allows, the before/after preview, the new textboxes' contents and rectangles, and the checks
- * that they fit on the page without covering other elements. Also the texts of "Log All
- * Textboxes".
+ * that they fit on the page without covering other elements.
  */
 
 export type TextboxActionPreview = {
@@ -63,31 +60,6 @@ export type PreparedTextInsert = {
   textFrameWidthType: number;
   textFrameStyle: number;
   textEditable: number;
-};
-
-type TextboxLogItem = {
-  page: number;
-  uuid: string;
-  numInPage: number;
-  layerNum: number;
-  text: string;
-  textPreview: string;
-  rect: Rect;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  fontSize: number;
-  fontPath: string | null;
-  textAlign: number;
-  textBold: number;
-  textItalics: number;
-  textFrameWidthType: number;
-  textFrameStyle: number;
-  textEditable: number;
-  textLength: number;
-  wordCount: number;
-  newlineCount: number;
 };
 
 const ORDER_GAP_RATIO = 0.25;
@@ -294,7 +266,7 @@ function getTextboxText(element: TextElementData): string {
 }
 
 /** The actions the lasso screen offers, each with its result for the current selection. */
-type ScreenAction = Exclude<TextboxActionKind, 'log'>;
+type ScreenAction = TextboxActionKind;
 
 /**
  * Every action's result for one selection, plus why an action can't be chosen on the lasso screen.
@@ -387,81 +359,4 @@ export function buildActionPreview(lassoElements: PageElementData[]): TextboxAct
     selectionMessage,
     hasOnlyTextboxes: true,
   };
-}
-
-// "Log All Textboxes": every textbox of the current page with its rectangle and font size,
-// logged and summarized on the clipboard, to check sizes and positions against the device.
-
-export function buildTextboxLogItems(page: number, pageElements: PageElementData[]): TextboxLogItem[] {
-  return sortTextElements(pageElements.filter(isNormalTextElement)).map(element => {
-    const text = element.textBox.textContentFull || '';
-    const rect = cloneRect(element.textBox.textRect);
-    const width = rectWidth(rect);
-    const height = rectHeight(rect);
-
-    return {
-      page,
-      uuid: element.uuid,
-      numInPage: element.numInPage,
-      layerNum: element.layerNum,
-      text,
-      textPreview: text.slice(0, 160),
-      rect,
-      x: rect.left,
-      y: rect.top,
-      width,
-      height,
-      fontSize: element.textBox.fontSize || DEFAULT_FONT_SIZE,
-      fontPath: element.textBox.fontPath || null,
-      textAlign: element.textBox.textAlign ?? 0,
-      textBold: element.textBox.textBold ?? 0,
-      textItalics: element.textBox.textItalics ?? 0,
-      textFrameWidthType: element.textBox.textFrameWidthType ?? 0,
-      textFrameStyle: element.textBox.textFrameStyle ?? 0,
-      textEditable: element.textBox.textEditable ?? 0,
-      textLength: text.length,
-      wordCount: countWords(text),
-      newlineCount: (text.match(/\n/g) || []).length,
-    };
-  });
-}
-
-
-export function formatTextboxLogPreviewItem(item: TextboxLogItem): string {
-  const shortText = item.text.replace(/\s+/g, ' ').trim().slice(0, 70) || '(empty)';
-  return [
-    `#${item.numInPage} "${shortText}"`,
-    `x=${item.x}, y=${item.y}, w=${item.width}, h=${item.height}`,
-    `fontSize=${item.fontSize}, font=${item.fontPath || '(default)'}`,
-  ].join('\n');
-}
-
-
-export function formatTextboxLogClipboard(items: TextboxLogItem[], notePath: string, page: number): string {
-  const lines = [
-    'Manuscript textbox coordinate log',
-    `Created: ${new Date().toISOString()}`,
-    `Note: ${notePath}`,
-    `Page: ${page}`,
-    `Textboxes: ${items.length}`,
-    '',
-  ];
-
-  items.forEach(item => {
-    lines.push(`#${item.numInPage} ${item.uuid}`);
-    lines.push(`Text: ${item.text}`);
-    lines.push(
-      `Rect: left=${item.rect.left}, top=${item.rect.top}, right=${item.rect.right}, bottom=${item.rect.bottom}, width=${item.width}, height=${item.height}`,
-    );
-    lines.push(
-      `Font: size=${item.fontSize}, path=${item.fontPath || '(default)'}, align=${item.textAlign}, bold=${item.textBold}, italics=${item.textItalics}`,
-    );
-    lines.push(
-      `Frame: widthType=${item.textFrameWidthType}, style=${item.textFrameStyle}, editable=${item.textEditable}`,
-    );
-    lines.push(`Text metrics: length=${item.textLength}, words=${item.wordCount}, newlines=${item.newlineCount}`);
-    lines.push('');
-  });
-
-  return lines.join('\n').slice(0, CLIPBOARD_PREVIEW_LIMIT);
 }

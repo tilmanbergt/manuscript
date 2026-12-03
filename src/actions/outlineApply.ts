@@ -27,10 +27,12 @@ import {
   deletePageElements,
   modifyPageElements,
   readPageElements,
+  readNotePageCount,
   readPageSizeForDiagnostics,
   recycleElements,
   saveCurrentNoteForConsistency,
 } from '../supernote/noteElements';
+import {rememberWrittenPages} from './manuscriptCache';
 import {
   appendNotePages,
   insertNotePages,
@@ -363,6 +365,12 @@ export async function applyOutlinePlan(
       onProgress(`Adding ${plural(newPages, 'page')}…`);
       await appendNotePages(notePath, count, newPages);
     }
+    // The new pages get only textboxes written here: shown as done in the Review, checked first
+    // (technical-design-review-speed.md §5).
+    await rememberNewPages(notePath, [
+      ...Array.from({length: shift.insertCount}, (_, n) => shift.insertAt + n),
+      ...Array.from({length: newPages}, (_, n) => count + n),
+    ]);
 
     // Per page: new places first, then removals; new textboxes last (inserting may renumber).
     const inserts = new Map<number, StyledTextboxInsert[]>();
@@ -450,4 +458,16 @@ function insertOf(element: TextElement, place: Placement): StyledTextboxInsert {
     userData: typeof element.userData === 'string' ? element.userData : null,
     style: textboxStyle(element.textBox as TextboxData),
   };
+}
+
+/** Remembers the pages this apply added for the Review; a failure here only costs that. */
+async function rememberNewPages(notePath: string, pages: number[]): Promise<void> {
+  if (pages.length === 0) {
+    return;
+  }
+  try {
+    rememberWrittenPages(notePath, await readNotePageCount(notePath), pages);
+  } catch (error) {
+    console.warn('[Manuscript] new pages not remembered', String(error));
+  }
 }

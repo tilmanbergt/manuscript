@@ -1,5 +1,6 @@
 import type {ManuscriptEntry, NoteEntry} from './manuscriptPages';
 import type {ReviewOperationKind} from './markerTypes';
+import {originalIdOf} from './penEditModel';
 import {penEditNumberText} from './penEditTags';
 
 /**
@@ -43,11 +44,16 @@ const KIND_SYMBOLS: Record<ReviewOperationKind, string> = {
   punct: ',',
 };
 
-/** What stands before a row: the number on the page in a circle, or the kind's symbol. */
-export function rowMarker(entry: ManuscriptEntry): {circled: boolean; text: string} {
-  return entry.operation.penEditId
-    ? {circled: true, text: penEditNumberText(entry.operation.penEditNumber ?? null)}
-    : {circled: false, text: KIND_SYMBOLS[entry.operation.kind]};
+/**
+ * What stands before a row: the number on the page in a circle, or the kind's symbol. A copy of
+ * tagged text keeps its original's number and says it is a copy ("③ copy",
+ * technical-design-copies-and-insert-here.md §1.2).
+ */
+export function rowMarker(entry: ManuscriptEntry): {circled: boolean; text: string; copy: boolean} {
+  const id = entry.operation.penEditId;
+  return id
+    ? {circled: true, text: penEditNumberText(entry.operation.penEditNumber ?? null), copy: originalIdOf(id) !== id}
+    : {circled: false, text: KIND_SYMBOLS[entry.operation.kind], copy: false};
 }
 
 /** Notes: by page, then by their paragraph on the page (none last), comments before images there. */

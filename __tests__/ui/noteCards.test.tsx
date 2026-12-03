@@ -8,6 +8,7 @@ import PenEditOutcomeScreen from '../../src/screens/penEdit/PenEditOutcomeScreen
 import NoteKindCard from '../../src/screens/penEdit/NoteKindCard';
 
 const mockConvert = jest.fn(async () => undefined);
+const mockPlaceHere = jest.fn(async () => undefined);
 jest.mock('sn-plugin-lib', () => ({}));
 jest.mock('react-native-fs', () => ({}));
 jest.mock('../../src/utils/screenRefresh', () => ({requestEinkRefresh: () => undefined}));
@@ -16,6 +17,7 @@ jest.mock('../../src/actions/penEditReview', () => ({
   loadPenEditStrokePoints: async () => [[0, 0, 10, 10]],
   startSelectMark: async () => undefined,
   stopSelectMark: async () => undefined,
+  placePenEditHere: (...args: unknown[]) => mockPlaceHere(...(args as [])),
 }));
 
 function labels(tree: renderer.ReactTestRenderer): string[] {
@@ -41,14 +43,26 @@ async function render(element: React.ReactElement): Promise<renderer.ReactTestRe
   return tree;
 }
 
-beforeEach(() => mockConvert.mockClear());
+beforeEach(() => {
+  mockConvert.mockClear();
+  mockPlaceHere.mockClear();
+});
 
 describe('the tag cards offer Comment · Image', () => {
-  it('"No mark found": Select mark now · Comment · Image · Later; Comment keeps the new text as a comment', async () => {
+  it('"No mark found": Insert right here stores the placement and closes the card', async () => {
     const onClose = jest.fn();
     const tree = await render(<PenEditOutcomeScreen outcome={{kind: 'noMark', id: 'pe-new'}} onClose={onClose} />);
-    expect(labels(tree)).toEqual(expect.arrayContaining(['Select mark now', 'Comment', 'Image', 'Later']));
-    expect(labels(tree)).toContain('Comment and Image belong to the paragraph beside them.');
+    await press(tree, 'Insert right here');
+    expect(mockPlaceHere).toHaveBeenCalledWith('pe-new');
+    expect(mockConvert).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('"No mark found": Select mark now · Insert right here · Later, then Comment · Image; Comment keeps the new text as a comment', async () => {
+    const onClose = jest.fn();
+    const tree = await render(<PenEditOutcomeScreen outcome={{kind: 'noMark', id: 'pe-new'}} onClose={onClose} />);
+    expect(labels(tree)).toEqual(expect.arrayContaining(['Select mark now', 'Insert right here', 'Comment', 'Image', 'Later']));
+    expect(labels(tree)).toContain('Or keep it as a note on the paragraph beside it:');
     await press(tree, 'Comment');
     expect(mockConvert).toHaveBeenCalledWith('pe-new', 'comment');
     expect(onClose).toHaveBeenCalled();

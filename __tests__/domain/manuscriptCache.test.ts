@@ -1,6 +1,9 @@
 import {
   cachedOutline,
   cachedPage,
+  cacheState,
+  poolHit,
+  rememberWrittenPages,
   clearCacheForTests,
   forgetPages,
   openCachedNote,
@@ -8,7 +11,9 @@ import {
   rememberPage,
 } from '../../src/actions/manuscriptCache';
 import type {ScannedTextBox} from '../../src/domain/exportClassification';
-import {checkOrder, listChanged} from '../../src/domain/manuscriptPages';
+import {checkOrder, listChanged, openingQueue, relocatePreview} from '../../src/domain/manuscriptPages';
+import {assembleMarkerPreview} from '../../src/domain/markerAssembly';
+import type {MarkerPreviewBase} from '../../src/domain/markerTypes';
 import type {EditMarkerPreview} from '../../src/domain/markerTypes';
 import {pageFingerprint, snippetIdsOnPage, type FingerprintElement} from '../../src/domain/pageFingerprint';
 import {countEvents, createPerfLog, summarizePerf} from '../../src/domain/perfLog';
@@ -89,6 +94,23 @@ describe('check order and list changes', () => {
     expect(checkOrder(0, [3, 3, 1])).toEqual([1, 3]);
   });
 
+  it('opening: every other page, nearest first; cached pages checked, the rest probed', () => {
+    expect(openingQueue(2, 5, [0, 3], 2)).toEqual([
+      {page: 1, mode: 'probe'},
+      {page: 3, mode: 'check'},
+      {page: 0, mode: 'check'},
+      {page: 4, mode: 'probe'},
+    ]);
+    // The current page shown from the cache is checked first.
+    expect(openingQueue(1, 3, [1], null)).toEqual([
+      {page: 1, mode: 'check'},
+      {page: 0, mode: 'probe'},
+      {page: 2, mode: 'probe'},
+    ]);
+    // Pages the plugin created go first.
+    expect(openingQueue(0, 4, [], 0, [3]).map(item => item.page)).toEqual([3, 1, 2]);
+  });
+
   const preview = (labels: string[]): EditMarkerPreview =>
     ({
       hunks: labels.map(label => ({operationId: label, label, before: 'a', segments: [], after: 'b', meta: ''})),
@@ -107,20 +129,50 @@ describe('manuscript cache', () => {
   beforeEach(clearCacheForTests);
   const preview = {hunks: []} as unknown as EditMarkerPreview;
 
-  it('keeps pages per note and forgets them when the page count changes', () => {
-    expect(openCachedNote('/n.note', 5).size).toBe(0);
+  it('keeps pages per note; a page-count change forgets the page numbers, not the pool', () => {
+    expect(openCachedNote('/n.note', 5).pages.size).toBe(0);
     rememberPage('/n.note', 2, 'fp', preview);
     rememberPage('/n.note', 0, 'fp0', preview);
-    expect([...openCachedNote('/n.note', 5).keys()]).toEqual([0, 2]);
+    expect([...openCachedNote('/n.note', 5).pages.keys()]).toEqual([0, 2]);
     expect(cachedPage('/n.note', 2)?.fingerprint).toBe('fp');
-    expect(openCachedNote('/n.note', 6).size).toBe(0);
+    const shifted = openCachedNote('/n.note', 6);
+    expect([shifted.pages.size, shifted.shifted]).toEqual([0, true]);
     expect(cachedPage('/n.note', 2)).toBeNull();
+    expect(poolHit('/n.note', 'fp')).toBe(preview);
+    // Found again on its new page.
+    rememberPage('/n.note', 3, 'fp', preview);
+    expect([...openCachedNote('/n.note', 6).pages.keys()]).toEqual([3]);
+  });
+
+  it('forgetting a page forgets its reading too', () => {
+    openCachedNote('/n.note', 3);
+    rememberPage('/n.note', 1, 'fp1', preview);
+    forgetPages('/n.note', [1]);
+    expect(poolHit('/n.note', 'fp1')).toBeNull();
+  });
+
+  it('keeps the pool within two readings per page plus a few', () => {
+    openCachedNote('/n.note', 2);
+    for (let n = 0; n < 40; n += 1) {
+      rememberPage('/n.note', n % 2, `fp${n}`, preview);
+    }
+    expect(cacheState().pool).toBe(24);
+    expect(poolHit('/n.note', 'fp39')).toBe(preview);
+    expect(poolHit('/n.note', 'fp0')).toBeNull();
+  });
+
+  it('pages the plugin created show as written until they are read, for the same page count only', () => {
+    rememberWrittenPages('/w.note', 4, [1, 2]);
+    expect(openCachedNote('/w.note', 4).written).toEqual([1, 2]);
+    rememberPage('/w.note', 1, 'fp', preview);
+    expect(openCachedNote('/w.note', 4).written).toEqual([2]);
+    expect(openCachedNote('/w.note', 5).written).toEqual([]);
   });
 
   it('forgets written pages and the outline with them', () => {
     openCachedNote('/n.note', 3);
-    rememberPage('/n.note', 1, 'fp', preview);
-    rememberPage('/n.note', 2, 'fp', preview);
+    rememberPage('/n.note', 1, 'fp1', preview);
+    rememberPage('/n.note', 2, 'fp2', preview);
     rememberOutline('/n.note', 3, [] as ScannedTextBox[]);
     forgetPages('/n.note', [1]);
     expect(cachedPage('/n.note', 1)).toBeNull();
@@ -167,5 +219,33 @@ describe('timings log', () => {
       {stage: 'pen.recognize', count: 1, totalMs: 40, medianMs: 40, maxMs: 40},
     ]);
     expect(countEvents(entries)).toEqual({'page.cacheHit': 2});
+  });
+});
+
+describe('a reading moved to another page number (review-speed §4.2)', () => {
+  const base: MarkerPreviewBase = {
+    notePath: '/n.note',
+    page: 3,
+    drafts: [],
+    toDecide: [],
+    markPoints: {},
+    pageRects: [],
+    textboxes: [],
+    insertions: [],
+    penEdits: [],
+    penStates: {},
+  };
+  const reading = assembleMarkerPreview(base, {});
+
+  it('takes the new page number into its base', () => {
+    expect(relocatePreview(reading, 4)?.base?.page).toBe(4);
+    expect(relocatePreview(reading, 3)).toBe(reading);
+  });
+
+  it('an empty reading needs nothing; a page with comments or images is read again', () => {
+    const empty = {...reading, base: null};
+    expect(relocatePreview(empty, 7)).toBe(empty);
+    const withNotes = assembleMarkerPreview({...base, notes: [{id: 'c'} as never]}, {});
+    expect(relocatePreview(withNotes, 4)).toBeNull();
   });
 });

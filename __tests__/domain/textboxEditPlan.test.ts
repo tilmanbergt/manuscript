@@ -1,4 +1,4 @@
-import {buildClipboardSummary, createBackupPayload} from '../../src/domain/backupPayload';
+import {createBackupPayload} from '../../src/domain/backupPayload';
 import {
   buildActionPreview,
   buildTextInsert,
@@ -56,7 +56,6 @@ describe('action preview', () => {
       clean: true,
       unwrap: true,
       splitParagraphs: true,
-      log: true,
     });
     expect(preview.afterBlocksByAction.split).toEqual(['One sentence here.', 'Two sentences here.']);
     expect(preview.selectionMessage).toBe('1 textbox selected');
@@ -154,12 +153,9 @@ describe('new textboxes', () => {
 });
 
 describe('backup', () => {
-  it('records the original textboxes and summarizes them for the clipboard', () => {
+  it('records the original textboxes', () => {
     const payload = createBackupPayload('clean', '/note.note', 3, [textbox('a', 'Hello  world', rect(0, 0, 500, 100))]);
+    expect(payload).toMatchObject({action: 'clean', notePath: '/note.note', page: 3});
     expect(payload.texts[0]).toMatchObject({uuid: 'a', textContentFull: 'Hello  world', fontSize: 36, fontPath: null});
-    const summary = buildClipboardSummary({...payload, createdAt: '2026-11-15T12:00:00.000Z'});
-    expect(summary).toBe(
-      'Manuscript clean backup\nCreated: 2026-11-15T12:00:00.000Z\nNote: /note.note\nPage: 3\n\n#1\nHello  world\n',
-    );
   });
 });

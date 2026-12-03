@@ -3,6 +3,8 @@ import {
   isEmptyPageSync,
   pageSyncLogEntry,
   planPageSync,
+  syncQuestions,
+  type PageBadge,
 } from '../../src/domain/penEditSync';
 import {
   parsePenEditIndex,
@@ -41,8 +43,10 @@ const entry = (id: string, page: number, overrides: Partial<PenEditEntry> = {}):
 const index = (...entries: PenEditEntry[]): PenEditIndex => ({version: 1, entries});
 
 /** Reads a page: plans and applies the sync, as `loadPenEditContext` does. */
+const badgesOf = (ids: string[]): PageBadge[] => ids.map(id => ({tagId: id, rect: null}));
+
 function read(current: PenEditIndex, page: number, ids: string[], notePath = NOTE): PenEditIndex {
-  const plan = planPageSync(current, notePath, page, new Set(ids));
+  const plan = planPageSync(current, notePath, page, badgesOf(ids));
   return isEmptyPageSync(plan) ? current : applyPageSync(current, plan, notePath, page, NOW);
 }
 
@@ -113,7 +117,7 @@ describe('page sync', () => {
       entry('user', 2, {state: 'dropped', dropReason: 'user'}),
       entry('applied', 2, {state: 'applied'}),
     );
-    expect(isEmptyPageSync(planPageSync(start, NOTE, 2, new Set(['user', 'applied'])))).toBe(true);
+    expect(isEmptyPageSync(planPageSync(start, NOTE, 2, badgesOf(['user', 'applied'])))).toBe(true);
   });
 
   it('leaves entries of other notes alone, and takes a badge found in another note', () => {
@@ -125,12 +129,12 @@ describe('page sync', () => {
 
   it('an unchanged page plans nothing', () => {
     const start = index(entry('a', 2));
-    expect(isEmptyPageSync(planPageSync(start, NOTE, 2, new Set(['a'])))).toBe(true);
+    expect(isEmptyPageSync(planPageSync(start, NOTE, 2, badgesOf(['a'])))).toBe(true);
   });
 
   it('logs with 1-based pages', () => {
     const start = index(entry('a', 3, {state: 'lost'}), entry('b', 4));
-    const plan = planPageSync(start, NOTE, 4, new Set(['a']));
+    const plan = planPageSync(start, NOTE, 4, badgesOf(['a']));
     expect(pageSyncLogEntry(plan, 4, NOW)).toEqual({
       at: NOW,
       page: 5,
@@ -154,5 +158,110 @@ describe('lost and dropReason in the stored index', () => {
     const back = parsePenEditIndex(serializePenEditIndex(stored)).index;
     expect(byId(back, 'lost')).toEqual(expect.objectContaining({state: 'lost', lostAt: NOW}));
     expect(byId(back, 'dropped')).toEqual(expect.objectContaining({dropReason: 'user'}));
+  });
+});
+
+describe('copies (technical-design-copies-and-insert-here.md §1.3)', () => {
+  const box = (left: number, top: number) => ({left, top, right: left + 40, bottom: top + 40});
+  const A = box(100, 300);
+  const B = box(100, 900);
+  const tagged = (id: string, page: number, at = A, overrides: Partial<PenEditEntry> = {}) =>
+    entry(id, page, {iconRect: at, recognition: {status: 'done', text: 'new words', error: null, ms: 5}, correctedText: 'fixed', ...overrides});
+
+  it('the same text twice on its page: the second badge is a copy with the same text', () => {
+    const start = index(tagged('a', 2));
+    const plan = planPageSync(start, NOTE, 2, [{tagId: 'a', rect: A}, {tagId: 'a', rect: B}]);
+    expect(plan.copied).toEqual([{id: 'a-c1', from: 'a', at: B}]);
+    const after = applyPageSync(start, plan, NOTE, 2, NOW);
+    expect(byId(after, 'a').page).toBe(2);
+    expect(byId(after, 'a-c1')).toEqual(
+      expect.objectContaining({copyOf: 'a', page: 2, at: B, state: 'active', number: 1, correctedText: 'fixed', recognition: expect.objectContaining({text: 'new words'})}),
+    );
+  });
+
+  it('a copy on another page: asked first; still on its page -> copy, gone -> moved', () => {
+    const start = index(tagged('a', 2));
+    const badges = [{tagId: 'a', rect: A}];
+    expect(syncQuestions(start, NOTE, 5, badges)).toEqual([{id: 'a', tagId: 'a', notePath: NOTE, page: 2, anchor: A}]);
+    const copied = applyPageSync(start, planPageSync(start, NOTE, 5, badges, {a: 'copy'}), NOTE, 5, NOW);
+    expect([byId(copied, 'a').page, byId(copied, 'a-c1').page]).toEqual([2, 5]);
+    const moved = applyPageSync(start, planPageSync(start, NOTE, 5, badges, {a: 'moved'}), NOTE, 5, NOW);
+    expect(byId(moved, 'a').page).toBe(5);
+    expect(moved.entries).toHaveLength(1);
+  });
+
+  it('original and copy stay put when their pages are read in turn', () => {
+    let current = index(tagged('a', 2));
+    current = applyPageSync(current, planPageSync(current, NOTE, 5, [{tagId: 'a', rect: A}], {a: 'copy'}), NOTE, 5, NOW);
+    for (const page of [2, 5, 2, 5]) {
+      const plan = planPageSync(current, NOTE, page, [{tagId: 'a', rect: A}]);
+      expect(isEmptyPageSync(plan)).toBe(true);
+      expect(syncQuestions(current, NOTE, page, [{tagId: 'a', rect: A}])).toEqual([]);
+    }
+    expect([byId(current, 'a').page, byId(current, 'a-c1').page]).toEqual([2, 5]);
+  });
+
+  it('a badge moved on its page keeps its entry and remembers the place', () => {
+    const plan = planPageSync(index(tagged('a', 2)), NOTE, 2, [{tagId: 'a', rect: B}]);
+    expect(plan).toEqual(expect.objectContaining({moved: [{id: 'a', at: B}], copied: [], lost: []}));
+  });
+
+  it('two occurrences on a page: an erased one makes its own entry lost', () => {
+    const start = index(tagged('a', 2), tagged('a-c1', 2, A, {copyOf: 'a', at: B}));
+    expect(planPageSync(start, NOTE, 2, [{tagId: 'a', rect: B}]).lost).toEqual(['a']);
+    expect(planPageSync(start, NOTE, 2, [{tagId: 'a', rect: A}]).lost).toEqual(['a-c1']);
+  });
+
+  it('a page copied before its original: both pages end with one entry each', () => {
+    // p.3 holds the original; the copy is inserted before it, so the copy is now p.3 and the
+    // original p.4.
+    let current = index(tagged('a', 2));
+    current = applyPageSync(current, planPageSync(current, NOTE, 2, [{tagId: 'a', rect: A}]), NOTE, 2, NOW);
+    current = applyPageSync(current, planPageSync(current, NOTE, 3, [{tagId: 'a', rect: A}], {a: 'copy'}), NOTE, 3, NOW);
+    expect(current.entries.map(item => [item.id, item.page]).sort()).toEqual([['a', 2], ['a-c1', 3]]);
+  });
+
+  it("never copies at a user's drop or an applied text on the page", () => {
+    const start = index(tagged('a', 2, A, {state: 'applied'}));
+    expect(isEmptyPageSync(planPageSync(start, NOTE, 2, [{tagId: 'a', rect: A}]))).toBe(true);
+  });
+
+  it('copies of a copy number on from the original', () => {
+    const start = index(tagged('a', 2), tagged('a-c1', 3, A, {copyOf: 'a'}));
+    const plan = planPageSync(start, NOTE, 2, [{tagId: 'a', rect: A}, {tagId: 'a', rect: B}], {'a-c1': 'copy'});
+    expect(plan.copied.map(item => item.id)).toEqual(['a-c2']);
+  });
+
+  it('logs copies', () => {
+    const plan = planPageSync(index(tagged('a', 2)), NOTE, 2, [{tagId: 'a', rect: A}, {tagId: 'a', rect: B}]);
+    expect(pageSyncLogEntry(plan, 2, NOW).copied).toEqual([{id: 'a-c1', from: 'a'}]);
+  });
+});
+
+describe('one occurrence of a tag on a page (§1.5)', () => {
+  const {occurrenceItems} = require('../../src/domain/penEditOccurrence') as typeof import('../../src/domain/penEditOccurrence');
+  const r = (left: number, top: number) => ({left, top, right: left + 30, bottom: top + 30});
+  const items = [
+    {item: 'badge A', tagId: 'a', role: 'snippet' as const, rect: r(100, 100)},
+    {item: 'stroke A', tagId: 'a', role: 'stroke' as const, rect: r(150, 100)},
+    {item: 'badge B', tagId: 'a', role: 'snippet' as const, rect: r(100, 800)},
+    {item: 'stroke B', tagId: 'a', role: 'stroke' as const, rect: r(150, 800)},
+    {item: 'other', tagId: 'b', role: 'stroke' as const, rect: r(150, 100)},
+  ];
+
+  it('each element goes to the badge nearest to it; the entry takes the badge nearest its anchor', () => {
+    expect(occurrenceItems(items, 'a', r(100, 100))).toEqual(['badge A', 'stroke A']);
+    expect(occurrenceItems(items, 'a', r(110, 790))).toEqual(['badge B', 'stroke B']);
+  });
+
+  it('with one badge, every element of the tag', () => {
+    expect(occurrenceItems(items.slice(0, 2).concat(items[3]), 'a', r(0, 0))).toEqual(['badge A', 'stroke A', 'stroke B']);
+  });
+});
+
+describe('housekeeping keeps an original folder while a copy uses it', () => {
+  const {penEditFoldersInUse} = require('../../src/domain/housekeeping') as typeof import('../../src/domain/housekeeping');
+  it('lists the copies’ originals', () => {
+    expect([...penEditFoldersInUse(index(entry('b', 1), entry('a-c1', 2, {copyOf: 'a'})))].sort()).toEqual(['a', 'a-c1', 'b']);
   });
 });

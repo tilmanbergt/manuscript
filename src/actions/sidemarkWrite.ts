@@ -1,5 +1,6 @@
 import {PluginCommAPI, type Element} from 'sn-plugin-lib';
-import {upsertPenEdit, WAITING_RECOGNITION, type NoteInfo, type PenEditEntry, type PenEditMark} from '../domain/penEditModel';
+import {inheritedText, upsertPenEdit, WAITING_RECOGNITION, type NoteInfo, type PenEditEntry, type PenEditMark} from '../domain/penEditModel';
+import {parsePenEditUserData} from '../domain/penEditTags';
 import {snippetBadgeRect, snippetSign, type PenEditKind} from '../domain/penEditTags';
 import type {Rect} from '../domain/textboxModel';
 import {changePenEditIndex, deletePenEditData, savePenEditData, temporaryPicturePath} from '../storage/penEditStore';
@@ -150,6 +151,11 @@ export type SidemarkWritten =
  */
 export async function writeSidemark(write: SidemarkWrite, step: (name: string) => void = () => undefined): Promise<SidemarkWritten> {
   const {id, kind, lasso, number, mark} = write;
+  // The handwriting's earlier tags, before they are replaced: tagged again, a dropped or lost
+  // text's recognized text and correction carry over (technical-design-review-speed.md §6.3).
+  const earlierTags = write.strokes
+    .filter(item => item.role === 'stroke')
+    .map(item => parsePenEditUserData(item.element.userData)?.id ?? null);
   await settleAfterLasso(lasso.hiddenAt);
   step('settle');
   const tagged = await tagUserStrokes(lasso.page, id, write.strokes);
@@ -179,7 +185,15 @@ export async function writeSidemark(write: SidemarkWrite, step: (name: string) =
     edges: null,
     ...(write.note ? {note: write.note} : {}),
   };
-  await changePenEditIndex(current => upsertPenEdit(current, entry));
+  let stored = entry;
+  await changePenEditIndex(current => {
+    const text = inheritedText(current, earlierTags, {notePath: lasso.notePath, page: lasso.page, rect: lasso.lassoRect});
+    stored = text ? {...entry, ...text} : entry;
+    return upsertPenEdit(current, stored);
+  });
+  if (stored !== entry) {
+    console.log('[Sidemark] earlier text taken over', JSON.stringify({id, strokes: earlierTags.length}));
+  }
   step('stored');
   const sign = snippetSignElements(kind, badge, number);
   const placed = await insertTagElements({
@@ -194,5 +208,5 @@ export async function writeSidemark(write: SidemarkWrite, step: (name: string) =
     await changePenEditIndex(current => ({...current, entries: current.entries.filter(item => item.id !== id)}));
     return {ok: false, detail: `Could not put the tag on the page (${placed.error ?? 'unknown error'}). Nothing was tagged; please try again.`};
   }
-  return {ok: true, entry, tagged, picture: {kept: picture.kept, error: picture.error}, placed};
+  return {ok: true, entry: stored, tagged, picture: {kept: picture.kept, error: picture.error}, placed};
 }

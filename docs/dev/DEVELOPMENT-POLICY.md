@@ -30,7 +30,7 @@ or code comment) and why. Silent exceptions are not allowed.
 
 - **Your text is never lost.** Every action that changes a note shows a preview first and asks
   for confirmation. Before the first change to a page, the affected text is written to a backup file
-  in the plugin folder and summarized on the clipboard. If the backup fails, nothing is changed.
+  in the plugin folder. If the backup fails, nothing is changed.
 - **Built on Supernote features.** The plugin works with the NOTE app's own textboxes, pages,
   lasso and toolbar, and with plain files (text import, DOCX export) - no data of its own that
   only the plugin can read.
@@ -42,6 +42,11 @@ or code comment) and why. Silent exceptions are not allowed.
   beyond that request, keeps no connection open, runs nothing in the background and never polls.
   Its permissions are file read and write, asked at start, and INTERNET, asked right before the
   first download of a session.
+- **No side effects outside the task.** The plugin never touches the clipboard (an ESLint rule
+  refuses it), writes only the files the user's action is about (the note, a linked or chosen
+  file, EXPORT) and its own private folder, and deletes files only in its own private folder.
+  Permissions follow least privilege: no FILE:DELETE. `docs/REVIEW-NOTES.md` lists every file
+  operation for the InkHub review; a change to them updates it.
 - **Heuristics are explained.** Marker recognition, text measurement and splitting rely on
   heuristics and calibration values. Each one says in a comment why it works this way, and a
   change to one is tested on the device.
@@ -66,11 +71,11 @@ The architecture as built is described in `design-overview.md`. These rules are 
 - **Device paths** are joined with `/` only. The plugin writes only to its own folder
   (`PluginManager.getPluginDirPath()`: backups, `settings.json`, `pen-edits/`), the app's document folder
   (`RNFS.DocumentDirectoryPath`: temporary files) and the EXPORT folder
-  (`FileUtils.getExportPath()`: DOCX and JSON exports). It reads text files from any folder (chosen
-  with the Supernote file selector) and writes a linked file back where it is - only after the
-  user's Apply or Update, and only when the file didn't change outside since the plugin last read
-  or wrote it; a copy next to it or into EXPORT on Save as copy / Save to EXPORT; and a probe file
-  `.textbox-tools-probe.txt` there only on Check write access (`technical-design-source-link.md`).
+  (`FileUtils.getExportPath()`: DOCX and JSON exports). It reads text files from the folders
+  the Supernote grants plugins (chosen with the Supernote file selector) and writes a linked file
+  back where it is - only after the user's Apply or Update, and only when the file didn't change
+  outside since the plugin last read or wrote it; a copy next to it or into EXPORT on Save as copy /
+  Save to EXPORT (`technical-design-source-link.md`).
   In a folder bound to a note as ordered, it writes the folder's `index.txt` (a list of
   `[[links]]`, the plugin's own file) on import and Update, and lists the folder's `.txt` files
   (`technical-design-linked-files.md`); it never deletes or renames a user's file. Import from URL
@@ -102,7 +107,7 @@ The architecture as built is described in `design-overview.md`. These rules are 
   Every caught error is either shown to the user or logged, with enough context to find the
   cause. Logs never contain more of the user's text than the diagnosis needs; prefer counts and
   ids. Every `console.error` and `console.warn` also goes into the session's errors
-  (`utils/errorLog.ts`, newest 50, memory only), which **Report a problem** writes to its file:
+  (`utils/errorLog.ts`, newest 50, memory only), which **Write Diagnostic Data** writes to its file:
   bug reports ask for that file. A screen crash is caught by the error boundary in `ScreenFrame`.
 
 ## 5. Documentation in the same change

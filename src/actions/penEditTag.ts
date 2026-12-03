@@ -1,6 +1,8 @@
 import type {Element} from 'sn-plugin-lib';
 import {
   activePenEditsOnPage,
+  badgeAnchor,
+  tagId,
   awaitingEntry,
   kindOfMark,
   linkedNumbersOnPage,
@@ -423,23 +425,26 @@ async function attachSelectedMark(
 
   const elementsByUuid = new Map(snap.strokeElements.map(element => [element.uuid, element]));
   await settleAfterLasso(lassoHiddenAt);
+  // A copy's elements carry its original's tag (technical-design-copies-and-insert-here.md §1.2).
+  const tag = tagId(waiting);
+  const anchor = badgeAnchor(waiting);
   const tagged = await tagUserStrokes(
     page,
-    waiting.id,
+    tag,
     reading.strokes
       .map(strokeId => elementsByUuid.get(strokeId))
       .filter((element): element is Element => !!element)
       .map(element => ({element, role: 'mark' as const})),
   );
-  const renumbered = await setSnippetNumber(waiting.notePath, page, waiting.id, number);
+  const renumbered = await setSnippetNumber(waiting.notePath, page, tag, number, anchor);
   if (!renumbered.changed) {
     console.warn('[PenEdit] select mark: "?" not changed', JSON.stringify({id: waiting.id, error: renumbered.error}));
   }
   const markTags = markBadges(reading, number, snap.pageSize?.width ?? 0);
-  const placed = await insertTagElements({page, id: waiting.id, badges: markTags.badges, numbers: markTags.numbers});
+  const placed = await insertTagElements({page, id: tag, badges: markTags.badges, numbers: markTags.numbers});
   if (!placed.placed) {
     if (renumbered.changed) {
-      await setSnippetNumber(waiting.notePath, page, waiting.id, waiting.number);
+      await setSnippetNumber(waiting.notePath, page, tag, waiting.number, anchor);
     }
     return setBack(`Could not put the number on the mark (${placed.error ?? 'unknown error'}). Please try again.`);
   }

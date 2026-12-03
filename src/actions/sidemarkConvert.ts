@@ -1,4 +1,4 @@
-import {canConvertSidemark, convertSidemarkEntry, updatePenEdit, type SidemarkKind} from '../domain/penEditModel';
+import {badgeAnchor, canConvertSidemark, convertSidemarkEntry, tagId, updatePenEdit, type SidemarkKind} from '../domain/penEditModel';
 import {changePenEditIndex, readPenEditIndex} from '../storage/penEditStore';
 import {replaceSnippetSign} from '../supernote/penEditElements';
 
@@ -21,7 +21,13 @@ export async function convertSidemark(id: string, kind: SidemarkKind): Promise<v
     return;
   }
   await changePenEditIndex(current => updatePenEdit(current, id, entry => convertSidemarkEntry(entry, kind)));
-  const sign = await replaceSnippetSign(before.notePath, before.page, id, {from: before.kind, to: kind, fallback: before.iconRect});
+  // A copy's sign carries its original's tag; only this occurrence's sign changes.
+  const sign = await replaceSnippetSign(before.notePath, before.page, tagId(before), {
+    from: before.kind,
+    to: kind,
+    fallback: badgeAnchor(before),
+    anchor: badgeAnchor(before),
+  });
   console.log('[Sidemark] convert', JSON.stringify({id, from: before.kind, to: kind, page: before.page, signChanged: sign.changed, error: sign.error}));
   if (!sign.changed) {
     await changePenEditIndex(current => updatePenEdit(current, id, () => before)).catch(error =>

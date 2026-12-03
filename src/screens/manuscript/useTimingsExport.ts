@@ -1,6 +1,6 @@
 /**
  * Settings → Diagnostics → Speed (technical-design-manuscript-cache.md §6): how many timings are recorded and
- * Clear. Report a problem writes their summary (technical-design-release-readiness.md §4).
+ * Clear. Write Diagnostic Data writes their summary (technical-design-release-readiness.md §4).
  */
 import {useCallback, useState} from 'react';
 import type {FrameStatus} from '../../ui/ScreenFrame';

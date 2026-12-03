@@ -1,7 +1,7 @@
 import RNFS from 'react-native-fs';
 import {PluginManager} from 'sn-plugin-lib';
 import {
-  ignoredOnPage,
+  ignoredInNote,
   parseIgnoredMarks,
   withIgnored,
   type IgnoreKey,
@@ -10,8 +10,9 @@ import {writeTextAtomic} from './jsonFile';
 
 /**
  * The unclear marks the user ignored (technical-design-mark-dialogue.md §5.4):
- * `<plugin folder>/ignored-marks.json`, per note and page. Read with the page's pen-edit context,
- * written on Ignore only.
+ * `<plugin folder>/ignored-marks.json`, stored per note and page, read per note (a mark is found
+ * again after pages move, technical-design-copies-and-insert-here.md §2). Read with the page's
+ * pen-edit context, written on Ignore only.
  */
 
 async function filePath(): Promise<string | null> {
@@ -27,10 +28,10 @@ async function readFile() {
   return parseIgnoredMarks(await RNFS.readFile(path, 'utf8'));
 }
 
-/** The ignored items of a page; none when the file can't be read. */
-export async function readIgnoredMarks(notePath: string, page: number): Promise<IgnoreKey[]> {
+/** The ignored items of a note, on any page; none when the file can't be read. */
+export async function readIgnoredMarks(notePath: string): Promise<IgnoreKey[]> {
   try {
-    return ignoredOnPage(await readFile(), notePath, page);
+    return ignoredInNote(await readFile(), notePath);
   } catch (error) {
     console.warn('[IgnoredMarks] not read', String(error));
     return [];

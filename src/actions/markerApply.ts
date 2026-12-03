@@ -44,7 +44,6 @@ export type EditMarkerProgressUpdate = {
 export type EditMarkerApplyResult = {
   message: string;
   backupPath: string;
-  clipboardSummary: string;
   appliedOperationCount: number;
   removedMarkerCount: number;
   affectedTextboxCount: number;
@@ -96,7 +95,7 @@ export async function applyMarkerPlans(
       ...createEditMarkerBackupPayload(prepared.map(page => ({...page.plan, textMutations: page.textMutations}))),
       ...(penBackup ? {penEdits: penBackup} : {}),
     };
-    const {backupPath, clipboardSummary} = await writeBackupFile(backupPayload);
+    const {backupPath} = await writeBackupFile(backupPayload);
 
     reportProgress(options, 'Saving the note…', false);
     await saveCurrentNoteForConsistency('applying edit markers');
@@ -126,7 +125,6 @@ export async function applyMarkerPlans(
         'marker',
       )}.${leftNote}${movedNote}`,
       backupPath,
-      clipboardSummary,
       appliedOperationCount: operationCount,
       removedMarkerCount: markCount,
       affectedTextboxCount: prepared.reduce((sum, page) => sum + page.textMutations.length, 0),

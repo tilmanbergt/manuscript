@@ -15,6 +15,18 @@ const NO_NETWORK = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource'].map(n
   name,
   message: 'Network only in supernote/httpFetch.ts (Import from URL).',
 }));
+// Manuscript never touches the clipboard (DEVELOPMENT-POLICY §2): whatever the user copied stays.
+// A syntax rule, so no override's no-restricted-imports can drop it.
+const NO_CLIPBOARD = [
+  {
+    selector: "ImportDeclaration[source.value='react-native'] ImportSpecifier[imported.name='Clipboard']",
+    message: 'Manuscript never uses the clipboard (PRIVACY.md).',
+  },
+  {
+    selector: "ImportDeclaration[source.value='@react-native-clipboard/clipboard']",
+    message: 'Manuscript never uses the clipboard (PRIVACY.md).',
+  },
+];
 const RN_AND_SDK = ['react', 'react-native', 'react-native-*', '@react-native*/**', 'sn-plugin-lib'];
 
 module.exports = {
@@ -26,6 +38,7 @@ module.exports = {
     'no-void': ['warn', {allowAsStatement: true}],
     'no-restricted-imports': ['error', {paths: [NO_SCROLL]}],
     'no-restricted-globals': ['error', ...NO_NETWORK],
+    'no-restricted-syntax': ['error', ...NO_CLIPBOARD],
   },
   overrides: [
     {

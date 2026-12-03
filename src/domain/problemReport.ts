@@ -1,5 +1,5 @@
 /**
- * The file "Report a problem" writes to EXPORT (technical-design-release-readiness.md §4.1): build,
+ * The file "Write Diagnostic Data" writes to EXPORT (technical-design-release-readiness.md §4.1): build,
  * device, the open note, settings, the last marks read, the pen-edit entries, every page's layers and
  * tagged elements, the page sync's decisions, timings and the session's errors. The
  * user's text is in it only when they tick "Include the text of this page": otherwise every text
@@ -8,7 +8,7 @@
 import type {DiagnosticSnapshot} from './diagnosticLog';
 import type {ErrorEntry} from './errorRing';
 import type {PageSyncLogEntry} from './penEditSync';
-import {PAGE_NUMBERING, type ReportPage, type ReportPenEdit} from './reportSections';
+import {PAGE_NUMBERING, type ReportPage, type ReportPenEdit, type ReportTextbox} from './reportSections';
 
 export type ReportBuild = {label: string; version: string; versionCode: number; commit: string; snPluginLib: string};
 
@@ -41,8 +41,10 @@ export type ProblemReportInput = {
   markers: DiagnosticSnapshot & {pages: number[]};
   timings: {entryCount: number; droppedCount: number; summary: unknown; events: unknown};
   errors: {entries: ErrorEntry[]; droppedCount: number};
-  /** The current page's textboxes' text, only when the user ticked it. */
+  /** The current page's textboxes' text, only when the user ticked it; same order as `textboxes`. */
   pageText: string[] | null;
+  /** The current page's textboxes without their words (`reportTextboxes`); null without a note. */
+  textboxes?: ReportTextbox[] | null;
   /** The open note's pen-edit entries (`reportPenEdits`), already without text unless ticked. */
   penEdits?: ReportPenEdit[] | null;
   penEditsError?: string;
@@ -55,7 +57,7 @@ export type ProblemReportInput = {
 export const REPORT_KIND = 'manuscript-report';
 
 export function reportFileName(createdAt: string): string {
-  return `manuscript-report-${createdAt.replace(/[:.]/g, '-')}.json`;
+  return `manuscript-diagnostics-${createdAt.replace(/[:.]/g, '-')}.json`;
 }
 
 export function buildProblemReport(input: ProblemReportInput): Record<string, unknown> {
@@ -82,6 +84,7 @@ export function buildProblemReport(input: ProblemReportInput): Record<string, un
     pageNumbering: PAGE_NUMBERING,
     ...(input.penEdits !== undefined ? {penEdits: input.penEdits} : {}),
     ...(input.penEditsError ? {penEditsError: input.penEditsError} : {}),
+    ...(input.textboxes !== undefined ? {textboxes: input.textboxes} : {}),
     ...(input.pages !== undefined ? {pages: input.pages} : {}),
     ...(input.syncLog ? {syncLog: input.syncLog} : {}),
     ...(includeText ? {text: input.pageText} : {}),
