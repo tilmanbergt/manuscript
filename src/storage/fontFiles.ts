@@ -43,15 +43,16 @@ async function fileSize(path: string): Promise<number | null> {
 export type FontCopyResult = {
   /** What happened: copied, already there (same size), or left alone (other file of that name). */
   outcome: 'copied' | 'same' | 'different' | 'failed';
-  /** Which way wrote it, and what the other ways answered. */
+  /** What the host's calls answered, for the log. */
   attempts: string[];
   targetSize: number | null;
 };
 
 /**
- * Copies a font file into a folder outside the plugin folder: the host's `FileUtils.copyFile`
- * first, a direct `RNFS.copyFile` second (the order of `sourceFile.ts` `writeTextFile`), done only
- * when the target's size equals the source's. An existing file of that name is never overwritten.
+ * Copies a font file into a folder outside the plugin folder through the host's
+ * `FileUtils.copyFile`, the one way the plugin writes there (as `sourceFile.ts` `writeTextFile`);
+ * done only when the target's size equals the source's. An existing file of that name is never
+ * overwritten.
  */
 export async function copyFontFile(source: string, targetDir: string, targetName: string): Promise<FontCopyResult> {
   const target = `${targetDir}/${targetName}`;
@@ -72,14 +73,6 @@ export async function copyFontFile(source: string, targetDir: string, targetName
     attempts.push(`FileUtils.copyFile: ${copied}`);
   } catch (error) {
     attempts.push(`FileUtils.copyFile: ${String(error)}`);
-  }
-  if ((await fileSize(target)) !== sourceSize) {
-    try {
-      await RNFS.copyFile(source, target);
-      attempts.push('RNFS.copyFile: done');
-    } catch (error) {
-      attempts.push(`RNFS.copyFile: ${String(error)}`);
-    }
   }
   const targetSize = await fileSize(target);
   return {outcome: targetSize === sourceSize ? 'copied' : 'failed', attempts, targetSize};
