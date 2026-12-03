@@ -12,7 +12,7 @@ import {COLORS, FONT, SPACING} from '../../../ui/theme';
 import ProbeResult, {runTitle} from '../../inkProbe/ProbeResult';
 import {Hint, Row, Section} from './SettingsParts';
 
-const WRITE_RUNS: ProbeKind[] = ['W0', 'W1', 'W2', 'W3', 'W4'];
+const WRITE_RUNS: ProbeKind[] = ['W0', 'W1', 'W2', 'W3', 'W4', 'W6'];
 const RECOGNITION_RUNS: ProbeKind[] = ['R1', 'R2'];
 /** Runs listed below the buttons. */
 const LISTED_RUNS = 3;
@@ -58,7 +58,7 @@ export default function InkProbeSettings(): React.JSX.Element {
         <Checkbox label="Keep this card open while it runs" checked={keepOpen} onChange={setKeepOpen} disabled={!!busy} />
       </Section>
       <Section title="Runs">
-        <Hint>W0 nothing · W1 change an element · W2 insert one · W3 save · W4 read the page, every 3 s</Hint>
+        <Hint>W0 nothing · W1 change an element · W2 insert one · W3 save · W4 read the page, every 3 s · W6 as W2, each insert waits until the pen rests</Hint>
         <Row>
           {WRITE_RUNS.map(kind => (
             <PillButton key={kind} size="small" label={kind} disabled={disabled} onPress={() => start(kind)} />

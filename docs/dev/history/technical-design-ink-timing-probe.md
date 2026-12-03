@@ -128,6 +128,21 @@ on every pen-up only while the user switched recording on.
   the card - no timer on the way. A 500 ms heartbeat timer drives the run as well when the pen
   rests and records its own stalls (`timerGaps`, shown as "Timers stalled n× · longest x s").
 
+## 10. Device findings (W0-W4) and the pen-rest gate (W6)
+
+- In all five runs every stroke NOTE reported reached the page file; changing an element, saving
+  and reading the page lost nothing. The heartbeat timer didn't fire once during any run.
+- Inserting (W2) is different: NOTE numbers strokes in order, and the only gaps were the 9 inserted
+  squares, so the listener missed nothing - but in two stretches of about 1 s (once right after an
+  insert returned, once during the end-of-run delete and save) the strokes drawn on screen never
+  became strokes: no pen-up, not in the file. Pen-ups after such a stretch arrive late and together
+  (same timestamp). 8 of the 9 inserts cost nothing.
+- **Pen-rest gate.** A short timer (100 ms) fires at once when the pen rests and only ~4 s after the
+  last stroke while the user writes. Awaiting it right before an insert puts the insert into a
+  writing pause. W6 is W2 with that wait before each insert; the wait is a call (`wait`) on the
+  timeline and its lengths are kept per run (`waitMs`, "Waited for a pause n× · longest x s"). The
+  end-of-run clean-up (delete and save) waits for it too, for every run.
+
 ## As built
 
 (filled in after the device test)

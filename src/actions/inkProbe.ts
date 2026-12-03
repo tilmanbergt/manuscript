@@ -49,6 +49,13 @@ const TAG_TAIL_MS = 3000;
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
+/**
+ * Resolves once the pen rests: a short timer, which NOTE holds back while the user writes and
+ * lets fire a few seconds after the last stroke (technical-design-ink-timing-probe.md §9, §10).
+ */
+const PEN_REST_TIMER_MS = 100;
+const penRests = () => sleep(PEN_REST_TIMER_MS);
+
 const penUps: PenUp[] = [];
 let penUpsDropped = 0;
 const marks: ProbeMark[] = [];
@@ -274,6 +281,22 @@ async function prepare(run: ProbeRun, notePath: string, page: number): Promise<P
         continuous: false,
         cleanUp: () => removeAfterRun(notePath, page),
       };
+    case 'W6':
+      // As W2, but each insert first waits for a short timer, which NOTE holds back while the pen
+      // writes (§9): the insert lands in a writing pause (technical-design-ink-timing-probe.md §10).
+      return {
+        tick: async step => {
+          const waitStart = Date.now();
+          await call(run, 'wait', async () => {
+            await penRests();
+            return null;
+          });
+          run.waitMs = [...(run.waitMs ?? []), Date.now() - waitStart];
+          await call(run, 'insert', () => insertProbeSquare(page, run.id, (step % 4) * 3));
+        },
+        continuous: false,
+        cleanUp: () => removeAfterRun(notePath, page),
+      };
     case 'W3':
       return {tick: () => call(run, 'save', saveNote), continuous: false, cleanUp: none};
     case 'W4':
@@ -392,9 +415,8 @@ function drive(): void {
     .catch(error => console.warn('[InkProbe] step failed', String(error)))
     .finally(() => {
       current.inFlight = false;
-      if (current.prepared.continuous) {
-        drive();
-      }
+      // Also ends a run whose last call outlasted its 30 s (W6 waits for a writing pause).
+      drive();
     });
 }
 
@@ -444,7 +466,9 @@ async function finishRun(current: Driving): Promise<void> {
   run.timerGaps = timerGaps(current.beats, run.startedAt, run.endedAt);
   busyText = 'Checking the page…';
   changed();
-  // No waiting on a timer here: it would stall while the pen still writes.
+  // The clean-up deletes and saves: like an insert it can swallow strokes, so it waits until the
+  // pen rests (§10); the result is read after it.
+  await penRests();
   await prepared.cleanUp().catch(error => console.warn('[InkProbe] clean up failed', String(error)));
   await auditRun(run);
   activeRun = null;

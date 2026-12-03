@@ -28,7 +28,7 @@ export type ProbeMark = {
   ms?: number;
 };
 
-export type ProbeKind = 'W0' | 'W1' | 'W2' | 'W3' | 'W4' | 'R1' | 'R2' | 'W5';
+export type ProbeKind = 'W0' | 'W1' | 'W2' | 'W3' | 'W4' | 'W6' | 'R1' | 'R2' | 'W5';
 
 /** What each run does, for the card and the report. */
 export const PROBE_LABELS: Record<ProbeKind, string> = {
@@ -37,6 +37,7 @@ export const PROBE_LABELS: Record<ProbeKind, string> = {
   W2: 'Insert an element',
   W3: 'Save the note',
   W4: 'Read the page',
+  W6: 'Insert when the pen rests',
   R1: 'Recognize',
   R2: 'Recognize, cancel on pen-up',
   W5: 'Real tag',
@@ -71,6 +72,8 @@ export type ProbeRun = {
   failedCalls: number;
   /** R2: milliseconds from a pen-up to the cancelled recognition returning. */
   cancelMs: number[];
+  /** W6: how long each insert waited for the pen to rest, in milliseconds. */
+  waitMs?: number[];
   rows: StrokeRow[];
   counts: RunCounts | null;
   /** Where the run's heartbeat timer fired late: ms since the run started, and how long it was silent. */
@@ -101,6 +104,14 @@ export function timerGaps(beats: number[], startedAt: number, endedAt: number): 
     }
   }
   return gaps;
+}
+
+/** "Waited for a pause 8× · longest 6.2 s" (W6), or null without waits. */
+export function waitsLine(waits: number[] | undefined): string | null {
+  if (!waits || waits.length === 0) {
+    return null;
+  }
+  return `Waited for a pause ${waits.length}× · longest ${(Math.max(...waits) / 1000).toFixed(1)} s`;
 }
 
 /** "Timers stalled 2× · longest 8.2 s", or null without a stall. */

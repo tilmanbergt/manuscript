@@ -13,6 +13,7 @@ import {
   strokeRows,
   timerGaps,
   timerGapsLine,
+  waitsLine,
   type PenUp,
   type ProbeMark,
   type ProbeRun,
@@ -170,5 +171,12 @@ describe('timer stalls', () => {
     expect(timerGapsLine([{t: 0, ms: 2000}, {t: 5000, ms: 8200}])).toBe('Timers stalled 2× · longest 8.2 s');
     expect(timerGapsLine([])).toBeNull();
     expect(timerGapsLine(undefined)).toBeNull();
+  });
+});
+
+describe('waits for a pause', () => {
+  it('says them in one line', () => {
+    expect(waitsLine([120, 6200, 300])).toBe('Waited for a pause 3× · longest 6.2 s');
+    expect(waitsLine(undefined)).toBeNull();
   });
 });
