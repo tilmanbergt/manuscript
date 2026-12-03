@@ -170,6 +170,7 @@ function parseLayout(value: unknown): PageLayout {
       ? HEADING_LEVELS.filter(item => (raw.breakBefore as unknown[]).includes(item))
       : d.breakBefore,
     blockGap: num(raw.blockGap, d.blockGap, 0, MAX_MARGIN),
+    headingGap: num(raw.headingGap, d.headingGap, 0, MAX_MARGIN),
   };
 }
 

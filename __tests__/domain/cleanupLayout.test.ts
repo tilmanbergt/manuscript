@@ -96,13 +96,12 @@ describe('clean up layout', () => {
   it('stacks full-width boxes with the gap and breaks pages', () => {
     const layout = layoutCleanup(
       [
-        {id: 'a', height: 400, startsPage: true},
-        {id: 'b', height: 400, startsPage: false},
-        {id: 'c', height: 400, startsPage: false},
-        {id: 'd', height: 100, startsPage: true},
+        {id: 'a', height: 400, gap: 20, startsPage: true},
+        {id: 'b', height: 400, gap: 20, startsPage: false},
+        {id: 'c', height: 400, gap: 20, startsPage: false},
+        {id: 'd', height: 100, gap: 20, startsPage: true},
       ],
       area,
-      20,
       2,
     );
     expect(layout.placements.get('a')).toEqual({page: 2, rect: {left: 100, right: 1100, top: 100, bottom: 500}});
@@ -110,6 +109,21 @@ describe('clean up layout', () => {
     expect(layout.placements.get('c')?.page).toBe(3);
     expect(layout.placements.get('d')).toEqual({page: 4, rect: {left: 100, right: 1100, top: 100, bottom: 200}});
     expect(layout.pageCount).toBe(3);
+  });
+
+  it('gives a heading its own gap and moves it to the next page with its paragraph', () => {
+    const layout = layoutCleanup(
+      [
+        {id: 'p1', height: 700, gap: 18},
+        {id: 'h', height: 60, gap: 48, heading: true},
+        {id: 'p2', height: 200, gap: 18},
+      ],
+      area,
+      0,
+    );
+    // 100 + 700 = 800; the heading would end at 908, its paragraph at 1126 > 1000: both go on.
+    expect(layout.placements.get('h')).toEqual({page: 1, rect: {left: 100, right: 1100, top: 100, bottom: 160}});
+    expect(layout.placements.get('p2')).toEqual({page: 1, rect: {left: 100, right: 1100, top: 178, bottom: 378}});
   });
 
   it('is planned as one change and named in the summary', () => {

@@ -1,7 +1,7 @@
 /**
  * Settings → Layout (technical-design-settings-layout-files.md §3): the page layout every import,
- * Outline change and Clean up uses — margins, which headings start a new page — and the styles of
- * paragraphs and headings. Every change is kept at once; existing pages keep their layout until a
+ * Outline change and Clean up uses — margins, space between blocks, which headings start a new
+ * page — and the styles of paragraphs and headings. Every change is kept at once; existing pages keep their layout until a
  * change touches them or Clean up layout runs.
  */
 import React, {useState} from 'react';
@@ -24,6 +24,7 @@ import {SPACING} from '../../../ui/theme';
 import {Hint, Row, Section} from './SettingsParts';
 
 const MAX_MARGIN = 1000;
+const MAX_GAP = 400;
 const MIN_FONT = 8;
 const MAX_FONT = 200;
 
@@ -76,6 +77,25 @@ export default function LayoutSettings({cleanup}: Props): React.JSX.Element {
             {margin('bottom', 'Bottom')}
           </Row>
           <Row>
+            <Hint>Space</Hint>
+            <NumberField
+              label="Between paragraphs"
+              value={layout.blockGap}
+              min={0}
+              max={MAX_GAP}
+              width={150}
+              onChange={n => changeLayout({...layout, blockGap: n})}
+            />
+            <NumberField
+              label="Before headings"
+              value={layout.headingGap}
+              min={0}
+              max={MAX_GAP}
+              width={150}
+              onChange={n => changeLayout({...layout, headingGap: n})}
+            />
+          </Row>
+          <Row>
             <Hint>New page before</Hint>
             {HEADING_LEVELS.map(level => (
               <Checkbox
@@ -91,7 +111,7 @@ export default function LayoutSettings({cleanup}: Props): React.JSX.Element {
               />
             ))}
           </Row>
-          <Hint>Every linked file starts on a new page.</Hint>
+          <Hint>Every linked file starts on a new page. A heading always stays with the text after it.</Hint>
         </Section>
         {cleanup}
       </View>

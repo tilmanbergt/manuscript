@@ -180,6 +180,26 @@ describe('rebuild layout', () => {
     {key: 'f', page: 2, rect: {left: 100, top: 450, right: 900, bottom: 750}},
   ];
 
+  it('moves a heading left at a page\'s end on with the block after it', () => {
+    // b moves down behind d: heading c comes up behind a (450–550 fits), but d after it doesn't
+    // (600 + 600 > 1000), so c goes to page 1 with d. Without being a heading, c would stay alone.
+    const withHeading: LayoutBlock[] = [
+      original[0],
+      original[1],
+      {key: 'c', page: 1, rect: {left: 100, top: 100, right: 900, bottom: 200}, heading: true},
+      {key: 'd', page: 1, rect: {left: 100, top: 250, right: 900, bottom: 850}},
+      original[4],
+      original[5],
+    ];
+    const order = ['a', 'c', 'd', 'b', 'e', 'f'];
+    const layout = layoutRebuild(withHeading, order, frame, 3);
+    expect(layout?.placements.get('c')).toEqual({page: 1, rect: {left: 100, top: 100, right: 900, bottom: 200}});
+    expect(layout?.placements.get('d')?.page).toBe(1);
+    const plain = layoutRebuild(withHeading.map(item => ({...item, heading: false})), order, frame, 3);
+    expect(plain?.placements.get('c')).toEqual({page: 0, rect: {left: 100, top: 450, right: 900, bottom: 550}});
+    expect(plain?.placements.get('d')?.page).toBe(1);
+  });
+
   it('changes nothing for the same order', () => {
     expect(layoutRebuild(original, ['a', 'b', 'c', 'd', 'e', 'f'], frame, 3)).toBeNull();
   });

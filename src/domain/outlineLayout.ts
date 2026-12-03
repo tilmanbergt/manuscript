@@ -1,4 +1,14 @@
+import {
+  keepWithNextHeight,
+  placeNext,
+  stackBoxes,
+  stackStart,
+  type PageFrame,
+  type Placement,
+} from './blockStacking';
 import type {Rect} from './textboxModel';
+
+export type {PageFrame, Placement} from './blockStacking';
 
 /**
  * Where the textboxes go when the Outline's planned changes are applied
@@ -9,7 +19,9 @@ import type {Rect} from './textboxModel';
  * the next page, and a block that starts a page (a linked file's divider, a heading of a level set to
  * break, technical-design-settings-layout-files.md §1) begins the next one. Blocks are never pulled up from a page past the changes (a gap stays), and the
  * rebuild stops at the first page from which everything is as before, so pages further on stay
- * untouched.
+ * untouched. Each step down the pages is the shared rule of `blockStacking.ts` with each block's
+ * own gap: Apply moves blocks, it doesn't re-space them, and a heading still never ends a page
+ * alone (technical-design-fonts-layout.md §3.1).
  *
  * A note with an aside area (technical-design-aside-area.md §3.1) is laid out in two parts: the
  * text, and the aside area after it (`layoutNote`). Text that grows past its last page gets new
@@ -23,12 +35,9 @@ export type LayoutBlock = {
   rect: Rect;
   /** Starts a new page when it isn't first on one. */
   startsPage?: boolean;
+  /** A heading (or a file's divider): it stays on a page with the block after it. */
+  heading?: boolean;
 };
-
-/** The part of a page textboxes are stacked in. */
-export type PageFrame = {top: number; bottom: number};
-
-export type Placement = {page: number; rect: Rect};
 
 export type RebuildLayout = {
   /** New place of every block on the rebuilt pages (also of those that stay where they are). */
@@ -134,9 +143,11 @@ export function layoutRebuild(
       index >= firstDiff || (byKey.get(key)?.page ?? 0) >= firstPage,
   );
   const placements = new Map<string, Placement>();
-  let page = firstPage;
-  let y = frame.top;
-  let firstOnPage = true;
+  const keepItems = order.map(key => {
+    const block = byKey.get(key) as LayoutBlock;
+    return {height: height(block.rect), gap: gaps.get(key) ?? MIN_GAP, heading: block.heading, startsPage: block.startsPage};
+  });
+  let cursor = stackStart(firstPage, frame);
 
   for (
     let index = start < 0 ? order.length : start;
@@ -144,18 +155,20 @@ export function layoutRebuild(
     index++
   ) {
     const block = byKey.get(order[index]) as LayoutBlock;
-    const gap = firstOnPage ? 0 : gaps.get(block.key) ?? MIN_GAP;
     // Nothing moves up from a page past the changes: such a block starts its own page again.
     const untouchedLater =
-      index > lastDiff && block.page > lastTouchedPage && block.page > page;
-    if (
-      untouchedLater ||
-      (!firstOnPage && (block.startsPage || y + gap + height(block.rect) > frame.bottom))
-    ) {
-      page = untouchedLater ? block.page : page + 1;
-      y = frame.top;
-      firstOnPage = true;
+      index > lastDiff && block.page > lastTouchedPage && block.page > cursor.page;
+    if (untouchedLater) {
+      cursor = stackStart(block.page, frame);
+    }
+    const placed = placeNext(
+      cursor,
+      {...keepItems[index], keepWithNext: keepWithNextHeight(keepItems, index)},
+      frame,
+    );
+    if (untouchedLater || placed.page !== cursor.page) {
       // From here on, is everything as before? Then the rebuild ends before this page.
+      const page = placed.page;
       const rest = order.slice(index);
       const before = original
         .filter(item => item.page >= page)
@@ -168,23 +181,21 @@ export function layoutRebuild(
         return finish(placements, firstPage, page - 1, pageCount);
       }
     }
-    const top = firstOnPage ? frame.top : y + gap;
     placements.set(block.key, {
-      page,
+      page: placed.page,
       rect: {
         left: block.rect.left,
         right: block.rect.right,
-        top,
-        bottom: top + height(block.rect),
+        top: placed.top,
+        bottom: placed.top + height(block.rect),
       },
     });
-    y = top + height(block.rect);
-    firstOnPage = false;
+    cursor = placed.next;
   }
   return finish(
     placements,
     firstPage,
-    Math.max(page, lastTouchedPage),
+    Math.max(cursor.page, lastTouchedPage),
     pageCount,
   );
 }
@@ -202,32 +213,24 @@ function finish(
   return {placements, pages, newPages: Math.max(0, last + 1 - pageCount)};
 }
 
-/** Set-aside blocks stacked from the top of new pages after `afterPage`. */
+/** Set-aside blocks stacked from the top of new pages after `afterPage`, a fixed gap apart. */
 export function layoutAside(
   blocks: LayoutBlock[],
   frame: PageFrame,
   afterPage: number,
 ): Map<string, Placement> {
+  const {places} = stackBoxes(
+    blocks.map(block => ({id: block.key, height: height(block.rect), gap: MIN_GAP * 3})),
+    frame,
+    afterPage + 1,
+  );
   const placements = new Map<string, Placement>();
-  let page = afterPage + 1;
-  let y = frame.top;
   blocks.forEach(block => {
-    const h = height(block.rect);
-    if (y > frame.top && y + MIN_GAP * 3 + h > frame.bottom) {
-      page += 1;
-      y = frame.top;
-    }
-    const top = y === frame.top ? y : y + MIN_GAP * 3;
+    const {page, top} = places.get(block.key) as {page: number; top: number};
     placements.set(block.key, {
       page,
-      rect: {
-        left: block.rect.left,
-        right: block.rect.right,
-        top,
-        bottom: top + h,
-      },
+      rect: {left: block.rect.left, right: block.rect.right, top, bottom: top + height(block.rect)},
     });
-    y = top + h;
   });
   return placements;
 }

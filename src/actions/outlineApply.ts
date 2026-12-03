@@ -156,11 +156,15 @@ export async function checkRebuild(
       })
       .map(([key, edit]) => [key, edit.rect.bottom - edit.rect.top]),
   );
-  // Whether a block starts a page goes by its planned level.
+  // Whether a block starts a page, and is a heading kept with the block after it, goes by its planned level.
   const layoutBlocks = blocks.map(block => {
     const level = planned.levels.get(block.key)?.to ?? block.level;
     const kind = block.kind === 'file' || block.kind === 'aside' ? block.kind : level ? 'heading' : 'paragraph';
-    return {...block, startsPage: startsPage({kind, level: level ?? null}, layoutSettings)};
+    return {
+      ...block,
+      startsPage: startsPage({kind, level: level ?? null}, layoutSettings),
+      heading: kind === 'heading' || kind === 'file',
+    };
   });
   // Set aside before the divider existed: the divider gets a page of its own before the area.
   const legacy = blocks.some(block => block.aside) && !blocks.some(block => block.kind === 'aside');

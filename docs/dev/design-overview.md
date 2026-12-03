@@ -66,11 +66,15 @@ after an import the card starts over (a new key), so everything is read from the
 note without textboxes opens on Files (`actions/noteContent.ts`).
 
 **One page layout** (`domain/pageLayout.ts`): margins (by default room for handwriting on the
-right and at the bottom), heading levels that start a new page, the gap between blocks; kept in
-`settings.layout` and edited in Settings → Layout. The import plans into its `textArea` and breaks
-before every linked file's divider and the chosen headings (`blockPagination.ts` `breakBefore`);
-the Outline's Apply stacks within the same area and breaks the same way (`outlineLayout.ts`
-`LayoutBlock.startsPage`). **Clean up layout** (`domain/cleanupLayout.ts`, `actions/cleanupApply.ts`)
+right and at the bottom), heading levels that start a new page, the space between blocks and the
+larger space above a heading; kept in `settings.layout` and edited in Settings → Layout. **One
+stacking rule** (`domain/blockStacking.ts`, technical-design-fonts-layout.md §3.1) places blocks
+down the pages for the import (`blockPagination.ts`), Clean up layout (`cleanupLayout.ts`
+`layoutCleanup`), the Outline's Apply (`outlineLayout.ts` `layoutRebuild`) and the aside area
+(`layoutAside`): a block that doesn't fit or starts a page (a linked file's divider, a heading of a
+level set to break) goes to the next page, and a heading goes with the block after it rather than
+end a page alone. The import and Clean up give blocks the layout's spaces; the Outline keeps each
+block's own gap, as it moves blocks without re-spacing them. **Clean up layout** (`domain/cleanupLayout.ts`, `actions/cleanupApply.ts`)
 is a planned Outline change that lays the whole note or one linked file out again: full width, the
 style of each block's kind and level (the import's role styles), blocks too tall for the area cut
 into pieces (tags keep `s`/`i` with `p`), pieces cut before joined first; for one file pages are

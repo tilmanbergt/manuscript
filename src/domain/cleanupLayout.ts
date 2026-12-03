@@ -1,11 +1,13 @@
 /**
  * Clean up layout (technical-design-settings-layout-files.md §2): lays a whole note or one linked
  * file out again from scratch — every block in the page layout's text area, full width, in its
- * style, with the layout's gap; a linked file's divider and headings of the levels set to break
- * start a new page. A block taller than the text area is cut into pieces that fit (as the import
+ * style, with the layout's gaps (between paragraphs, before headings); a linked file's divider
+ * and headings of the levels set to break start a new page, and a heading never ends a page alone
+ * (the shared rule of `blockStacking.ts`). A block taller than the text area is cut into pieces that fit (as the import
  * does); pieces cut before are joined first, so they can become one textbox again. Pure.
  */
 import {splitIntoPageFittingPieces} from './blockPagination';
+import {stackBoxes, type StackBox} from './blockStacking';
 import type {OutlineBlock} from './outlineModel';
 import type {Placement} from './outlineLayout';
 import {DEFAULT_TEXTBOX_MIN_HEIGHT, estimateHeightForRect, type MeasureTextboxHeight} from './paginationCore';
@@ -14,8 +16,8 @@ import {joinPieces} from './textWhitespace';
 
 export type CleanupScope = {kind: 'note'} | {kind: 'file'; sourceId: string};
 
-/** One textbox of the cleaned-up layout: its height and whether it starts a page. */
-export type CleanupBox = {id: string; height: number; startsPage: boolean};
+/** One textbox of the cleaned-up layout: its height, the gap above it, a heading, starts a page. */
+export type CleanupBox = StackBox;
 
 export type CleanupLayout = {
   placements: Map<string, Placement>;
@@ -105,23 +107,14 @@ export async function fitText(params: {
 }
 
 /** The boxes stacked down the pages from `firstPage`, full width of the area. */
-export function layoutCleanup(boxes: CleanupBox[], area: Rect, gap: number, firstPage: number): CleanupLayout {
+export function layoutCleanup(boxes: CleanupBox[], area: Rect, firstPage: number): CleanupLayout {
+  const {places, pageCount} = stackBoxes(boxes, area, firstPage);
   const placements = new Map<string, Placement>();
-  let page = firstPage;
-  let y = area.top;
-  let first = true;
-  for (const box of boxes) {
-    if (!first && (box.startsPage || y + gap + box.height > area.bottom)) {
-      page += 1;
-      y = area.top;
-      first = true;
-    }
-    const top = first ? area.top : y + gap;
+  boxes.forEach(box => {
+    const {page, top} = places.get(box.id) as {page: number; top: number};
     placements.set(box.id, {page, rect: {left: area.left, right: area.right, top, bottom: top + box.height}});
-    y = top + box.height;
-    first = false;
-  }
-  return {placements, pageCount: boxes.length === 0 ? 0 : page - firstPage + 1};
+  });
+  return {placements, pageCount};
 }
 
 /**

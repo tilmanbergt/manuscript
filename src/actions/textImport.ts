@@ -173,6 +173,7 @@ async function buildImportPlan(params: {
       maxRect,
       fontPath: NOTE_SYSTEM_FONT_PATH,
       blockGap: layout.blockGap,
+      headingGap: layout.headingGap,
       breakBefore: block => blockStartsPage(block, layout),
       addExplicitEmptyLineHeight: false,
       measureHeight: measureTextboxHeight,

@@ -72,4 +72,48 @@ describe('pagination with a passed-in measurement', () => {
     });
     expect(pages.map(page => page.chunks.map(chunk => chunk.text))).toEqual([['a', 'p'], ['b', 'h']]);
   });
+
+  it('puts the heading gap above a heading and keeps a heading with its paragraph', async () => {
+    const pages = await paginateTextboxBlocksIntoPages({
+      blocks: [
+        {role: 'paragraph', text: 'p'.repeat(30), fontSize: 36, bold: false},
+        {role: 'heading2', text: 'h'.repeat(10), fontSize: 46, bold: true},
+        {role: 'paragraph', text: 'q'.repeat(20), fontSize: 36, bold: false},
+        {role: 'heading2', text: 'i'.repeat(10), fontSize: 46, bold: true},
+        {role: 'paragraph', text: 'r'.repeat(40), fontSize: 36, bold: false},
+      ],
+      maxRect: PAGE,
+      blockGap: 5,
+      headingGap: 15,
+      minHeight: 1,
+      measureHeight: measureByLength,
+    });
+    // Page 1: p 200–230, h 245–255, q 260–280; i would end at 305 > 300: i and r move on.
+    expect(pages[0].chunks.map(chunk => [chunk.text[0], chunk.rect.top])).toEqual([
+      ['p', 200],
+      ['h', 245],
+      ['q', 260],
+    ]);
+    expect(pages[1].chunks.map(chunk => [chunk.text[0], chunk.rect.top])).toEqual([
+      ['i', 200],
+      ['r', 215],
+    ]);
+  });
+
+  it('moves a heading that fits but whose paragraph doesn\'t', async () => {
+    const pages = await paginateTextboxBlocksIntoPages({
+      blocks: [
+        {role: 'paragraph', text: 'p'.repeat(60), fontSize: 36, bold: false},
+        {role: 'heading1', text: 'h'.repeat(10), fontSize: 52, bold: true},
+        {role: 'paragraph', text: 'q'.repeat(40), fontSize: 36, bold: false},
+      ],
+      maxRect: PAGE,
+      blockGap: 5,
+      headingGap: 10,
+      minHeight: 1,
+      measureHeight: measureByLength,
+    });
+    // The heading would fit (270–280), its paragraph not (285–325): both start page 2.
+    expect(pages.map(page => page.chunks.map(chunk => chunk.text[0]))).toEqual([['p'], ['h', 'q']]);
+  });
 });

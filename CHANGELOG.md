@@ -66,6 +66,8 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Changed
 
+- Settings → Layout has **Space between paragraphs** (18) and **Space before headings** (48). The import and Clean up layout use both; a heading gets the larger space above it.
+- A heading no longer ends a page on its own: when the paragraph after it doesn't fit below it, the heading moves to the next page with it. This holds for the import, Clean up layout and the Outline's Apply.
 - Report a problem also lists the open note's tagged texts with their state and page, and for every page its layers and tagged elements, read when the report is written. User layer names are left out unless you include the text.
 - The help says plainly when tagged words belong to a mark: write them as the very next thing after the mark, anywhere on the page ("right after" could be read as "to the right of").
 - The plugin is now called **Manuscript** (it was Textbox Tools); the lasso panel for split, join and clean-up keeps the name Textbox Tools. It installs over the old version, with your settings and pen edits. **Move fonts you copied to `MyStyle/TextboxHelper/fonts` to `MyStyle/Manuscript/fonts`**: the old folder is no longer read. Files the plugin saves to EXPORT start with `manuscript-`.

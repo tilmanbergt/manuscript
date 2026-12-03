@@ -4,13 +4,13 @@ Ideas and decisions: claude.ai project document `claude/ideas-fonts-typography.m
 
 **Code read:** `main` at `a4a1bc4` (merge of `feature/linked-files`: Settings tabs, Clean up, Housekeeping, aside area). Since then the plugin was renamed to Manuscript: the copy folder for Ratta's fonts is `MyStyle/Manuscript/fonts` (`PLUGIN_FONT_DIR`), and Getting started exists (§3.6).
 
-**Branch:** `feature/fonts-layout` from `main`; the device spike S0 (§6) on `spike/fonts-s0`. Same rules as always: reuse what is there, one source of truth, delete what goes, files ≤ 1,000 lines, each step with tests, docs and deletions in the same commit.
+**Branch:** `feature/fonts-layout`, from the device spike S0 (§6, `spike/fonts-s0`); S1–S3 are built together. Same rules as always: reuse what is there, one source of truth, delete what goes, files ≤ 1,000 lines, each step with tests, docs and deletions in the same commit.
 
 ## 1. Requirements as decided (Tilman, 2026-11-23/24)
 
 1. **One font for text**, chosen on Settings → Layout, part of the styles: used by the import, Clean up layout and the Outline's level changes for paragraphs, headings and file titles. Sizes and bold stay per style.
-2. **The list** shows: Andika (recommended), the user's fonts in `MyStyle/fonts`, the system font, and the fonts Ratta ships. A font the plugin **can't measure** is shown greyed, with a short explanation why and how to make it usable, and can't be chosen (forbid, not warn). Showing them is on purpose: users see they exist and why they aren't offered.
-3. Ratta's fonts can be seen but not opened; one is measurable when a copy sits in the plugin's copy folder (`MyStyle/Manuscript/fonts`). The folder stays, for this case only.
+2. **The list** shows: Andika (recommended), the user's fonts in `MyStyle/fonts`, the system font, and those of Ratta's built-in fonts the plugin knows of (3). A font the plugin **can't measure** is shown greyed, with a short explanation why and how to make it usable, and can't be chosen (forbid, not warn). Showing them is on purpose: users see they exist and why they aren't offered.
+3. Ratta's fonts can be seen but not opened, and their folder can't be listed (S0). The plugin knows a built-in font **(a)** from a copy in its copy folder (`MyStyle/Manuscript/fonts`) — then it is measurable and can be chosen — and **(b)** from a textbox in the open note that uses it — then it is listed greyed, with the hint to put a copy in the copy folder. No list of Ratta's fonts is kept in the code (Tilman, 2026-12-03). The copy folder stays, for this case only.
 4. **Andika ships with the plugin, unchanged** (Andika Regular, SIL OFL). Nothing is written before the user taps **Install Andika**; it is copied to `MyStyle/fonts` **and chosen** as the text font (who installs it wants to use it).
 5. **Space between paragraphs** (default 18) and **space before headings** (default **48**): two numbers on the Layout tab.
 6. **A heading never ends a page alone:** if the block after it doesn't fit below it, the heading goes to the next page too — in the import, Clean up and the Outline's Apply.
@@ -103,7 +103,7 @@ export type FontChoice = {
 export function fontChoices(input: {
   userFiles: string[];          // names in MyStyle/fonts
   copyFiles: string[];          // names in MyStyle/Manuscript/fonts
-  deviceFiles: string[];        // names in .data/fonts (empty if it can't be listed)
+  noteFonts: string[];          // font paths of the open note's textboxes
   chosen: string;               // the setting, so a chosen font missing from the folders still shows
 }): FontChoice[];
 export function fontDisplayName(fileName: string): string;   // "Lato-Regular.ttf" → "Lato Regular"
@@ -112,9 +112,10 @@ export function chosenFontWarning(choices: FontChoice[], chosen: string): string
 ```
 
 - **Order:** Andika (installed or not; never twice — `Andika-Regular.ttf` in `MyStyle/fonts` is this row), the user's fonts (A–Z), System font, Ratta's fonts (A–Z; those with a copy first). Font files: `.ttf`, `.otf` (case-insensitive).
-- **Paths:** Andika `USER_FONT_DIR/Andika-Regular.ttf`; user fonts `USER_FONT_DIR/<name>`; system `NOTE_SYSTEM_FONT_PATH`; Ratta's fonts `DEVICE_FONT_DIR/<name>` (new constant `/storage/emulated/0/.data/fonts`), listed from `deviceFiles` **and** from `copyFiles` (a copy names a Ratta font even when `.data/fonts` can't be listed).
-- **Measurable:** `actions/fontChoices.ts` checks each choice once with the existing native measurement (`isFontMeasurable(path)` in `textboxMetrics.ts`: `measureTextLayout('Hg', 400, 36, path)` → `!isDefaultTypefaceStatus(typefaceStatus)`; fallbacks included, so a Ratta font with a copy counts). Cached for the session by path + file size + modification time (a newly copied file is checked again). Andika before Install: not checked — the row shows Install instead.
-- **Listing:** `storage/fontFiles.ts` (new) `listFontFiles(dir)` (the pattern of `folderFiles.ts`; `[]` when the folder is missing or can't be listed — logged, not shown).
+- **Paths:** Andika `USER_FONT_DIR/Andika-Regular.ttf`; user fonts `USER_FONT_DIR/<name>`; system `NOTE_SYSTEM_FONT_PATH`; Ratta's fonts `DEVICE_FONT_DIR/<name>` (new constant `/storage/emulated/0/.data/fonts`), known from `copyFiles` (a) and from `noteFonts` paths in `DEVICE_FONT_DIR` (b). A note font in `MyStyle/fonts` or the system font is already in the list; any other note font path (a folder the plugin doesn't know) is listed by its file name like a Ratta font.
+- **Note fonts** come from the Outline's scan of the open note (`ScannedTextBox.fontPath`, cached, `manuscriptCache.ts`), else from the current page, read when the Font section opens. The `.data/fonts` folder isn't listed: plugins may not (host facts §4).
+- **Measurable:** `actions/fontChoices.ts` checks each choice once with the existing native measurement (`probeFontFile(path, buildFontFallbackPaths(path))` in `textboxMetrics.ts` → `!isDefaultTypefaceStatus(typefaceStatus)`; fallbacks included, so a Ratta font with a copy counts). Cached for the session by path + file size + modification time (a newly copied file is checked again). Andika before Install: not checked — the row shows Install instead.
+- **Listing:** `storage/fontFiles.ts` `listFontFiles(dir)` (from S0; a failed listing is logged and counts as empty).
 - **Warning** (`chosenFontWarning`): the chosen font isn't measurable or is gone → one line under the list: "Text uses 851tegakizatsu, which can't be measured: marks on it would be ignored. Choose another font, or put a copy of its file in MyStyle/Manuscript/fonts."
 
 ### 3.4 Andika: bundled, installed on request
@@ -122,8 +123,8 @@ export function chosenFontWarning(choices: FontChoice[], chosen: string): string
 - **In the repo:** `assets/fonts/Andika-Regular.ttf` (Andika 7.000 from SIL's release, unchanged, 803 KB; its name table already carries the copyright and the OFL notice) and `assets/fonts/OFL.txt`. README gets a "Fonts" note (credit to SIL, license); the `.snplg` carries `OFL.txt` (the OFL's condition for redistribution).
 - **How the plugin finds the file on the device** — decided by the spike S0:
   - *A (preferred):* a Metro asset: `require('../../assets/fonts/Andika-Regular.ttf')` (`ttf` is a default Metro asset type); the build's `--assets-dest` puts it into the package (`raw/assets_fonts_andikaregular.ttf` next to the bundle); at runtime `Image.resolveAssetSource(asset).uri` gives a `file://…` path next to the bundle. `OFL.txt` the same way (`txt` added to `assetExts` in `metro.config.js`).
-  - *B (fallback):* the font as a base64 string in `src/storage/bundledFont.ts`, loaded only when Install runs (`require` inside the function), written to `RNFS.DocumentDirectoryPath` first. Always works; the bundle grows by ~1.1 MB.
-- **Install** (`storage/fontFiles.ts` `installBundledFont()`): source file (A: the asset path; B: the temp file) → `FileUtils.copyFile(source, USER_FONT_DIR/Andika-Regular.ttf)`, else a direct `RNFS.copyFile` — the order of `writeTextFile`, for a binary file — → done only when the target's size equals the source's. The temp file goes either way.
+  - *B (fallback, not needed — S0 found A works):* the font as a base64 string in the bundle.
+- **Install** (`actions/fontChoices.ts` → `storage/fontFiles.ts` `copyFontFile`): the asset's path → `FileUtils.copyFile(source, USER_FONT_DIR/Andika-Regular.ttf)`, else a direct `RNFS.copyFile` — the order of `writeTextFile`, for a binary file — → done only when the target's size equals the source's.
   - Same name, same size already there → nothing written, counts as installed.
   - Same name, different size → not overwritten: "A different Andika-Regular.ttf is already in MyStyle/fonts — left as it is." (The row then offers that file as a user font.)
 - **After installing, Andika is chosen** as the text font. Status: "Andika installed and chosen for text. Existing pages change with Clean up layout."
@@ -150,9 +151,9 @@ Font for text                                                ‹ 1/2 ›
   Lato Regular          your font
   System font
   851tegakizatsu        built in · measured from your copy
-  Kyokasho              built in · can't be used: the plugin can't read
-                        built-in fonts. Put a copy of its file in
-                        MyStyle/Manuscript/fonts to use it.
+  Kyokasho              built in, used in this note · can't be used: the
+                        plugin can't read built-in fonts. Put a copy of its
+                        file in MyStyle/Manuscript/fonts to use it.
   Fancy Script          your font · can't be used: the plugin couldn't read this file.
 Text uses Fancy Script, which can't be measured: …     (only when it applies)
 
@@ -163,7 +164,7 @@ Used by the next import, the Outline's level changes and Clean up layout.
 
 - The list is a `ui/PagedSection` (self-measuring, no scrolling); a row is one tap target: name and caption (`fontCaption`). The chosen row bold with ✓ (new `GLYPH.chosen`).
 - **Fonts that can't be used:** name and caption in the secondary text colour; tapping does nothing. The **caption says why and what helps**, so the meaning never rests on grey alone (DEVELOPMENT-POLICY §4):
-  - built-in, no copy: "built in · can't be used: the plugin can't read built-in fonts. Put a copy of its file in MyStyle/Manuscript/fonts to use it."
+  - built-in, no copy (known from the note): "built in, used in this note · can't be used: the plugin can't read built-in fonts. Put a copy of its file in MyStyle/Manuscript/fonts to use it."
   - a file that fails to load: "your font · can't be used: the plugin couldn't read this file."
   - Row height comes from the caption's length (`PagedSection`'s `rowHeight`), so the long explanation fits.
 - Andika not installed: caption "recommended · more room for marks" and a small **Install** `PillButton` in the row.
@@ -189,10 +190,11 @@ One line "For more room between lines, choose the font Andika in Settings → La
 | `src/domain/settingsModel.ts` | parse `headingGap`, `structure.fontPath` |
 | `src/domain/fontPaths.ts` | `DEVICE_FONT_DIR`, `ANDIKA_FILE`, `isFontFileName` |
 | `src/domain/fontChoices.ts` | new, pure (§3.3) |
-| `src/storage/fontFiles.ts` | new: `listFontFiles`, `installBundledFont` |
-| `src/storage/bundledFont.ts` | only if S0 picks B |
+| `src/storage/fontFiles.ts` | from S0: `listFontFiles`, `copyFontFile` (Install) |
+| `src/supernote/bundledAsset.ts` | from S0: the bundled file's path (route A) |
+| `src/domain/exportClassification.ts`, `actions/textboxScan.ts` | `ScannedTextBox.fontPath` |
 | `src/actions/fontChoices.ts` | new: lists + measurability check with cache |
-| `src/supernote/textboxMetrics.ts` | `isFontMeasurable(path)` |
+| `src/supernote/textboxMetrics.ts` | `probeFontFile` (from S0) |
 | `src/actions/textImport.ts` | text font, `headingGap`, heading flag |
 | `src/actions/cleanupApply.ts` | `styleForLevel` (font included), `stackBoxes`; `styleOf` goes |
 | `src/actions/outlineApply.ts` | `styleForLevel` (font included); `heading` on layout blocks; `levelStyle` goes |
@@ -209,7 +211,7 @@ One line "For more room between lines, choose the font Andika in Settings → La
 - `outlinePlan.test.ts`, `asideArea.test.ts`: unchanged results (proves the Outline's and the aside area's refactor); new: an Outline move that leaves a heading at a page bottom → it goes with its block.
 - `settingsModel.test.ts`: `headingGap`, `structure.fontPath` defaults and parse (bad values → defaults).
 - `importSettings.test.ts`: `styleForLevel` for 0–3 (and > 3) with the font; `withDefaultStyles` resets the font; `withTextFont`. `importParsing.test.ts` unchanged.
-- `fontChoices.test.ts`: order, Andika once (installed / not), a copy names a Ratta font without `deviceFiles`, `.otf`/case, display names, captions for each case, a chosen font missing from all folders still listed (not measurable), warning text.
+- `fontChoices.test.ts`: order, Andika once (installed / not), a copy names a Ratta font, a note font in `.data/fonts` without a copy listed (not usable), note fonts already listed not twice, `.otf`/case, display names, captions for each case, a chosen font missing from all folders still listed (not measurable), warning text.
 
 ## 6. Steps
 

@@ -219,17 +219,21 @@ export async function checkCleanup(
     }
     const pieces = fitted.map((piece, index) => ({id: `${head.key}#${index}`, text: piece.text}));
     groups.push({blocks: group, pieces, style});
+    // Only a block's first piece can be a heading or start a page; the layout's gap above it.
+    const heading = head.kind === 'heading' || head.kind === 'file';
     fitted.forEach((piece, index) =>
       boxes.push({
         id: pieces[index].id,
         height: piece.height,
+        gap: index === 0 && heading ? layout.headingGap : layout.blockGap,
+        heading: index === 0 && heading,
         startsPage:
           index === 0 &&
           startsPage({kind: head.kind, level: head.kind === 'heading' ? head.level : null}, layout),
       }),
     );
   }
-  const {placements, pageCount: filled} = layoutCleanup(boxes, area, layout.blockGap, range.first);
+  const {placements, pageCount: filled} = layoutCleanup(boxes, area, range.first);
   const removable = rangePages.filter(page => page >= range.first + filled && !keep.has(page));
   const note = [
     split > 0 ? `${plural(split, 'long paragraph')} cut to fit` : null,

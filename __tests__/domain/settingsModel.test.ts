@@ -28,7 +28,7 @@ describe('parseSettings', () => {
         linkToFile: false,
         structure: {...DEFAULT_PLUGIN_SETTINGS.import.structure, layoutMode: 'paragraphTextboxes' as const},
       },
-      layout: {margins: {left: 80, top: 90, right: 300, bottom: 600}, breakBefore: [1 as const], blockGap: 24},
+      layout: {margins: {left: 80, top: 90, right: 300, bottom: 600}, breakBefore: [1 as const], blockGap: 24, headingGap: 40},
       export: {
         ...DEFAULT_PLUGIN_SETTINGS.export,
         scope: 'wholeNote' as const,
@@ -79,7 +79,7 @@ describe('parseSettings', () => {
         layout: {margins: {left: 60, bottom: 'deep'}, breakBefore: [2, 5]},
       }),
     );
-    expect(parsed.layout).toEqual({margins: {left: 60, top: 100, right: 280, bottom: 625}, breakBefore: [2], blockGap: 18});
+    expect(parsed.layout).toEqual({margins: {left: 60, top: 100, right: 280, bottom: 625}, breakBefore: [2], blockGap: 18, headingGap: 48});
     expect(parsed.import).not.toHaveProperty('marginLeft');
   });
 
