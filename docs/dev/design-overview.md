@@ -74,7 +74,14 @@ down the pages for the import (`blockPagination.ts`), Clean up layout (`cleanupL
 (`layoutAside`): a block that doesn't fit or starts a page (a linked file's divider, a heading of a
 level set to break) goes to the next page, and a heading goes with the block after it rather than
 end a page alone. The import and Clean up give blocks the layout's spaces; the Outline keeps each
-block's own gap, as it moves blocks without re-spacing them. **Clean up layout** (`domain/cleanupLayout.ts`, `actions/cleanupApply.ts`)
+block's own gap, as it moves blocks without re-spacing them. **One style source**
+(`importSettings.ts` `styleForLevel`): a level's size and weight and the one **text font**
+(`structure.fontPath`), for the import, the Outline's level changes and Clean up. The font is
+chosen in Settings → Layout → Font for text (`domain/fontChoices.ts`, `actions/fontChoices.ts`,
+`screens/manuscript/settings/FontSection.tsx`): Andika (bundled as a Metro asset,
+`supernote/bundledAsset.ts`, copied into `MyStyle/fonts` on Install), the user's fonts, the system
+font and the Supernote's own fonts known from a copy or from the note; each is checked once with
+the native measurement, and one the plugin can't load can't be chosen. **Clean up layout** (`domain/cleanupLayout.ts`, `actions/cleanupApply.ts`)
 is a planned Outline change that lays the whole note or one linked file out again: full width, the
 style of each block's kind and level (the import's role styles), blocks too tall for the area cut
 into pieces (tags keep `s`/`i` with `p`), pieces cut before joined first; for one file pages are

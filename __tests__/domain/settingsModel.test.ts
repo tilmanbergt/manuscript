@@ -83,6 +83,19 @@ describe('parseSettings', () => {
     expect(parsed.import).not.toHaveProperty('marginLeft');
   });
 
+  it('reads the text font as a path, else the system font', () => {
+    const font = (fontPath: unknown) => parseSettings(JSON.stringify({import: {structure: {fontPath}}})).import.structure.fontPath;
+    expect(font('/storage/emulated/0/MyStyle/fonts/Andika-Regular.ttf')).toBe('/storage/emulated/0/MyStyle/fonts/Andika-Regular.ttf');
+    expect(font('Andika-Regular.ttf')).toBe('/system/fonts/DroidSansFallbackFull.ttf');
+    expect(font(7)).toBe('/system/fonts/DroidSansFallbackFull.ttf');
+    expect(parseSettings('{}').import.structure.fontPath).toBe('/system/fonts/DroidSansFallbackFull.ttf');
+  });
+
+  it('reads the heading gap within limits', () => {
+    expect(parseSettings(JSON.stringify({layout: {headingGap: 60}})).layout.headingGap).toBe(60);
+    expect(parseSettings(JSON.stringify({layout: {headingGap: -5}})).layout.headingGap).toBe(48);
+  });
+
   it('forgets a file from the former MyStyle import folder', () => {
     expect(parseSettings(JSON.stringify({import: {sourceFolder: 'myStyle', filename: 'a.txt'}})).import.filePath).toBe('');
   });

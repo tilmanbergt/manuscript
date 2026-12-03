@@ -9,6 +9,7 @@ const STRUCTURE: TextboxImportStructureSettings = {
   heading1: {fontSize: 60, bold: true},
   heading2: {fontSize: 48, bold: true},
   heading3: {fontSize: 40, bold: false},
+  fontPath: '/system/fonts/DroidSansFallbackFull.ttf',
 };
 
 const TEXT = '# Title\r\n\r\nFirst paragraph\nstill first.\n\n  \n## Part two \n\nSecond.\n\n#### Too deep\n\n#NoSpace';

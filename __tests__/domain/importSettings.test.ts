@@ -7,7 +7,9 @@ import {
   isLinkedImport,
   pathFromInboxRelative,
   resolveTextboxImportPath,
+  styleForLevel,
   withDefaultStyles,
+  withTextFont,
   withHeadingFontSize,
   withHeadingsBold,
   withParagraphFontSize,
@@ -78,5 +80,35 @@ describe('import setting changes', () => {
     expect(reset.fontSize).toBe(d.fontSize);
     expect(reset.structure).toEqual(d.structure);
     expect(reset.filePath).toBe('/x/a.txt');
+  });
+});
+
+describe('styleForLevel', () => {
+  const structure = {...DEFAULT_TEXTBOX_IMPORT_SETTINGS.structure, fontPath: '/storage/emulated/0/MyStyle/fonts/Andika-Regular.ttf'};
+  const andika = '/storage/emulated/0/MyStyle/fonts/Andika-Regular.ttf';
+
+  it('gives each level its size and weight and the text font', () => {
+    expect(styleForLevel(structure, 0)).toEqual({fontSize: 36, bold: false, fontPath: andika});
+    expect(styleForLevel(structure, 1)).toEqual({fontSize: 52, bold: true, fontPath: andika});
+    expect(styleForLevel(structure, 2)).toEqual({fontSize: 46, bold: true, fontPath: andika});
+    expect(styleForLevel(structure, 3)).toEqual({fontSize: 40, bold: true, fontPath: andika});
+  });
+
+  it('gives deeper levels the ### style', () => {
+    expect(styleForLevel(structure, 5)).toEqual(styleForLevel(structure, 3));
+  });
+});
+
+describe('the text font', () => {
+  it('is the system font by default and set by withTextFont', () => {
+    expect(DEFAULT_TEXTBOX_IMPORT_SETTINGS.structure.fontPath).toBe('/system/fonts/DroidSansFallbackFull.ttf');
+    const chosen = withTextFont(DEFAULT_TEXTBOX_IMPORT_SETTINGS, '/storage/emulated/0/MyStyle/fonts/Lato.ttf');
+    expect(chosen.structure.fontPath).toBe('/storage/emulated/0/MyStyle/fonts/Lato.ttf');
+    expect(chosen.structure.paragraph).toEqual(DEFAULT_TEXTBOX_IMPORT_SETTINGS.structure.paragraph);
+  });
+
+  it('goes back to the system font with the default styles', () => {
+    const chosen = withTextFont(DEFAULT_TEXTBOX_IMPORT_SETTINGS, '/storage/emulated/0/MyStyle/fonts/Lato.ttf');
+    expect(withDefaultStyles(chosen).structure.fontPath).toBe('/system/fonts/DroidSansFallbackFull.ttf');
   });
 });

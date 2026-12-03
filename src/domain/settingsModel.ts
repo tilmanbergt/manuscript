@@ -149,6 +149,10 @@ function parseImport(value: unknown): TextboxImportSettings {
       heading1: roleStyle(structure.heading1, d.structure.heading1),
       heading2: roleStyle(structure.heading2, d.structure.heading2),
       heading3: roleStyle(structure.heading3, d.structure.heading3),
+      fontPath:
+        typeof structure.fontPath === 'string' && structure.fontPath.startsWith('/')
+          ? structure.fontPath
+          : d.structure.fontPath,
     },
     insertMode: oneOf(raw.insertMode, ['auto', 'currentPage', 'afterCurrentPage'] as const, d.insertMode),
   };

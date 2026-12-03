@@ -237,7 +237,7 @@ export const GETTING_STARTED: StartBlock[] = [
   },
   {
     title: 'First things to do',
-    text: 'Import a text: Manuscript → Files → Import a text file. Put the cheat sheet of the marks on a page to keep it at hand. Then mark something and open Manuscript.',
+    text: 'Import a text: Manuscript → Files → Import a text file. For more room between the lines, choose the font Andika in Settings → Layout first. Put the cheat sheet of the marks on a page to keep it at hand. Then mark something and open Manuscript.',
     cheatSheet: true,
   },
   {

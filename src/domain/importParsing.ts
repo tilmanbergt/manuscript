@@ -1,6 +1,7 @@
-import type {
-  TextboxImportParagraphSeparator,
-  TextboxImportStructureSettings,
+import {
+  styleForLevel,
+  type TextboxImportParagraphSeparator,
+  type TextboxImportStructureSettings,
 } from './importSettings';
 import type {SourceBlock} from './sourceBlocks';
 
@@ -87,21 +88,6 @@ function parseHeading(text: string): null | {
   };
 }
 
-function getHeadingStyle(
-  structure: TextboxImportStructureSettings,
-  level: 1 | 2 | 3,
-) {
-  if (level === 1) {
-    return structure.heading1;
-  }
-
-  if (level === 2) {
-    return structure.heading2;
-  }
-
-  return structure.heading3;
-}
-
 export function parseTextboxImportBlocks(params: {
   text: string;
   structure: TextboxImportStructureSettings;
@@ -114,7 +100,7 @@ export function parseTextboxImportBlocks(params: {
       const heading = parseHeading(blockText);
 
       if (heading) {
-        const style = getHeadingStyle(params.structure, heading.level);
+        const style = styleForLevel(params.structure, heading.level);
 
         return {
           role: `heading${heading.level}` as TextboxImportBlockRole,
@@ -129,8 +115,8 @@ export function parseTextboxImportBlocks(params: {
     return {
       role: 'paragraph',
       text: blockText,
-      fontSize: params.structure.paragraph.fontSize,
-      bold: params.structure.paragraph.bold,
+      fontSize: styleForLevel(params.structure, 0).fontSize,
+      bold: styleForLevel(params.structure, 0).bold,
     };
   });
 }
@@ -185,8 +171,8 @@ export function sourceImportBlocks(
         {
           role: 'heading1',
           text: file.divider,
-          fontSize: structure.heading1.fontSize,
-          bold: structure.heading1.bold,
+          fontSize: styleForLevel(structure, 1).fontSize,
+          bold: styleForLevel(structure, 1).bold,
           divider: true,
           ...of,
         },
@@ -197,7 +183,7 @@ export function sourceImportBlocks(
     ...blocks.map((block): TextboxImportBlock => {
       if (block.role === 'heading') {
         const level = Math.min(3, Math.max(1, block.level)) as 1 | 2 | 3;
-        const style = getHeadingStyle(structure, level);
+        const style = styleForLevel(structure, level);
         return {
           role: `heading${level}` as TextboxImportBlockRole,
           text: block.text,
@@ -210,8 +196,8 @@ export function sourceImportBlocks(
       return {
         role: 'paragraph',
         text: block.text,
-        fontSize: structure.paragraph.fontSize,
-        bold: block.role === 'protected' ? false : structure.paragraph.bold,
+        fontSize: styleForLevel(structure, 0).fontSize,
+        bold: block.role === 'protected' ? false : styleForLevel(structure, 0).bold,
         sourceIndex: block.index,
         placeholder: block.role === 'protected' || undefined,
         ...of,

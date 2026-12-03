@@ -31,6 +31,8 @@ export type ScannedTextBox = {
   underTitle?: boolean;
   /** A heading's level from its `#`s; 0 when its text has none (a heading by style or title). */
   headingLevel?: number;
+  /** The textbox's font path, for the Font section's note fonts (technical-design-fonts-layout.md §3.3). */
+  fontPath?: string | null;
 };
 
 export type ScanSummary = {

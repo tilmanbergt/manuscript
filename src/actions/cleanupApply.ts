@@ -11,7 +11,7 @@ import {
   pieceGroups,
   type CleanupBox,
 } from '../domain/cleanupLayout';
-import type {TextboxImportRoleStyle} from '../domain/importSettings';
+import {styleForLevel, type LevelStyle} from '../domain/importSettings';
 import {layoutAside, type Placement} from '../domain/outlineLayout';
 import type {OutlineBlock} from '../domain/outlineModel';
 import type {PlannedOrder} from '../domain/outlinePlan';
@@ -62,7 +62,7 @@ type CleanupGroup = {
   blocks: OutlineBlock[];
   pieces: Array<{id: string; text: string}>;
   /** The style of its kind and level; null keeps its own (a protected block's placeholder). */
-  style: TextboxImportRoleStyle | null;
+  style: LevelStyle | null;
 };
 
 export type CleanupCheck = {
@@ -84,14 +84,15 @@ export type CleanupCheck = {
   note: string;
 };
 
-/** The import's style for a block: its level's heading style, a file's divider as `#`. */
-function styleOf(block: OutlineBlock): TextboxImportRoleStyle | null {
+/**
+ * The style a block gets (`styleForLevel`): its level's, a file's divider as `#`, the text font for
+ * all. A protected block's placeholder keeps its own style.
+ */
+function styleOf(block: OutlineBlock): LevelStyle | null {
   if (block.placeholder) {
     return null;
   }
-  const structure = getSettings().import.structure;
-  const level = block.kind === 'file' ? 1 : block.level ?? 0;
-  return level === 1 ? structure.heading1 : level === 2 ? structure.heading2 : level >= 3 ? structure.heading3 : structure.paragraph;
+  return styleForLevel(getSettings().import.structure, block.kind === 'file' ? 1 : block.level ?? 0);
 }
 
 /** What is on a page besides the scope's textboxes: handwriting, other textboxes, others' titles. */
@@ -153,7 +154,7 @@ export async function checkCleanup(
     });
   }
 
-  // Each page once: fonts for measuring, what else is on it.
+  // Each page once: what else is on it.
   const rangePages = Array.from({length: range.last - range.first + 1}, (_, index) => range.first + index);
   const removedPages = [...planned.aside, ...planned.deleted].map(block => block.page);
   const pages = [...new Set([...rangePages, ...removedPages])].sort((a, b) => a - b);
@@ -162,7 +163,6 @@ export async function checkCleanup(
     const at = original.get(block.key) ?? block;
     scopedByPage.set(at.page, (scopedByPage.get(at.page) ?? new Set()).add(at.numInPage));
   }
-  const fonts = new Map<string, string | undefined>();
   const handwriting: number[] = [];
   const keep = new Set<number>();
   for (const page of pages) {
@@ -176,9 +176,6 @@ export async function checkCleanup(
     }
     const elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
     try {
-      for (const element of elements.filter(isNormalTextElement)) {
-        fonts.set(`${page}:${element.numInPage}`, element.textBox?.fontPath ?? undefined);
-      }
       if (!rangePages.includes(page)) {
         continue;
       }
@@ -211,7 +208,7 @@ export async function checkCleanup(
     const fitted =
       style === null
         ? [{text, height: Math.min(at.rect.bottom - at.rect.top, area.bottom - area.top)}]
-        : await fitText({text, area, fontSize, fontPath: fonts.get(`${at.page}:${at.numInPage}`), measureHeight: measureTextboxHeight});
+        : await fitText({text, area, fontSize, fontPath: style.fontPath, measureHeight: measureTextboxHeight});
     if (fitted.length > group.length) {
       split++;
     } else if (fitted.length < group.length) {
@@ -276,9 +273,9 @@ function pieceTag(userData: string | null, index: number, now: Date): string | n
   return formatBlockTag({...rest, id: newBlockId(now), p: index});
 }
 
-function styled(element: TextElement, style: TextboxImportRoleStyle | null) {
+function styled(element: TextElement, style: LevelStyle | null) {
   const own = textboxStyle(element.textBox as TextboxData);
-  return style ? {...own, fontSize: style.fontSize, textBold: style.bold ? 1 : 0} : own;
+  return style ? {...own, fontSize: style.fontSize, textBold: style.bold ? 1 : 0, fontPath: style.fontPath} : own;
 }
 
 export async function applyCleanup(
@@ -354,6 +351,7 @@ export async function applyCleanup(
             textContentFull: group.pieces[0].text,
             fontSize: style.fontSize,
             textBold: style.textBold,
+            fontPath: style.fontPath,
             textRect: place.rect,
           },
         } as Element);

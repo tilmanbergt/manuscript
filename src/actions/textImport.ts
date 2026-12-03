@@ -1,5 +1,5 @@
 import {paginateTextboxBlocksIntoPages, type TextboxBlockPage} from '../domain/blockPagination';
-import {appendFontWarning, NOTE_SYSTEM_FONT_PATH} from '../domain/fontPaths';
+import {appendFontWarning} from '../domain/fontPaths';
 import {
   parseTextboxImportBlocks,
   sourceImportBlocks,
@@ -171,7 +171,7 @@ async function buildImportPlan(params: {
     const blockPages: TextboxBlockPage[] = await paginateTextboxBlocksIntoPages({
       blocks,
       maxRect,
-      fontPath: NOTE_SYSTEM_FONT_PATH,
+      fontPath: params.settings.structure.fontPath,
       blockGap: layout.blockGap,
       headingGap: layout.headingGap,
       breakBefore: block => blockStartsPage(block, layout),
@@ -187,7 +187,7 @@ async function buildImportPlan(params: {
       text: params.text,
       maxRect,
       fontSize: params.settings.fontSize,
-      fontPath: NOTE_SYSTEM_FONT_PATH,
+      fontPath: params.settings.structure.fontPath,
       addExplicitEmptyLineHeight: false,
       measureHeight: measureTextboxHeight,
     });
@@ -195,7 +195,7 @@ async function buildImportPlan(params: {
     pages = wrapContinuousChunks({
       chunks,
       fontSize: params.settings.fontSize,
-      fontPath: NOTE_SYSTEM_FONT_PATH,
+      fontPath: params.settings.structure.fontPath,
     });
 
     blockSummary = emptyBlockSummaryForContinuousMode(params.text);

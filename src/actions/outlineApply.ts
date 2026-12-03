@@ -1,6 +1,6 @@
 import type {Element, TextBox} from 'sn-plugin-lib';
 import {withHeadingLevel} from '../domain/headingText';
-import type {TextboxImportRoleStyle} from '../domain/importSettings';
+import {styleForLevel, type LevelStyle} from '../domain/importSettings';
 import {createOutlineBackupPayload} from '../domain/backupPayload';
 import {
   layoutAside,
@@ -80,56 +80,27 @@ export type RebuildCheck = {
 };
 
 /** A heading's new level on the page: its text, the style of its level, its size there. */
-export type LevelEdit = {text: string; style: TextboxImportRoleStyle; rect: Rect};
+export type LevelEdit = {text: string; style: LevelStyle; rect: Rect};
 
 /** Below this, a new height is the same height (measuring isn't exact to the pixel). */
 const GROWN_PX = 4;
 
-/** The import's style for a level: # to ### their heading styles, 0 the paragraph style. */
-function levelStyle(level: number): TextboxImportRoleStyle {
-  const structure = getSettings().import.structure;
-  return level === 1
-    ? structure.heading1
-    : level === 2
-    ? structure.heading2
-    : level >= 3
-    ? structure.heading3
-    : structure.paragraph;
-}
-
-/** Every level change with its new text, style and measured size. */
-async function levelEdits(
-  notePath: string,
-  blocks: OutlineBlock[],
-  planned: PlannedOrder,
-): Promise<Map<string, LevelEdit>> {
+/**
+ * Every level change with its new text, its level's whole style (the text font included,
+ * `styleForLevel`) and its size measured in that style.
+ */
+async function levelEdits(blocks: OutlineBlock[], planned: PlannedOrder): Promise<Map<string, LevelEdit>> {
   const edits = new Map<string, LevelEdit>();
   const staying = new Set(planned.order.map(block => block.key));
-  const fonts = new Map<number, Map<number, string | undefined>>();
+  const structure = getSettings().import.structure;
   for (const block of blocks) {
     const change = planned.levels.get(block.key);
     if (!change || !staying.has(block.key)) {
       continue;
     }
-    if (!fonts.has(block.page)) {
-      const elements = await readPageElements(notePath, block.page, `Could not read page ${block.page + 1}.`);
-      try {
-        fonts.set(
-          block.page,
-          new Map(elements.filter(isNormalTextElement).map(item => [item.numInPage, item.textBox?.fontPath ?? undefined])),
-        );
-      } finally {
-        await recycleElements(elements);
-      }
-    }
     const text = withHeadingLevel(block.text, change.to as 0 | 1 | 2 | 3);
-    const style = levelStyle(change.to);
-    const height = await estimateTextboxHeight(
-      text,
-      block.rect.right - block.rect.left,
-      style.fontSize,
-      fonts.get(block.page)?.get(block.numInPage),
-    );
+    const style = styleForLevel(structure, change.to);
+    const height = await estimateTextboxHeight(text, block.rect.right - block.rect.left, style.fontSize, style.fontPath);
     edits.set(block.key, {text, style, rect: {...block.rect, bottom: block.rect.top + Math.ceil(height)}});
   }
   return edits;
@@ -146,7 +117,7 @@ export async function checkRebuild(
   const area = await pageArea(notePath, blocks);
   const frame: PageFrame = {top: area.top, bottom: area.bottom};
   const layoutSettings = getSettings().layout;
-  const levels = await levelEdits(notePath, blocks, planned);
+  const levels = await levelEdits(blocks, planned);
   // A heading that grows lays its page out again; one that shrinks keeps its place.
   const heights = new Map(
     [...levels]
@@ -441,6 +412,7 @@ function withLevel(element: TextElement, edit: LevelEdit | undefined): TextEleme
       textContentFull: edit.text,
       fontSize: edit.style.fontSize,
       textBold: edit.style.bold ? 1 : 0,
+      fontPath: edit.style.fontPath,
       textRect: edit.rect,
     },
   } as TextElement;

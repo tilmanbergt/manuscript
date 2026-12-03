@@ -33,6 +33,7 @@ type RawElement = {
     textBold?: number | null;
     textItalics?: number | null;
     textFrameStyle?: number | null;
+    fontPath?: string | null;
   } | null;
 };
 
@@ -210,6 +211,7 @@ export async function scanTextBoxes(params: ScanParams): Promise<ScanSummary> {
         italic,
         border,
         rect,
+        fontPath: element.textBox?.fontPath ?? null,
       });
     }
   }

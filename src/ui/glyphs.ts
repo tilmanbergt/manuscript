@@ -23,4 +23,6 @@ export const GLYPH = {
    * frame on the page; still to be checked on the device.
    */
   image: '▣',
+  /** The chosen font in Settings → Layout. */
+  chosen: '✓',
 } as const;

@@ -43,8 +43,11 @@ used are kept in `settings.json`; you can remove them on the Import from URL scr
   is never overwritten: the new one gets "(Supernote <date> <time>)" in its name.
 - **EXPORT**: DOCX exports, the file of **Report a problem** when you write one (below), and
   the cheat sheet picture when it can't be put on the page.
-- **`MyStyle/Manuscript/fonts`** (and `MyStyle/fonts`): only read, to measure text in fonts
-  you copied there.
+- **`MyStyle/Manuscript/fonts`** (and `MyStyle/fonts`): read, to list the fonts for Settings →
+  Layout and to measure text in fonts you copied there.
+- **`MyStyle/fonts/Andika-Regular.ttf`**: written only when you tap **Install** next to Andika in
+  Settings → Layout: the font that comes with the plugin, copied there so NOTE can use it. An
+  existing file of that name is never replaced.
 
 ## Cleaning up
 
