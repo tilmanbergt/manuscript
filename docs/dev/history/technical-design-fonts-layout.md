@@ -223,3 +223,13 @@ One line "For more room between lines, choose the font Andika in Settings → La
 - **S3 — Andika:** bundle, Install (chooses it), policy/README/host facts, CHANGELOG. Device: install on a device without it, once more (nothing written), with a different file of that name; import and mark in Andika.
 
 Each step: `npm run check`, a commit with a "Device test:" block.
+
+## 7. As built
+
+Built on `feature/fonts-layout` (S1–S3 together, after S0 on `spike/fonts-s0`).
+
+- **Stacking:** `blockStacking.ts` as designed. `stackBoxes` returns each box's page and top only; callers add left and right (`layoutCleanup` stays as a small wrapper giving full width, `layoutAside` keeps each block's own edges). `PageFrame` and `Placement` moved there (`outlineLayout.ts` re-exports them). Keep with next only applies when the heading and what it keeps fit together on an empty page; otherwise the heading would end the next page alone just the same.
+- **Outline:** a block is a heading for keep with next when its planned kind is a heading or a file divider. When a heading moves on to its page and the rest is as before, the rebuild stops there as always.
+- **Styles:** `styleForLevel` also feeds the import's paragraph and divider styles; the Outline's level changes measure in the text font, so they no longer read their pages for fonts.
+- **Font list:** note fonts come from `ScannedTextBox.fontPath` (the Outline's cached scan), else the current page. A copy in `MyStyle/Manuscript/fonts` named like one of the user's fonts (an older Andika, say) isn't taken for a built-in font. A chosen Andika that isn't installed gets its own warning line. Measurability is remembered by path and the listed file's size and date.
+- **Install:** `actions/fontChoices.ts` `installAndika` with `storage/fontFiles.ts` `copyFontFile` and `supernote/bundledAsset.ts` from S0. The Font experiments tool was removed again.

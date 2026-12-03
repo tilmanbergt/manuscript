@@ -1,4 +1,4 @@
-import {Image, NativeModules} from 'react-native';
+import {Image} from 'react-native';
 
 /**
  * Where a file bundled with the plugin (a Metro asset, `require('…/x.ttf')`) lies on the device
@@ -16,12 +16,6 @@ export type BundledAsset = {
 export function resolveBundledAsset(asset: number): BundledAsset {
   const uri = Image.resolveAssetSource(asset)?.uri ?? null;
   return {uri, path: filePathOf(uri)};
-}
-
-/** The address the running bundle was loaded from, for diagnosis. */
-export function bundleScriptUrl(): string | null {
-  const sourceCode = NativeModules.SourceCode as {getConstants?: () => {scriptURL?: string}; scriptURL?: string} | undefined;
-  return sourceCode?.getConstants?.().scriptURL ?? sourceCode?.scriptURL ?? null;
 }
 
 function filePathOf(uri: string | null): string | null {

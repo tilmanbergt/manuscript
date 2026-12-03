@@ -29,7 +29,7 @@ export async function listFontFiles(dir: string): Promise<FolderListing> {
 }
 
 /** A file's size, or null when it isn't there or can't be read. */
-export async function fileSize(path: string): Promise<number | null> {
+async function fileSize(path: string): Promise<number | null> {
   try {
     if (!(await RNFS.exists(path))) {
       return null;
