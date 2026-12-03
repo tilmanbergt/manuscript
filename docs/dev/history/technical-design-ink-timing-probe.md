@@ -59,7 +59,7 @@ Tilman tagged a replacement (#10) and drew the next marks while the tag was stil
 4. **Phase per stroke.** Each recorded stroke is placed in the call running at its time ("during
    save") or after the last mark before it ("after strokes.tag").
 5. **Runs** (Settings → Ink test), each about 30 s, started from the card, which closes; the card
-   opens again with the result:
+   opens again with the result (driven by pen-ups, §9):
    - W0 baseline: no calls.
    - W1 modify: `modifyPageElements` on one tagged probe element, every 3 s.
    - W2 insert: `insertPageElements` of one small tagged probe element, every 3 s.
@@ -113,6 +113,20 @@ on every pen-up only while the user switched recording on.
 - Whether the pen-up listener lives with the card closed and while NOTE blocks (W0 answers it).
 - Whether pen-up payload elements carry a rect; if not, the audit matches by uuid only (fate
   `unknown` when neither works).
+
+## 9. Device findings (first run of W0)
+
+- Pen-ups arrive with the card closed, one per stroke, at once, with uuid, number on the page,
+  0-based page and the stroke's rect (`recognizeResult`) - matching works by uuid and by rect.
+- The plugin's timers stop while the user writes and fire about 4 s after the last stroke. The
+  first build started a run 2 s after the card closed by a timer: the run only began after the
+  user had stopped writing, so it recorded nothing. The same explains the 41 s "settle" of edit
+  #10 (§1): the 0.9 s wait after the lasso was a timer.
+- So a run is driven by pen-ups (§4.5 as built): it starts at the tap; every pen-up checks the
+  time and starts the next call once the last one returned and 3 s have passed (recognition at
+  once); the first pen-up after 30 s ends it, removes the probe squares, reads the page and opens
+  the card - no timer on the way. A 500 ms heartbeat timer drives the run as well when the pen
+  rests and records its own stalls (`timerGaps`, shown as "Timers stalled n× · longest x s").
 
 ## As built
 

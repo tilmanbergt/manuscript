@@ -11,6 +11,8 @@ import {
   pushCapped,
   runPenUps,
   strokeRows,
+  timerGaps,
+  timerGapsLine,
   type PenUp,
   type ProbeMark,
   type ProbeRun,
@@ -151,5 +153,22 @@ describe('helpers', () => {
     expect(isProbeUserData(probeUserData('r1'))).toBe(true);
     expect(isProbeUserData('pe:x:snippet')).toBe(false);
     expect(isProbeUserData(null)).toBe(false);
+  });
+});
+
+describe('timer stalls', () => {
+  it('finds the gaps longer than 1.5 s, also at the start and the end', () => {
+    const beats = [1500, 2000, 2500, 9000, 9500];
+    expect(timerGaps(beats, 1000, 13000)).toEqual([
+      {t: 1500, ms: 6500},
+      {t: 8500, ms: 3500},
+    ]);
+    expect(timerGaps([], 0, 1000)).toEqual([]);
+  });
+
+  it('says them in one line', () => {
+    expect(timerGapsLine([{t: 0, ms: 2000}, {t: 5000, ms: 8200}])).toBe('Timers stalled 2× · longest 8.2 s');
+    expect(timerGapsLine([])).toBeNull();
+    expect(timerGapsLine(undefined)).toBeNull();
   });
 });

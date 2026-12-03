@@ -51,8 +51,8 @@ export default function InkProbeSettings(): React.JSX.Element {
     <View style={styles.body}>
       <Section title="Writing while the plugin works">
         <Hint>
-          Use a test note. A run starts on the page shown, closes this card and lasts 30 s: write short dashes | | |
-          left to right the whole time. The card opens again with the result.
+          Use a test note. A run starts on the page shown and closes this card: write short dashes | | | left to
+          right for a bit more than 30 s. The first dash after 30 s ends it and opens the card with the result.
         </Hint>
         <Checkbox label="Record pen timeline (every pen-up; no text)" checked={recording} onChange={setPenTimeline} disabled={!!busy} />
         <Checkbox label="Keep this card open while it runs" checked={keepOpen} onChange={setKeepOpen} disabled={!!busy} />

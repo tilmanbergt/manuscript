@@ -113,6 +113,16 @@ Library: `sn-plugin-lib` 0.2.3.
   user edits (it comes back with a new number). A number is only valid until the next insert,
   edit or save; nothing stores one.
 
+- **Pen-ups reach the plugin with its card closed** (`event_pen_up`, A5 X): one call per stroke,
+  right after it, with an array of one element: `uuid`, `numInPage`, `pageNum` (0-based), `type`
+  (0), `layerNum`, `recognizeResult` (the stroke's rect, as for elements read from a page),
+  `maxX`, `maxY`, `thickness`, `status`, `stroke`, `angles`, `contoursSrc`
+  (technical-design-ink-timing-probe.md §9).
+- **The plugin's timers stop while the user writes.** `setTimeout` and `setInterval` don't fire
+  while the pen is writing on the page; they fire about 4 s after the last stroke. Pen-up events
+  and the plugin's own calls to NOTE go on meanwhile. Any wait on a timer (the 0.9 s after the
+  lasso closes, for one) lasts as long as the user keeps writing (seen: 41 s).
+
 ## 4. Text measurement
 
 - **Textbox fonts** are reported as a file path in `textBox.fontPath`, in one of three places:

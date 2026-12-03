@@ -6,7 +6,7 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 import {checkRunAgain, findProbeRun, subscribeInkProbe} from '../../actions/inkProbe';
-import {countsLine, missingByPhase, PROBE_LABELS, type ProbeRun} from '../../domain/inkProbe';
+import {countsLine, missingByPhase, PROBE_LABELS, timerGapsLine, type ProbeRun} from '../../domain/inkProbe';
 import PillButton from '../../ui/PillButton';
 import {COLORS, FONT, SPACING} from '../../ui/theme';
 
@@ -62,6 +62,7 @@ export default function ProbeResult({runId}: {runId: string}): React.JSX.Element
           {cancel !== null ? ` · cancel took ${cancel} ms (median of ${run.cancelMs.length})` : ''}
         </Text>
       ) : null}
+      {timerGapsLine(run.timerGaps) ? <Text style={styles.detail}>{timerGapsLine(run.timerGaps)}</Text> : null}
       {run.error ? <Text style={styles.detail}>Stopped: {run.error}</Text> : null}
       {run.auditError ? <Text style={styles.detail}>The page could not be read: {run.auditError}</Text> : null}
       <Text style={styles.hint}>

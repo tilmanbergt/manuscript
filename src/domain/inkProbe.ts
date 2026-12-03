@@ -73,11 +73,44 @@ export type ProbeRun = {
   cancelMs: number[];
   rows: StrokeRow[];
   counts: RunCounts | null;
+  /** Where the run's heartbeat timer fired late: ms since the run started, and how long it was silent. */
+  timerGaps?: TimerGap[];
   countsAgain?: RunCounts | null;
   auditError?: string | null;
   /** Why the run stopped early, when it did. */
   error?: string | null;
 };
+
+/** A stretch in which the plugin's timers didn't fire. */
+export type TimerGap = {t: number; ms: number};
+
+/** A heartbeat later than this after the one before counts as a stall. */
+export const TIMER_STALL_MS = 1500;
+
+/**
+ * The stalls in a heartbeat timer's beats (epoch ms, in order): every gap longer than
+ * `TIMER_STALL_MS`, from the run's start (`startedAt`) to its end.
+ */
+export function timerGaps(beats: number[], startedAt: number, endedAt: number): TimerGap[] {
+  const times = [startedAt, ...beats.filter(at => at > startedAt && at < endedAt), endedAt];
+  const gaps: TimerGap[] = [];
+  for (let index = 1; index < times.length; index++) {
+    const ms = times[index] - times[index - 1];
+    if (ms > TIMER_STALL_MS) {
+      gaps.push({t: times[index - 1] - startedAt, ms});
+    }
+  }
+  return gaps;
+}
+
+/** "Timers stalled 2× · longest 8.2 s", or null without a stall. */
+export function timerGapsLine(gaps: TimerGap[] | undefined): string | null {
+  if (!gaps || gaps.length === 0) {
+    return null;
+  }
+  const longest = Math.max(...gaps.map(gap => gap.ms));
+  return `Timers stalled ${gaps.length}× · longest ${(longest / 1000).toFixed(1)} s`;
+}
 
 /** A stroke as read from the page file for the audit. */
 export type PageStroke = {uuid: string | null; numInPage: number | null; rect: Rect | null};
