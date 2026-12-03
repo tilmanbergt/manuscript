@@ -91,6 +91,12 @@ describe('parseSettings', () => {
     expect(parseSettings('{}').import.structure.fontPath).toBe('/system/fonts/DroidSansFallbackFull.ttf');
   });
 
+  it('logs tagging steps unless switched off', () => {
+    expect(parseSettings('{}').diagnostics.logTagSteps).toBe(true);
+    expect(parseSettings(JSON.stringify({diagnostics: {logTagSteps: false}})).diagnostics.logTagSteps).toBe(false);
+    expect(parseSettings(JSON.stringify({diagnostics: {logTagSteps: 'no'}})).diagnostics.logTagSteps).toBe(true);
+  });
+
   it('reads the heading gap within limits', () => {
     expect(parseSettings(JSON.stringify({layout: {headingGap: 60}})).layout.headingGap).toBe(60);
     expect(parseSettings(JSON.stringify({layout: {headingGap: -5}})).layout.headingGap).toBe(48);

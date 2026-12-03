@@ -142,6 +142,24 @@ export function nextPenEditNumber(numbersInUse: number[]): number {
 const SNIPPET_BADGE_GAP_PX = 8;
 
 /**
+ * The handwriting's own outline: the union of its strokes' rects (empty ones left out), so the
+ * sign sits by the writing, not by the lasso's rect, which can start far left of it
+ * (technical-design-mark-number-circles.md §10). `fallback` when no stroke has a rect.
+ */
+export function handwritingBounds(strokeRects: Rect[], fallback: Rect): Rect {
+  const rects = strokeRects.filter(rect => rect.right > rect.left || rect.bottom > rect.top);
+  if (rects.length === 0) {
+    return fallback;
+  }
+  return {
+    left: Math.min(...rects.map(rect => rect.left)),
+    top: Math.min(...rects.map(rect => rect.top)),
+    right: Math.max(...rects.map(rect => rect.right)),
+    bottom: Math.max(...rects.map(rect => rect.bottom)),
+  };
+}
+
+/**
  * The snippet's badge: right to the left of the snippet, centred on its height. Without room on
  * the left it goes top left inside the lasso rect.
  */

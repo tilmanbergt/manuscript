@@ -52,6 +52,8 @@ export type ProblemReportInput = {
   pages?: ReportPage[] | null;
   /** The page sync's decisions of this JS context. */
   syncLog?: {entries: PageSyncLogEntry[]; droppedCount: number};
+  /** The tagging step log's newest lines, also from before a crash (technical-design-mark-number-circles.md §10). */
+  tagSteps?: {enabled: boolean; lines: unknown[]};
 };
 
 export const REPORT_KIND = 'manuscript-report';
@@ -87,6 +89,7 @@ export function buildProblemReport(input: ProblemReportInput): Record<string, un
     ...(input.textboxes !== undefined ? {textboxes: input.textboxes} : {}),
     ...(input.pages !== undefined ? {pages: input.pages} : {}),
     ...(input.syncLog ? {syncLog: input.syncLog} : {}),
+    ...(input.tagSteps ? {tagSteps: input.tagSteps} : {}),
     ...(includeText ? {text: input.pageText} : {}),
   };
 }

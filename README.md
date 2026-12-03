@@ -171,9 +171,10 @@ Developed and tested on the Supernote A5 X; other devices are beta.
 
 ## Support
 
-Something wrong? Right after it happens, open Manuscript → Settings → Diagnostics → **Report a
-problem**. It saves one file to EXPORT with the version, device, settings, how the last marks were
-read and the errors of this session - your text only if you tick it. Attach it to a bug report.
+Something wrong? Right after it happens, open Manuscript → Settings → Diagnostics → **Write
+Diagnostic Data**. It saves one file to EXPORT with the version, device, settings, how the last
+marks were read, the steps of the last tagging actions (kept even when NOTE crashed) and the
+errors of this session - your text only if you tick it. Attach it to a bug report.
 
 - Bugs, ideas and questions: [GitHub Issues](https://github.com/tilmanbergt/manuscript/issues)
   (the forms ask for what helps).

@@ -233,14 +233,19 @@ pruned after every backup write. Unlinking a file removes its two text copies; e
 their temporary file after the copy into EXPORT. Settings → Diagnostics → Storage shows the plugin
 folder's size and runs it on demand (Clean up now).
 
-Every stage of a marker preview is also recorded in memory (`utils/editMarkerLog.ts`), and every
+The lasso actions that write onto the page (tagging, Select mark, Comment or Image) write a
+**tagging step log** to `tag-steps.jsonl` in the plugin folder (`actions/tagStepLog.ts`,
+`storage/tagStepLogFile.ts`, technical-design-mark-number-circles.md §10): one line, awaited,
+before each call to NOTE, so it survives a crash of NOTE; on unless switched off in Settings →
+Diagnostics. Every stage of a marker preview is also recorded in memory (`utils/editMarkerLog.ts`), and every
 `console.error` and `console.warn` goes into a ring of the session's newest 50 (`utils/errorLog.ts`).
 **Write Diagnostic Data** (Manuscript → Settings → Diagnostics, technical-design-release-readiness.md
 §4) writes one JSON file to EXPORT - only when the user taps it: build label, device, the open
 note's name and size, settings, that trace (with the stroke's raw sample points next to the
 points recognition used), the open note's pen-edit entries in every state, every page's layers
 and tagged elements read at that moment (`domain/reportSections.ts`), the page sync's decisions
-(`utils/penEditSyncLog.ts`), the timings and the session's errors, built by
+(`utils/penEditSyncLog.ts`), the newest lines of the tagging step log, the timings and the
+session's errors, built by
 `domain/problemReport.ts`. Its page numbers count from 1 except in the marker trace
 (`pageNumbering`). Without "Include the text of this page" every text preview is replaced
 by its length and every path by its file name. The version line at the top of Diagnostics comes

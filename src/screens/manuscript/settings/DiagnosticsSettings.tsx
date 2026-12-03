@@ -4,6 +4,7 @@ import {pluginStorage, runHousekeeping} from '../../../actions/housekeeping';
 import {currentVersionLine, writeProblemReport} from '../../../actions/problemReport';
 import {housekeepingResultText, storageSummaryText} from '../../../domain/housekeeping';
 import {fileNameOf, userMessage} from '../../../domain/userMessage';
+import {getSettings, updateSettings} from '../../../storage/settingsFile';
 import Checkbox from '../../../ui/Checkbox';
 import PillButton from '../../../ui/PillButton';
 import type {ManuscriptReview} from '../useManuscriptReview';
@@ -34,6 +35,11 @@ export default function DiagnosticsSettings({review}: {review: ManuscriptReview}
 /** Write Diagnostic Data (technical-design-release-readiness.md §4): one file in EXPORT for a bug report. */
 function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
   const [includeText, setIncludeText] = useState(false);
+  const [logSteps, setLogSteps] = useState(() => getSettings().diagnostics.logTagSteps);
+  const changeLogSteps = useCallback((on: boolean) => {
+    setLogSteps(on);
+    updateSettings(current => ({...current, diagnostics: {...current.diagnostics, logTagSteps: on}}));
+  }, []);
   const [writing, setWriting] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const report = useCallback(() => {
@@ -55,6 +61,7 @@ function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
         layers of every page, timings and errors. Your text only if ticked.
       </Hint>
       <Checkbox label="Include the text of this page" checked={includeText} onChange={setIncludeText} disabled={writing} />
+      <Checkbox label="Log tagging steps (kept across a crash)" checked={logSteps} onChange={changeLogSteps} disabled={writing} />
       <Row>
         <PillButton size="small" label={writing ? 'Writing…' : 'Write Diagnostic Data'} disabled={busy || writing} onPress={report} />
       </Row>

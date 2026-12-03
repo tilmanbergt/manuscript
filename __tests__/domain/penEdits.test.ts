@@ -16,6 +16,7 @@ import {
   isPenEditDecoration,
   isPenEditElement,
   looksLikePenEditNumber,
+  handwritingBounds,
   ringBeside,
   newPenEditId,
   nextPenEditNumber,
@@ -67,6 +68,20 @@ describe('pen edit numbers and icon', () => {
     expect(looksLikePenEditNumber('3', 36)).toBe(false);
     expect(looksLikePenEditNumber('123', 20)).toBe(false);
     expect(looksLikePenEditNumber('3.', 20)).toBe(false);
+  });
+
+  it('places the sign by the handwriting, not by the lasso\'s rect (number circles §10)', () => {
+    // Device page 5, "not": strokes from x 1222, the lasso's rect from 1175.
+    const strokes = [
+      {left: 1222, top: 95, right: 1246, bottom: 124},
+      {left: 1256, top: 102, right: 1272, bottom: 124},
+      {left: 1284, top: 80, right: 1303, bottom: 121},
+      {left: 0, top: 0, right: 0, bottom: 0},
+    ];
+    const bounds = handwritingBounds(strokes, {left: 1175, top: 70, right: 1320, bottom: 130});
+    expect(bounds).toEqual({left: 1222, top: 80, right: 1303, bottom: 124});
+    expect(snippetBadgeRect(bounds).right).toBe(1214);
+    expect(handwritingBounds([], {left: 1, top: 2, right: 3, bottom: 4})).toEqual({left: 1, top: 2, right: 3, bottom: 4});
   });
 
   it('puts the snippet badge left of the snippet, centred on its height', () => {

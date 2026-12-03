@@ -11,6 +11,7 @@ import {
   type SidemarkStoring,
 } from './sidemarkWrite';
 import type {PenEditTagOutcome} from './penEditTag';
+import {startTagLog} from './tagStepLog';
 
 /**
  * The "Comment or Image" lasso button (technical-design-comments-images.md §3.1): the lassoed
@@ -54,16 +55,20 @@ export async function startNoteTag(): Promise<PenEditTagOutcome> {
   await forgetPending();
   const id = newPenEditId(new Date());
   let snap: LassoSnapshot | null = null;
+  const log = await startTagLog('note', id);
   try {
+    await log('lasso.read');
     const read = await readSidemarkLasso(id, '[NoteTag]');
     snap = read.snap;
     if (!read.lasso.ok) {
+      await log('end', {outcome: read.lasso.empty ? 'empty' : 'failed'});
       recycleLasso(snap);
       return read.lasso.empty
         ? {kind: 'failed', detail: 'Lasso handwriting to keep it as a comment or an image.'}
         : {kind: 'failed', detail: read.lasso.detail};
     }
     pending = {id, lasso: read.lasso, storing: storeSidemarkData(id, read.lasso.snap)};
+    await log('end', {outcome: 'chooseNote', page: read.lasso.page, strokes: read.lasso.snap.strokes.length});
     console.log('[NoteTag] waiting for the choice', JSON.stringify({id, page: read.lasso.page, strokes: read.lasso.snap.strokes.length}));
     return {kind: 'chooseNote'};
   } catch (error) {
@@ -88,6 +93,7 @@ export async function chooseNoteKind(kind: NoteKind): Promise<PenEditTagOutcome 
   pending = null;
   let written = false;
   const start = Date.now();
+  const log = await startTagLog('note', current.id, {kind, page: current.lasso.page, strokes: current.lasso.snap.strokes.length});
   try {
     const result = await writeSidemark({
       id: current.id,
@@ -99,10 +105,13 @@ export async function chooseNoteKind(kind: NoteKind): Promise<PenEditTagOutcome 
       strokes: current.lasso.snap.strokeElements.map(element => ({element, role: 'stroke' as const})),
       extra: {badges: [], numbers: []},
       storing: current.storing,
+      log,
     });
     if (!result.ok) {
+      await log('end', {outcome: 'failed', detail: result.detail});
       return {kind: 'failed', detail: result.detail};
     }
+    await log('end', {outcome: 'written'});
     written = true;
     console.log(
       '[NoteTag] tag',

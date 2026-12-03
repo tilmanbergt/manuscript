@@ -39,6 +39,8 @@ export type TagElementsRequest = {
   id: string;
   badges: TagBadge[];
   numbers: TagNumber[];
+  /** The tagging step log (technical-design-mark-number-circles.md §10): awaited before each call to NOTE. */
+  onStep?: (step: string, data?: Record<string, unknown>) => Promise<void>;
 };
 
 export type TagElementsResult = {
@@ -147,10 +149,16 @@ export async function insertTagElements(request: TagElementsRequest): Promise<Ta
   let error: string | null = null;
   const insertStart = Date.now();
   lastCreateMs = 0;
+  const onStep = request.onStep ?? (async () => undefined);
   try {
+    await onStep('insert', {
+      rings: request.badges.map(badge => ({role: badge.role, points: badge.points.length})),
+      numbers: request.numbers.map(number => ({role: number.role, rect: number.rect, text: number.text})),
+    });
     error = await insertOnce(request);
     if (error && error.includes(BUSY_ERROR)) {
       retried = true;
+      await onStep('insert.retry', {error});
       await sleep(RETRY_DELAY_MS);
       error = await insertOnce(request);
     }
@@ -159,6 +167,11 @@ export async function insertTagElements(request: TagElementsRequest): Promise<Ta
   }
   const placed = error === null;
   const insertMs = Date.now() - insertStart;
+  if (placed) {
+    await onStep('save', {insertMs, retried});
+  } else {
+    await onStep('insert.failed', {error, insertMs});
+  }
   const saveStart = Date.now();
   const saved = placed ? await saveCurrentNote() : false;
   const saveMs = Date.now() - saveStart;

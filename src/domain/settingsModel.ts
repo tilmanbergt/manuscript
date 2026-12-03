@@ -63,6 +63,8 @@ export type PluginSettings = {
   urlImport: UrlImportSettings;
   /** Getting started has been shown once on the first start (technical-design-release-readiness.md §5.2). */
   onboarding: {seen: boolean};
+  /** Settings → Diagnostics: the tagging step log (technical-design-mark-number-circles.md §10), on unless switched off. */
+  diagnostics: {logTagSteps: boolean};
 };
 
 export const DEFAULT_OUTLINE_SETTINGS: OutlineSettings = {
@@ -84,6 +86,7 @@ export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = {
   outline: DEFAULT_OUTLINE_SETTINGS,
   urlImport: {recentUrls: [], targetFolder: IMPORT_FOLDER},
   onboarding: {seen: false},
+  diagnostics: {logTagSteps: true},
 };
 
 /** Calibration values beyond this are a mistake, not a correction. */
@@ -269,6 +272,7 @@ export function parseSettings(json: string | null): PluginSettings {
     outline: parseOutline(raw.outline),
     urlImport: parseUrlImport(raw.urlImport),
     onboarding: {seen: asObject(raw.onboarding).seen === true},
+    diagnostics: {logTagSteps: asObject(raw.diagnostics).logTagSteps !== false},
   };
 }
 

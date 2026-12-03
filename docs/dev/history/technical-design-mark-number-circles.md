@@ -228,3 +228,36 @@ its circle; the look-back reads the points of a circle-sized newest stroke for t
 (`lookBackPointsWanted`). A plain strike with a vertical drawn across it afterwards isn't drawn
 last, so it stays a delete. `VERTICALS_NO_TEXT_REASON` is gone. The help's Replace entry says the
 circle is optional.
+
+## 10. Addendum: the sign by the handwriting; a tagging step log (Tilman, 2026-12-03)
+
+**Finding (device, page 5 of the demo note).** The sign beside tagged handwriting stood 12–55 px
+left of the first stroke: it was placed 8 px left of the lasso's rectangle, which NOTE reports
+starting 4–47 px left of the writing, however the lasso was drawn. Its height was right.
+
+**Sign by the handwriting.** `penEditTags.ts` `handwritingBounds(strokeRects, lassoRect)`: the
+union of the tagged strokes' rects (empty ones left out; the lasso's rect when none);
+`writeSidemark` places the sign with `snippetBadgeRect(handwritingBounds(…))`. The entry keeps the
+lasso's rect as `rect`, as before.
+
+**Tagging step log.** NOTE crashed while tagging with the short-lines replacement; the plugin's
+error ring is in memory and is lost with it. Requirements: one line per step of the three lasso
+actions that write onto the page (tagging, Select mark, Comment or Image), on disk before each call
+to NOTE; no text; small; included in every Write Diagnostic Data; on by default, a switch in
+Settings → Diagnostics; kept in the product.
+
+- `domain/tagStepLog.ts` (pure): the line (`at`, `action`, `id`, `step`, `t` ms since the start,
+  `data`), the newest lines of a file, reading lines back (a line cut by a crash kept as text).
+- `storage/tagStepLogFile.ts`: `tag-steps.jsonl` in the plugin folder; `appendTagStepLine`
+  (awaited, never throws), `trimTagStepLog` (past 120 KB, back to the newest 400 lines, when an
+  action starts), `readTagStepLines`.
+- `actions/tagStepLog.ts` `startTagLog(action, id)`: a `TagLog` that writes and waits; a no-op
+  when switched off (`settings.diagnostics.logTagSteps`, default true).
+- Steps: `start`, `lasso.read`, `lasso.done` (page, strokes, lasso rect), `lookBack.read`,
+  `lookBack.done` (mark kind, strokes, own circle, number, ring), `settle`, `strokes.tag`,
+  `strokes.tagged`, `index.write` (kind, number, sign rect), `insert` (rings, numbers with their
+  rects and texts), `insert.retry`, `insert.failed`, `save`, `placed` (placed, saved, retried,
+  error, times), `end` (outcome). Select mark adds `number.set`. `insertTagElements` takes an
+  `onStep` hook for its insert, retry and save.
+- Write Diagnostic Data: `tagSteps: {enabled, lines}`, the newest 300 lines.
+- PRIVACY (the file), README (Support), design overview, CHANGELOG.

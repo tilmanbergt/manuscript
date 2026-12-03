@@ -41,6 +41,8 @@ import {perfLog, timed} from '../utils/perf';
 import {pageSyncLogSnapshot} from '../utils/penEditSyncLog';
 import {diagnosticsPagesRead} from './markerCalibration';
 import {elementRect} from './penEditReview';
+import {parseTagStepLines, TAG_LOG_REPORT_LINES} from '../domain/tagStepLog';
+import {readTagStepLines} from '../storage/tagStepLogFile';
 
 export function reportBuild(): ReportBuild {
   return {
@@ -216,6 +218,10 @@ export async function writeProblemReport(includeText: boolean, onProgress?: (tex
     ...penEdits,
     pages,
     syncLog: pageSyncLogSnapshot(),
+    tagSteps: {
+      enabled: getSettings().diagnostics.logTagSteps,
+      lines: parseTagStepLines(await readTagStepLines(TAG_LOG_REPORT_LINES)),
+    },
   });
   return writeJsonExportFile(reportFileName(createdAt), report);
 }
