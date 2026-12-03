@@ -72,6 +72,12 @@ Library: `sn-plugin-lib` 0.2.3.
   picture is never read as one. It works with the plugin view open; the picture lands in the
   middle of the page and the user moves, resizes and erases it like any picture (device, A5 X).
   If inserting fails, the cheat sheet goes to EXPORT instead.
+- **Files bundled with the plugin** (Metro assets such as `assets/fonts/Andika-Regular.ttf`)
+  lie in `raw/` next to the bundle in the plugin folder
+  (`<pluginDir>/raw/assets_fonts_andikaregular.ttf`; the bundle is `<pluginDir>/textboxhelper.bundle`).
+  `Image.resolveAssetSource` answers that as a `file://` address; the file is complete, loads as
+  a font, and `FileUtils.copyFile` copies it into `MyStyle/fonts` (`supernote/bundledAsset.ts`,
+  `storage/fontFiles.ts`).
 - **Folder listing:** a bound folder is listed with `RNFS.readDir` (`storage/folderFiles.ts`);
   whether that works in every folder the file selector offers (Document, the sync folder) is
   checked on the device.
@@ -124,6 +130,19 @@ Library: `sn-plugin-lib` 0.2.3.
   (`src/domain/fontPaths.ts`); its `typefaceStatus` says which one loaded. Without a font,
   Android's default typeface lays the text out about 12 % narrower and with a different line
   height than the NOTE app, and every flow that measured that way shows a warning.
+- **Font folders a plugin can list:** `MyStyle/fonts` and `MyStyle/Manuscript/fonts` (`RNFS.readDir`).
+  It can't list Ratta's fonts or the system's: `.data/fonts` answers "not allowed to access
+  sdcard path outside whitelist", `/system/fonts` "not allowed to list system directory" (A5 X,
+  Chauvet 2610091001). A Ratta font's name is only known from a textbox that uses it or from a
+  copy in `MyStyle/Manuscript/fonts`.
+- **A font copied into `MyStyle/fonts` is offered by NOTE's font picker at once** (no reopening,
+  no restart), and a textbox set to it gets `fontPath`
+  `/storage/emulated/0/MyStyle/fonts/<file name>`. NOTE's bold flag (`textBold` 1) on such a
+  font looks good enough for headings (Andika, size 52).
+- **Loading a font file** for a measurement takes 5-60 ms, but sometimes over 1 s for a file just
+  copied or not read for a while (seen for Andika, 0.8 MB, and a 34 KB user font); the native
+  module keeps each loaded typeface for the session. A check over many fonts runs row by row,
+  not in one blocking call.
 - **"System font" is `/system/fonts/DroidSansFallbackFull.ttf`.** A textbox the user sets to the
   system font (or edits) gets this `fontPath` and about 48 px per line at size 36. A textbox
   written without a `fontPath` (older imports) is drawn in a narrower font with tighter lines,
