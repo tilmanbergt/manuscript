@@ -6,6 +6,7 @@
  * current page's text only when `includeText`. Reading the note may fail (no note
  * open, a host error): the report is written anyway and says why.
  */
+import {inkProbeSnapshot} from './inkProbe';
 import {Dimensions, Platform} from 'react-native';
 import {BUILD_INFO} from '../generated/buildInfo';
 import {countEvents, summarizePerf} from '../domain/perfLog';
@@ -222,6 +223,7 @@ export async function writeProblemReport(includeText: boolean, onProgress?: (tex
       enabled: getSettings().diagnostics.logTagSteps,
       lines: parseTagStepLines(await readTagStepLines(TAG_LOG_REPORT_LINES)),
     },
+    inkProbe: inkProbeSnapshot(),
   });
   return writeJsonExportFile(reportFileName(createdAt), report);
 }

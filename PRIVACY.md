@@ -75,6 +75,13 @@ Your text is in it only when you tick **Include the text of this
 page**: then the textboxes of the current page, the text previews of the marks, the recognized
 tagged texts and the names of your layers are in it too.
 
+**Ink test** (Manuscript → Settings → Ink test, off unless you switch on "Record pen timeline")
+records, in memory only, when you lift the pen and where the stroke is on the page - no stroke
+shapes and no text - and the steps of the plugin's own calls to NOTE, so a run can tell which
+strokes made it into the note file. Its runs put a small square in the page's top-left corner and
+remove it again; use them in a test note. While recording, Write Diagnostic Data includes this
+timeline and the runs.
+
 The session's errors and warnings are kept in memory only (the newest 50) and are gone when the
 plugin is closed. Messages also go to the Android system log (`logcat`) on the device. Nothing is
 uploaded: you decide whether to attach the file to a bug report, and can look through it first.

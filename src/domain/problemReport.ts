@@ -54,6 +54,8 @@ export type ProblemReportInput = {
   syncLog?: {entries: PageSyncLogEntry[]; droppedCount: number};
   /** The tagging step log's newest lines, also from before a crash (technical-design-mark-number-circles.md §10). */
   tagSteps?: {enabled: boolean; lines: unknown[]};
+  /** The ink timing probe's pen timeline, marks and runs (technical-design-ink-timing-probe.md §4); no text in it. */
+  inkProbe?: unknown;
 };
 
 export const REPORT_KIND = 'manuscript-report';
@@ -90,6 +92,7 @@ export function buildProblemReport(input: ProblemReportInput): Record<string, un
     ...(input.pages !== undefined ? {pages: input.pages} : {}),
     ...(input.syncLog ? {syncLog: input.syncLog} : {}),
     ...(input.tagSteps ? {tagSteps: input.tagSteps} : {}),
+    ...(input.inkProbe ? {inkProbe: input.inkProbe} : {}),
     ...(includeText ? {text: input.pageText} : {}),
   };
 }

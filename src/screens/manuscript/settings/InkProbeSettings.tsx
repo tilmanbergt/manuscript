@@ -1,0 +1,96 @@
+/**
+ * Settings → Ink test (technical-design-ink-timing-probe.md §4): record the pen timeline, start the
+ * timed runs on the current page, see the newest runs. Meant for a test note.
+ */
+import React, {useCallback, useEffect, useState} from 'react';
+import {StyleSheet, Text, View} from 'react-native';
+import {isRecording, probeBusyText, probeRuns, setPenTimeline, startProbeRun, subscribeInkProbe} from '../../../actions/inkProbe';
+import {countsLine, type ProbeKind} from '../../../domain/inkProbe';
+import Checkbox from '../../../ui/Checkbox';
+import PillButton from '../../../ui/PillButton';
+import {COLORS, FONT, SPACING} from '../../../ui/theme';
+import ProbeResult, {runTitle} from '../../inkProbe/ProbeResult';
+import {Hint, Row, Section} from './SettingsParts';
+
+const WRITE_RUNS: ProbeKind[] = ['W0', 'W1', 'W2', 'W3', 'W4'];
+const RECOGNITION_RUNS: ProbeKind[] = ['R1', 'R2'];
+/** Runs listed below the buttons. */
+const LISTED_RUNS = 3;
+
+function useInkProbeState() {
+  const read = () => ({recording: isRecording(), busy: probeBusyText(), runs: probeRuns()});
+  const [state, setState] = useState(read);
+  useEffect(() => subscribeInkProbe(() => setState(read())), []);
+  return state;
+}
+
+export default function InkProbeSettings(): React.JSX.Element {
+  const {recording, busy, runs} = useInkProbeState();
+  const [keepOpen, setKeepOpen] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [openRun, setOpenRun] = useState<string | null>(null);
+  const start = useCallback(
+    (kind: ProbeKind) => {
+      setMessage(null);
+      startProbeRun(kind, {keepCardOpen: keepOpen}).then(setMessage);
+    },
+    [keepOpen],
+  );
+  if (openRun) {
+    return (
+      <View style={styles.body}>
+        <ProbeResult runId={openRun} />
+        <Row>
+          <PillButton size="small" label="‹ All runs" onPress={() => setOpenRun(null)} />
+        </Row>
+      </View>
+    );
+  }
+  const disabled = !recording || !!busy;
+  return (
+    <View style={styles.body}>
+      <Section title="Writing while the plugin works">
+        <Hint>
+          Use a test note. A run starts on the page shown, closes this card and lasts 30 s: write short dashes | | |
+          left to right the whole time. The card opens again with the result.
+        </Hint>
+        <Checkbox label="Record pen timeline (every pen-up; no text)" checked={recording} onChange={setPenTimeline} disabled={!!busy} />
+        <Checkbox label="Keep this card open while it runs" checked={keepOpen} onChange={setKeepOpen} disabled={!!busy} />
+      </Section>
+      <Section title="Runs">
+        <Hint>W0 nothing · W1 change an element · W2 insert one · W3 save · W4 read the page, every 3 s</Hint>
+        <Row>
+          {WRITE_RUNS.map(kind => (
+            <PillButton key={kind} size="small" label={kind} disabled={disabled} onPress={() => start(kind)} />
+          ))}
+        </Row>
+        <Hint>R1 recognize the newest tagged text of the page again and again · R2 the same, cancelled at every pen-up</Hint>
+        <Row>
+          {RECOGNITION_RUNS.map(kind => (
+            <PillButton key={kind} size="small" label={kind} disabled={disabled} onPress={() => start(kind)} />
+          ))}
+        </Row>
+        {busy || message ? <Text style={styles.status}>{busy ?? message}</Text> : null}
+      </Section>
+      <Section title="Newest runs">
+        {runs.length === 0 ? <Hint>No runs yet. While recording, every tag is a run too (W5).</Hint> : null}
+        {runs.slice(0, LISTED_RUNS).map(run => (
+          <View key={run.id} style={styles.runRow}>
+            <Text style={styles.runText} numberOfLines={2}>
+              {runTitle(run)}
+              {run.counts ? ` · ${countsLine(run.counts)}` : ''}
+            </Text>
+            <PillButton size="small" label="Open" onPress={() => setOpenRun(run.id)} />
+          </View>
+        ))}
+      </Section>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: {flex: 1, gap: SPACING.xl},
+  status: {fontSize: FONT.small, color: COLORS.text},
+  runRow: {flexDirection: 'row', alignItems: 'center', gap: SPACING.md},
+  runText: {flex: 1, fontSize: FONT.small, color: COLORS.text},
+});

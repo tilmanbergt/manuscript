@@ -49,6 +49,12 @@ describe('problemReport', () => {
     expect(report.markers.entries[0].payload.textboxes[0].textPreview).toBe('my secret words');
   });
 
+  it('includes the ink timing probe only when given', () => {
+    expect((buildProblemReport(INPUT) as any).inkProbe).toBeUndefined();
+    const probe = {recording: true, runs: []};
+    expect((buildProblemReport({...INPUT, inkProbe: probe}) as any).inkProbe).toEqual(probe);
+  });
+
   it('a note that could not be read is null with the reason', () => {
     const report = buildProblemReport({...INPUT, note: null, noteError: 'no note open'}) as any;
     expect(report.note).toBeNull();

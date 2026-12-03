@@ -241,7 +241,13 @@ The lasso actions that write onto the page (tagging, Select mark, Comment or Ima
 **tagging step log** to `tag-steps.jsonl` in the plugin folder (`actions/tagStepLog.ts`,
 `storage/tagStepLogFile.ts`, technical-design-mark-number-circles.md §10): one line, awaited,
 before each call to NOTE, so it survives a crash of NOTE; on unless switched off in Settings →
-Diagnostics. Every stage of a marker preview is also recorded in memory (`utils/editMarkerLog.ts`), and every
+Diagnostics. The **ink timing probe** (`domain/inkProbe.ts`, `actions/inkProbe.ts`,
+`supernote/penUpListener.ts`, `supernote/inkProbeCalls.ts`, Settings → Ink test,
+technical-design-ink-timing-probe.md §4-§5) records, while switched on, every pen-up and every tag
+step (through the tagging step log) on one in-memory timeline; its timed runs call NOTE every 3 s
+(change, insert or save a small probe square, read the page, recognize) while the user writes, and
+every real tag is a run too; 3 s after a run the page file is read once and each stroke of the run
+is marked in the file or not, with the call it was written during. Every stage of a marker preview is also recorded in memory (`utils/editMarkerLog.ts`), and every
 `console.error` and `console.warn` goes into a ring of the session's newest 50 (`utils/errorLog.ts`).
 **Write Diagnostic Data** (Manuscript → Settings → Diagnostics, technical-design-release-readiness.md
 §4) writes one JSON file to EXPORT - only when the user taps it: build label, device, the open

@@ -95,6 +95,9 @@ describe('parseSettings', () => {
     expect(parseSettings('{}').diagnostics.logTagSteps).toBe(true);
     expect(parseSettings(JSON.stringify({diagnostics: {logTagSteps: false}})).diagnostics.logTagSteps).toBe(false);
     expect(parseSettings(JSON.stringify({diagnostics: {logTagSteps: 'no'}})).diagnostics.logTagSteps).toBe(true);
+    expect(parseSettings('{}').diagnostics.penTimeline).toBe(false);
+    expect(parseSettings(JSON.stringify({diagnostics: {penTimeline: true}})).diagnostics.penTimeline).toBe(true);
+    expect(parseSettings(JSON.stringify({diagnostics: {penTimeline: 'yes'}})).diagnostics.penTimeline).toBe(false);
   });
 
   it('reads the heading gap within limits', () => {

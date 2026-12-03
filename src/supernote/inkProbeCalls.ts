@@ -1,0 +1,157 @@
+import {PluginCommAPI, PluginManager, PluginNoteAPI, type Element} from 'sn-plugin-lib';
+import {isProbeUserData, probeUserData, type PageStroke} from '../domain/inkProbe';
+import {ELEMENT_TYPE_GEO, ELEMENT_TYPE_STROKE, MAIN_LAYER, type Point} from '../domain/textboxModel';
+import {readPageElements, recycleElements} from './noteElements';
+import {sdkErrorText, type SdkResponse} from './sdkResult';
+import {recycleByUuid} from './sdkElements';
+
+/**
+ * The host calls of the ink timing probe's runs (technical-design-ink-timing-probe.md §4): one
+ * small tagged square in the page's top-left corner, inserted, changed, deleted; saving; reading
+ * the page's strokes for the audit; closing and showing the plugin view. Each returns an error text
+ * instead of throwing, so a run records a failed call and goes on.
+ */
+
+const PROBE_PEN = {penColor: 0x00, penType: 10, penWidth: 100};
+/** The square: small and in the margin, away from text and marks. */
+const PROBE_BOX = {left: 12, top: 12, size: 14};
+
+function square(shift: number): Point[] {
+  const {left, top, size} = PROBE_BOX;
+  const x = left + shift;
+  return [
+    {x, y: top},
+    {x: x + size, y: top},
+    {x: x + size, y: top + size},
+    {x, y: top + size},
+    {x, y: top},
+  ];
+}
+
+const errorText = (caught: unknown) => (caught instanceof Error ? caught.message : String(caught));
+
+/** Inserts one probe square on `page` of the open note (no save). */
+export async function insertProbeSquare(page: number, runId: string, shift = 0): Promise<string | null> {
+  let built: Element[] = [];
+  try {
+    const created = (await PluginCommAPI.createElement(ELEMENT_TYPE_GEO)) as SdkResponse<Element>;
+    if (!created?.success || !created.result) {
+      return 'createElement: ' + sdkErrorText(created, 'failed');
+    }
+    const element = created.result;
+    built = [element];
+    element.pageNum = page;
+    element.layerNum = MAIN_LAYER;
+    element.userData = probeUserData(runId);
+    element.geometry = {...(element.geometry ?? {}), ...PROBE_PEN, type: 'GEO_polygon', points: square(shift)} as Element['geometry'];
+    const response = (await PluginCommAPI.insertPageElements(built, page, null)) as SdkResponse<boolean>;
+    return response?.success ? null : 'insertPageElements: ' + sdkErrorText(response, 'failed');
+  } catch (caught) {
+    return errorText(caught);
+  } finally {
+    recycleByUuid(built);
+  }
+}
+
+/** The page's probe elements as read from the file (the caller recycles them). */
+export async function readProbeElements(notePath: string, page: number): Promise<Element[]> {
+  const elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
+  const probes = elements.filter(element => isProbeUserData(element.userData));
+  await recycleElements(elements.filter(element => !isProbeUserData(element.userData)));
+  return probes;
+}
+
+/** Moves a probe square by one pixel back and forth (`modifyPageElements`, no save). */
+export async function nudgeProbeSquare(element: Element, page: number, step: number): Promise<string | null> {
+  try {
+    element.geometry = {...(element.geometry ?? {}), points: square(step % 2)} as Element['geometry'];
+    const response = (await PluginCommAPI.modifyPageElements([element], page, null)) as SdkResponse<number[]>;
+    return response?.success ? null : 'modifyPageElements: ' + sdkErrorText(response, 'failed');
+  } catch (caught) {
+    return errorText(caught);
+  }
+}
+
+/** Deletes every probe element of the page (all runs) and saves. */
+export async function removeProbeElements(notePath: string, page: number): Promise<{removed: number; error: string | null}> {
+  let probes: Element[] = [];
+  try {
+    const saved = await saveNote();
+    if (saved) {
+      return {removed: 0, error: saved};
+    }
+    probes = await readProbeElements(notePath, page);
+    const nums = probes.map(element => element.numInPage).filter((value): value is number => typeof value === 'number');
+    if (nums.length === 0) {
+      return {removed: 0, error: null};
+    }
+    const response = (await PluginCommAPI.deletePageElements(nums, page, null)) as SdkResponse<boolean>;
+    if (!response?.success) {
+      return {removed: 0, error: 'deletePageElements: ' + sdkErrorText(response, 'failed')};
+    }
+    return {removed: nums.length, error: await saveNote()};
+  } catch (caught) {
+    return {removed: 0, error: errorText(caught)};
+  } finally {
+    await recycleElements(probes);
+  }
+}
+
+/** `saveCurrentNote`; null when it worked. */
+export async function saveNote(): Promise<string | null> {
+  try {
+    const response = (await PluginNoteAPI.saveCurrentNote()) as SdkResponse<boolean>;
+    return response?.success && response.result !== false ? null : 'saveCurrentNote: ' + sdkErrorText(response, 'failed');
+  } catch (caught) {
+    return errorText(caught);
+  }
+}
+
+/** One read of the page file, as the W4 run does it; null when it worked. */
+export async function readPageOnce(notePath: string, page: number): Promise<string | null> {
+  let elements: Element[] = [];
+  try {
+    elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
+    return null;
+  } catch (caught) {
+    return errorText(caught);
+  } finally {
+    await recycleElements(elements);
+  }
+}
+
+/** The page's pen strokes as the file has them, for the audit. */
+export async function readPageStrokes(notePath: string, page: number): Promise<PageStroke[]> {
+  let elements: Element[] = [];
+  try {
+    elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
+    return elements
+      .filter(element => element.type === ELEMENT_TYPE_STROKE)
+      .map(element => {
+        const result = element.recognizeResult;
+        const rect =
+          result && typeof result.up_left_point_x === 'number'
+            ? {left: result.up_left_point_x, top: result.up_left_point_y, right: result.down_right_point_x, bottom: result.down_right_point_y}
+            : null;
+        return {uuid: element.uuid ?? null, numInPage: typeof element.numInPage === 'number' ? element.numInPage : null, rect};
+      });
+  } finally {
+    await recycleElements(elements);
+  }
+}
+
+export async function closePluginView(): Promise<void> {
+  try {
+    await PluginManager.closePluginView();
+  } catch (error) {
+    console.warn('[InkProbe] view not closed', String(error));
+  }
+}
+
+export async function showPluginView(): Promise<void> {
+  try {
+    await PluginManager.showPluginView();
+  } catch (error) {
+    console.warn('[InkProbe] view not shown', String(error));
+  }
+}
