@@ -170,7 +170,8 @@ applies the shown page's plans (`useManuscriptReview.applyPage`) or every read p
 `domain/penEdit*.ts`): the "Insertion or Replacement" lasso button tags handwritten new text. The
 mark written just before it (a replace mark or a caret, pass 1's `readLookBack`) decides what it
 is; badges with a number on the page show which text belongs to which mark (a circle the user drew
-at the mark holds the number). Numbers are given at link time and count only the page's linked
+near the mark right after it holds the number, `marks/shapes/numberCircle.ts`; else the plugin's
+small ring beside the mark, clear of the text, `marks/markSign.ts`). Numbers are given at link time and count only the page's linked
 texts; text without a mark shows "?" (`number: null`), and the index entry is written before
 anything is put on the page. A snippet without a mark can be given one later (Select mark, pass 1's
 `readDeclared`, which turns its "?" into the next number), or go in as a new paragraph

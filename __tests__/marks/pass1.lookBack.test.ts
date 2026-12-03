@@ -6,6 +6,7 @@ import {
   readDeclared,
   readLookBack,
   readLookBackReplace,
+  readSlash,
 } from '../../src/domain/marks/pass1';
 import type {Reading} from '../../src/domain/marks/reading';
 import {NO_MARK_REASON, VERTICALS_NO_TEXT_REASON} from '../../src/domain/marks/reasons';
@@ -94,6 +95,12 @@ describe('look-back: replace marks', () => {
     expect(storedMarkOf(reading as Reading)).toMatchObject({kind: 'replace', bounds: 'exact', modifierRects: [expect.anything(), expect.anything()], numberRect: expect.anything()});
   });
 
+  it('takes the circle written right after a strike with verticals wherever it is near (number circles §3.3)', () => {
+    // Below the right vertical, which the loop rule doesn't cover.
+    const reading = readLookBack([strike('k', 7), vertical('v1', 8, 302), vertical('v2', 9, 516), ring('c', 10, 517, 550)], NONE);
+    expect(reading).toMatchObject({kind: 'replaceVerticals', strokes: ['k', 'v1', 'v2', 'c']});
+  });
+
   it('takes the newest mark and skips strikes already paired', () => {
     const older = [fromRect('old', 2, {left: 300, top: 300, right: 520, bottom: 302}), fromRect('ol', 3, {left: 530, top: 280, right: 560, bottom: 310})];
     const newer = [strike('new', 5), loop('nl', 6)];
@@ -127,6 +134,28 @@ describe('look-back: slash and the number circle', () => {
     expect(storedMarkOf(withCircle as Reading)).toMatchObject({slash: true, bounds: 'exact', numberRect: expect.any(Object)});
     // Not during the early stop of the reads.
     expect(readLookBackReplace([slash], [], {slash: false})).toBeNull();
+  });
+
+  it('takes the user\'s circle written right after the slash wherever it is near (number circles §3.3)', () => {
+    for (const [name, cx, cy] of [
+      ['beside its middle', 270, 102],
+      ['left of it', 216, 102],
+      ['below it', 243, 140],
+    ] as Array<[string, number, number]>) {
+      const reading = readLookBackReplace([slash, ring('c', 13, cx, cy)], []);
+      expect({name, reading}).toMatchObject({name, reading: {kind: 'slash', strokes: ['s', 'c'], roles: ['mark', 'number']}});
+      expect(readSlash(slash, [slash, ring('c', 13, cx, cy)])?.numberPlace).toBeTruthy();
+    }
+  });
+
+  it('takes no circle that is far off or not written right after the slash', () => {
+    // 60 px away: no number circle, and the slash isn't the newest stroke: no mark.
+    expect(readLookBackReplace([slash, ring('c', 13, 320, 102)], [])).toBeNull();
+    // Another stroke in between.
+    const between = stroke('x', 13, [[600, 300], [640, 300]]);
+    expect(readLookBackReplace([slash, between, ring('c', 14, 270, 102)], [])).toBeNull();
+    // In the review: the slash is read, without a number circle.
+    expect(readSlash(slash, [slash, between, ring('c', 14, 270, 102)])).toMatchObject({kind: 'slash', strokes: ['s']});
   });
 
   it('reads a slash from 30°, and nothing flatter or curved', () => {

@@ -15,12 +15,11 @@ import {
 } from './shapes/caret';
 import {analyzeArc} from './shapes/closeUp';
 import {findCaretCircle, inCaretOpening, readCircle, type CaretCircle, type PlainStroke} from './shapes/punct';
+import {numberCircleAfter} from './shapes/numberCircle';
 import {analyzeSlash, isSlashCandidateRect, type SlashShape} from './shapes/slash';
 import {findCrossAtCaret, type ShortStroke} from './shapes/space';
 import {
-  anchorRect,
   endVerticals,
-  isReplaceLoopRect,
   isReplaceVertical,
   isShortStrikeRect,
   isStrikeLike,
@@ -304,15 +303,10 @@ export function readArc(stroke: MarkStroke): Reading | null {
   return arc ? arcReading(stroke, arc) : null;
 }
 
-/** The user's own circle for the number at a point (a slash's top, a right vertical's top). */
-function numberCircleAt(x: number, y: number, candidates: MarkStroke[]): MarkStroke | null {
-  return candidates.find(other => !other.straightLine && isReplaceLoopRect(anchorRect(x, y), other.rect)) ?? null;
-}
-
 /**
  * A slash: a stroke whose points read as one, which is no leg of a two-stroke caret and crosses no
  * strike (a vertical across a strike is that strike's), with the user's own circle for the number
- * at its top when there is one among the free strokes.
+ * when the next free stroke is one, near it (`numberCircleAfter`).
  */
 export function readSlash(stroke: MarkStroke, free: MarkStroke[], caretLegs: Set<MarkStroke> = new Set()): Reading | null {
   if (caretLegs.has(stroke) || stroke.straightLine || !stroke.points) {
@@ -326,8 +320,7 @@ export function readSlash(stroke: MarkStroke, free: MarkStroke[], caretLegs: Set
   if (!slash || free.some(other => other !== stroke && atStrike(other))) {
     return null;
   }
-  const topX = (slash.rect.left + slash.rect.right) / 2;
-  return slashReading(stroke, slash, numberCircleAt(topX, slash.rect.top, free.filter(other => other !== stroke)));
+  return slashReading(stroke, slash, numberCircleAfter([stroke], free));
 }
 
 function intersectsRect(a: Rect, b: Rect): boolean {
@@ -345,17 +338,13 @@ export function verticalsFor(strike: MarkStroke, candidates: MarkStroke[]): Mark
 
 /**
  * The circle that makes a strike with verticals a replace mark (technical-design-mark-dialogue.md
- * §13.4): a loop after the strike or above it, or a circle at the right vertical's top; null when
+ * §13.4): a loop after the strike or above it, or the user's number circle written right after the
+ * mark's strokes, near them (technical-design-mark-number-circles.md §3.3); null when
  * there is none.
  */
 export function circleForVerticals(strike: MarkStroke, verticals: MarkStroke[], candidates: MarkStroke[]): MarkStroke | null {
   const others = candidates.filter(other => !verticals.includes(other));
-  const right = verticals[verticals.length - 1];
-  const top = right ? anchorRect((right.rect.left + right.rect.right) / 2, right.rect.top) : null;
-  return (
-    loopFor(strike, others) ??
-    (top ? others.find(other => other.id !== strike.id && !other.straightLine && isReplaceLoopRect(top, other.rect)) ?? null : null)
-  );
+  return loopFor(strike, others) ?? numberCircleAfter([strike, ...verticals], candidates);
 }
 
 /** A strike among the candidates: long and flat, or short with a vertical at each end (one letter). */
@@ -508,8 +497,7 @@ export function readDeclared(strokes: MarkStroke[]): Pass1Group {
   for (const stroke of ordered) {
     const slash = stroke.straightLine || !stroke.points ? null : analyzeSlash(stroke.points);
     if (slash) {
-      const topX = (slash.rect.left + slash.rect.right) / 2;
-      return group(slashReading(stroke, slash, numberCircleAt(topX, slash.rect.top, ordered.filter(other => other !== stroke))));
+      return group(slashReading(stroke, slash, numberCircleAfter([stroke], ordered)));
     }
   }
   return {strokes: ordered.map(stroke => stroke.id), readings: [], reason: NO_MARK_REASON};
@@ -571,12 +559,7 @@ export function readLookBackReplace(window: MarkStroke[], taken: Rect[], options
     if (!slash) {
       continue;
     }
-    const topX = (slash.rect.left + slash.rect.right) / 2;
-    const circle = numberCircleAt(
-      topX,
-      slash.rect.top,
-      ordered.filter(other => other !== candidate && other.numInPage > candidate.numInPage),
-    );
+    const circle = numberCircleAfter([candidate], ordered);
     if (candidate === newest || circle === newest) {
       return slashReading(candidate, slash, circle);
     }

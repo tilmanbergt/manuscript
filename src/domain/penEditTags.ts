@@ -91,15 +91,16 @@ export function isPenEditDecoration(element: {userData?: unknown}): boolean {
 // Badges: a number inside a circle (replacement, at the snippet and at the mark) or a diamond
 // (insertion)
 
-/** Font size of the numbers: readable next to body text, but clearly a mark. */
-export const PEN_EDIT_NUMBER_FONT_SIZE = 28;
-/** A one- or two-digit textbox at or below this size counts as a pen-edit number. */
+/** Font size of the numbers: readable, but small enough to stay off the text around them. */
+export const PEN_EDIT_NUMBER_FONT_SIZE = 20;
+/** A one- or two-digit textbox at or below this size counts as a pen-edit number (older ones were 28). */
 export const PEN_EDIT_NUMBER_MAX_FONT_SIZE = 30;
-export const BADGE_SIZE_PX = 48;
+/** A badge's size; older pages keep their larger ones (48), found by `userData`. */
+export const BADGE_SIZE_PX = 32;
 const BADGE_INSET_PX = 4;
 
 /** Rough width of one digit at the number font size, to centre the number in its badge. */
-const DIGIT_WIDTH_PX = 16;
+const DIGIT_WIDTH_PX = 11;
 
 /** The letter in a comment's speech bubble. */
 export const COMMENT_SIGN_TEXT = 'C';
@@ -150,30 +151,36 @@ export function snippetBadgeRect(lasso: Rect, size = BADGE_SIZE_PX): Rect {
   return {left: Math.round(left), top: Math.round(top), right: Math.round(left + s), bottom: Math.round(top + s)};
 }
 
+/** Space between a mark and the plugin's ring beside it. */
+export const RING_GAP_PX = 4;
+
 /**
- * The mark's badge: centred over the two vertical lines (over the strike when there are none),
- * its bottom touching their tops, kept on the page.
+ * The ring beside a mark (technical-design-mark-number-circles.md §3.2): its centre at `centerY`,
+ * its left edge `gap` right of the mark's span there (`right`), so it touches neither the mark nor
+ * the text it marks. Mirrored left of `left` when it would leave the page.
  */
-export function markBadgeRect(verticals: Rect[], strike: Rect, pageWidth: number, size = BADGE_SIZE_PX): Rect {
-  const anchors = verticals.length > 0 ? verticals : [strike];
-  const cx = anchors.reduce((sum, rect) => sum + (rect.left + rect.right) / 2, 0) / anchors.length;
-  const bottom = Math.min(...anchors.map(rect => rect.top));
-  let left = Math.round(cx - size / 2);
-  if (pageWidth > 0) {
-    left = Math.min(left, pageWidth - size);
+export function ringBeside(
+  mark: {centerY: number; left: number; right: number},
+  size: number,
+  pageWidth: number,
+  gap = RING_GAP_PX,
+): Rect {
+  let left = Math.round(mark.right + gap);
+  if (pageWidth > 0 && left + size > pageWidth) {
+    left = Math.round(mark.left - gap - size);
   }
   left = Math.max(0, left);
-  const top = Math.max(0, Math.round(bottom - size));
+  const top = Math.max(0, Math.round(mark.centerY - size / 2));
   return {left, top, right: left + size, bottom: top + size};
 }
 
 /**
  * NOTE draws a textbox's text a little right of and above its rect's corner; measured on the A5 X
- * from the first circled numbers (digit 12 px right of and 2 px above the circle's centre).
+ * at size 28 (digit 12 px right of and 2 px above the circle's centre), scaled to size 20.
  */
-const NUMBER_TEXT_OFFSET_X = 12;
-const NUMBER_TEXT_OFFSET_Y = 4;
-const NUMBER_BOX_HEIGHT = 40;
+const NUMBER_TEXT_OFFSET_X = 9;
+const NUMBER_TEXT_OFFSET_Y = 3;
+const NUMBER_BOX_HEIGHT = 30;
 
 /** The number textbox centred in a badge or in the loop the user drew. */
 export function badgeNumberRect(badge: Rect, number: number | null): Rect {

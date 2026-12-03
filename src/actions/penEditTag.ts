@@ -17,15 +17,14 @@ import {
 import {lookBackNumbers, ownedRects, withoutOwned} from '../domain/penEditPairing';
 import type {MarkStroke} from '../domain/marks/markStroke';
 import {readDeclared, readLookBack, readLookBackReplace} from '../domain/marks/pass1';
-import {idsWithRole, rectsWithRole, type Reading} from '../domain/marks/reading';
-import {caretNumberCenter} from '../domain/marks/shapes/caret';
+import {idsWithRole, type Reading} from '../domain/marks/reading';
+import {markSign} from '../domain/marks/markSign';
 import {NO_MARK_REASON} from '../domain/marks/reasons';
 import {storedMarkOf} from '../domain/marks/storedMark';
 import {
   BADGE_SIZE_PX,
   badgeNumberRect,
   circlePolygon,
-  markBadgeRect,
   newPenEditId,
   nextPenEditNumber,
   parsePenEditUserData,
@@ -321,44 +320,17 @@ function markKindOf(reading: Reading): string {
 }
 
 /**
- * The number at a mark: in the circle the user drew for it, inside the loop, between a caret's
- * legs, or in a ring beside a slash. A strike drawn alone (a mark selected with Select mark) gets
- * its ring just right of its end, so nothing lands on the text above or below.
+ * The number at a mark (`markSign`, technical-design-mark-number-circles.md §3.2): in the user's
+ * circle or the strike's loop, else in a ring the plugin draws beside the mark, clear of the text.
  */
 function markBadges(reading: Reading | null, number: number | null, pageWidth: number): {badges: TagBadge[]; numbers: TagNumber[]} {
-  const half = BADGE_SIZE_PX / 2;
   if (!reading) {
     return {badges: [], numbers: []};
   }
-  // A circle the user drew for the number holds it (technical-design-fine-marks.md §2.2).
-  if (reading.numberPlace) {
-    return {badges: [], numbers: [{role: 'marknum', rect: badgeNumberRect(reading.numberPlace, number), text: penEditNumberText(number)}]};
-  }
-  const strike = rectsWithRole(reading, 'mark')[0];
-  if (reading.kind === 'slash') {
-    const box = markBadgeRect([strike], strike, pageWidth);
-    return {
-      badges: [{role: 'markring', points: circlePolygon(box)}],
-      numbers: [{role: 'marknum', rect: badgeNumberRect(box, number), text: penEditNumberText(number)}],
-    };
-  }
-  if (reading.shape.kind === 'caret') {
-    const center = caretNumberCenter(reading.shape.caret);
-    const box = {left: center.x - half, top: center.y - half, right: center.x + half, bottom: center.y + half};
-    return {badges: [], numbers: [{role: 'marknum', rect: badgeNumberRect(box, number), text: penEditNumberText(number)}]};
-  }
-  if (reading.kind === 'replaceLoop') {
-    return {badges: [], numbers: [{role: 'marknum', rect: badgeNumberRect(rectsWithRole(reading, 'modifier')[0], number), text: penEditNumberText(number)}]};
-  }
-  const cy = (strike.top + strike.bottom) / 2;
-  let left = Math.round(strike.right + 6);
-  if (pageWidth > 0) {
-    left = Math.min(left, pageWidth - BADGE_SIZE_PX);
-  }
-  const box = {left, top: Math.round(cy - half), right: left + BADGE_SIZE_PX, bottom: Math.round(cy + half)};
+  const sign = markSign(reading, BADGE_SIZE_PX, pageWidth);
   return {
-    badges: [{role: 'markring', points: circlePolygon(box)}],
-    numbers: [{role: 'marknum', rect: badgeNumberRect(box, number), text: penEditNumberText(number)}],
+    badges: sign.ring ? [{role: 'markring', points: circlePolygon(sign.ring)}] : [],
+    numbers: [{role: 'marknum', rect: badgeNumberRect(sign.numberIn, number), text: penEditNumberText(number)}],
   };
 }
 

@@ -80,7 +80,7 @@ export const MARK_HELP: MarkHelpEntry[] = [
     draw: 'Strike the letters and draw a short line across each end of the strike, exactly where the deletion starts and ends. Nothing to write: exactly what is between the lines goes.',
     keep: [
       'The short lines mark exact places, from one letter to several words, even inside a word; a strike alone takes whole words.',
-      'To replace exactly that part, add a small circle after the strike and tag the new text: the number goes into the circle.',
+      'To replace exactly that part, draw a small circle near the strike right after it and tag the new text: the number goes into the circle.',
     ],
   },
   {
@@ -91,7 +91,7 @@ export const MARK_HELP: MarkHelpEntry[] = [
     draw: 'A short slash through the letter: on its own it deletes the letter; with tagged text written as the very next thing after it, the text replaces it.',
     keep: [
       'One letter (or punctuation mark) per slash; a slash through a space is ignored.',
-      'Draw a small circle just above it if you want the number there.',
+      'Want the number somewhere else? Draw a small circle near it right after the slash; the number goes into it.',
     ],
   },
   {
