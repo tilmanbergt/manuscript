@@ -36,6 +36,7 @@ import type {LassoSnapshot} from '../supernote/lassoRead';
 import {insertTagElements, setSnippetNumber, tagUserStrokes, type TagBadge, type TagNumber} from '../supernote/penEditElements';
 import {readLookBackWindow, recycleWindow, withLookBackPoints} from '../supernote/penEditPageRead';
 import {startTiming} from '../utils/perf';
+import {beginPageWrite} from './pageWrites';
 import {startTagLog} from './tagStepLog';
 import {
   discardSidemarkData,
@@ -424,59 +425,65 @@ async function attachSelectedMark(
   const elementsByUuid = new Map(snap.strokeElements.map(element => [element.uuid, element]));
   await log('settle');
   await settleAfterLasso(lassoHiddenAt);
-  // A copy's elements carry its original's tag (technical-design-copies-and-insert-here.md §1.2).
-  const tag = tagId(waiting);
-  const anchor = badgeAnchor(waiting);
-  await log('strokes.tag', {mark: reading.strokes.length});
-  const tagged = await tagUserStrokes(
-    page,
-    tag,
-    reading.strokes
-      .map(strokeId => elementsByUuid.get(strokeId))
-      .filter((element): element is Element => !!element)
-      .map(element => ({element, role: 'mark' as const})),
-  );
-  await log('number.set', {tagged: tagged.tagged});
-  const renumbered = await setSnippetNumber(waiting.notePath, page, tag, number, anchor);
-  if (!renumbered.changed) {
-    console.warn('[PenEdit] select mark: "?" not changed', JSON.stringify({id: waiting.id, error: renumbered.error}));
-  }
-  const markTags = markBadges(reading, number, snap.pageSize?.width ?? 0);
-  const placed = await insertTagElements({page, id: tag, badges: markTags.badges, numbers: markTags.numbers, onStep: log});
-  await log('placed', {placed: placed.placed, saved: placed.saved, retried: placed.retried, error: placed.error, renumbered: renumbered.changed});
-  if (!placed.placed) {
-    if (renumbered.changed) {
-      await setSnippetNumber(waiting.notePath, page, tag, waiting.number, anchor);
+  // Page reads wait until the mark's tag, number and ring are saved (technical-design-ink-timing-probe.md §3).
+  const endWrite = beginPageWrite('selectMark');
+  try {
+    // A copy's elements carry its original's tag (technical-design-copies-and-insert-here.md §1.2).
+    const tag = tagId(waiting);
+    const anchor = badgeAnchor(waiting);
+    await log('strokes.tag', {mark: reading.strokes.length});
+    const tagged = await tagUserStrokes(
+      page,
+      tag,
+      reading.strokes
+        .map(strokeId => elementsByUuid.get(strokeId))
+        .filter((element): element is Element => !!element)
+        .map(element => ({element, role: 'mark' as const})),
+    );
+    await log('number.set', {tagged: tagged.tagged});
+    const renumbered = await setSnippetNumber(waiting.notePath, page, tag, number, anchor);
+    if (!renumbered.changed) {
+      console.warn('[PenEdit] select mark: "?" not changed', JSON.stringify({id: waiting.id, error: renumbered.error}));
     }
-    return setBack(`Could not put the number on the mark (${placed.error ?? 'unknown error'}). Please try again.`);
-  }
-  if (!tagged.tagged) {
-    await changePenEditIndex(current => updatePenEdit(current, waiting.id, entry => ({...entry, strokesTagged: false})));
-  }
-  const tagKind = kindOfMark(mark);
-  const fromReview = waiting.awaitingMark?.from === 'review';
-  console.log(
-    '[PenEdit] select mark',
-    JSON.stringify({
-      id: waiting.id,
-      result: 'attached',
-      markKind: markKindOf(reading),
+    const markTags = markBadges(reading, number, snap.pageSize?.width ?? 0);
+    const placed = await insertTagElements({page, id: tag, badges: markTags.badges, numbers: markTags.numbers, onStep: log});
+    await log('placed', {placed: placed.placed, saved: placed.saved, retried: placed.retried, error: placed.error, renumbered: renumbered.changed});
+    if (!placed.placed) {
+      if (renumbered.changed) {
+        await setSnippetNumber(waiting.notePath, page, tag, waiting.number, anchor);
+      }
+      return setBack(`Could not put the number on the mark (${placed.error ?? 'unknown error'}). Please try again.`);
+    }
+    if (!tagged.tagged) {
+      await changePenEditIndex(current => updatePenEdit(current, waiting.id, entry => ({...entry, strokesTagged: false})));
+    }
+    const tagKind = kindOfMark(mark);
+    const fromReview = waiting.awaitingMark?.from === 'review';
+    console.log(
+      '[PenEdit] select mark',
+      JSON.stringify({
+        id: waiting.id,
+        result: 'attached',
+        markKind: markKindOf(reading),
+        number,
+        questionMarkChanged: renumbered.changed,
+        strokes: snap.strokes.length,
+        markStrokes: reading.strokes.length,
+        numberCircle: idsWithRole(reading, 'number').length > 0,
+        strokesTagged: tagged.tagged,
+        fromReview,
+      }),
+    );
+    endTotal({result: 'attached'});
+    await log('end', {outcome: 'attached'});
+    return {
+      kind: 'markAttached',
+      tagKind,
       number,
-      questionMarkChanged: renumbered.changed,
-      strokes: snap.strokes.length,
-      markStrokes: reading.strokes.length,
-      numberCircle: idsWithRole(reading, 'number').length > 0,
-      strokesTagged: tagged.tagged,
       fromReview,
-    }),
-  );
-  endTotal({result: 'attached'});
-  await log('end', {outcome: 'attached'});
-  return {
-    kind: 'markAttached',
-    tagKind,
-    number,
-    fromReview,
-    focus: {notePath: waiting.notePath, page, penEditId: waiting.id, number, kind: tagKind},
-  };
+      focus: {notePath: waiting.notePath, page, penEditId: waiting.id, number, kind: tagKind},
+    };
+  } finally {
+    endWrite();
+  }
 }

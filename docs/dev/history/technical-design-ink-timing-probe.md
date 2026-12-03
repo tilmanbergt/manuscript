@@ -1,0 +1,119 @@
+# Technical design: writing while the plugin works (page-write gate and ink timing probe)
+
+Status: approved in chat (2026-12-03). Requirements and the exploration plan: claude.ai project doc
+`claude/technical-design-ink-timing-probe.md`. One build, two parts: the page-write fix (§3)
+first, then the probe (§4–§8), which only observes and changes no behaviour.
+
+## 1. The failure (device diagnostic, A5 X, build 0.3.0-alpha+4a3a758)
+
+Tilman tagged a replacement (#10) and drew the next marks while the tag was still being written.
+
+- Tag steps: settle waited 41 s (pen not quiet, as intended), strokes tagged 13:38:13.7, index
+  entry written 13:38:13.8, insert from 13:38:16.9, save done 13:38:20.4, `placed: true`.
+- The Manuscript card was opened during the insert. Its page read (`previewContext`, 71 elements)
+  had the tagged strokes and the entry, but not yet the sign and numbers (the page had 75
+  elements after the save). The page sync marked #10 `lost` at 13:38:17.2; its mark became a free
+  marker of the preview (`markerCandidate` 118).
+- The numbers were in the file, but NOTE didn't show them until a page flip; a refresh didn't.
+- A write test ("new text" written during a tag): "new" and "e" stayed; "t" was never inked; "xt"
+  was inked, then vanished when NOTE reloaded the page. Ink written during a tag can be lost.
+
+## 2. Root causes
+
+1. **Read during a write.** `writeSidemark` changes the page in four steps (tag strokes, index
+   entry, insert, save). A page read in between sees an active entry of this page without its sign,
+   and `planPageSync` marks it lost. Nothing in the plugin keeps reads and writes apart.
+2. **Read older than the entry.** A read that starts before the entry is stored but syncs after it
+   (the sync plans from the index as it is at plan time) has the same effect.
+3. **Screen and ink** (not fixed here): NOTE's own copy of the page and the plugin's writes clash
+   when the pen is active during a write. Which call blocks the pen and which reload drops ink is
+   unknown; the probe (§4) measures it.
+
+## 3. The fix
+
+- `domain/pageWriteGate.ts`: a gate held by writers; readers wait until no writer holds it (at most
+  20 s, then they go on with a warning). Pure, Jest-tested.
+- `actions/pageWrites.ts`: the plugin's one gate. `writeSidemark` (tagging, Comment or Image) holds it
+  from the tag on the strokes to the save; Select mark (`attachSelectedMark`) from the strokes' tag
+  to the number's save. The settle wait before that holds nothing, so the card isn't blocked while
+  the pen moves. Perf events `page.write` and `page.waitedForWrite`.
+- `markerPageAnalysis.readPage` waits for the gate before it reads, and passes the read time on to
+  the sync (`syncPenEditsWithPage` → `planPageSync(…, readAt)`): an entry created after the read
+  is never marked lost by it.
+- A lost entry whose sign is on the page again is found by the existing sync step 2; with the
+  fix, a read after the save finds the sign.
+
+## 4. Probe: requirements as decided
+
+1. **Pen timeline.** While "Record pen timeline" is on, every pen-up is recorded in memory: time,
+   page, stroke uuid, number on the page, rect where the host gives one. No page reads per stroke,
+   no stroke points, no text. The first payload's field names are recorded once (the payload
+   shape isn't documented).
+2. **Step marks.** Every tag step (the tagging step log's lines) and every probe call (start and
+   end, ok or error) is a mark in the same in-memory timeline, whether or not the step log file is
+   on.
+3. **Ink audit.** 3 s after a run ends, the run's page is read from the file once; every recorded
+   stroke is looked up (uuid, else the same rect within 3 px). Fates are `inFile` / `notInFile`:
+   the file can lag behind NOTE's screen, so "not in file" is not yet "lost". **Check again** on
+   the result card reads again (after a page flip).
+4. **Phase per stroke.** Each recorded stroke is placed in the call running at its time ("during
+   save") or after the last mark before it ("after strokes.tag").
+5. **Runs** (Settings → Ink test), each about 30 s, started from the card, which closes; the card
+   opens again with the result:
+   - W0 baseline: no calls.
+   - W1 modify: `modifyPageElements` on one tagged probe element, every 3 s.
+   - W2 insert: `insertPageElements` of one small tagged probe element, every 3 s.
+   - W3 save: `saveCurrentNote` every 3 s.
+   - W4 read: `getElements` of the page every 3 s.
+   - R1 recognise: the newest tagged text of the page recognised again and again.
+   - R2 recognise, cancel on pen-up: as R1; each pen-up calls `cancelRecognize`; the time until
+     the call returns is recorded.
+   - "Keep this card open while it runs" runs any of them with the card open (R3: R1 with the card
+     open and closed).
+   - W5: with recording on, every real tag (tagging, Select mark, Comment or Image) is a run from
+     its `start` to its `end` step.
+6. Probe elements carry `userData` `mnprobe:<run>`, are on the current page, and are deleted (and the
+   note saved) when the run ends. Runs are meant for a test note: the card says so.
+7. Write Diagnostic Data gets `inkProbe`: the pen timeline, the marks and the runs with their
+   per-stroke table and counts.
+8. Off by default (`diagnostics.penTimeline`); off means no listener is registered.
+
+**Exceptions to the policy, on purpose:** the probe's write runs change the note without a preview
+or backup (§2 "Your text is never lost"): they only add and remove their own small elements, on a
+page the user chose by starting the run, and never touch the user's elements. The probe runs code
+on every pen-up only while the user switched recording on.
+
+## 5. Design
+
+- `domain/inkProbe.ts` (pure, Jest): types (`PenUp`, `ProbeMark`, `ProbeRun`, `PageStroke`),
+  `pushCapped`, `phaseOf`, `matchStrokes`, `summarizeRun`, `penUpOf` (raw payload → `PenUp`,
+  defensive), the user data of probe elements.
+- `supernote/penUpListener.ts`: registers and removes the `event_pen_up` listener.
+- `supernote/inkProbeCalls.ts`: the probe's host calls (create, insert, modify, delete probe
+  elements; save; read the page's strokes for the audit).
+- `actions/inkProbe.ts`: recording state, the timeline buffers (1,000 pen-ups, 2,000 marks, 20
+  runs), runs W0–W4, R1–R2, W5 from the tag log, the audit, the result shown by the card, the
+  report section.
+- `actions/tagStepLog.ts`: each step also goes to the probe's marks while recording.
+- `screens/manuscript/settings/InkProbeSettings.tsx` (tab "Ink test"),
+  `screens/penEdit/InkProbeResultCard.tsx`; `App.tsx` shows the result card first, as it does the
+  tag outcome.
+- `index.js`: the listener follows the setting from the start, so W5 records without the card ever
+  opening.
+
+## 6. Test plan
+
+- Jest: the gate, the sync's read time, the probe's matching, phases and summaries, the payload
+  parsing, the settings default.
+- Device: §8 of the claude.ai doc (dashes, counts before and after the flip, the long replacement
+  for W5).
+
+## 7. Open points
+
+- Whether the pen-up listener lives with the card closed and while NOTE blocks (W0 answers it).
+- Whether pen-up payload elements carry a rect; if not, the audit matches by uuid only (fate
+  `unknown` when neither works).
+
+## As built
+
+(filled in after the device test)

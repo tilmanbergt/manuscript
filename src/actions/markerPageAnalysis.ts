@@ -38,6 +38,7 @@ import {perfEvent, startTiming, timed} from '../utils/perf';
 import {getEditMarkerCalibration, noteDiagnosticsPage} from './markerCalibration';
 import {createTextboxMeasurer, type MeasuredTextbox, type TextboxMeasurer} from './markerMeasure';
 import {cachedPage, poolHit, rememberPage} from './manuscriptCache';
+import {waitForPageWrites} from './pageWrites';
 import {loadPenEditContext, pageBadges, placeCaretInsertions, stateOf, syncPenEditsWithPage} from './penEditReview';
 import {relocatePreview} from '../domain/manuscriptPages';
 import {readNotesOfPage} from './notesRead';
@@ -99,6 +100,10 @@ async function readPage(
   const calibration = getEditMarkerCalibration();
   const endRead = startTiming(options.full ? 'page.read' : 'page.probe', {page, reuse: options.reuse});
   try {
+    // A lasso action writing onto the page is finished first; the read time keeps a tag stored
+    // during the read from being taken for lost (technical-design-ink-timing-probe.md §3).
+    await waitForPageWrites(page);
+    const readAt = new Date().toISOString();
     const context = await timed('page.getElements', () => readPageContext(notePath, page), {page});
     pageElements = context.pageElements;
     const cached = options.reuse ? cachedPage(notePath, page) : null;
@@ -112,7 +117,7 @@ async function readPage(
         ? poolHit(notePath, check.fingerprint)
         : null;
     if (known) {
-      const reused = await reuseReading(notePath, page, pageElements, known);
+      const reused = await reuseReading(notePath, page, pageElements, known, readAt);
       if (reused) {
         perfEvent(reused.base && known.base && known.base.page !== page ? 'page.relocated' : 'page.cacheHit', {
           page,
@@ -143,7 +148,7 @@ async function readPage(
     }
     noteDiagnosticsPage(page);
     logEditMarker('previewStart', {page, calibration});
-    const preview = await analyzePage(context, calibration);
+    const preview = await analyzePage(context, calibration, readAt);
     if (preview.fontWarning) {
       logEditMarker('fontWarning', {fontWarning: preview.fontWarning});
     }
@@ -176,12 +181,13 @@ async function reuseReading(
   page: number,
   elements: Element[],
   reading: EditMarkerPreview,
+  readAt: string,
 ): Promise<EditMarkerPreview | null> {
   const badges = pageBadges(elements);
   const index = await peekPenEditIndex();
   const tags = new Set(badges.map(badge => badge.tagId));
   const hasEntries = index.entries.some(entry => entry.state === 'active' && entry.notePath === notePath && entry.page === page);
-  if ((badges.length > 0 || hasEntries) && (await syncPenEditsWithPage(notePath, page, badges))) {
+  if ((badges.length > 0 || hasEntries) && (await syncPenEditsWithPage(notePath, page, badges, readAt))) {
     return null;
   }
   const now = (await peekPenEditIndex()).entries.filter(
@@ -251,9 +257,10 @@ function withPenStates(preview: EditMarkerPreview, entries: PenEditEntry[]): Edi
 async function analyzePage(
   context: PageContext,
   calibration: ReturnType<typeof getEditMarkerCalibration>,
+  readAt: string,
 ): Promise<EditMarkerPreview> {
   const {notePath, page, pageElements} = context;
-  const pen = await timed('page.penContext', () => loadPenEditContext(notePath, page, pageElements), {page});
+  const pen = await timed('page.penContext', () => loadPenEditContext(notePath, page, pageElements, readAt), {page});
 
   // Tagged snippets' handwriting and the plugin's own badges and numbers are never markers.
   const markers = pageElements.filter(

@@ -119,6 +119,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Fixed
 
+- Tagged text was marked lost - its number missing from the review and its mark read as a new one - when Manuscript was opened while the tag was still being put on the page. Manuscript now waits until the tag is saved.
 - Tagged texts (insertions and replacements) are no longer lost when a page is inserted, deleted or moved before their page: the Review finds them on their new page. Texts already lost this way come back the next time the Review reads their page, if their badge is still there.
 - Recognize again keeps the earlier text and your correction while it reads; if it reads nothing usable, the earlier text stays ("Could not read it again: the earlier text stays."). A new text replaces the correction.
 - Copied tagged text works as its own change: a lasso copy, a copied page or a copied note keeps the tags, and the Review now lists each copy ("③ copy", same number and text) next to the original instead of moving the original back and forth between the pages. Apply and Drop take only their own copy's strokes and signs.

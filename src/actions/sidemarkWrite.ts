@@ -8,6 +8,7 @@ import {readLasso, type LassoSnapshot} from '../supernote/lassoRead';
 import {hideLassoBox} from '../supernote/noteElements';
 import {insertTagElements, tagUserStrokes, type TagBadge, type TagElementsResult, type TagNumber} from '../supernote/penEditElements';
 import {ensurePermissions} from '../supernote/permissions';
+import {beginPageWrite} from './pageWrites';
 import {NO_TAG_LOG, type TagLog} from './tagStepLog';
 
 /**
@@ -153,7 +154,7 @@ export type SidemarkWritten =
  * could never be recognized).
  */
 export async function writeSidemark(write: SidemarkWrite, step: (name: string) => void = () => undefined): Promise<SidemarkWritten> {
-  const {id, kind, lasso, number, mark} = write;
+  const {lasso} = write;
   const log = write.log ?? NO_TAG_LOG;
   // The handwriting's earlier tags, before they are replaced: tagged again, a dropped or lost
   // text's recognized text and correction carry over (technical-design-review-speed.md §6.3).
@@ -163,6 +164,23 @@ export async function writeSidemark(write: SidemarkWrite, step: (name: string) =
   await log('settle');
   await settleAfterLasso(lasso.hiddenAt);
   step('settle');
+  // From the first change to the save, page reads wait: between those calls the page has the
+  // entry's strokes or entry without its sign (technical-design-ink-timing-probe.md §3).
+  const endWrite = beginPageWrite('sidemark');
+  try {
+    return await writeSidemarkHeld(write, log, earlierTags, step);
+  } finally {
+    endWrite();
+  }
+}
+
+async function writeSidemarkHeld(
+  write: SidemarkWrite,
+  log: TagLog,
+  earlierTags: Array<string | null>,
+  step: (name: string) => void,
+): Promise<SidemarkWritten> {
+  const {id, kind, lasso, number, mark} = write;
   await log('strokes.tag', {strokes: write.strokes.filter(item => item.role === 'stroke').length, mark: write.strokes.filter(item => item.role === 'mark').length});
   const tagged = await tagUserStrokes(lasso.page, id, write.strokes);
   step('tagStrokes');

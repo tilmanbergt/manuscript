@@ -18,7 +18,9 @@
  * 3. an active candidate on another page or note: moved here, or - when its badge is still where
  *    it was (`answers`, read by the caller before the plan) - copied: a new copy entry here;
  * 4. any badge left: a new copy of the tag.
- * Active entries of this page left without a badge are lost.
+ * Active entries of this page left without a badge are lost - unless the entry is newer than the
+ * page read (`readAt`): a tag stored while the page was being read has its badge written after the
+ * read, so the read can't tell (technical-design-ink-timing-probe.md §3).
  *
  * Pure: the index, the page, its badges and the answers come in; the plan goes out.
  */
@@ -131,6 +133,7 @@ function matchPage(
   page: number,
   badges: PageBadge[],
   answers: Readonly<Record<string, CopyAnswer>> | null,
+  readAt: string | null = null,
 ): TagMatch {
   const plan: PageSyncPlan = {lost: [], found: [], copied: [], moved: []};
   const questions: SyncQuestion[] = [];
@@ -219,8 +222,10 @@ function matchPage(
     }
   }
 
+  const readTime = readAt === null ? NaN : Date.parse(readAt);
+  const newerThanRead = (entry: PenEditEntry) => Number.isFinite(readTime) && Date.parse(entry.createdAt) > readTime;
   for (const entry of index.entries) {
-    if (entry.state === 'active' && here(entry) && !kept.has(entry.id)) {
+    if (entry.state === 'active' && here(entry) && !kept.has(entry.id) && !newerThanRead(entry)) {
       plan.lost.push(entry.id);
     }
   }
@@ -235,14 +240,16 @@ export function syncQuestions(index: PenEditIndex, notePath: string, page: numbe
   return matchPage(index, notePath, page, badges, null).questions;
 }
 
+/** `readAt`: the ISO time the page's elements were read; entries created after it are never lost. */
 export function planPageSync(
   index: PenEditIndex,
   notePath: string,
   page: number,
   badges: PageBadge[],
   answers: Readonly<Record<string, CopyAnswer>> = {},
+  readAt: string | null = null,
 ): PageSyncPlan {
-  return matchPage(index, notePath, page, badges, answers).plan;
+  return matchPage(index, notePath, page, badges, answers, readAt).plan;
 }
 
 export function isEmptyPageSync(plan: PageSyncPlan): boolean {

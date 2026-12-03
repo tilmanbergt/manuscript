@@ -194,7 +194,11 @@ recorded page, which the sync reads first (`syncQuestions`) - copied: a new entr
 `copyOf`. A copy keeps the original's number and text; its recognized text is stored on every
 occurrence, its strokes and picture are the original's (`storageId`). Everything that acts on one
 occurrence's elements (resolving, Apply, Drop, number, sign) takes the elements nearest to its
-badge (`domain/penEditOccurrence.ts`).
+badge (`domain/penEditOccurrence.ts`). Reads and writes of a page are kept apart
+(`domain/pageWriteGate.ts`, `actions/pageWrites.ts`, technical-design-ink-timing-probe.md §3): the
+lasso actions hold the page-write gate from the tag on the strokes to the save, a page read for the
+Manuscript card waits for it, and the sync never marks an entry lost that was created after the
+page was read.
 
 **Comments and images** (`actions/noteTag.ts`, `screens/penEdit/NoteKindCard.tsx`,
 technical-design-comments-images.md): the "Comment or Image" lasso button keeps handwriting as a
