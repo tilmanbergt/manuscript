@@ -4,9 +4,10 @@
  * strike's loop, or in a ring the plugin draws, placed so it touches neither the mark nor the text
  * around it:
  * - a slash: centre at the slash's top, just right of the slash there;
- * - a strike with a short line at each end: centre at the right line's top, just right of it;
+ * - a strike with a short line at each end (taking text without the user's circle): centre at the
+ *   right line's top, just right of it;
  * - a caret: centred in its opening (a step: right of its upper end), where its number always was;
- * - a plain strike: half a ring above it (the ring's bottom at its height), right of its end.
+ * - a plain strike: ¾ of a ring above its middle height, right of its end (§9).
  * Pure.
  */
 import {ringBeside} from '../penEditTags';
@@ -53,10 +54,10 @@ export function markSign(reading: Reading, size: number, pageWidth: number): Mar
   }
   const strike = rectsWithRole(reading, 'mark')[0];
   const verticals = rectsWithRole(reading, 'modifier');
-  if (reading.kind === 'strikeVerticals' && verticals.length > 0) {
+  if ((reading.kind === 'strikeVerticals' || reading.kind === 'replaceVerticals') && verticals.length > 0) {
     const right = verticals.reduce((best, rect) => (rect.right > best.right ? rect : best));
     return ring(ringBeside({centerY: right.top, left: right.left, right: right.right}, size, pageWidth));
   }
   const middle = (strike.top + strike.bottom) / 2;
-  return ring(ringBeside({centerY: middle - half, left: strike.left, right: strike.right}, size, pageWidth));
+  return ring(ringBeside({centerY: middle - size * 0.75, left: strike.left, right: strike.right}, size, pageWidth));
 }

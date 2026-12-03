@@ -12,15 +12,33 @@ import {REPLACE_LOOP_MAX_SIZE, REPLACE_LOOP_MIN_SIZE} from './strike';
 /** A circle may be this far from the mark, or its own size if that is more. */
 export const NUMBER_CIRCLE_REACH_PX = 24;
 
-/** A stroke that can be a number circle: no straight line, a loop's size, roundish. */
-export function isNumberCircleShape(stroke: MarkStroke): boolean {
-  if (stroke.straightLine) {
-    return false;
-  }
-  const width = rectWidth(stroke.rect);
-  const height = rectHeight(stroke.rect);
+/** Its ends may lie this far apart, as a share of its size, for a stroke to be a closed circle. */
+const CLOSED_SHARE = 0.5;
+
+/** A rect that can hold a number circle: a loop's size, roundish. */
+export function isNumberCircleRect(rect: Rect): boolean {
+  const width = rectWidth(rect);
+  const height = rectHeight(rect);
   const size = Math.max(width, height);
   return size >= REPLACE_LOOP_MIN_SIZE && size <= REPLACE_LOOP_MAX_SIZE && Math.min(width, height) >= size * 0.45;
+}
+
+/**
+ * A stroke that can be a number circle: no straight line, a number circle's rect, and — when its
+ * points were read — closed (its ends near each other), so a letter written there isn't taken.
+ */
+export function isNumberCircleShape(stroke: MarkStroke): boolean {
+  if (stroke.straightLine || !isNumberCircleRect(stroke.rect)) {
+    return false;
+  }
+  const points = stroke.points;
+  if (!points || points.length < 2) {
+    return true;
+  }
+  const first = points[0];
+  const last = points[points.length - 1];
+  const size = Math.max(rectWidth(stroke.rect), rectHeight(stroke.rect));
+  return Math.hypot(last.x - first.x, last.y - first.y) <= size * CLOSED_SHARE;
 }
 
 /** The gap between two rects (0 when they touch or overlap). */

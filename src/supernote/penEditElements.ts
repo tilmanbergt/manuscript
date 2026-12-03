@@ -3,7 +3,8 @@ import {NOTE_SYSTEM_FONT_PATH} from '../domain/fontPaths';
 import {
   badgeNumberRect,
   boundsOfPoints,
-  PEN_EDIT_NUMBER_FONT_SIZE,
+  numberFontSize,
+  SNIPPET_NUMBER_FONT_SIZE,
   penEditNumberText,
   penEditUserData,
   parsePenEditUserData,
@@ -100,7 +101,7 @@ async function buildElements(request: TagElementsRequest): Promise<Element[]> {
     element.layerNum = MAIN_LAYER;
     element.userData = penEditUserData(request.id, number.role);
     const textBox = element.textBox ?? new TextBox();
-    textBox.fontSize = PEN_EDIT_NUMBER_FONT_SIZE;
+    textBox.fontSize = numberFontSize(number.role);
     textBox.fontPath = NOTE_SYSTEM_FONT_PATH;
     textBox.textContentFull = number.text;
     textBox.textRect = number.rect;
@@ -248,7 +249,7 @@ export async function setSnippetNumber(
     const badgeRect = boundsOfPoints(badge?.geometry?.points ?? []);
     numberBox.textBox.textContentFull = penEditNumberText(number);
     if (badgeRect) {
-      numberBox.textBox.textRect = badgeNumberRect(badgeRect, number);
+      numberBox.textBox.textRect = badgeNumberRect(badgeRect, number, numberBox.textBox.fontSize ?? SNIPPET_NUMBER_FONT_SIZE);
     }
     const response = (await PluginCommAPI.modifyPageElements([numberBox], page, null)) as SdkResponse<number[]>;
     const error = response?.success ? null : 'modifyPageElements: ' + sdkErrorText(response, 'failed');

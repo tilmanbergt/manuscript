@@ -91,12 +91,21 @@ export function isPenEditDecoration(element: {userData?: unknown}): boolean {
 // Badges: a number inside a circle (replacement, at the snippet and at the mark) or a diamond
 // (insertion)
 
-/** Font size of the numbers: readable, but small enough to stay off the text around them. */
+/** Font size of the numbers at marks: readable, but small enough to stay off the text around them. */
 export const PEN_EDIT_NUMBER_FONT_SIZE = 20;
+/** Font size of the number (or "?", "C") beside tagged handwriting, which has more room. */
+export const SNIPPET_NUMBER_FONT_SIZE = 24;
 /** A one- or two-digit textbox at or below this size counts as a pen-edit number (older ones were 28). */
 export const PEN_EDIT_NUMBER_MAX_FONT_SIZE = 30;
-/** A badge's size; older pages keep their larger ones (48), found by `userData`. */
+/** A ring's size at a mark; older pages keep their larger ones (48), found by `userData`. */
 export const BADGE_SIZE_PX = 32;
+/** The sign's size beside tagged handwriting (technical-design-mark-number-circles.md §9). */
+export const SNIPPET_BADGE_SIZE_PX = 40;
+
+/** The font size of a pen-edit number by its role: beside tagged handwriting, or at a mark. */
+export function numberFontSize(role: string): number {
+  return role === 'snippetnum' ? SNIPPET_NUMBER_FONT_SIZE : PEN_EDIT_NUMBER_FONT_SIZE;
+}
 const BADGE_INSET_PX = 4;
 
 /** Rough width of one digit at the number font size, to centre the number in its badge. */
@@ -136,7 +145,7 @@ const SNIPPET_BADGE_GAP_PX = 8;
  * The snippet's badge: right to the left of the snippet, centred on its height. Without room on
  * the left it goes top left inside the lasso rect.
  */
-export function snippetBadgeRect(lasso: Rect, size = BADGE_SIZE_PX): Rect {
+export function snippetBadgeRect(lasso: Rect, size = SNIPPET_BADGE_SIZE_PX): Rect {
   const centerY = (lasso.top + lasso.bottom) / 2;
   const right = Math.round(lasso.left - SNIPPET_BADGE_GAP_PX);
   if (right - size >= 0) {
@@ -176,25 +185,30 @@ export function ringBeside(
 
 /**
  * NOTE draws a textbox's text a little right of and above its rect's corner; measured on the A5 X
- * at size 28 (digit 12 px right of and 2 px above the circle's centre), scaled to size 20.
+ * at size 28 (digit 12 px right of and 2 px above the circle's centre), given here for size 20 and
+ * scaled with the font size.
  */
 const NUMBER_TEXT_OFFSET_X = 9;
 const NUMBER_TEXT_OFFSET_Y = 3;
 const NUMBER_BOX_HEIGHT = 30;
 
 /** The number textbox centred in a badge or in the loop the user drew. */
-export function badgeNumberRect(badge: Rect, number: number | null): Rect {
-  return badgeTextRect(badge, penEditNumberText(number));
+export function badgeNumberRect(badge: Rect, number: number | null, fontSize = PEN_EDIT_NUMBER_FONT_SIZE): Rect {
+  return badgeTextRect(badge, penEditNumberText(number), fontSize);
 }
 
-/** A small textbox holding `text` (a number, "?" or "C") centred in `badge`. */
-export function badgeTextRect(badge: Rect, text: string): Rect {
+/** A small textbox holding `text` (a number, "?" or "C") in `fontSize`, centred in `badge`. */
+export function badgeTextRect(badge: Rect, text: string, fontSize = PEN_EDIT_NUMBER_FONT_SIZE): Rect {
+  const scale = fontSize / PEN_EDIT_NUMBER_FONT_SIZE;
+  const digit = DIGIT_WIDTH_PX * scale;
+  const offsetX = NUMBER_TEXT_OFFSET_X * scale;
+  const height = Math.round(NUMBER_BOX_HEIGHT * scale);
   const digits = text.length;
   const cx = (badge.left + badge.right) / 2;
   const cy = (badge.top + badge.bottom) / 2;
-  const left = Math.max(0, Math.round(cx - (digits * DIGIT_WIDTH_PX) / 2 - NUMBER_TEXT_OFFSET_X));
-  const top = Math.max(0, Math.round(cy - NUMBER_BOX_HEIGHT / 2 + NUMBER_TEXT_OFFSET_Y));
-  return {left, top, right: left + digits * DIGIT_WIDTH_PX + 2 * NUMBER_TEXT_OFFSET_X + 8, bottom: top + NUMBER_BOX_HEIGHT};
+  const left = Math.max(0, Math.round(cx - (digits * digit) / 2 - offsetX));
+  const top = Math.max(0, Math.round(cy - height / 2 + NUMBER_TEXT_OFFSET_Y * scale));
+  return {left, top, right: Math.round(left + digits * digit + 2 * offsetX + 8 * scale), bottom: top + height};
 }
 
 /** A closed circle (24 points) filling `box`. */
@@ -298,13 +312,13 @@ export function snippetSign(
   number: number | null,
 ): {points: Point[]; text: string | null; textRect: Rect | null} {
   if (kind === 'comment') {
-    return {points: bubblePolygon(box), text: COMMENT_SIGN_TEXT, textRect: badgeTextRect(bubbleBody(box), COMMENT_SIGN_TEXT)};
+    return {points: bubblePolygon(box), text: COMMENT_SIGN_TEXT, textRect: badgeTextRect(bubbleBody(box), COMMENT_SIGN_TEXT, SNIPPET_NUMBER_FONT_SIZE)};
   }
   if (kind === 'image') {
     return {points: framePolygon(box), text: null, textRect: null};
   }
   const text = penEditNumberText(number);
-  return {points: snippetBadgePolygon(box), text, textRect: badgeTextRect(box, text)};
+  return {points: snippetBadgePolygon(box), text, textRect: badgeTextRect(box, text, SNIPPET_NUMBER_FONT_SIZE)};
 }
 
 /** Bounds of a polygon's points (a badge's current place on the page). */

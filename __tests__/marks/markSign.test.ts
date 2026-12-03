@@ -1,6 +1,6 @@
 import type {MarkStroke, Point} from '../../src/domain/marks/markStroke';
 import {markSign} from '../../src/domain/marks/markSign';
-import {caretReading, loopReading, slashReading, strikeReading, verticalsReading} from '../../src/domain/marks/pass1';
+import {caretReading, loopReading, replaceVerticalsReading, slashReading, strikeReading, verticalsReading} from '../../src/domain/marks/pass1';
 import {analyzeCaret} from '../../src/domain/marks/shapes/caret';
 import {analyzeSlash} from '../../src/domain/marks/shapes/slash';
 
@@ -70,11 +70,18 @@ describe('markSign', () => {
     expect(sign.ring).toEqual({left: 522, top: 464, right: 554, bottom: 496});
   });
 
-  it('puts a plain strike\'s ring half a ring above it, right of its end', () => {
+  it('puts a plain strike\'s ring ¾ of a ring above it, right of its end', () => {
     const strike = stroke('k', 1, [[300, 500], [520, 502]]);
     const sign = markSign(strikeReading(strike), SIZE, 1404);
-    // Middle height 501: the ring's bottom there, its left edge 4 px after the end.
-    expect(sign.ring).toEqual({left: 524, top: 469, right: 556, bottom: 501});
+    // Middle height 501: the ring's centre 24 px above, its left edge 4 px after the end.
+    expect(sign.ring).toEqual({left: 524, top: 461, right: 556, bottom: 493});
+  });
+
+  it('rings a strike with verticals that takes text without the user\'s circle', () => {
+    const strike = stroke('k', 1, [[300, 500], [520, 502]]);
+    const left = stroke('v1', 2, [[302, 480], [303, 522]]);
+    const right = stroke('v2', 3, [[516, 480], [518, 522]]);
+    expect(markSign(replaceVerticalsReading(strike, [left, right], null), SIZE, 1404).ring).toEqual({left: 522, top: 464, right: 554, bottom: 496});
   });
 
   it('rings a caret\'s number in the middle of its opening', () => {

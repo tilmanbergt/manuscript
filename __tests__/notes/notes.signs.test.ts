@@ -1,5 +1,5 @@
 import {
-  BADGE_SIZE_PX,
+  SNIPPET_BADGE_SIZE_PX,
   boundsOfPoints,
   bubbleBody,
   bubblePolygon,
@@ -62,7 +62,7 @@ describe('notes.signs: the sign at tagged handwriting', () => {
   it('sits where the ring sits, at the badge size', () => {
     expect(boundsOfPoints(bubblePolygon(box))).toEqual(box);
     expect(boundsOfPoints(framePolygon(box))).toEqual(box);
-    expect(box.right - box.left).toBe(BADGE_SIZE_PX);
+    expect(box.right - box.left).toBe(SNIPPET_BADGE_SIZE_PX);
   });
 
   it('neither sign is round like the ring', () => {

@@ -1,6 +1,5 @@
 import type {MarkStroke} from '../../src/domain/marks/markStroke';
 import {lookBackPointsWanted, readDeclared, readLookBack, readMarks} from '../../src/domain/marks/pass1';
-import {VERTICALS_NO_TEXT_REASON} from '../../src/domain/marks/reasons';
 import type {MarkKind, Reading} from '../../src/domain/marks/reading';
 import {marks} from './build';
 import {TABLES} from './pass1.cases';
@@ -41,8 +40,9 @@ describe('the same judge for look-back, Select mark and review', () => {
     const declared = readDeclared(strokes);
     const lookBack = readLookBack(asLookBack(strokes), NONE);
     if (review.kind === 'strikeVerticals') {
-      expect(declared).toMatchObject({readings: [], reason: VERTICALS_NO_TEXT_REASON});
-      expect(lookBack).toBeNull();
+      // Without tagged text an exact delete; chosen or drawn last for tagged text, an exact replacement.
+      expect(declared.readings[0]?.kind).toBe('replaceVerticals');
+      expect(lookBack?.kind).toBe('replaceVerticals');
       return;
     }
     if (!TAKES_TEXT.includes(review.kind)) {
@@ -51,7 +51,10 @@ describe('the same judge for look-back, Select mark and review', () => {
       return;
     }
     expect(judged(declared.readings[0])).toEqual(judged(review));
-    expect(judged(lookBack)).toEqual(review.kind === 'strike' ? null : judged(review));
+    // A plain strike takes text only when drawn last (number circles §9); a vertical drawn across
+    // it afterwards leaves it a delete.
+    const strikeLast = review.kind !== 'strike' || strokes.every(stroke => stroke.numInPage <= Math.max(...strokes.filter(s => review.strokes.includes(s.id)).map(s => s.numInPage)));
+    expect(judged(lookBack)).toEqual(strikeLast ? judged(review) : null);
   });
 
   it('agrees there is no mark in handwriting', () => {

@@ -180,3 +180,51 @@ Decided (Tilman, 2026-12-03):
   gone.
 - The help's "Keep in mind" lines for the slash and the strike with short lines say the circle can
   be anywhere near, drawn right after the mark.
+
+## 9. Addendum: a strike as the last mark; sizes after the first device test (Tilman, 2026-12-03)
+
+**Requirements.**
+1. **A strike drawn last is a replace mark:** when text is tagged, a plain strike, or a strike with
+   a short line at each end, that is the last thing drawn before the tag counts as the mark —
+   whole words for the plain strike, exactly between the lines for the other. The plugin draws its
+   ring (a circle the user drew right after the strike holds the number instead). A strike with
+   something drawn after it stays a delete; without tagged text both stay deletes in the review.
+   Select mark takes a strike with short lines and no circle as an exact replacement too.
+2. **Plain strike's ring:** its centre **¾ of a ring** above the strike's middle height (was ½),
+   right of its end. Slash and short-lines rings unchanged.
+3. **The sign beside tagged text** (the circle with the number or "?", the comment's bubble with
+   "C"): **40 px, number size 24**, half way between the first sizes (48 / 28) and the rings at
+   marks (32 / 20), which stay.
+
+**Design.**
+- `pass1.ts` `readLookBackReplace`, newest strike first: with two short lines and a circle →
+  `replaceVerticals` (as now); with two short lines, no circle, and the mark's newest stroke the
+  window's newest → `replaceVerticals` without a number place; with a loop → `replaceLoop` (as
+  now); a plain strike that is the window's newest stroke → `strike`, or with the user's circle
+  written right after it (`numberCircleAfter`, the circle the window's newest) → `replaceLoop`
+  with that circle as its loop. `replaceVerticalsReading`'s circle becomes optional;
+  `storedMarkOf` already stores it without `numberRect`, and the stored mark reads back as an
+  exact strike with verticals, which pass 2 already places exactly (§13.1 Q2 of the mark dialogue).
+- `readDeclared`: a strike with two short lines and no circle → `replaceVerticals` without a
+  number place (was: refused with `VERTICALS_NO_TEXT_REASON`, which goes).
+- `markSign`: `replaceVerticals` without a number place gets the ring at the right line's top; a
+  plain strike's ring centre at `middle − ¾ size`.
+- Sizes (`penEditTags.ts`): `SNIPPET_BADGE_SIZE_PX = 40`, `SNIPPET_NUMBER_FONT_SIZE = 24`;
+  `badgeTextRect` scales its digit width, box height and NOTE's text offset with the font size;
+  the number textbox's font size goes by its role (`snippetnum` 24, `marknum` 20);
+  `setSnippetNumber` keeps the size of the number already on the page.
+- Help: the strike's and the short lines' "Keep in mind" say: strike, then tag the new text right
+  away to replace.
+
+**Tests.** Look-back: a plain strike newest → `strike`; with a stroke after it → nothing; with its
+circle right after it → `replaceLoop` with the circle; short lines newest, no circle →
+`replaceVerticals` without number place, stored as exact; short lines with a stroke after → no
+mark (as before). Select mark: short lines without circle → `replaceVerticals`. `markSign`: plain
+strike ¾; short lines without circle. `badgeTextRect` at 24.
+
+**As built (§9).** As designed, plus: a number circle whose points were read must be closed (its
+ends within half its size of each other), so a letter written right after a strike isn't taken for
+its circle; the look-back reads the points of a circle-sized newest stroke for that
+(`lookBackPointsWanted`). A plain strike with a vertical drawn across it afterwards isn't drawn
+last, so it stays a delete. `VERTICALS_NO_TEXT_REASON` is gone. The help's Replace entry says the
+circle is optional.

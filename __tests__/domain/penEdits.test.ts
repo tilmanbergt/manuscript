@@ -70,11 +70,11 @@ describe('pen edit numbers and icon', () => {
   });
 
   it('puts the snippet badge left of the snippet, centred on its height', () => {
-    expect(snippetBadgeRect({left: 400, top: 770, right: 650, bottom: 860})).toEqual({left: 360, top: 799, right: 392, bottom: 831});
+    expect(snippetBadgeRect({left: 400, top: 770, right: 650, bottom: 860})).toEqual({left: 352, top: 795, right: 392, bottom: 835});
   });
 
   it('puts the badge inside the lasso when there is no room on the left', () => {
-    expect(snippetBadgeRect({left: 30, top: 200, right: 400, bottom: 300})).toEqual({left: 34, top: 204, right: 66, bottom: 236});
+    expect(snippetBadgeRect({left: 30, top: 200, right: 400, bottom: 300})).toEqual({left: 34, top: 204, right: 74, bottom: 244});
     expect(snippetBadgeRect({left: 0, top: 0, right: 20, bottom: 10})).toEqual({left: 4, top: 0, right: 14, bottom: 10});
   });
 

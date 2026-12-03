@@ -69,7 +69,9 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Changed
 
-- The circles with numbers that Manuscript puts at marks and beside tagged text are smaller (32 px, number size 20) and stay off the text: at a slash the ring sits right of its top, at a strike with short lines right of the right line's top, at a strike above its end; a caret's number gets a ring too. Circles already on pages keep their size.
+- The circles with numbers that Manuscript puts at marks are smaller (32 px, number size 20) and stay off the text: at a slash the ring sits right of its top, at a strike with short lines right of the right line's top, at a plain strike above its end; a caret's number gets a ring too. Circles already on pages keep their size.
+- A strike drawn right before you tag new text is a replace mark on its own - a plain strike for whole words, a strike with a short line at each end for exactly that part - and Manuscript draws the small circle for the number. A strike with something drawn after it stays a delete. Select mark takes a strike with short lines as an exact replacement too.
+- The circle with the number or "?" beside your tagged handwriting, and the comment's "C" bubble, are a little larger again (40 px, number size 24); the rings at marks in the text stay small.
 - Your own circle for a mark's number counts wherever you draw it near the mark (above, beside or below), as long as you draw it right after the mark. Before, a circle beside a slash's middle made the whole mark fail ("No mark found").
 - Settings → Layout has **Space between paragraphs** (18) and **Space before headings** (48). The import and Clean up layout use both; a heading gets the larger space above it.
 - A heading no longer ends a page on its own: when the paragraph after it doesn't fit below it, the heading moves to the next page with it. This holds for the import, Clean up layout and the Outline's Apply.
