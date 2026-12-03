@@ -35,10 +35,12 @@ describe('the Review lists New text and Marks', () => {
   });
 
   it('circles only the number on the page; marks get a symbol for their kind', () => {
-    expect(rowMarker(entries[1])).toEqual({circled: true, text: '3'});
-    expect(rowMarker(entries[5])).toEqual({circled: true, text: '?'});
-    expect(rowMarker(entries[0])).toEqual({circled: false, text: '−'});
-    expect(rowMarker(entries[2])).toEqual({circled: false, text: '⇄'});
+    expect(rowMarker(entries[1])).toEqual({circled: true, text: '3', copy: false});
+    expect(rowMarker(entries[5])).toEqual({circled: true, text: '?', copy: false});
+    expect(rowMarker(entries[0])).toEqual({circled: false, text: '−', copy: false});
+    expect(rowMarker(entries[2])).toEqual({circled: false, text: '⇄', copy: false});
+    const copy = {...entries[1], operation: {...entries[1].operation, penEditId: `${entries[1].operation.penEditId}-c1`}};
+    expect(rowMarker(copy)).toEqual({circled: true, text: '3', copy: true});
   });
 });
 

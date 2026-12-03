@@ -47,7 +47,7 @@ export const MARK_HELP: MarkHelpEntry[] = [
     draw: 'Strike the words, then a small circle at the end of the line or just above it. Then, as the very next thing, write the new words anywhere on the page and tag them.',
     keep: [
       'Write the new words as the very next thing after the mark: the text pairs with the mark drawn just before it.',
-      'No mark found? The card offers Select mark; nothing needs writing again.',
+      'No mark found? The card offers Select mark or Insert right here.',
     ],
   },
   {
@@ -216,7 +216,7 @@ export const REVIEW_HELP: HelpBlock[] = [
   },
   {
     title: 'Wrong words picked?',
-    text: 'If the status line says a font can’t be read, the marks on those textboxes are ignored: copy the font file (same file name) to MyStyle/Manuscript/fonts and open Manuscript again. Settings has the calibration and, under Diagnostics, Report a problem: one file for a bug report.',
+    text: 'If the status line says a font can’t be read, the marks on those textboxes are ignored: copy the font file (same file name) to MyStyle/Manuscript/fonts and open Manuscript again. Settings has the calibration and, under Diagnostics, Write Diagnostic Data: one file for a bug report.',
   },
 ];
 
@@ -242,6 +242,6 @@ export const GETTING_STARTED: StartBlock[] = [
   },
   {
     title: 'Good to know',
-    text: 'Your text is backed up before every change. Manuscript is developed on the A5 X; other devices are beta. Something wrong? Settings → Diagnostics → Report a problem writes one file for a bug report.',
+    text: 'Your text is backed up before every change. Manuscript is developed on the A5 X; other devices are beta. Something wrong? Settings → Diagnostics → Write Diagnostic Data writes one file for a bug report.',
   },
 ];

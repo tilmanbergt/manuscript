@@ -1,5 +1,5 @@
 /**
- * The page sync's decisions for Report a problem (technical-design-page-shift-fix.md §3): the
+ * The page sync's decisions for Write Diagnostic Data (technical-design-page-shift-fix.md §3): the
  * newest 100, in memory, kept across card openings like the session's errors.
  */
 import type {PageSyncLogEntry} from '../domain/penEditSync';

@@ -3,7 +3,7 @@
  * action, DEVELOPMENT-POLICY §4).
  */
 
-export type TextboxActionKind = 'split' | 'splitParagraphs' | 'join' | 'clean' | 'unwrap' | 'log';
+export type TextboxActionKind = 'split' | 'splitParagraphs' | 'join' | 'clean' | 'unwrap';
 
 export type TextboxActionAvailability = Record<TextboxActionKind, boolean>;
 
@@ -14,12 +14,11 @@ export function createEmptyAvailability(): TextboxActionAvailability {
     clean: false,
     unwrap: false,
     splitParagraphs: false,
-    log: true,
   };
 }
 
-/** The actions on the lasso screen, in this order; "Log All Textboxes" is in its Details. */
-export const ACTION_ORDER: Array<Exclude<TextboxActionKind, 'log'>> = [
+/** The actions on the lasso screen, in this order. */
+export const ACTION_ORDER: TextboxActionKind[] = [
   'split',
   'splitParagraphs',
   'join',
@@ -29,7 +28,6 @@ export const ACTION_ORDER: Array<Exclude<TextboxActionKind, 'log'>> = [
 
 /** One name per action: toolbar button, screen, dialog title (DEVELOPMENT-POLICY §4). */
 export const ACTION_LABELS: Record<TextboxActionKind, string> = {
-  log: 'Log All Textboxes',
   split: 'Split Sentences',
   splitParagraphs: 'Split Paragraphs',
   join: 'Join Text Boxes',
@@ -39,7 +37,6 @@ export const ACTION_LABELS: Record<TextboxActionKind, string> = {
 
 /** What the action shows while it runs. */
 export const ACTION_PROGRESS_LABELS: Record<TextboxActionKind, string> = {
-  log: 'Logging textboxes…',
   split: 'Splitting sentences…',
   splitParagraphs: 'Splitting paragraphs…',
   join: 'Joining textboxes…',

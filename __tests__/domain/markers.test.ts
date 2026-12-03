@@ -1,4 +1,4 @@
-import {buildClipboardSummary, createEditMarkerBackupPayload} from '../../src/domain/backupPayload';
+import {createEditMarkerBackupPayload} from '../../src/domain/backupPayload';
 import {
   buildRecognizeRect,
   buildStrokeStats,
@@ -108,9 +108,7 @@ describe('edit-marker backup', () => {
     };
     const payload = {...createEditMarkerBackupPayload([plan, {...plan, page: 4}]), createdAt: '2026-11-15T12:00:00.000Z'};
     expect(payload.texts.map(text => text.page)).toEqual([2, 4]);
-    expect(buildClipboardSummary(payload)).toBe(
-      'Manuscript edit-markers backup\nCreated: 2026-11-15T12:00:00.000Z\nNote: /note.note\nPages: 2, 4\n' +
-        'Recognized operations: 0\n\n#1\nOld text\n\n#2\nOld text\n',
-    );
+    expect(payload).toMatchObject({action: 'edit-markers', notePath: '/note.note', pages: [2, 4]});
+    expect(payload.texts.map(text => text.textContentFull)).toEqual(['Old text', 'Old text']);
   });
 });

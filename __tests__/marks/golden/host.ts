@@ -350,6 +350,7 @@ export const textboxMetricsMock = {
 
 export const penEditStoreMock = {
   readPenEditIndex: async () => ({index: host.index, warning: null}),
+  peekPenEditIndex: async () => host.index,
   changePenEditIndex: async (change: (index: PenEditIndex) => PenEditIndex) => {
     host.index = change(host.index);
     return host.index;

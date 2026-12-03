@@ -1,7 +1,7 @@
 /**
  * Catches a crash of a screen's body (technical-design-release-readiness.md §4.3), so the plugin
- * shows what happened instead of an empty card: "Something went wrong on this screen", Report a
- * problem and Close. The crash goes into the session's errors. No retry.
+ * shows what happened instead of an empty card: "Something went wrong on this screen", Write
+ * Diagnostic Data and Close. The crash goes into the session's errors. No retry.
  */
 import React from 'react';
 import {StyleSheet, Text, View} from 'react-native';
@@ -40,7 +40,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
     }
     onReport()
       .then(line => this.setState({reportLine: line}))
-      .catch(error => this.setState({reportLine: `The report could not be written: ${String(error)}`}));
+      .catch(error => this.setState({reportLine: `The diagnostic data could not be written: ${String(error)}`}));
   };
 
   render(): React.ReactNode {
@@ -52,10 +52,10 @@ export default class ErrorBoundary extends React.Component<Props, State> {
       <View style={styles.box}>
         <Text style={styles.title}>Something went wrong on this screen.</Text>
         <Text style={styles.text}>
-          Your notes are not changed by this. Report a problem saves a file to EXPORT that helps to find the cause.
+          Your notes are not changed by this. Write Diagnostic Data saves a file to EXPORT that helps to find the cause.
         </Text>
         <View style={styles.row}>
-          {onReport ? <PillButton label="Report a problem" onPress={this.report} /> : null}
+          {onReport ? <PillButton label="Write Diagnostic Data" onPress={this.report} /> : null}
           {onClose ? <PillButton label="Close" onPress={onClose} /> : null}
         </View>
         {this.state.reportLine ? <Text style={styles.text}>{this.state.reportLine}</Text> : null}

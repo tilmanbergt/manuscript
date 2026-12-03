@@ -504,7 +504,7 @@ function HunkRow({
   /** Shown before the place when the note has several pages. */
   page: number | null;
   /** The number on the page in a circle (new text), or the kind's symbol (other marks). */
-  marker: {circled: boolean; text: string};
+  marker: {circled: boolean; text: string; copy: boolean};
   height: number;
   selected: boolean;
   onPress: () => void;
@@ -521,7 +521,7 @@ function HunkRow({
         style={styles.rowMain}>
         <Text style={marker.circled ? styles.number : styles.symbol}>{marker.text}</Text>
         <View style={styles.rowBody}>
-          <Text style={styles.kind}>{hunk.label}</Text>
+          <Text style={styles.kind}>{marker.copy ? `${hunk.label} · copy` : hunk.label}</Text>
           <Text style={styles.rowText}>
             {lastWords(hunk.before, ROW_CONTEXT_WORDS)}
             {renderSegments(hunk.segments)}

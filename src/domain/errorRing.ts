@@ -1,5 +1,5 @@
 /**
- * The errors of this plugin session, for Report a problem (technical-design-release-readiness.md
+ * The errors of this plugin session, for Write Diagnostic Data (technical-design-release-readiness.md
  * §4.2): a ring of the newest entries in memory, never written to disk by itself. Entries carry
  * what the plugin logs anyway (module prefix, message, a shortened stack), cut to a fixed length.
  */

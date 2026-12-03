@@ -1,5 +1,4 @@
 import {appendFontWarning} from '../domain/fontPaths';
-import {Clipboard} from 'react-native';
 import {Element, type Rect, TextBox} from 'sn-plugin-lib';
 import {createBackupPayload} from '../domain/backupPayload';
 import {cloneRect, rectWidth} from '../domain/geometry';
@@ -16,12 +15,9 @@ import {
   buildActionPreview,
   buildJoinedTextboxText,
   buildTextInsert,
-  buildTextboxLogItems,
   ensureClearlyOrderedColumn,
   ensureLayoutFitsPage,
   ensureNoCollision,
-  formatTextboxLogClipboard,
-  formatTextboxLogPreviewItem,
   isNormalTextElement,
   sortTextElements,
   type PreparedTextInsert,
@@ -30,7 +26,6 @@ import {
 import {writeBackupFile} from '../storage/backupFile';
 import {
   deleteLassoElements,
-  getCurrentPageElementsContext,
   getLassoElements,
   getPageContext,
   hideLassoBox,
@@ -45,8 +40,8 @@ import {
 } from '../supernote/textboxMetrics';
 
 /**
- * The direct textbox actions behind the toolbar buttons: split, split paragraphs, join, clean
- * spaces, remove line breaks and "Log All Textboxes". Each flow reads the page, builds the preview,
+ * The direct textbox actions of the lasso panel: split, split paragraphs, join, clean
+ * spaces and remove line breaks. Each flow reads the page, builds the preview,
  * and on confirmation writes the backup and changes the note. What changes is planned in
  * `src/domain/textboxEditPlan.ts` and `src/domain/textSplitting.ts`.
  *
@@ -57,10 +52,8 @@ import {
 export type TextboxActionResult = {
   message: string;
   backupPath: string;
-  clipboardSummary: string;
   insertedCount: number;
   selectedCount: number;
-  previewBlocks?: string[];
 };
 
 export type TextboxActionProgressUpdate = {
@@ -235,11 +228,6 @@ async function runTextboxAction(
   let pageElements: Element[] = [];
 
   try {
-    if (action === 'log') {
-      reportTextboxActionProgress(options, 'Logging all textboxes on this page...');
-      return await logAllCurrentPageTextboxes();
-    }
-
     reportTextboxActionProgress(options, 'Checking selection...');
     const context = await getPageContext();
     lassoElements = context.lassoElements;
@@ -284,7 +272,7 @@ async function runTextboxAction(
       context.page,
       textElements,
     );
-    const {backupPath, clipboardSummary} = await writeBackupFile(backupPayload);
+    const {backupPath} = await writeBackupFile(backupPayload);
 
     if (action === 'clean') {
       const sourceTextBox = textElements[0].textBox;
@@ -310,7 +298,6 @@ async function runTextboxAction(
       return {
         message: 'Cleaned unnecessary spaces in one textbox.',
         backupPath,
-        clipboardSummary,
         insertedCount: 1,
         selectedCount: textElements.length,
       };
@@ -340,7 +327,6 @@ async function runTextboxAction(
       return {
         message: 'Removed line breaks in one textbox.',
         backupPath,
-        clipboardSummary,
         insertedCount: 1,
         selectedCount: textElements.length,
       };
@@ -381,56 +367,11 @@ async function runTextboxAction(
           ? `Split one textbox into ${inserts.length} textboxes.`
           : `Joined ${textElements.length} textboxes into one.`,
       backupPath,
-      clipboardSummary,
       insertedCount: inserts.length,
       selectedCount: textElements.length,
     };
   } finally {
     await recycleElements(lassoElements);
-    await recycleElements(pageElements);
-  }
-}
-
-// "Log All Textboxes": every textbox of the current page with its rectangle and font size,
-// logged and summarized on the clipboard, to check sizes and positions against the device.
-
-async function logAllCurrentPageTextboxes(): Promise<TextboxActionResult> {
-  let pageElements: Element[] = [];
-
-  try {
-    const context = await getCurrentPageElementsContext();
-    pageElements = context.pageElements;
-    const items = buildTextboxLogItems(context.page, pageElements);
-
-    console.log(
-      '[TextboxActions] allTextboxesDump',
-      JSON.stringify({
-        notePath: context.notePath,
-        page: context.page,
-        textboxCount: items.length,
-        textboxes: items,
-      }),
-    );
-
-    const clipboardSummary = formatTextboxLogClipboard(
-      items,
-      context.notePath,
-      context.page,
-    );
-    Clipboard.setString(clipboardSummary);
-
-    return {
-      message: `Logged ${items.length} textboxes on page ${context.page}.`,
-      backupPath: '',
-      clipboardSummary,
-      insertedCount: 0,
-      selectedCount: items.length,
-      previewBlocks:
-        items.length > 0
-          ? items.map(formatTextboxLogPreviewItem)
-          : ['No normal main-layer textboxes found on this page.'],
-    };
-  } finally {
     await recycleElements(pageElements);
   }
 }

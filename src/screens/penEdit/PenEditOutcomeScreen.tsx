@@ -2,14 +2,15 @@
  * The small card "Insertion or Replacement" opens only when something went wrong or needs a word
  * (technical-design-mark-dialogue.md §4.3). A successful tag opens nothing: the badges and
  * numbers on the page are the confirmation. Text without a mark keeps a "?" and is offered Select
- * mark (the user draws or lassos the mark and taps the button again) or Later (it waits in the
- * review under To decide), or kept as a Comment or an Image (technical-design-comments-images.md
- * §3.4). A selected mark that isn't clear shows its strokes and why, and offers to keep the waiting
+ * mark (the user draws or lassos the mark and taps the button again), Insert right here (it goes in
+ * as a new paragraph where it is written, technical-design-copies-and-insert-here.md §5) or Later
+ * (it waits in the review under To decide), or kept as a Comment or an Image
+ * (technical-design-comments-images.md §3.4). A selected mark that isn't clear shows its strokes and why, and offers to keep the waiting
  * text - never the strokes just selected - as a Comment or an Image.
  */
 import React, {useEffect, useState} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
-import {loadPenEditStrokePoints, startSelectMark, stopSelectMark} from '../../actions/penEditReview';
+import {loadPenEditStrokePoints, placePenEditHere, startSelectMark, stopSelectMark} from '../../actions/penEditReview';
 import type {PenEditTagOutcome} from '../../actions/penEditTag';
 import {convertSidemark} from '../../actions/sidemarkConvert';
 import type {NoteKind} from '../../domain/penEditTags';
@@ -80,6 +81,22 @@ export default function PenEditOutcomeScreen({outcome, onClose}: Props): React.J
       });
   };
 
+  // Insert right here: the text goes in as a new paragraph where its handwriting starts; the Review
+  // shows the place (or keeps it under To decide when the place is unclear).
+  const insertHere = () => {
+    if (outcome.kind !== 'noMark' || saving) {
+      return;
+    }
+    setConverting(true);
+    placePenEditHere(outcome.id)
+      .then(onClose)
+      .catch(caught => {
+        console.warn('[PenEdit] insert right here not stored', String(caught));
+        setError('Could not store "Insert right here". Please try again.');
+        setConverting(false);
+      });
+  };
+
   // Comment · Image: the text (the waiting one, for "Not a clear mark") is kept as a note.
   const keepAs = (kind: NoteKind) => {
     if ((outcome.kind !== 'noMark' && outcome.kind !== 'markNotClear') || saving) {
@@ -118,9 +135,6 @@ export default function PenEditOutcomeScreen({outcome, onClose}: Props): React.J
         {outcome.kind === 'markNotClear' ? <StrokeDrawing strokes={outcome.strokes} style={cardStyles.picture} /> : null}
         {body ? <Text style={cardStyles.message}>{body}</Text> : null}
         {outcome.kind === 'markNotClear' ? <Text style={cardStyles.message}>The text keeps its ?.</Text> : null}
-        {outcome.kind === 'noMark' ? (
-          <Text style={cardStyles.message}>Comment and Image belong to the paragraph beside them.</Text>
-        ) : null}
         {converting ? <Text style={cardStyles.message}>Changing the sign…</Text> : null}
         {saving ? <Text style={cardStyles.message}>Saving the tag…</Text> : null}
         {error ? <Text style={cardStyles.message}>{error}</Text> : null}
@@ -128,7 +142,7 @@ export default function PenEditOutcomeScreen({outcome, onClose}: Props): React.J
           {outcome.kind === 'noMark' ? (
             <>
               <PillButton label="Later" onPress={onClose} disabled={saving || converting} />
-              {noteButtons}
+              <PillButton label="Insert right here" onPress={insertHere} disabled={saving || converting} />
               <PillButton label="Select mark now" primary onPress={selectMark} disabled={saving || converting} />
             </>
           ) : outcome.kind === 'markNotClear' ? (
@@ -140,6 +154,12 @@ export default function PenEditOutcomeScreen({outcome, onClose}: Props): React.J
             <PillButton label="OK" primary onPress={onClose} />
           )}
         </View>
+        {outcome.kind === 'noMark' ? (
+          <View style={cardStyles.group}>
+            <Text style={cardStyles.message}>Or keep it as a note on the paragraph beside it:</Text>
+            <View style={cardStyles.buttons}>{noteButtons}</View>
+          </View>
+        ) : null}
         {outcome.kind === 'markNotClear' ? (
           <View style={cardStyles.group}>
             <Text style={cardStyles.message}>Or keep the waiting text as:</Text>

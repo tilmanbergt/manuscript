@@ -4,8 +4,8 @@ import type {TextboxActionKind} from './textboxActionKinds';
 import {DEFAULT_FONT_SIZE, type Rect, type TextElementData} from './textboxModel';
 
 /**
- * The backup written before every change: the original textboxes as JSON, and the summary that
- * goes to the clipboard.
+ * The backup written before every change: the original textboxes as JSON in the plugin's own
+ * folder.
  */
 
 /** One original textbox in a backup. */
@@ -59,31 +59,6 @@ export type OutlineBackupPayload = {
 };
 
 export type BackupPayload = TextboxBackupPayload | EditMarkerBackupPayload | OutlineBackupPayload;
-
-export const CLIPBOARD_PREVIEW_LIMIT = 3000;
-
-export function buildClipboardSummary(payload: BackupPayload): string {
-  const lines = [
-    `Manuscript ${payload.action} backup`,
-    `Created: ${payload.createdAt}`,
-    `Note: ${payload.notePath}`,
-    'pages' in payload ? `Pages: ${payload.pages.join(', ')}` : `Page: ${payload.page}`,
-  ];
-  if (payload.action === 'edit-markers') {
-    lines.push(
-      `Recognized operations: ${payload.recognizedOperationCount}`,
-    );
-  }
-  lines.push('');
-
-  payload.texts.forEach((text, index) => {
-    lines.push(`#${index + 1}`);
-    lines.push(text.textContentFull);
-    lines.push('');
-  });
-
-  return lines.join('\n').slice(0, CLIPBOARD_PREVIEW_LIMIT);
-}
 
 /** One original textbox as backed up. */
 function backupText(element: TextElementData, page?: number): BackupText {

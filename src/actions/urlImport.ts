@@ -52,8 +52,8 @@ async function freePath(folder: string, name: string, now: Date): Promise<string
 async function save(folder: string, name: string, text: string, now: Date): Promise<{path: string; savedIn: 'target' | 'export'}> {
   try {
     const path = await freePath(folder, name, now);
-    const method = await writeTextFile(path, text);
-    console.log(`[UrlImport] saved by ${method}`);
+    await writeTextFile(path, text);
+    console.log('[UrlImport] saved');
     return {path, savedIn: 'target'};
   } catch (error) {
     console.warn(`[UrlImport] ${folder} not writable, saving to EXPORT:`, String(error));

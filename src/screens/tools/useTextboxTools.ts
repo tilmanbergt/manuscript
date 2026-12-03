@@ -1,7 +1,7 @@
 /**
  * State and flows of the lasso screen (technical-design-calmer-screens.md §3.5): reads the lasso
- * selection once, offers every action with its result, applies the chosen one, and runs "Log All
- * Textboxes" for Details. When exactly one action can be chosen, it is preselected.
+ * selection once, offers every action with its result and applies the chosen one. When exactly
+ * one action can be chosen, it is preselected.
  */
 import {useCallback, useEffect, useState} from 'react';
 import {getTextboxActionPreview, performTextboxAction} from '../../actions/textboxEdits';
@@ -19,10 +19,8 @@ export interface TextboxTools {
   applied: boolean;
   action: ScreenAction | null;
   status: FrameStatus | null;
-  logBlocks: string[] | null;
   select: (action: ScreenAction) => void;
   apply: () => void;
-  logAll: () => void;
 }
 
 export function choosableActions(preview: TextboxActionPreview | null): ScreenAction[] {
@@ -39,7 +37,6 @@ export function useTextboxTools(): TextboxTools {
   const [applied, setApplied] = useState(false);
   const [action, setAction] = useState<ScreenAction | null>(null);
   const [status, setStatus] = useState<FrameStatus | null>({text: 'Reading the lasso selection…'});
-  const [logBlocks, setLogBlocks] = useState<string[] | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -75,13 +72,13 @@ export function useTextboxTools(): TextboxTools {
   );
 
   const run = useCallback(
-    (kind: TextboxActionKind, onDone: (message: string, backupPath: string, blocks?: string[]) => void) => {
+    (kind: TextboxActionKind, onDone: (message: string, backupPath: string) => void) => {
       setBusy(true);
       setStatus({text: ACTION_PROGRESS_LABELS[kind]});
       performTextboxAction(kind, {
         onProgress: update => setStatus({text: update.message}),
       })
-        .then(result => onDone(result.message, result.backupPath, result.previewBlocks))
+        .then(result => onDone(result.message, result.backupPath))
         .catch(error => {
           console.warn('[TextboxTools] action failed', kind, String(error));
           setStatus({kind: 'error', text: userMessage(error, 'The action could not be applied.')});
@@ -101,15 +98,5 @@ export function useTextboxTools(): TextboxTools {
     });
   }, [action, applied, busy, run]);
 
-  const logAll = useCallback(() => {
-    if (busy) {
-      return;
-    }
-    run('log', (message, _backupPath, blocks) => {
-      setLogBlocks(blocks ?? []);
-      setStatus({text: message});
-    });
-  }, [busy, run]);
-
-  return {preview, loading, busy, applied, action, status, logBlocks, select, apply, logAll};
+  return {preview, loading, busy, applied, action, status, select, apply};
 }

@@ -1,9 +1,9 @@
 /**
  * The Files tab's linked files (technical-design-linked-files.md §3.3): the note's linked files, a few rows at a
  * time (no scrolling), each with its state; the chosen file's own part below (where it is, when
- * it was imported and written, its block counts and warnings, Save as copy, Save to EXPORT, Check
- * write access, Unlink); and in folder mode the folder (ordered or
- * not, its new files and files left out, the index).
+ * it was imported and written, its block counts and warnings, Save as copy, Save to EXPORT,
+ * Unlink); and in folder mode the folder (ordered or not, its new files and files left out, the
+ * index).
  */
 import React, {useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
@@ -162,7 +162,6 @@ function FileDetails({source, file}: {source: LinkedFiles; file: LinkedFile}): R
   const name = sourceFileName(record);
   const own = source.warnings.filter(warning => source.note?.files.length === 1 || warning.startsWith(`${name}: `));
   const warnings = own.slice(0, 3);
-  const access = source.access[record.sourceId];
   return (
     <View style={styles.file}>
       <Text style={styles.line}>
@@ -182,7 +181,6 @@ function FileDetails({source, file}: {source: LinkedFiles; file: LinkedFile}): R
         </Text>
       ))}
       {own.length > warnings.length && <Text style={styles.hint}>+{own.length - warnings.length} more warnings</Text>}
-      {access && <Text style={styles.hint}>{access}</Text>}
       {confirmUnlink === record.sourceId ? (
         <View style={styles.buttons}>
           <Text style={styles.hint}>Unlink {name}? The note and the file stay as they are.</Text>
@@ -201,7 +199,6 @@ function FileDetails({source, file}: {source: LinkedFiles; file: LinkedFile}): R
         <View style={styles.buttons}>
           <PillButton size="small" label="Save as copy" disabled={source.busy} onPress={() => source.saveCopy(record.sourceId, 'copy')} />
           <PillButton size="small" label="Save to EXPORT" disabled={source.busy} onPress={() => source.saveCopy(record.sourceId, 'export')} />
-          <PillButton size="small" label="Check write access" disabled={source.busy} onPress={() => source.checkAccess(file)} />
           <PillButton size="small" label="Unlink" disabled={source.busy} onPress={() => setConfirmUnlink(record.sourceId)} />
         </View>
       )}

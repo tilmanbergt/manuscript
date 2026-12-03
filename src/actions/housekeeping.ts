@@ -2,6 +2,8 @@ import {buildPenEditDir, SOURCE_DIR_NAME} from '../domain/backupPaths';
 import {
   addResults,
   donePenEditIds,
+  lostEntryNotes,
+  penEditFoldersInUse,
   NOTHING_REMOVED,
   PEN_EDIT_TMP_DIR,
   penEditFilesToRemove,
@@ -20,7 +22,7 @@ import {
   readTextFile,
   removeFromFolder,
 } from '../storage/housekeepingStore';
-import {changePenEditIndex} from '../storage/penEditStore';
+import {changePenEditIndex, readPenEditIndex} from '../storage/penEditStore';
 
 /**
  * Housekeeping (technical-design-housekeeping.md): removes done pen edits, left-over pictures,
@@ -30,17 +32,27 @@ import {changePenEditIndex} from '../storage/penEditStore';
 
 async function prunePenEdits(nowMs: number): Promise<HousekeepingResult> {
   let removedIds: string[] = [];
+  // Lost entries stay while their note exists: asked before the store's queue.
+  // A note not asked about (an entry lost meanwhile) counts as existing.
+  const asked = lostEntryNotes((await readPenEditIndex()).index);
+  const gone = new Set<string>();
+  for (const notePath of asked) {
+    if (!(await fileExists(notePath).catch(() => true))) {
+      gone.add(notePath);
+    }
+  }
   const index = await changePenEditIndex(current => {
-    removedIds = donePenEditIds(current, nowMs);
+    removedIds = donePenEditIds(current, nowMs, notePath => !gone.has(notePath));
     return withoutPenEdits(current, removedIds);
   });
   const dir = buildPenEditDir(await pluginFolder());
-  const keptIds = new Set(index.entries.map(entry => entry.id));
+  const keptIds = penEditFoldersInUse(index);
   const listing = await listFolder(dir);
   const present = new Set(listing.map(file => file.name));
-  // A done entry's folder goes with it, whatever its age; other strays wait for the limit.
+  // A done entry's folder goes with it, whatever its age, unless a copy still uses it; other
+  // strays wait for the limit.
   const names = [
-    ...removedIds.filter(id => present.has(id)),
+    ...removedIds.filter(id => present.has(id) && !keptIds.has(id)),
     ...penEditFilesToRemove(listing, keptIds, nowMs).filter(name => !removedIds.includes(name)),
   ];
   const folders = await removeFromFolder(dir, names);

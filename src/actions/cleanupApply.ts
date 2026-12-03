@@ -27,10 +27,12 @@ import {
   deletePageElements,
   modifyPageElements,
   readPageElements,
+  readNotePageCount,
   readPageSizeForDiagnostics,
   recycleElements,
   saveCurrentNoteForConsistency,
 } from '../supernote/noteElements';
+import {rememberWrittenPages} from './manuscriptCache';
 import {
   appendNotePages,
   insertNotePages,
@@ -406,6 +408,12 @@ export async function applyCleanup(
     if (asidePages > 0) {
       await appendNotePages(notePath, lastPage + 1, asidePages);
     }
+    // The new pages get only textboxes written here: shown as done in the Review, checked first
+    // (technical-design-review-speed.md §5).
+    await rememberNewPages(notePath, [
+      ...Array.from({length: extra}, (_, n) => check.range.last + 1 + n),
+      ...Array.from({length: asidePages}, (_, n) => lastPage + 1 + n),
+    ]);
 
     for (const page of check.pages) {
       onProgress(`Changing page ${page + 1}…`);
@@ -445,5 +453,17 @@ export async function applyCleanup(
     for (const elements of read.values()) {
       await recycleElements(elements);
     }
+  }
+}
+
+/** Remembers the pages this apply added for the Review; a failure here only costs that. */
+async function rememberNewPages(notePath: string, pages: number[]): Promise<void> {
+  if (pages.length === 0) {
+    return;
+  }
+  try {
+    rememberWrittenPages(notePath, await readNotePageCount(notePath), pages);
+  } catch (error) {
+    console.warn('[Manuscript] new pages not remembered', String(error));
   }
 }
