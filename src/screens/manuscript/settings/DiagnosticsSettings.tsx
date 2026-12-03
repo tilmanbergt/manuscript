@@ -1,8 +1,10 @@
-/** Settings → Diagnostics: the version, Report a problem, the timings (Speed) and the plugin's files (Storage). */
+/** Settings → Diagnostics: the version, Report a problem, the timings (Speed), the plugin's files (Storage) and the temporary experiments. */
 import React, {useCallback, useEffect, useState} from 'react';
 import {pluginStorage, runHousekeeping} from '../../../actions/housekeeping';
+import {installAndikaTest, runFontExperiments} from '../../../actions/fontExperiments';
 import {removeTestLayers, runLayerExperiments} from '../../../actions/layerExperiments';
 import {currentVersionLine, writeProblemReport} from '../../../actions/problemReport';
+import {installResultText} from '../../../domain/fontExperiments';
 import {housekeepingResultText, storageSummaryText} from '../../../domain/housekeeping';
 import {fileNameOf, userMessage} from '../../../domain/userMessage';
 import Checkbox from '../../../ui/Checkbox';
@@ -28,6 +30,7 @@ export default function DiagnosticsSettings({review}: {review: ManuscriptReview}
         </Row>
       </Section>
       <StorageSection busy={busy} />
+      <FontExperimentsSection busy={busy} />
       <LayerExperimentsSection busy={busy} />
     </>
   );
@@ -151,6 +154,50 @@ function LayerExperimentsSection({busy}: {busy: boolean}): React.JSX.Element {
       <Row>
         <PillButton size="small" label={running ? 'Running…' : armed ? 'Tap again to run' : 'Layer experiments'} disabled={busy || running} onPress={run} />
         <PillButton size="small" label="Remove test layers" disabled={busy || running} onPress={remove} />
+      </Row>
+      {result ? <Hint>{result}</Hint> : null}
+    </Section>
+  );
+}
+
+/**
+ * TEMPORARY - Font experiments (technical-design-fonts-layout.md §6, S0): checks the font design's
+ * assumptions on the device. Removed before the next release (RELEASING.md). Run only reads and
+ * writes its result to EXPORT; Install Andika (test) copies the bundled font into MyStyle/fonts.
+ */
+function FontExperimentsSection({busy}: {busy: boolean}): React.JSX.Element {
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+  const run = useCallback(() => {
+    setRunning(true);
+    runFontExperiments(setResult)
+      .then(({path, summary}) => setResult(`${summary}. Saved to EXPORT: ${fileNameOf(path)}.`))
+      .catch(error => {
+        console.warn('[FontExperiments] not run', String(error));
+        setResult(userMessage(error, 'The font experiments could not run.'));
+      })
+      .finally(() => setRunning(false));
+  }, []);
+  const install = useCallback(() => {
+    setRunning(true);
+    setResult('Copying Andika…');
+    installAndikaTest()
+      .then(outcome => setResult(installResultText(outcome)))
+      .catch(error => {
+        console.warn('[FontExperiments] install failed', String(error));
+        setResult(userMessage(error, 'Andika could not be copied.'));
+      })
+      .finally(() => setRunning(false));
+  }, []);
+  return (
+    <Section title="Font experiments (temporary)">
+      <Hint>
+        Font experiments reads the font folders and this page's textboxes and saves the results to EXPORT. Install
+        Andika (test) copies the bundled Andika into MyStyle/fonts; it never replaces a file there.
+      </Hint>
+      <Row>
+        <PillButton size="small" label={running ? 'Running…' : 'Font experiments'} disabled={busy || running} onPress={run} />
+        <PillButton size="small" label="Install Andika (test)" disabled={busy || running} onPress={install} />
       </Row>
       {result ? <Hint>{result}</Hint> : null}
     </Section>
