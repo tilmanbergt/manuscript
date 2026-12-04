@@ -21,6 +21,7 @@ import {
 } from '../domain/inkProbe';
 import {
   checkBuffer,
+  existenceSamples,
   extraInside,
   fieldKinds,
   kindOf,
@@ -29,6 +30,7 @@ import {
   payloadSignature,
   penUpDetailsOf,
   type BufferCheck,
+  type ExistenceCheck,
   type KnownStroke,
   type PenUpDetail,
 } from '../domain/penUpBuffer';
@@ -43,6 +45,7 @@ import {
   readPageOnce,
   readPageStrokes,
   readPenInfo,
+  probeExistence,
   readPenUpPoints,
   readProbeElements,
   type PenUpPoints,
@@ -106,7 +109,10 @@ const lifeEvents: Array<{at: number; state: number | null; kind: string}> = [];
 const stalls: Array<{at: number; ms: number}> = [];
 const pointReads: Array<PenUpPoints & {at: number}> = [];
 const penInfos: Array<{at: number; reason: string; info: string | null; canHandwrite: string | null; error: string | null}> = [];
-const bufferChecks: BufferCheck[] = [];
+const bufferChecks: Array<BufferCheck & {existence?: ExistenceCheck}> = [];
+/** A tag's mark and first lasso strokes, for the existence check once it ended. */
+const tagStrokes = new Map<string, {mark: KnownStroke[]; lasso: KnownStroke[]}>();
+const MAX_TAG_LASSO_SAMPLES = 3;
 let lastPointReadAt = 0;
 let lastPenInfoAt = 0;
 let lastPenInfoText: string | null = null;
@@ -281,7 +287,14 @@ export function knownStroke(uuid: unknown, numInPage: unknown, rect: Rect | null
 }
 
 /** At a tag's lasso read: its strokes looked up in the buffer (§11, idea 1). */
-export function probeLassoAgainstBuffer(id: string, page: number, strokes: KnownStroke[], lassoRect: Rect | null, readMs: number): void {
+export function probeLassoAgainstBuffer(
+  id: string,
+  page: number,
+  strokes: KnownStroke[],
+  lassoRect: Rect | null,
+  readMs: number,
+  parts: Record<string, number> = {},
+): void {
   if (!isRecording()) {
     return;
   }
@@ -291,7 +304,8 @@ export function probeLassoAgainstBuffer(id: string, page: number, strokes: Known
   }
   void notePenInfo('tag');
   const found = lookUpInBuffer(strokes, penUps, page);
-  run.buffer = {...run.buffer, lasso: {...found, extraInside: lassoRect ? extraInside(lassoRect, strokes, penUps, page) : 0, readMs}};
+  run.buffer = {...run.buffer, lasso: {...found, extraInside: lassoRect ? extraInside(lassoRect, strokes, penUps, page) : 0, readMs, parts}};
+  tagStrokes.set(id, {mark: tagStrokes.get(id)?.mark ?? [], lasso: strokes.slice(0, MAX_TAG_LASSO_SAMPLES)});
 }
 
 /** After a tag's look-back: the mark's strokes looked up in the buffer. */
@@ -304,6 +318,7 @@ export function probeMarkAgainstBuffer(id: string, page: number, strokes: KnownS
     return;
   }
   run.buffer = {...run.buffer, mark: {...lookUpInBuffer(strokes, penUps, page), readMs}};
+  tagStrokes.set(id, {lasso: tagStrokes.get(id)?.lasso ?? [], mark: strokes});
 }
 
 /** "Check buffer": the current page's strokes against the buffer; an error text when it fails. */
@@ -311,7 +326,17 @@ export async function checkBufferAgainstPage(): Promise<BufferCheck | string> {
   try {
     const info = await readNoteInfo();
     const strokes = await readPageStrokes(info.notePath, info.currentPage);
-    const check = checkBuffer(penUps, info.currentPage, strokes, Date.now());
+    const check: BufferCheck & {existence?: ExistenceCheck} = checkBuffer(penUps, info.currentPage, strokes, Date.now());
+    // Which cheap read tells a stroke still there from one that's gone, and how fast (§11).
+    const picked = existenceSamples(penUps, info.currentPage, strokes);
+    const asked = [...picked.present, ...picked.gone];
+    if (asked.length > 0) {
+      check.existence = {
+        at: Date.now(),
+        expected: [...picked.present.map(() => 'present' as const), ...picked.gone.map(() => 'absent' as const)],
+        probes: await probeExistence(info.notePath, info.currentPage, asked),
+      };
+    }
     pushCapped(bufferChecks, check, MAX_BUFFER_CHECKS);
     changed();
     return check;
@@ -320,7 +345,7 @@ export async function checkBufferAgainstPage(): Promise<BufferCheck | string> {
   }
 }
 
-export function latestBufferCheck(): BufferCheck | null {
+export function latestBufferCheck(): (BufferCheck & {existence?: ExistenceCheck}) | null {
   return bufferChecks[bufferChecks.length - 1] ?? null;
 }
 
@@ -375,10 +400,31 @@ export function probeTagStep(id: string, step: string, data?: Record<string, unk
   }
   if (step === 'end') {
     tagRuns.delete(id);
+    void timeExistenceAfterTag(id, run);
     run.endedAt = Date.now() + TAG_TAIL_MS;
     sleep(TAG_TAIL_MS + AUDIT_DELAY_MS)
       .then(() => auditRun(run))
       .catch(error => console.warn('[InkProbe] tag run not audited', String(error)));
+  }
+}
+
+/**
+ * Right after a tag ended: the existence check timed on its mark and first lasso strokes (§11).
+ * After the end, so the tag's own timings stay as they are; the numbers may have shifted by then.
+ */
+async function timeExistenceAfterTag(id: string, run: ProbeRun): Promise<void> {
+  const strokes = tagStrokes.get(id);
+  tagStrokes.delete(id);
+  const asked = strokes ? [...strokes.mark, ...strokes.lasso] : [];
+  if (asked.length === 0) {
+    return;
+  }
+  try {
+    const {notePath, page} = await runNote(run);
+    run.existence = {at: Date.now(), expected: null, probes: await probeExistence(notePath, page, asked)};
+    changed();
+  } catch (error) {
+    console.warn('[InkProbe] existence check after tag failed', String(error));
   }
 }
 

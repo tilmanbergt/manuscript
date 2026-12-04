@@ -176,6 +176,15 @@ on every pen-up only while the user switched recording on.
     sorts the buffer's strokes on it into on the page / gone (erased, undone) and the page's
     strokes into known / not in the buffer (redo, paste, older). One tap after erasing, undoing
     and lasso moves shows what the buffer misses.
+  - **Existence check** (for a design that settles the mark and places the insert from the
+    buffer, then only confirms the strokes are still there): five reads, each timed - the page's
+    element numbers (`getElementNumList`), its element count (`getElementCounts`), one element by
+    number (`getElement`), the SDK's element cache by uuid (`getCacheElement`), the points by uuid.
+    Check buffer runs them on up to three strokes still on the page and three gone, so each
+    method's wrong answers are counted ("Still there? numList 35 ms, all right · cache 8 ms, 2
+    wrong"). Every tag runs them on its mark and first lasso strokes right after it ended (timing
+    only: the numbers may have shifted by then). The lasso read keeps its parts (picture,
+    elements, points).
   - Not in this round: motion events (B3, cost unknown), insert right after the lasso (C3, crash
     risk), `reloadFile` / `jumpToPage` (C5), more timed runs.
 

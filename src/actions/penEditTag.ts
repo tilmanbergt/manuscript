@@ -201,6 +201,7 @@ export async function tagPenEdit(
       lassoSnap.strokeElements.map(element => knownStroke(element.uuid, element.numInPage, buildRecognizeRect(element.recognizeResult))),
       lasso.lassoRect,
       steps.lasso ?? 0,
+      lassoSnap.timingsMs,
     );
 
     const {index} = (await indexRead) ?? (await readPenEditIndex());

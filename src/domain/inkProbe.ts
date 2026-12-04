@@ -4,6 +4,7 @@
  * run's strokes are then looked up in the page file. Pure: the record types, the payload parsing,
  * the matching, the phases and the summary.
  */
+import type {ExistenceCheck} from './penUpBuffer';
 import type {Rect} from './textboxModel';
 
 /** One pen-up as the host reported it; times are epoch milliseconds. */
@@ -88,11 +89,13 @@ export type ProbeRun = {
   matchedBy?: {uuid: number; rect: number};
   /** A real tag: its strokes looked up in the pen-up buffer (technical-design-ink-timing-probe.md §11). */
   buffer?: TagBufferCheck;
+  /** A real tag: the existence check timed on its mark strokes, right after the tag ended. */
+  existence?: ExistenceCheck;
 };
 
 /** A tag's lasso and mark strokes against the pen-up buffer, and the reads the buffer could save. */
 export type TagBufferCheck = {
-  lasso?: {asked: number; byUuid: number; byRect: number; missing: number; sameNumber: number; extraInside: number; readMs: number};
+  lasso?: {asked: number; byUuid: number; byRect: number; missing: number; sameNumber: number; extraInside: number; readMs: number; parts?: Record<string, number>};
   mark?: {asked: number; byUuid: number; byRect: number; missing: number; sameNumber: number; readMs: number};
 };
 
@@ -366,4 +369,15 @@ export function tagBufferLine(check: TagBufferCheck | undefined): string | null 
     parts.push(`mark ${asked - missing} of ${asked} (look-back ${readMs} ms)`);
   }
   return parts.join(' · ');
+}
+
+/** "Lasso read: elements 210 · picture 380 · points 250 ms", or null without parts. */
+export function lassoPartsLine(check: TagBufferCheck | undefined): string | null {
+  const parts = check?.lasso?.parts;
+  if (!parts || Object.keys(parts).length === 0) {
+    return null;
+  }
+  return `Lasso read: ${Object.entries(parts)
+    .map(([name, ms]) => `${name} ${ms}`)
+    .join(' · ')} ms`;
 }

@@ -1,7 +1,9 @@
-import {matchedByOf, strokeRows, tagBufferLine, type PenUp, type ProbeRun} from '../../src/domain/inkProbe';
+import {lassoPartsLine, matchedByOf, strokeRows, tagBufferLine, type PenUp, type ProbeRun} from '../../src/domain/inkProbe';
 import {
   bufferCheckLine,
   checkBuffer,
+  existenceLine,
+  existenceSamples,
   extraInside,
   fieldKinds,
   kindOf,
@@ -120,5 +122,41 @@ describe('matched by and the tag buffer line', () => {
         mark: {asked: 2, byUuid: 1, byRect: 0, missing: 1, sameNumber: 1, readMs: 410},
       }),
     ).toBe('Buffer knew 12 of 12 lasso strokes (read 840 ms), 1 extra inside · mark 1 of 2 (look-back 410 ms)');
+  });
+});
+
+describe('existence check', () => {
+  it('picks strokes still there and gone, newest first', () => {
+    const buffer = [
+      penUp(1, {uuid: 'a', numInPage: 1, rect: rect(0, 0)}),
+      penUp(2, {uuid: 'b', numInPage: 2, rect: rect(20, 0)}),
+      penUp(3, {uuid: 'c', numInPage: 3, rect: rect(40, 0)}),
+    ];
+    const samples = existenceSamples(buffer, 0, [{uuid: 'a', numInPage: 1, rect: rect(0, 0)}, {uuid: 'x', numInPage: 3, rect: rect(40, 0)}]);
+    expect(samples.present.map(stroke => stroke.uuid)).toEqual(['c', 'a']);
+    expect(samples.gone.map(stroke => stroke.uuid)).toEqual(['b']);
+  });
+
+  it('says how fast each method was and how often it was wrong', () => {
+    expect(
+      existenceLine({
+        at: 0,
+        expected: ['present', 'absent'],
+        probes: [
+          {method: 'numList', ms: 35, answers: ['present', 'absent'], value: 40},
+          {method: 'count', ms: 20, answers: [], value: 40},
+          {method: 'cache', ms: 8, answers: ['present', 'present']},
+          {method: 'points', ms: 50, answers: [], error: 'boom'},
+        ],
+      }),
+    ).toBe('numList 35 ms, all right · count 20 ms · cache 8 ms, 1 wrong · points 50 ms, failed');
+    expect(existenceLine({at: 0, expected: null, probes: [{method: 'element', ms: 90, answers: ['present']}]})).toBe('element 90 ms');
+  });
+
+  it('lists the parts of the lasso read', () => {
+    expect(lassoPartsLine({lasso: {asked: 1, byUuid: 1, byRect: 0, missing: 0, sameNumber: 1, extraInside: 0, readMs: 500, parts: {picture: 300, elements: 200}}})).toBe(
+      'Lasso read: picture 300 · elements 200 ms',
+    );
+    expect(lassoPartsLine(undefined)).toBeNull();
   });
 });

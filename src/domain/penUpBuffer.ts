@@ -240,3 +240,58 @@ export function checkBuffer(penUps: PenUp[], page: number, strokes: KnownStroke[
 export function bufferCheckLine(check: BufferCheck): string {
   return `Buffer: ${check.buffered} on page · ${check.gone} gone · ${check.inFile} in file, ${check.unknownToBuffer} unknown to it`;
 }
+
+/** One way of asking NOTE whether strokes still exist, timed, with its answer per stroke (§11). */
+export type ExistenceAnswer = 'present' | 'absent' | 'error';
+export type ExistenceProbe = {method: string; ms: number; answers: ExistenceAnswer[]; value?: number | null; error?: string | null};
+
+/** The existence check of some strokes, and what each really is when known ("Check buffer"). */
+export type ExistenceCheck = {at: number; expected: Array<'present' | 'absent'> | null; probes: ExistenceProbe[]};
+
+/**
+ * "numList 35 ms · element 120 ms, 1 wrong · cache 8 ms, 2 wrong · count 20 ms": each method's
+ * time and, when the truth is known, how many strokes it got wrong.
+ */
+export function existenceLine(check: ExistenceCheck): string {
+  return check.probes
+    .map(probe => {
+      if (probe.error) {
+        return `${probe.method} ${probe.ms} ms, failed`;
+      }
+      const expected = check.expected;
+      if (!expected || probe.answers.length === 0) {
+        return `${probe.method} ${probe.ms} ms`;
+      }
+      const wrong = probe.answers.filter((answer, index) => answer !== expected[index]).length;
+      return `${probe.method} ${probe.ms} ms${wrong > 0 ? `, ${wrong} wrong` : ', all right'}`;
+    })
+    .join(' · ');
+}
+
+const MAX_SAMPLES = 3;
+
+/** Up to three strokes still on the page and three gone, for the existence check. */
+export function existenceSamples(penUps: PenUp[], page: number, strokes: KnownStroke[]): {present: KnownStroke[]; gone: KnownStroke[]} {
+  const mine = onPage(penUps, page);
+  const fileUuids = new Set(strokes.map(stroke => stroke.uuid).filter((uuid): uuid is string => !!uuid));
+  const fileRects = strokes.map(stroke => stroke.rect).filter((rect): rect is Rect => !!rect);
+  const present: KnownStroke[] = [];
+  const gone: KnownStroke[] = [];
+  const seen = new Set<string>();
+  for (let index = mine.length - 1; index >= 0; index--) {
+    const penUp = mine[index];
+    if (!penUp.uuid || seen.has(penUp.uuid)) {
+      continue;
+    }
+    seen.add(penUp.uuid);
+    const known = {uuid: penUp.uuid, numInPage: penUp.numInPage, rect: penUp.rect};
+    const rect = penUp.rect;
+    const there = fileUuids.has(penUp.uuid) || (!!rect && fileRects.some(item => sameStroke(item, rect)));
+    if (there && present.length < MAX_SAMPLES) {
+      present.push(known);
+    } else if (!there && gone.length < MAX_SAMPLES) {
+      gone.push(known);
+    }
+  }
+  return {present, gone};
+}

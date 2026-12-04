@@ -6,7 +6,8 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 import {checkRunAgain, findProbeRun, subscribeInkProbe} from '../../actions/inkProbe';
-import {countsLine, missingByPhase, PROBE_LABELS, tagBufferLine, timerGapsLine, waitsLine, type ProbeRun} from '../../domain/inkProbe';
+import {existenceLine} from '../../domain/penUpBuffer';
+import {countsLine, lassoPartsLine, missingByPhase, PROBE_LABELS, tagBufferLine, timerGapsLine, waitsLine, type ProbeRun} from '../../domain/inkProbe';
 import PillButton from '../../ui/PillButton';
 import {COLORS, FONT, SPACING} from '../../ui/theme';
 
@@ -65,6 +66,8 @@ export default function ProbeResult({runId}: {runId: string}): React.JSX.Element
       {waitsLine(run.waitMs) ? <Text style={styles.detail}>{waitsLine(run.waitMs)}</Text> : null}
       {timerGapsLine(run.timerGaps) ? <Text style={styles.detail}>{timerGapsLine(run.timerGaps)}</Text> : null}
       {tagBufferLine(run.buffer) ? <Text style={styles.detail}>{tagBufferLine(run.buffer)}</Text> : null}
+      {lassoPartsLine(run.buffer) ? <Text style={styles.detail}>{lassoPartsLine(run.buffer)}</Text> : null}
+      {run.existence ? <Text style={styles.detail}>Still there? {existenceLine(run.existence)}</Text> : null}
       {run.matchedBy ? (
         <Text style={styles.detail}>
           Found in file by id {run.matchedBy.uuid} · by place {run.matchedBy.rect}

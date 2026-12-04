@@ -1,5 +1,6 @@
-import {ElementDataAccessor, ElementPointDataType, PluginCommAPI, PluginManager, PluginNoteAPI, type Element} from 'sn-plugin-lib';
+import {ElementDataAccessor, ElementPointDataType, PluginCommAPI, PluginFileAPI, PluginManager, PluginNoteAPI, type Element} from 'sn-plugin-lib';
 import {isProbeUserData, probeUserData, type PageStroke} from '../domain/inkProbe';
+import type {ExistenceAnswer, ExistenceProbe} from '../domain/penUpBuffer';
 import {ELEMENT_TYPE_GEO, ELEMENT_TYPE_STROKE, MAIN_LAYER, type Point} from '../domain/textboxModel';
 import {readPageElements, recycleElements} from './noteElements';
 import {sdkErrorText, type SdkResponse} from './sdkResult';
@@ -190,4 +191,90 @@ export async function readPenInfo(): Promise<{info: string | null; canHandwrite:
   } catch (caught) {
     return {info: null, canHandwrite: null, error: errorText(caught)};
   }
+}
+
+
+async function timedProbe(method: string, work: () => Promise<{answers: ExistenceAnswer[]; value?: number | null}>): Promise<ExistenceProbe> {
+  const start = Date.now();
+  try {
+    const result = await work();
+    return {method, ms: Date.now() - start, ...result};
+  } catch (caught) {
+    return {method, ms: Date.now() - start, answers: [], error: errorText(caught)};
+  }
+}
+
+/**
+ * Asks NOTE in five cheap ways whether each stroke (uuid and number on the page) is still there,
+ * timing each: the page's element numbers, its element count (no answer per stroke), one element
+ * by number, the SDK's element cache by uuid, the stroke's points by uuid. Reads only.
+ */
+export async function probeExistence(notePath: string, page: number, strokes: Array<{uuid: string | null; numInPage: number | null}>): Promise<ExistenceProbe[]> {
+  const probes: ExistenceProbe[] = [];
+  probes.push(
+    await timedProbe('numList', async () => {
+      const response = (await PluginFileAPI.getElementNumList(notePath, page)) as SdkResponse<number[]>;
+      if (!response?.success || !Array.isArray(response.result)) {
+        throw new Error(sdkErrorText(response, 'getElementNumList failed'));
+      }
+      const nums = new Set(response.result);
+      return {answers: strokes.map(stroke => (stroke.numInPage === null ? 'error' : nums.has(stroke.numInPage) ? 'present' : 'absent')), value: nums.size};
+    }),
+  );
+  probes.push(
+    await timedProbe('count', async () => {
+      const response = (await PluginFileAPI.getElementCounts(notePath, page)) as SdkResponse<number>;
+      if (!response?.success) {
+        throw new Error(sdkErrorText(response, 'getElementCounts failed'));
+      }
+      return {answers: [], value: typeof response.result === 'number' ? response.result : null};
+    }),
+  );
+  probes.push(
+    await timedProbe('element', async () => {
+      const answers: ExistenceAnswer[] = [];
+      for (const stroke of strokes) {
+        if (stroke.numInPage === null) {
+          answers.push('error');
+          continue;
+        }
+        const response = (await PluginFileAPI.getElement(notePath, page, stroke.numInPage)) as SdkResponse<Element>;
+        const element = response?.success ? response.result ?? null : null;
+        answers.push(!response?.success ? 'error' : element && element.uuid === stroke.uuid ? 'present' : 'absent');
+        if (element) {
+          recycleByUuid([element]);
+        }
+      }
+      return {answers};
+    }),
+  );
+  probes.push(
+    await timedProbe('cache', async () => {
+      const answers: ExistenceAnswer[] = [];
+      for (const stroke of strokes) {
+        if (!stroke.uuid) {
+          answers.push('error');
+          continue;
+        }
+        const response = (await PluginCommAPI.getCacheElement(stroke.uuid)) as SdkResponse<Element>;
+        answers.push(response?.success && response.result ? 'present' : response?.success ? 'absent' : 'error');
+      }
+      return {answers};
+    }),
+  );
+  probes.push(
+    await timedProbe('points', async () => {
+      const answers: ExistenceAnswer[] = [];
+      for (const stroke of strokes) {
+        if (!stroke.uuid) {
+          answers.push('error');
+          continue;
+        }
+        const read = await readPenUpPoints(stroke.uuid);
+        answers.push(read.error ? 'error' : (read.count ?? 0) > 0 ? 'present' : 'absent');
+      }
+      return {answers};
+    }),
+  );
+  return probes;
 }
