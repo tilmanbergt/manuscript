@@ -119,8 +119,18 @@ function findInBuffer(stroke: KnownStroke, mine: PenUp[]): {penUp: PenUp; by: 'u
   return null;
 }
 
+/** The buffer's strokes on `page`: pen strokes only, without lasso trails. */
 function onPage(penUps: PenUp[], page: number): PenUp[] {
-  return penUps.filter(penUp => (penUp.page === null || penUp.page === page) && (penUp.type === null || penUp.type === 0));
+  return penUps.filter(
+    penUp => (penUp.page === null || penUp.page === page) && (penUp.type === null || penUp.type === 0) && !penUp.lasso,
+  );
+}
+
+/** The lasso's own trail: thinner than any pen, drawn while NOTE can't take handwriting (§11). */
+export const LASSO_TRAIL_THICKNESS = 200;
+
+export function looksLikeLassoTrail(thickness: number | null, canHandwrite: boolean | null): boolean {
+  return thickness === LASSO_TRAIL_THICKNESS && canHandwrite === false;
 }
 
 /** How many of `strokes` the buffer knows, and how. */
@@ -187,6 +197,10 @@ export type BufferCheck = {
   oldestAt: number | null;
   /** Buffered strokes still in the file, and those gone (erased, undone, moved by a lasso). */
   stillThere: number;
+  /** How the strokes still there were found: by id, or only by position. */
+  stillThereBy?: {uuid: number; rect: number};
+  /** Lasso trails in the buffer for this page, left out of the counts. */
+  lassoTrails?: number;
   gone: number;
   goneNumbers: number[];
   /** Strokes in the file, and those the buffer doesn't know (older, redone, pasted, moved). */
@@ -212,12 +226,19 @@ export function checkBuffer(penUps: PenUp[], page: number, strokes: KnownStroke[
   }
   const fileUuids = new Set(strokes.map(stroke => stroke.uuid).filter((uuid): uuid is string => !!uuid));
   const fileRects = strokes.map(stroke => stroke.rect).filter((rect): rect is Rect => !!rect);
+  let byUuid = 0;
+  let byRect = 0;
   const gone = unique.filter(penUp => {
     if (penUp.uuid && fileUuids.has(penUp.uuid)) {
+      byUuid += 1;
       return false;
     }
     const rect = penUp.rect;
-    return !(rect && fileRects.some(item => sameStroke(item, rect)));
+    if (rect && fileRects.some(item => sameStroke(item, rect))) {
+      byRect += 1;
+      return false;
+    }
+    return true;
   });
   const unknown = strokes.filter(stroke => !findInBuffer(stroke, unique));
   return {
@@ -226,6 +247,8 @@ export function checkBuffer(penUps: PenUp[], page: number, strokes: KnownStroke[
     buffered: unique.length,
     oldestAt: unique.length > 0 ? unique[0].at : null,
     stillThere: unique.length - gone.length,
+    stillThereBy: {uuid: byUuid, rect: byRect},
+    lassoTrails: penUps.filter(penUp => penUp.lasso && (penUp.page === null || penUp.page === page)).length,
     gone: gone.length,
     goneNumbers: gone
       .map(penUp => penUp.numInPage)
@@ -238,12 +261,21 @@ export function checkBuffer(penUps: PenUp[], page: number, strokes: KnownStroke[
 
 /** "Buffer: 38 on page · 2 gone · 120 in file, 84 unknown to it". */
 export function bufferCheckLine(check: BufferCheck): string {
-  return `Buffer: ${check.buffered} on page · ${check.gone} gone · ${check.inFile} in file, ${check.unknownToBuffer} unknown to it`;
+  const by = check.stillThereBy ? ` (by id ${check.stillThereBy.uuid}, by place ${check.stillThereBy.rect})` : '';
+  return `Buffer: ${check.buffered} on page · ${check.stillThere} there${by} · ${check.gone} gone · ${check.inFile} in file, ${check.unknownToBuffer} unknown to it`;
 }
 
 /** One way of asking NOTE whether strokes still exist, timed, with its answer per stroke (§11). */
 export type ExistenceAnswer = 'present' | 'absent' | 'error';
-export type ExistenceProbe = {method: string; ms: number; answers: ExistenceAnswer[]; value?: number | null; error?: string | null};
+export type ExistenceProbe = {
+  method: string;
+  ms: number;
+  answers: ExistenceAnswer[];
+  value?: number | null;
+  error?: string | null;
+  /** What came back per stroke, where the method gives more than yes or no. */
+  got?: string[];
+};
 
 /** The existence check of some strokes, and what each really is when known ("Check buffer"). */
 export type ExistenceCheck = {at: number; expected: Array<'present' | 'absent'> | null; probes: ExistenceProbe[]};

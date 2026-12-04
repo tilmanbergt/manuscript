@@ -3,6 +3,7 @@ import {
   bufferCheckLine,
   checkBuffer,
   existenceLine,
+  looksLikeLassoTrail,
   existenceSamples,
   extraInside,
   fieldKinds,
@@ -92,12 +93,14 @@ describe('checkBuffer', () => {
       buffered: 3,
       oldestAt: 10,
       stillThere: 2,
+      stillThereBy: {uuid: 1, rect: 1},
+      lassoTrails: 0,
       gone: 1,
       goneNumbers: [3],
       inFile: 3,
       unknownToBuffer: 1,
     });
-    expect(bufferCheckLine(check)).toBe('Buffer: 3 on page · 1 gone · 3 in file, 1 unknown to it');
+    expect(bufferCheckLine(check)).toBe('Buffer: 3 on page · 2 there (by id 1, by place 1) · 1 gone · 3 in file, 1 unknown to it');
   });
 });
 
@@ -158,5 +161,21 @@ describe('existence check', () => {
       'Lasso read: picture 300 · elements 200 ms',
     );
     expect(lassoPartsLine(undefined)).toBeNull();
+  });
+});
+
+describe('lasso trails', () => {
+  it('are thin strokes drawn while NOTE takes no handwriting', () => {
+    expect(looksLikeLassoTrail(200, false)).toBe(true);
+    expect(looksLikeLassoTrail(200, true)).toBe(false);
+    expect(looksLikeLassoTrail(400, false)).toBe(false);
+    expect(looksLikeLassoTrail(null, false)).toBe(false);
+  });
+
+  it('are left out of the buffer checks', () => {
+    const buffer = [penUp(1, {uuid: 'a', numInPage: 1, rect: rect(0, 0)}), penUp(2, {uuid: 'l', numInPage: 2, rect: rect(0, 0, 200), lasso: true})];
+    const check = checkBuffer(buffer, 0, [{uuid: 'a', numInPage: 1, rect: rect(0, 0)}], 5);
+    expect([check.buffered, check.gone, check.lassoTrails]).toEqual([1, 0, 1]);
+    expect(extraInside(rect(0, 0, 300), [], buffer, 0)).toBe(1);
   });
 });

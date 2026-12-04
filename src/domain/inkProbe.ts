@@ -15,6 +15,8 @@ export type PenUp = {
   numInPage: number | null;
   type: number | null;
   rect: Rect | null;
+  /** Marked once NOTE said it can't take handwriting right after it: the lasso's own trail (§11). */
+  lasso?: boolean;
 };
 
 /** A step of the plugin on the timeline: a tag step, or a probe call's start or end. */
@@ -307,7 +309,8 @@ export function runPenUps(run: Pick<ProbeRun, 'startedAt' | 'endedAt' | 'page'>,
       penUp.at >= run.startedAt &&
       penUp.at <= end &&
       (run.page === null || penUp.page === null || penUp.page === run.page) &&
-      (penUp.type === null || penUp.type === 0),
+      (penUp.type === null || penUp.type === 0) &&
+      !penUp.lasso,
   );
 }
 

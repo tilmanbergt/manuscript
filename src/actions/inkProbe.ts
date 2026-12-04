@@ -25,6 +25,7 @@ import {
   extraInside,
   fieldKinds,
   kindOf,
+  looksLikeLassoTrail,
   lookUpInBuffer,
   payloadItems,
   payloadSignature,
@@ -46,6 +47,9 @@ import {
   readPageStrokes,
   readPenInfo,
   probeExistence,
+  readCanHandwrite,
+  readCurrentNotePath,
+  readNumList,
   readPenUpPoints,
   readProbeElements,
   type PenUpPoints,
@@ -117,6 +121,15 @@ let lastPointReadAt = 0;
 let lastPenInfoAt = 0;
 let lastPenInfoText: string | null = null;
 let hostBeat: ReturnType<typeof setInterval> | null = null;
+/**
+ * Is a stroke on the page the moment its pen-up arrives? Its number looked up in the page's
+ * element numbers right away, and again at the next such read (§11).
+ */
+type Freshness = {at: number; page: number; num: number; ms: number; inList: boolean | null; error: string | null; later?: {afterMs: number; inList: boolean | null}};
+const freshness: Freshness[] = [];
+/** Each pen-up's `canHandwrite` right after it, and how long that took. */
+const handwriteChecks: Array<{at: number; uuid: string | null; thickness: number | null; canHandwrite: boolean | null; ms: number; lasso: boolean}> = [];
+let cachedNotePath: string | null = null;
 let lastBeatAt = 0;
 
 // ---- what the card shows -------------------------------------------------------------------
@@ -237,6 +250,8 @@ function onLife(message: unknown, at: number): void {
   const value = typeof message === 'number' ? message : raw ? raw.state ?? raw.status ?? raw.type ?? raw.event : null;
   const state = typeof value === 'number' ? value : typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : null;
   pushCapped(lifeEvents, {at, state, kind: kindOf(message)}, MAX_HOST_EVENTS);
+  // Another note may be open now.
+  cachedNotePath = null;
   probeMark('host', `life:${state ?? '?'}`);
   void notePenInfo(`life:${state ?? '?'}`);
 }
@@ -270,8 +285,15 @@ function recordHostDetail(payload: unknown, at: number): void {
   if (at - lastPenInfoAt >= HOST_READ_EVERY_MS) {
     void notePenInfo('penUp');
   }
-  const uuid = penUpsOf(payload, at).find(item => item.uuid)?.uuid;
+  const newest = penUpsOf(payload, at)[0];
+  if (newest) {
+    void checkHandwrite(newest, penUpDetailsOf(payload, at)[0]?.thickness ?? null);
+  }
+  const uuid = newest?.uuid;
   if (uuid && at - lastPointReadAt >= HOST_READ_EVERY_MS) {
+    if (newest.page !== null && newest.numInPage !== null) {
+      void checkFreshness(newest.page, newest.numInPage, at);
+    }
     lastPointReadAt = at;
     readPenUpPoints(uuid)
       .then(read => {
@@ -279,6 +301,35 @@ function recordHostDetail(payload: unknown, at: number): void {
       })
       .catch(() => undefined);
   }
+}
+
+/** `canHandwrite` right after a pen-up; a lasso trail is marked in the buffer (§11). */
+async function checkHandwrite(penUp: PenUp, thickness: number | null): Promise<void> {
+  const start = Date.now();
+  const canHandwrite = await readCanHandwrite();
+  const lasso = looksLikeLassoTrail(thickness, canHandwrite);
+  if (lasso) {
+    const record = penUps.find(item => item.uuid === penUp.uuid && item.at === penUp.at);
+    if (record) {
+      record.lasso = true;
+    }
+  }
+  pushCapped(handwriteChecks, {at: penUp.at, uuid: penUp.uuid, thickness, canHandwrite, ms: Date.now() - start, lasso}, MAX_DETAILS);
+}
+
+/** Is the new stroke's number in the page's list right away? And the previous one's, by now? */
+async function checkFreshness(page: number, num: number, at: number): Promise<void> {
+  cachedNotePath = cachedNotePath ?? (await readCurrentNotePath());
+  if (!cachedNotePath) {
+    return;
+  }
+  const read = await readNumList(cachedNotePath, page);
+  const nums = read.nums ? new Set(read.nums) : null;
+  const previous = freshness[freshness.length - 1];
+  if (previous && !previous.later && previous.page === page) {
+    previous.later = {afterMs: at - previous.at, inList: nums ? nums.has(previous.num) : null};
+  }
+  pushCapped(freshness, {at, page, num, ms: read.ms, inList: nums ? nums.has(num) : null, error: read.error}, MAX_POINT_READS);
 }
 
 /** A lasso or look-back stroke as the buffer compares it. */
@@ -770,6 +821,8 @@ export function inkProbeSnapshot(): Record<string, unknown> {
       lifeEvents,
       timerStalls: stalls,
       pointReads,
+      freshness,
+      handwriteChecks,
       penInfos,
       bufferChecks,
     },

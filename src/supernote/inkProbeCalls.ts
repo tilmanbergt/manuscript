@@ -194,7 +194,10 @@ export async function readPenInfo(): Promise<{info: string | null; canHandwrite:
 }
 
 
-async function timedProbe(method: string, work: () => Promise<{answers: ExistenceAnswer[]; value?: number | null}>): Promise<ExistenceProbe> {
+async function timedProbe(
+  method: string,
+  work: () => Promise<{answers: ExistenceAnswer[]; value?: number | null; got?: string[]}>,
+): Promise<ExistenceProbe> {
   const start = Date.now();
   try {
     const result = await work();
@@ -209,6 +212,40 @@ async function timedProbe(method: string, work: () => Promise<{answers: Existenc
  * timing each: the page's element numbers, its element count (no answer per stroke), one element
  * by number, the SDK's element cache by uuid, the stroke's points by uuid. Reads only.
  */
+/** The open note's path (`getCurrentFilePath`), or null. */
+export async function readCurrentNotePath(): Promise<string | null> {
+  try {
+    const response = (await PluginCommAPI.getCurrentFilePath()) as SdkResponse<string>;
+    return response?.success && typeof response.result === 'string' ? response.result : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The page's element numbers (`getElementNumList`) and how long the read took. */
+export async function readNumList(notePath: string, page: number): Promise<{nums: number[] | null; ms: number; error: string | null}> {
+  const start = Date.now();
+  try {
+    const response = (await PluginFileAPI.getElementNumList(notePath, page)) as SdkResponse<number[]>;
+    if (!response?.success || !Array.isArray(response.result)) {
+      return {nums: null, ms: Date.now() - start, error: sdkErrorText(response, 'getElementNumList failed')};
+    }
+    return {nums: response.result, ms: Date.now() - start, error: null};
+  } catch (caught) {
+    return {nums: null, ms: Date.now() - start, error: errorText(caught)};
+  }
+}
+
+/** `canHandwrite` alone: false while the lasso is active or the plugin view is shown (§11). */
+export async function readCanHandwrite(): Promise<boolean | null> {
+  try {
+    const response = (await PluginCommAPI.canHandwrite()) as SdkResponse<boolean>;
+    return response?.success && typeof response.result === 'boolean' ? response.result : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function probeExistence(notePath: string, page: number, strokes: Array<{uuid: string | null; numInPage: number | null}>): Promise<ExistenceProbe[]> {
   const probes: ExistenceProbe[] = [];
   probes.push(
@@ -233,6 +270,7 @@ export async function probeExistence(notePath: string, page: number, strokes: Ar
   probes.push(
     await timedProbe('element', async () => {
       const answers: ExistenceAnswer[] = [];
+      const got: string[] = [];
       for (const stroke of strokes) {
         if (stroke.numInPage === null) {
           answers.push('error');
@@ -241,11 +279,13 @@ export async function probeExistence(notePath: string, page: number, strokes: Ar
         const response = (await PluginFileAPI.getElement(notePath, page, stroke.numInPage)) as SdkResponse<Element>;
         const element = response?.success ? response.result ?? null : null;
         answers.push(!response?.success ? 'error' : element && element.uuid === stroke.uuid ? 'present' : 'absent');
+        // What came back for the number, to tell "another element" from "another id for the same stroke".
+        got.push(element ? `#${stroke.numInPage} → ${String(element.uuid ?? '?').slice(0, 8)} #${element.numInPage ?? '?'} type ${element.type ?? '?'}` : `#${stroke.numInPage} → none`);
         if (element) {
           recycleByUuid([element]);
         }
       }
-      return {answers};
+      return {answers, got};
     }),
   );
   probes.push(

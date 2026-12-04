@@ -185,6 +185,20 @@ on every pen-up only while the user switched recording on.
     wrong"). Every tag runs them on its mark and first lasso strokes right after it ended (timing
     only: the numbers may have shifted by then). The lasso read keeps its parts (picture,
     elements, points).
+  - **Device findings (A5 X, first round-2 run):** timers stall exactly from "view hidden" (life
+    state 3, or the plugin's start) to "view shown" (state 2). Erasing (toolbar and pen),
+    undo, redo and moving with the lasso send no pen-up; a moved stroke comes back with a new id
+    or place, and NOTE numbers it anew. The lasso's own trail sends a pen-up like a stroke
+    (type 0, thickness 200, gone right after, `canHandwrite` false). A converted shape sends type
+    700 with an all-zero rect. Pen info names the tool (type 10 pen, 11 marker) and width. A
+    pen-up's points read by uuid in 24-49 ms, in pen (EMR) coordinates. Existence: the number
+    list (37 ms) was right for all six strokes; the element cache and the points by uuid answer
+    "there" for erased strokes too; one element by number answered "gone" for all six.
+  - **Follow-up:** each pen-up's `canHandwrite` right after it, a trail (thickness 200 and
+    `canHandwrite` false) marked and left out of the buffer and the audits; at a pen-up every 5 s,
+    whether its number is in the page's number list at once and at the next read; the element
+    read records what came back per number; Check buffer counts still-there strokes found by id
+    and by place.
   - Not in this round: motion events (B3, cost unknown), insert right after the lasso (C3, crash
     risk), `reloadFile` / `jumpToPage` (C5), more timed runs.
 

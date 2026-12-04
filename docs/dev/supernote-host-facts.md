@@ -124,7 +124,18 @@ Library: `sn-plugin-lib` 0.2.3.
   plugin view (A5 X, technical-design-ink-timing-probe.md §11). Pen-up events and the plugin's
   own calls to NOTE go on meanwhile. Any wait on a timer (the 0.9 s after the lasso closes, for
   one) lasts until the view opens again (seen: 41 s, 80 s). With the view closed, drive work by
-  pen-ups and by the chain of NOTE calls only.
+  pen-ups and by the chain of NOTE calls only. The plugin's life events mark it: timers stall
+  from "no view" (state 3) until "view shown" (state 2).
+- **What sends a pen-up** (A5 X, technical-design-ink-timing-probe.md §11): every pen and marker
+  stroke; a stroke turned into a shape (type 700, rect all zeros, the shape in `geometry`); the
+  lasso's own trail (type 0, thickness 200, gone again right after). Erasing, undo, redo and
+  moving strokes with the lasso send none; a moved stroke returns with a new id or place and a
+  new number.
+- **A pen-up's elements are accessors**: `stroke.points`, `angles`, `contoursSrc` are SDK
+  `ElementDataAccessor`s; the points read by uuid at once (24-49 ms for 59-357 points), in pen
+  coordinates (`maxX` 20967 × `maxY` 15725, x along the page height: page x = (maxY − y) · width
+  / maxY, page y = x · height / maxX). The element cache and the points by uuid still answer for
+  an erased stroke.
 
 ## 4. Text measurement
 

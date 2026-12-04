@@ -103,6 +103,9 @@ export default function InkProbeSettings(): React.JSX.Element {
         </Row>
         {checkMessage || check ? <Text style={styles.status}>{checkMessage ?? (check ? bufferCheckLine(check) : '')}</Text> : null}
         {!checkMessage && check?.existence ? <Text style={styles.status}>Still there? {existenceLine(check.existence)}</Text> : null}
+        {!checkMessage && check?.existence?.probes.find(probe => probe.got)?.got ? (
+          <Text style={styles.status}>Element by number: {check.existence.probes.find(probe => probe.got)?.got?.join(' · ')}</Text>
+        ) : null}
       </Section>
       <Section title="Newest runs">
         {runs.length === 0 ? <Hint>No runs yet. While recording, every tag is a run too (W5).</Hint> : null}
