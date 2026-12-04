@@ -199,6 +199,18 @@ on every pen-up only while the user switched recording on.
     whether its number is in the page's number list at once and at the next read; the element
     read records what came back per number; Check buffer counts still-there strokes found by id
     and by place.
+  - **Device findings (second round-2 run, one tag on a page with text):** the uuid of a stroke
+    differs between the pen-up and every read of the page (lasso, page, element by number): a
+    uuid names a read, not a stroke. Strokes are matched by number and place (4 of 4 lasso
+    strokes, 1 of 1 mark, 23 of 23 in Check buffer; numbers agreed every time). The number list,
+    the element count and one element by number show the note as last written: a stroke is in
+    them neither at its pen-up nor 5-30 s later, only after a write; the page read
+    (`getElements`) shows the strokes on screen. Lassoing apparently makes NOTE write the page
+    (the mark drawn 20 s before the tag was found by number), opening the view from the sidebar
+    does not. A stroke moved with the lasso gets a new number and place. The lasso trail had
+    thickness 200 every time, `canHandwrite` false in 3 of 4. The tag took 4.4 s: lasso read
+    0.4 s, look-back 0.44 s, tagging the strokes 0.34 s, index entry to insert 1.1 s, insert
+    1.0 s, save 0.3 s; the view was shown throughout, so its timers ran.
   - Not in this round: motion events (B3, cost unknown), insert right after the lasso (C3, crash
     risk), `reloadFile` / `jumpToPage` (C5), more timed runs.
 

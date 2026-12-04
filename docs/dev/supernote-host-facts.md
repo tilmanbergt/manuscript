@@ -136,6 +136,13 @@ Library: `sn-plugin-lib` 0.2.3.
   coordinates (`maxX` 20967 × `maxY` 15725, x along the page height: page x = (maxY − y) · width
   / maxY, page y = x · height / maxX). The element cache and the points by uuid still answer for
   an erased stroke.
+- **A uuid names a read, not a stroke** (technical-design-ink-timing-probe.md §11): the same
+  stroke has one uuid in its pen-up and others in each read of the page or the lasso. A stroke is
+  known by its number on the page and its place; a lasso move gives it a new number and place.
+- **Some file reads show the note as last written.** `getElementNumList`, `getElementCounts` and
+  `getElement` don't contain strokes written since NOTE last wrote the page (seen: not after
+  30 s); `getElements` for the open page does. Drawing a lasso appears to make NOTE write the
+  page (the look-back by `getElement` finds a mark written just before).
 
 ## 4. Text measurement
 
