@@ -4,8 +4,19 @@
  */
 import React, {useCallback, useEffect, useState} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
-import {isRecording, probeBusyText, probeRuns, setPenTimeline, startProbeRun, subscribeInkProbe} from '../../../actions/inkProbe';
+import {
+  checkBufferAgainstPage,
+  hostRecordingLine,
+  isRecording,
+  latestBufferCheck,
+  probeBusyText,
+  probeRuns,
+  setPenTimeline,
+  startProbeRun,
+  subscribeInkProbe,
+} from '../../../actions/inkProbe';
 import {countsLine, type ProbeKind} from '../../../domain/inkProbe';
+import {bufferCheckLine} from '../../../domain/penUpBuffer';
 import Checkbox from '../../../ui/Checkbox';
 import PillButton from '../../../ui/PillButton';
 import {COLORS, FONT, SPACING} from '../../../ui/theme';
@@ -18,17 +29,26 @@ const RECOGNITION_RUNS: ProbeKind[] = ['R1', 'R2'];
 const LISTED_RUNS = 3;
 
 function useInkProbeState() {
-  const read = () => ({recording: isRecording(), busy: probeBusyText(), runs: probeRuns()});
+  const read = () => ({recording: isRecording(), busy: probeBusyText(), runs: probeRuns(), host: hostRecordingLine(), check: latestBufferCheck()});
   const [state, setState] = useState(read);
   useEffect(() => subscribeInkProbe(() => setState(read())), []);
   return state;
 }
 
 export default function InkProbeSettings(): React.JSX.Element {
-  const {recording, busy, runs} = useInkProbeState();
+  const {recording, busy, runs, host, check} = useInkProbeState();
   const [keepOpen, setKeepOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [openRun, setOpenRun] = useState<string | null>(null);
+  const [checkMessage, setCheckMessage] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const runCheck = useCallback(() => {
+    setChecking(true);
+    setCheckMessage(null);
+    checkBufferAgainstPage()
+      .then(result => setCheckMessage(typeof result === 'string' ? result : null))
+      .finally(() => setChecking(false));
+  }, []);
   const start = useCallback(
     (kind: ProbeKind) => {
       setMessage(null);
@@ -71,6 +91,17 @@ export default function InkProbeSettings(): React.JSX.Element {
           ))}
         </Row>
         {busy || message ? <Text style={styles.status}>{busy ?? message}</Text> : null}
+      </Section>
+      <Section title="Pen-up buffer">
+        <Hint>
+          While recording, the plugin also notes the pen tool, its own life events and when its timers stall. Check buffer
+          compares the pen-ups of the page shown with its strokes: after erasing, undo or moving with the lasso.
+        </Hint>
+        <Text style={styles.status}>{host}</Text>
+        <Row>
+          <PillButton size="small" label={checking ? 'Checking…' : 'Check buffer'} disabled={!recording || checking} onPress={runCheck} />
+        </Row>
+        {checkMessage || check ? <Text style={styles.status}>{checkMessage ?? (check ? bufferCheckLine(check) : '')}</Text> : null}
       </Section>
       <Section title="Newest runs">
         {runs.length === 0 ? <Hint>No runs yet. While recording, every tag is a run too (W5).</Hint> : null}

@@ -143,6 +143,42 @@ on every pen-up only while the user switched recording on.
   timeline and its lengths are kept per run (`waitMs`, "Waited for a pause n× · longest x s"). The
   end-of-run clean-up (delete and save) waits for it too, for every run.
 
+## 11. Device findings (W6, hover test) and probe round 2
+
+- **Timers stall while the plugin view is closed, and run again when the user opens it.** In the
+  hover test (W6, 40 dashes, none lost) the 100 ms wait took 80.6 s: it didn't fire in pauses of
+  10 s with the pen lifted away, 10 s with the pen resting on the page, or 27.5 s; it fired a few
+  seconds after the user opened the plugin view by hand, as in every W6 run. Writing has nothing to
+  do with it. So the pen-rest gate (§10) is no pause detector, and with the view closed the
+  plugin's work may only be driven by pen-ups and by its chain of calls to NOTE.
+- **Round 2** (requirements: passive, little testing for Tilman; eraser, pen tools, life cycle,
+  and above all whether pen-ups can stand in for the slow reads of a tag). Everything runs only
+  while "Record pen timeline" is on and goes into Write Diagnostic Data:
+  - **Pen-up detail** (A1, A2, A4): per pen-up also `status`, `layerNum`, `thickness`, `maxX`,
+    `maxY` and the kind of every payload field (array and its length, object and its keys,
+    function); the first three payloads of each `type` are kept in full form (shapes only, no
+    point values beyond the first three).
+  - **Points from a pen-up** (A4, idea 1): at most every 5 s a pen-up's sample points are read
+    through an accessor built from its uuid (`ElementDataAccessor`, the way the SDK builds them):
+    the count, the first three points, the time taken, or the error. Shows whether the buffer can
+    deliver mark shapes without reading the page, and in which coordinates.
+  - **Life cycle** (B2): `registerPluginLifeListener` events on the timeline (`life:<state>`).
+  - **Timer stalls** (B1): a 1 s heartbeat; every stall over 1.5 s goes on the timeline with its
+    length, next to the life events.
+  - **Pen info** (C6): `getPenInfo` at most every 5 s on a pen-up, at every life event and at each
+    tag's start; only changes are kept. Shows whether the tool (pen, marker, eraser) is visible.
+  - **Buffer against the tag** (idea 1): at each tag, the lasso's strokes and the mark's strokes
+    are looked up in the pen-up buffer (by uuid, else rect), together with the pen-ups inside the
+    lasso rect that the lasso didn't have, and the time the lasso read and look-back took. That is
+    the time the buffer could save.
+  - **Matched by** (A5): the audit counts strokes found by uuid and by rect.
+  - **Check buffer** (A2, A3, idea 2): a button in Settings → Ink test reads the current page and
+    sorts the buffer's strokes on it into on the page / gone (erased, undone) and the page's
+    strokes into known / not in the buffer (redo, paste, older). One tap after erasing, undoing
+    and lasso moves shows what the buffer misses.
+  - Not in this round: motion events (B3, cost unknown), insert right after the lasso (C3, crash
+    risk), `reloadFile` / `jumpToPage` (C5), more timed runs.
+
 ## As built
 
 (filled in after the device test)

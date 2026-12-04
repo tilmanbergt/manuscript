@@ -53,6 +53,8 @@ export type StrokeRow = {
   fate: StrokeFate;
   /** The second read's fate ("Check again"), when there was one. */
   fateAgain?: StrokeFate;
+  /** How it was found in the file. */
+  by?: 'uuid' | 'rect';
   numInPage: number | null;
   rect: Rect | null;
 };
@@ -82,6 +84,16 @@ export type ProbeRun = {
   auditError?: string | null;
   /** Why the run stopped early, when it did. */
   error?: string | null;
+  /** How the audit found the run's strokes in the file (by uuid, by rect). */
+  matchedBy?: {uuid: number; rect: number};
+  /** A real tag: its strokes looked up in the pen-up buffer (technical-design-ink-timing-probe.md §11). */
+  buffer?: TagBufferCheck;
+};
+
+/** A tag's lasso and mark strokes against the pen-up buffer, and the reads the buffer could save. */
+export type TagBufferCheck = {
+  lasso?: {asked: number; byUuid: number; byRect: number; missing: number; sameNumber: number; extraInside: number; readMs: number};
+  mark?: {asked: number; byUuid: number; byRect: number; missing: number; sameNumber: number; readMs: number};
 };
 
 /** A stretch in which the plugin's timers didn't fire. */
@@ -219,7 +231,8 @@ export function phaseOf(at: number, marks: ProbeMark[]): string {
   return last ? `after ${last.name}` : 'before';
 }
 
-function sameStroke(a: Rect, b: Rect): boolean {
+/** Two rects of the same stroke: every edge within `SAME_STROKE_PX`. */
+export function sameStroke(a: Rect, b: Rect): boolean {
   return (
     Math.abs(a.left - b.left) <= SAME_STROKE_PX &&
     Math.abs(a.top - b.top) <= SAME_STROKE_PX &&
@@ -228,11 +241,14 @@ function sameStroke(a: Rect, b: Rect): boolean {
   );
 }
 
+/** How each pen-up was found in the page file: by uuid, by rect, or not at all. */
+export type MatchedBy = 'uuid' | 'rect' | null;
+
 /**
  * Each pen-up's fate in the page file: found by uuid, else by the same rect (one page stroke for
- * one pen-up). A pen-up with neither is `unknown`.
+ * one pen-up). A pen-up with neither is `unknown`. `by` says how each was found.
  */
-export function matchStrokes(penUps: PenUp[], strokes: PageStroke[]): StrokeFate[] {
+export function matchStrokesBy(penUps: PenUp[], strokes: PageStroke[]): {fates: StrokeFate[]; by: MatchedBy[]} {
   const used = new Set<number>();
   const byUuid = new Map<string, number>();
   strokes.forEach((stroke, position) => {
@@ -241,11 +257,13 @@ export function matchStrokes(penUps: PenUp[], strokes: PageStroke[]): StrokeFate
     }
   });
   const fates: StrokeFate[] = penUps.map(() => 'unknown');
+  const by: MatchedBy[] = penUps.map(() => null);
   penUps.forEach((penUp, index) => {
     const position = penUp.uuid ? byUuid.get(penUp.uuid) : undefined;
     if (position !== undefined && !used.has(position)) {
       used.add(position);
       fates[index] = 'inFile';
+      by[index] = 'uuid';
     }
   });
   penUps.forEach((penUp, index) => {
@@ -257,11 +275,16 @@ export function matchStrokes(penUps: PenUp[], strokes: PageStroke[]): StrokeFate
     if (position >= 0) {
       used.add(position);
       fates[index] = 'inFile';
+      by[index] = 'rect';
     } else {
       fates[index] = 'notInFile';
     }
   });
-  return fates;
+  return {fates, by};
+}
+
+export function matchStrokes(penUps: PenUp[], strokes: PageStroke[]): StrokeFate[] {
+  return matchStrokesBy(penUps, strokes).fates;
 }
 
 export function countsOf(fates: StrokeFate[]): RunCounts {
@@ -288,14 +311,20 @@ export function runPenUps(run: Pick<ProbeRun, 'startedAt' | 'endedAt' | 'page'>,
 /** The run's per-stroke table from its pen-ups, its marks and the page read. */
 export function strokeRows(run: ProbeRun, penUps: PenUp[], marks: ProbeMark[], strokes: PageStroke[]): StrokeRow[] {
   const mine = runPenUps(run, penUps);
-  const fates = matchStrokes(mine, strokes);
+  const {fates, by} = matchStrokesBy(mine, strokes);
   return mine.map((penUp, index) => ({
     t: penUp.at - run.startedAt,
     phase: phaseOf(penUp.at, marks),
     fate: fates[index],
+    ...(by[index] ? {by: by[index] as 'uuid' | 'rect'} : {}),
     numInPage: penUp.numInPage,
     rect: penUp.rect,
   }));
+}
+
+/** How many of the rows were found by uuid and by rect. */
+export function matchedByOf(rows: StrokeRow[]): {uuid: number; rect: number} {
+  return {uuid: rows.filter(row => row.by === 'uuid').length, rect: rows.filter(row => row.by === 'rect').length};
 }
 
 /** "Recorded 42 · in file 39 · not in file 3" (and "unknown" when some couldn't be matched). */
@@ -317,4 +346,24 @@ export function missingByPhase(rows: StrokeRow[], again = false): Array<{phase: 
     }
   }
   return [...counts.entries()].map(([phase, count]) => ({phase, count})).sort((a, b) => b.count - a.count);
+}
+
+/**
+ * "Buffer knew 12 of 12 lasso strokes (read 840 ms) · mark 2 of 2 (look-back 410 ms)", or null
+ * for a run without the check.
+ */
+export function tagBufferLine(check: TagBufferCheck | undefined): string | null {
+  if (!check || (!check.lasso && !check.mark)) {
+    return null;
+  }
+  const parts: string[] = [];
+  if (check.lasso) {
+    const {asked, missing, readMs, extraInside} = check.lasso;
+    parts.push(`Buffer knew ${asked - missing} of ${asked} lasso strokes (read ${readMs} ms)${extraInside > 0 ? `, ${extraInside} extra inside` : ''}`);
+  }
+  if (check.mark) {
+    const {asked, missing, readMs} = check.mark;
+    parts.push(`mark ${asked - missing} of ${asked} (look-back ${readMs} ms)`);
+  }
+  return parts.join(' · ');
 }

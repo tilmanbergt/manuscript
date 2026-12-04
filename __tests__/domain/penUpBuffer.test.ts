@@ -1,0 +1,124 @@
+import {matchedByOf, strokeRows, tagBufferLine, type PenUp, type ProbeRun} from '../../src/domain/inkProbe';
+import {
+  bufferCheckLine,
+  checkBuffer,
+  extraInside,
+  fieldKinds,
+  kindOf,
+  lookUpInBuffer,
+  payloadItems,
+  payloadSignature,
+  penUpDetailsOf,
+} from '../../src/domain/penUpBuffer';
+
+const rect = (left: number, top: number, size = 10) => ({left, top, right: left + size, bottom: top + size});
+const penUp = (at: number, extra: Partial<PenUp> = {}): PenUp => ({at, page: 0, uuid: null, numInPage: null, type: 0, rect: null, ...extra});
+
+describe('kindOf and fieldKinds', () => {
+  it('names kinds without values', () => {
+    expect(kindOf(null)).toBe('null');
+    expect(kindOf([1, 2, 3])).toBe('array(3)');
+    expect(kindOf('abc')).toBe('string(3)');
+    expect(kindOf(7)).toBe('number');
+    expect(kindOf({b: [1], a: {c: 1}})).toBe('object{a:object(1),b:array(1)}');
+    expect(kindOf(() => 1)).toBe('function');
+  });
+
+  it('lists every field of an element', () => {
+    expect(fieldKinds({uuid: 'xy', stroke: {points: []}})).toEqual({stroke: 'object{points:array(0)}', uuid: 'string(2)'});
+    expect(fieldKinds([1])).toEqual({});
+    expect(fieldKinds(null)).toEqual({});
+  });
+
+  it('groups elements of the same type and fields, whatever their lengths', () => {
+    expect(payloadSignature({type: 0, uuid: 'a', angles: [1]})).toBe(payloadSignature({type: 0, uuid: 'abc', angles: [1, 2]}));
+    expect(payloadSignature({type: 0, uuid: 'a'})).not.toBe(payloadSignature({type: 700, uuid: 'a'}));
+  });
+});
+
+describe('penUpDetailsOf', () => {
+  it('reads the extra fields defensively', () => {
+    expect(penUpDetailsOf([{uuid: 'u', type: 0, status: 1, layerNum: 0, thickness: 3.5, maxX: 1404, maxY: 1872}], 5)).toEqual([
+      {at: 5, uuid: 'u', type: 0, status: 1, layerNum: 0, thickness: 3.5, maxX: 1404, maxY: 1872},
+    ]);
+    expect(penUpDetailsOf({}, 1)).toEqual([{at: 1, uuid: null, type: null, status: null, layerNum: null, thickness: null, maxX: null, maxY: null}]);
+    expect(payloadItems(['x', null, [1]])).toEqual([]);
+  });
+});
+
+describe('lookUpInBuffer', () => {
+  const buffer = [
+    penUp(1, {uuid: 'a', numInPage: 4, rect: rect(0, 0)}),
+    penUp(2, {uuid: 'b', numInPage: 5, rect: rect(20, 0)}),
+    penUp(3, {uuid: 'c', numInPage: 6, rect: rect(40, 0), page: 1}),
+  ];
+
+  it('finds strokes by uuid, then by rect, on the page only', () => {
+    const found = lookUpInBuffer(
+      [
+        {uuid: 'a', numInPage: 4, rect: null},
+        {uuid: 'other', numInPage: 9, rect: rect(21, 1)},
+        {uuid: 'c', numInPage: 6, rect: rect(40, 0)},
+      ],
+      buffer,
+      0,
+    );
+    expect(found).toEqual({asked: 3, byUuid: 1, byRect: 1, missing: 1, sameNumber: 1});
+  });
+
+  it('counts strokes inside a lasso the lasso did not have', () => {
+    expect(extraInside({left: 0, top: 0, right: 35, bottom: 20}, [{uuid: 'a', numInPage: 4, rect: rect(0, 0)}], buffer, 0)).toBe(1);
+  });
+});
+
+describe('checkBuffer', () => {
+  it('sorts the buffer and the file into known, gone and unknown', () => {
+    const buffer = [
+      penUp(10, {uuid: 'a', numInPage: 1, rect: rect(0, 0)}),
+      penUp(11, {uuid: 'b', numInPage: 2, rect: rect(20, 0)}),
+      penUp(12, {uuid: 'b', numInPage: 2, rect: rect(20, 0)}),
+      penUp(13, {uuid: 'x', numInPage: 3, rect: rect(60, 0)}),
+    ];
+    const check = checkBuffer(buffer, 0, [
+      {uuid: 'a', numInPage: 1, rect: rect(0, 0)},
+      {uuid: 'z', numInPage: 2, rect: rect(20, 0)},
+      {uuid: 'old', numInPage: 0, rect: rect(100, 100)},
+    ], 99);
+    expect(check).toEqual({
+      at: 99,
+      page: 0,
+      buffered: 3,
+      oldestAt: 10,
+      stillThere: 2,
+      gone: 1,
+      goneNumbers: [3],
+      inFile: 3,
+      unknownToBuffer: 1,
+    });
+    expect(bufferCheckLine(check)).toBe('Buffer: 3 on page · 1 gone · 3 in file, 1 unknown to it');
+  });
+});
+
+describe('matched by and the tag buffer line', () => {
+  it('says how the audit found each stroke', () => {
+    const run: ProbeRun = {
+      id: 'r', kind: 'W5', cardOpen: false, page: 0, startedAt: 0, endedAt: 100, calls: 0, failedCalls: 0, cancelMs: [], rows: [], counts: null,
+    };
+    const rows = strokeRows(run, [penUp(10, {uuid: 'a', rect: rect(0, 0)}), penUp(20, {rect: rect(30, 0)})], [], [
+      {uuid: 'a', numInPage: 1, rect: rect(0, 0)},
+      {uuid: 'q', numInPage: 2, rect: rect(30, 0)},
+    ]);
+    expect(rows.map(row => row.by)).toEqual(['uuid', 'rect']);
+    expect(matchedByOf(rows)).toEqual({uuid: 1, rect: 1});
+  });
+
+  it('summarises a tag against the buffer', () => {
+    expect(tagBufferLine(undefined)).toBeNull();
+    expect(
+      tagBufferLine({
+        lasso: {asked: 12, byUuid: 12, byRect: 0, missing: 0, sameNumber: 12, extraInside: 1, readMs: 840},
+        mark: {asked: 2, byUuid: 1, byRect: 0, missing: 1, sameNumber: 1, readMs: 410},
+      }),
+    ).toBe('Buffer knew 12 of 12 lasso strokes (read 840 ms), 1 extra inside · mark 1 of 2 (look-back 410 ms)');
+  });
+});

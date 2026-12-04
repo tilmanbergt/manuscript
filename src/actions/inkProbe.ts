@@ -6,6 +6,7 @@
  */
 import {
   countsOf,
+  matchedByOf,
   matchStrokes,
   payloadShape,
   penUpsOf,
@@ -18,6 +19,20 @@ import {
   type ProbeRun,
   timerGaps,
 } from '../domain/inkProbe';
+import {
+  checkBuffer,
+  extraInside,
+  fieldKinds,
+  kindOf,
+  lookUpInBuffer,
+  payloadItems,
+  payloadSignature,
+  penUpDetailsOf,
+  type BufferCheck,
+  type KnownStroke,
+  type PenUpDetail,
+} from '../domain/penUpBuffer';
+import type {Rect} from '../domain/textboxModel';
 import {storageId} from '../domain/penEditModel';
 import {readPenEditIndex, readPenEditStrokes} from '../storage/penEditStore';
 import {getSettings, updateSettings} from '../storage/settingsFile';
@@ -27,13 +42,16 @@ import {
   nudgeProbeSquare,
   readPageOnce,
   readPageStrokes,
+  readPenInfo,
+  readPenUpPoints,
   readProbeElements,
+  type PenUpPoints,
   removeProbeElements,
   saveNote,
   showPluginView,
 } from '../supernote/inkProbeCalls';
 import {readNoteInfo, recycleElements} from '../supernote/noteElements';
-import {isListeningToPenUps, listenToPenUps, stopListeningToPenUps} from '../supernote/penUpListener';
+import {isListeningToPenUps, listenToLife, listenToPenUps, stopListeningToLife, stopListeningToPenUps} from '../supernote/penUpListener';
 import {cancelRecognition, recognizeStrokes} from '../supernote/strokeRecognition';
 
 const MAX_PEN_UPS = 1000;
@@ -50,8 +68,8 @@ const TAG_TAIL_MS = 3000;
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 /**
- * Resolves once the pen rests: a short timer, which NOTE holds back while the user writes and
- * lets fire a few seconds after the last stroke (technical-design-ink-timing-probe.md §9, §10).
+ * W6's wait: a short timer. Meant to resolve once the pen rests; on the device timers stall while
+ * the plugin view is closed and fire once it opens (technical-design-ink-timing-probe.md §10, §11).
  */
 const PEN_REST_TIMER_MS = 100;
 const penRests = () => sleep(PEN_REST_TIMER_MS);
@@ -68,6 +86,32 @@ let activeRun: ProbeRun | null = null;
 /** R2: the recognition in flight, so a pen-up can cancel it. */
 let inFlight: {done: Promise<unknown>} | null = null;
 const tagRuns = new Map<string, ProbeRun>();
+
+// ---- round 2: what the host tells the plugin (technical-design-ink-timing-probe.md §11) ------
+
+const MAX_DETAILS = 1000;
+const MAX_SAMPLES_PER_KIND = 3;
+const MAX_HOST_EVENTS = 200;
+const MAX_POINT_READS = 60;
+const MAX_BUFFER_CHECKS = 10;
+/** At most one points read and one pen-info read in this time, started by a pen-up. */
+const HOST_READ_EVERY_MS = 5000;
+const HOST_BEAT_MS = 1000;
+const HOST_STALL_MS = 1500;
+
+const details: PenUpDetail[] = [];
+/** The first payload elements of each kind, as field kinds. */
+const samples = new Map<string, {count: number; first: Array<Record<string, string>>}>();
+const lifeEvents: Array<{at: number; state: number | null; kind: string}> = [];
+const stalls: Array<{at: number; ms: number}> = [];
+const pointReads: Array<PenUpPoints & {at: number}> = [];
+const penInfos: Array<{at: number; reason: string; info: string | null; canHandwrite: string | null; error: string | null}> = [];
+const bufferChecks: BufferCheck[] = [];
+let lastPointReadAt = 0;
+let lastPenInfoAt = 0;
+let lastPenInfoText: string | null = null;
+let hostBeat: ReturnType<typeof setInterval> | null = null;
+let lastBeatAt = 0;
 
 // ---- what the card shows -------------------------------------------------------------------
 
@@ -126,6 +170,7 @@ function onPenUp(payload: unknown, at: number): void {
   for (const record of penUpsOf(payload, at)) {
     penUpsDropped += pushCapped(penUps, record, MAX_PEN_UPS);
   }
+  recordHostDetail(payload, at);
   drive();
   if (activeRun?.kind === 'R2' && inFlight) {
     const flying = inFlight;
@@ -145,11 +190,143 @@ export function applyPenTimelineSetting(): void {
       listeningSince = Date.now();
       console.log('[InkProbe] recording pen-ups');
     }
+    startHostRecording();
   } else if (isListeningToPenUps()) {
     stopListeningToPenUps();
     listeningSince = null;
     console.log('[InkProbe] stopped recording pen-ups');
+    stopHostRecording();
   }
+}
+
+// ---- round 2 recording --------------------------------------------------------------------
+
+function startHostRecording(): void {
+  listenToLife(onLife);
+  if (!hostBeat) {
+    lastBeatAt = Date.now();
+    // A stall of the plugin's timers shows as a late beat (§11): it goes on the timeline.
+    hostBeat = setInterval(() => {
+      const now = Date.now();
+      const silent = now - lastBeatAt;
+      if (silent > HOST_STALL_MS) {
+        pushCapped(stalls, {at: lastBeatAt, ms: silent}, MAX_HOST_EVENTS);
+        probeMark('host', 'timers.stalled', {ms: silent});
+      }
+      lastBeatAt = now;
+    }, HOST_BEAT_MS);
+  }
+}
+
+function stopHostRecording(): void {
+  stopListeningToLife();
+  if (hostBeat) {
+    clearInterval(hostBeat);
+    hostBeat = null;
+  }
+}
+
+function onLife(message: unknown, at: number): void {
+  const raw = message && typeof message === 'object' ? (message as Record<string, unknown>) : null;
+  const value = typeof message === 'number' ? message : raw ? raw.state ?? raw.status ?? raw.type ?? raw.event : null;
+  const state = typeof value === 'number' ? value : typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : null;
+  pushCapped(lifeEvents, {at, state, kind: kindOf(message)}, MAX_HOST_EVENTS);
+  probeMark('host', `life:${state ?? '?'}`);
+  void notePenInfo(`life:${state ?? '?'}`);
+}
+
+/** Pen info, kept only when it changed; `reason` says what asked for it. */
+async function notePenInfo(reason: string): Promise<void> {
+  lastPenInfoAt = Date.now();
+  const read = await readPenInfo();
+  const text = `${read.info}|${read.canHandwrite}|${read.error}`;
+  if (text === lastPenInfoText) {
+    return;
+  }
+  lastPenInfoText = text;
+  pushCapped(penInfos, {at: Date.now(), reason, ...read}, MAX_HOST_EVENTS);
+}
+
+/** A pen-up's extra fields, the payload's kinds, and now and then its points and the pen info. */
+function recordHostDetail(payload: unknown, at: number): void {
+  for (const detail of penUpDetailsOf(payload, at)) {
+    pushCapped(details, detail, MAX_DETAILS);
+  }
+  for (const item of payloadItems(payload)) {
+    const signature = payloadSignature(item);
+    const sample = samples.get(signature) ?? {count: 0, first: []};
+    sample.count += 1;
+    if (sample.first.length < MAX_SAMPLES_PER_KIND) {
+      sample.first.push(fieldKinds(item));
+    }
+    samples.set(signature, sample);
+  }
+  if (at - lastPenInfoAt >= HOST_READ_EVERY_MS) {
+    void notePenInfo('penUp');
+  }
+  const uuid = penUpsOf(payload, at).find(item => item.uuid)?.uuid;
+  if (uuid && at - lastPointReadAt >= HOST_READ_EVERY_MS) {
+    lastPointReadAt = at;
+    readPenUpPoints(uuid)
+      .then(read => {
+        pushCapped(pointReads, {at, ...read}, MAX_POINT_READS);
+      })
+      .catch(() => undefined);
+  }
+}
+
+/** A lasso or look-back stroke as the buffer compares it. */
+export function knownStroke(uuid: unknown, numInPage: unknown, rect: Rect | null): KnownStroke {
+  return {uuid: typeof uuid === 'string' ? uuid : null, numInPage: typeof numInPage === 'number' ? numInPage : null, rect};
+}
+
+/** At a tag's lasso read: its strokes looked up in the buffer (§11, idea 1). */
+export function probeLassoAgainstBuffer(id: string, page: number, strokes: KnownStroke[], lassoRect: Rect | null, readMs: number): void {
+  if (!isRecording()) {
+    return;
+  }
+  const run = tagRuns.get(id);
+  if (!run) {
+    return;
+  }
+  void notePenInfo('tag');
+  const found = lookUpInBuffer(strokes, penUps, page);
+  run.buffer = {...run.buffer, lasso: {...found, extraInside: lassoRect ? extraInside(lassoRect, strokes, penUps, page) : 0, readMs}};
+}
+
+/** After a tag's look-back: the mark's strokes looked up in the buffer. */
+export function probeMarkAgainstBuffer(id: string, page: number, strokes: KnownStroke[], readMs: number): void {
+  if (!isRecording()) {
+    return;
+  }
+  const run = tagRuns.get(id);
+  if (!run) {
+    return;
+  }
+  run.buffer = {...run.buffer, mark: {...lookUpInBuffer(strokes, penUps, page), readMs}};
+}
+
+/** "Check buffer": the current page's strokes against the buffer; an error text when it fails. */
+export async function checkBufferAgainstPage(): Promise<BufferCheck | string> {
+  try {
+    const info = await readNoteInfo();
+    const strokes = await readPageStrokes(info.notePath, info.currentPage);
+    const check = checkBuffer(penUps, info.currentPage, strokes, Date.now());
+    pushCapped(bufferChecks, check, MAX_BUFFER_CHECKS);
+    changed();
+    return check;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+export function latestBufferCheck(): BufferCheck | null {
+  return bufferChecks[bufferChecks.length - 1] ?? null;
+}
+
+/** "Life events 4 · timer stalls 3 · pen infos 2 · point reads 6" for the settings tab. */
+export function hostRecordingLine(): string {
+  return `Pen-ups ${penUps.length} · life events ${lifeEvents.length} · timer stalls ${stalls.length} · pen infos ${penInfos.length} · point reads ${pointReads.length}`;
 }
 
 export function setPenTimeline(on: boolean): void {
@@ -503,6 +680,7 @@ async function auditRun(run: ProbeRun): Promise<void> {
     const strokes = await readPageStrokes(notePath, page);
     run.rows = strokeRows(run, penUps, marks, strokes);
     run.counts = countsOf(run.rows.map(row => row.fate));
+    run.matchedBy = matchedByOf(run.rows);
     run.auditError = null;
   } catch (error) {
     run.auditError = error instanceof Error ? error.message : String(error);
@@ -540,5 +718,14 @@ export function inkProbeSnapshot(): Record<string, unknown> {
     penUps: {entries: penUps, droppedCount: penUpsDropped},
     marks: {entries: marks, droppedCount: marksDropped},
     runs,
+    round2: {
+      details: {entries: details},
+      payloadKinds: Object.fromEntries(samples),
+      lifeEvents,
+      timerStalls: stalls,
+      pointReads,
+      penInfos,
+      bufferChecks,
+    },
   };
 }

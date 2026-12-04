@@ -247,7 +247,11 @@ technical-design-ink-timing-probe.md §4-§5) records, while switched on, every 
 step (through the tagging step log) on one in-memory timeline; its timed runs call NOTE every 3 s
 (change, insert or save a small probe square, read the page, recognize) while the user writes, and
 every real tag is a run too; 3 s after a run the page file is read once and each stroke of the run
-is marked in the file or not, with the call it was written during. Every stage of a marker preview is also recorded in memory (`utils/editMarkerLog.ts`), and every
+is marked in the file or not, with the call it was written during. Round 2 (§11,
+`domain/penUpBuffer.ts`) adds while recording: the pen-up payload's field kinds and extra fields,
+now and then a pen-up's points read by uuid and the pen info, the plugin's life events, stalls of
+its timers, each tag's lasso and mark strokes looked up in the pen-up buffer, and Check buffer
+(the page's strokes against the buffer). Every stage of a marker preview is also recorded in memory (`utils/editMarkerLog.ts`), and every
 `console.error` and `console.warn` goes into a ring of the session's newest 50 (`utils/errorLog.ts`).
 **Write Diagnostic Data** (Manuscript → Settings → Diagnostics, technical-design-release-readiness.md
 §4) writes one JSON file to EXPORT - only when the user taps it: build label, device, the open

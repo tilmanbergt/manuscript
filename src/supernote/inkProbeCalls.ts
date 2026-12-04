@@ -1,4 +1,4 @@
-import {PluginCommAPI, PluginManager, PluginNoteAPI, type Element} from 'sn-plugin-lib';
+import {ElementDataAccessor, ElementPointDataType, PluginCommAPI, PluginManager, PluginNoteAPI, type Element} from 'sn-plugin-lib';
 import {isProbeUserData, probeUserData, type PageStroke} from '../domain/inkProbe';
 import {ELEMENT_TYPE_GEO, ELEMENT_TYPE_STROKE, MAIN_LAYER, type Point} from '../domain/textboxModel';
 import {readPageElements, recycleElements} from './noteElements';
@@ -153,5 +153,41 @@ export async function showPluginView(): Promise<void> {
     await PluginManager.showPluginView();
   } catch (error) {
     console.warn('[InkProbe] view not shown', String(error));
+  }
+}
+
+/** What reading a pen-up's sample points gave (technical-design-ink-timing-probe.md §11). */
+export type PenUpPoints = {uuid: string; count: number | null; first: Array<{x: number; y: number}>; ms: number; error: string | null};
+
+/**
+ * The sample points of a stroke known only from its pen-up: an accessor built from the uuid, the
+ * way the SDK builds them for elements it reads (`transformElement`). Only the count and the first
+ * three points.
+ */
+export async function readPenUpPoints(uuid: string): Promise<PenUpPoints> {
+  const start = Date.now();
+  try {
+    const accessor = new ElementDataAccessor<{x: number; y: number}>(uuid, ElementPointDataType.STROKE_SAMPLE_POINT, 'point');
+    const count = await accessor.size();
+    const first = count > 0 ? await accessor.getRange(0, Math.min(3, count)) : [];
+    return {
+      uuid,
+      count,
+      first: first.filter(point => typeof point?.x === 'number' && typeof point?.y === 'number').map(point => ({x: point.x, y: point.y})),
+      ms: Date.now() - start,
+      error: null,
+    };
+  } catch (caught) {
+    return {uuid, count: null, first: [], ms: Date.now() - start, error: errorText(caught)};
+  }
+}
+
+/** `getPenInfo` and `canHandwrite` as JSON text, or the error. */
+export async function readPenInfo(): Promise<{info: string | null; canHandwrite: string | null; error: string | null}> {
+  try {
+    const [pen, handwrite] = await Promise.all([PluginCommAPI.getPenInfo(), PluginCommAPI.canHandwrite()]);
+    return {info: JSON.stringify(pen ?? null), canHandwrite: JSON.stringify(handwrite ?? null), error: null};
+  } catch (caught) {
+    return {info: null, canHandwrite: null, error: errorText(caught)};
   }
 }

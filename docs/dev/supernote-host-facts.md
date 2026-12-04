@@ -118,10 +118,13 @@ Library: `sn-plugin-lib` 0.2.3.
   (0), `layerNum`, `recognizeResult` (the stroke's rect, as for elements read from a page),
   `maxX`, `maxY`, `thickness`, `status`, `stroke`, `angles`, `contoursSrc`
   (technical-design-ink-timing-probe.md §9).
-- **The plugin's timers stop while the user writes.** `setTimeout` and `setInterval` don't fire
-  while the pen is writing on the page; they fire about 4 s after the last stroke. Pen-up events
-  and the plugin's own calls to NOTE go on meanwhile. Any wait on a timer (the 0.9 s after the
-  lasso closes, for one) lasts as long as the user keeps writing (seen: 41 s).
+- **The plugin's timers stop while its view is closed.** `setTimeout` and `setInterval` didn't
+  fire with the card closed - neither while the user wrote nor in pauses of up to 29 s, with the
+  pen lifted away or resting on the page - and fired a few seconds after the user opened the
+  plugin view (A5 X, technical-design-ink-timing-probe.md §11). Pen-up events and the plugin's
+  own calls to NOTE go on meanwhile. Any wait on a timer (the 0.9 s after the lasso closes, for
+  one) lasts until the view opens again (seen: 41 s, 80 s). With the view closed, drive work by
+  pen-ups and by the chain of NOTE calls only.
 
 ## 4. Text measurement
 

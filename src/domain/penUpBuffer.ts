@@ -1,0 +1,242 @@
+/**
+ * Probe round 2 (technical-design-ink-timing-probe.md §11): what pen-ups carry, and whether a
+ * buffer of recent pen-ups knows the strokes a tag needs. Pure: the payload's field kinds, the
+ * per-pen-up details, and the lookups of strokes in the buffer.
+ */
+import {sameStroke, type PenUp} from './inkProbe';
+import type {Rect} from './textboxModel';
+
+const num = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+
+/**
+ * A value's kind, one level deep for objects: "number", "string(12)", "array(40)",
+ * "object{size:function,uuid:string(36)}", "function", "null". Never the values themselves.
+ */
+export function kindOf(value: unknown, depth = 1): string {
+  if (value === null) {
+    return 'null';
+  }
+  if (Array.isArray(value)) {
+    return `array(${value.length})`;
+  }
+  if (typeof value === 'string') {
+    return `string(${value.length})`;
+  }
+  if (typeof value === 'object') {
+    const keys = Object.keys(value as object).sort();
+    if (depth <= 0) {
+      return `object(${keys.length})`;
+    }
+    const raw = value as Record<string, unknown>;
+    return `object{${keys.map(key => `${key}:${kindOf(raw[key], depth - 1)}`).join(',')}}`;
+  }
+  return typeof value;
+}
+
+/** Every field of a payload element with its kind. */
+export function fieldKinds(item: unknown): Record<string, string> {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    return {};
+  }
+  const raw = item as Record<string, unknown>;
+  const kinds: Record<string, string> = {};
+  for (const key of Object.keys(raw).sort()) {
+    kinds[key] = kindOf(raw[key]);
+  }
+  return kinds;
+}
+
+/** A pen-up's fields beyond the ones the timeline keeps. */
+export type PenUpDetail = {
+  at: number;
+  uuid: string | null;
+  type: number | null;
+  status: number | null;
+  layerNum: number | null;
+  thickness: number | null;
+  maxX: number | null;
+  maxY: number | null;
+};
+
+/** A pen-up payload's elements (an array, or one object). */
+export function payloadItems(payload: unknown): Array<Record<string, unknown>> {
+  const items = Array.isArray(payload) ? payload : payload && typeof payload === 'object' ? [payload] : [];
+  return items.filter((item): item is Record<string, unknown> => !!item && typeof item === 'object' && !Array.isArray(item));
+}
+
+export function penUpDetailsOf(payload: unknown, at: number): PenUpDetail[] {
+  return payloadItems(payload).map(item => ({
+    at,
+    uuid: typeof item.uuid === 'string' ? item.uuid : null,
+    type: num(item.type),
+    status: num(item.status),
+    layerNum: num(item.layerNum),
+    thickness: num(item.thickness),
+    maxX: num(item.maxX),
+    maxY: num(item.maxY),
+  }));
+}
+
+/** Groups payload elements that look alike: their type and their field kinds. */
+export function payloadSignature(item: unknown): string {
+  const type = item && typeof item === 'object' ? num((item as Record<string, unknown>).type) : null;
+  const kinds = fieldKinds(item);
+  return `${type ?? '?'}|${Object.keys(kinds)
+    .map(key => `${key}:${kinds[key].replace(/\(\d+\)/g, '')}`)
+    .join(',')}`;
+}
+
+/** A stroke as the plugin read it (lasso, look-back, page file). */
+export type KnownStroke = {uuid: string | null; numInPage: number | null; rect: Rect | null};
+
+export type BufferLookup = {
+  asked: number;
+  byUuid: number;
+  byRect: number;
+  missing: number;
+  /** Of the strokes found, how many had the same number on the page in the pen-up. */
+  sameNumber: number;
+};
+
+/** The newest pen-up for each stroke: by uuid, else by the same rect; on `page` only. */
+function findInBuffer(stroke: KnownStroke, mine: PenUp[]): {penUp: PenUp; by: 'uuid' | 'rect'} | null {
+  if (stroke.uuid) {
+    for (let index = mine.length - 1; index >= 0; index--) {
+      if (mine[index].uuid === stroke.uuid) {
+        return {penUp: mine[index], by: 'uuid'};
+      }
+    }
+  }
+  const rect = stroke.rect;
+  if (rect) {
+    for (let index = mine.length - 1; index >= 0; index--) {
+      const other = mine[index].rect;
+      if (other && sameStroke(other, rect)) {
+        return {penUp: mine[index], by: 'rect'};
+      }
+    }
+  }
+  return null;
+}
+
+function onPage(penUps: PenUp[], page: number): PenUp[] {
+  return penUps.filter(penUp => (penUp.page === null || penUp.page === page) && (penUp.type === null || penUp.type === 0));
+}
+
+/** How many of `strokes` the buffer knows, and how. */
+export function lookUpInBuffer(strokes: KnownStroke[], penUps: PenUp[], page: number): BufferLookup {
+  const mine = onPage(penUps, page);
+  const result: BufferLookup = {asked: strokes.length, byUuid: 0, byRect: 0, missing: 0, sameNumber: 0};
+  for (const stroke of strokes) {
+    const found = findInBuffer(stroke, mine);
+    if (!found) {
+      result.missing += 1;
+      continue;
+    }
+    if (found.by === 'uuid') {
+      result.byUuid += 1;
+    } else {
+      result.byRect += 1;
+    }
+    if (stroke.numInPage !== null && found.penUp.numInPage === stroke.numInPage) {
+      result.sameNumber += 1;
+    }
+  }
+  return result;
+}
+
+function inside(inner: Rect, outer: Rect): boolean {
+  return inner.left >= outer.left && inner.top >= outer.top && inner.right <= outer.right && inner.bottom <= outer.bottom;
+}
+
+/**
+ * Pen-ups of strokes inside `rect` that `known` doesn't have: what the buffer would put into a
+ * lasso that the lasso didn't contain (erased strokes, strokes only partly inside, or the lasso's
+ * own trail).
+ */
+export function extraInside(rect: Rect, known: KnownStroke[], penUps: PenUp[], page: number): number {
+  const uuids = new Set(known.map(stroke => stroke.uuid).filter((uuid): uuid is string => !!uuid));
+  const rects = known.map(stroke => stroke.rect).filter((item): item is Rect => !!item);
+  const seen = new Set<string>();
+  let extra = 0;
+  for (const penUp of onPage(penUps, page)) {
+    if (!penUp.rect || !inside(penUp.rect, rect)) {
+      continue;
+    }
+    if (penUp.uuid && (uuids.has(penUp.uuid) || seen.has(penUp.uuid))) {
+      continue;
+    }
+    const penRect = penUp.rect;
+    if (rects.some(item => sameStroke(item, penRect))) {
+      continue;
+    }
+    if (penUp.uuid) {
+      seen.add(penUp.uuid);
+    }
+    extra += 1;
+  }
+  return extra;
+}
+
+/** "Check buffer": the buffer's strokes on a page against the page file. */
+export type BufferCheck = {
+  at: number;
+  page: number;
+  /** Pen-ups recorded for this page, and the time of the oldest. */
+  buffered: number;
+  oldestAt: number | null;
+  /** Buffered strokes still in the file, and those gone (erased, undone, moved by a lasso). */
+  stillThere: number;
+  gone: number;
+  goneNumbers: number[];
+  /** Strokes in the file, and those the buffer doesn't know (older, redone, pasted, moved). */
+  inFile: number;
+  unknownToBuffer: number;
+};
+
+const MAX_LISTED = 20;
+
+export function checkBuffer(penUps: PenUp[], page: number, strokes: KnownStroke[], at: number): BufferCheck {
+  const mine = onPage(penUps, page);
+  const unique: PenUp[] = [];
+  const uuids = new Set<string>();
+  for (let index = mine.length - 1; index >= 0; index--) {
+    const penUp = mine[index];
+    if (penUp.uuid) {
+      if (uuids.has(penUp.uuid)) {
+        continue;
+      }
+      uuids.add(penUp.uuid);
+    }
+    unique.unshift(penUp);
+  }
+  const fileUuids = new Set(strokes.map(stroke => stroke.uuid).filter((uuid): uuid is string => !!uuid));
+  const fileRects = strokes.map(stroke => stroke.rect).filter((rect): rect is Rect => !!rect);
+  const gone = unique.filter(penUp => {
+    if (penUp.uuid && fileUuids.has(penUp.uuid)) {
+      return false;
+    }
+    const rect = penUp.rect;
+    return !(rect && fileRects.some(item => sameStroke(item, rect)));
+  });
+  const unknown = strokes.filter(stroke => !findInBuffer(stroke, unique));
+  return {
+    at,
+    page,
+    buffered: unique.length,
+    oldestAt: unique.length > 0 ? unique[0].at : null,
+    stillThere: unique.length - gone.length,
+    gone: gone.length,
+    goneNumbers: gone
+      .map(penUp => penUp.numInPage)
+      .filter((value): value is number => value !== null)
+      .slice(-MAX_LISTED),
+    inFile: strokes.length,
+    unknownToBuffer: unknown.length,
+  };
+}
+
+/** "Buffer: 38 on page · 2 gone · 120 in file, 84 unknown to it". */
+export function bufferCheckLine(check: BufferCheck): string {
+  return `Buffer: ${check.buffered} on page · ${check.gone} gone · ${check.inFile} in file, ${check.unknownToBuffer} unknown to it`;
+}

@@ -40,3 +40,33 @@ export function stopListeningToPenUps(): void {
   }
   subscription = null;
 }
+
+let lifeSubscription: {remove: () => void} | null = null;
+
+/**
+ * The plugin's life events (`registerPluginLifeListener`: 2 view in the foreground, 3 no view,
+ * still running), for probe round 2 (technical-design-ink-timing-probe.md §11). The SDK replays
+ * the last event to a new listener.
+ */
+export function listenToLife(onLife: (message: unknown, at: number) => void): boolean {
+  if (lifeSubscription) {
+    return true;
+  }
+  try {
+    lifeSubscription = PluginManager.registerPluginLifeListener({onMsg: (msg: unknown) => onLife(msg, Date.now())});
+    return true;
+  } catch (error) {
+    console.warn('[PenUpListener] life listener not registered', String(error));
+    lifeSubscription = null;
+    return false;
+  }
+}
+
+export function stopListeningToLife(): void {
+  try {
+    lifeSubscription?.remove();
+  } catch (error) {
+    console.warn('[PenUpListener] life listener not removed', String(error));
+  }
+  lifeSubscription = null;
+}
