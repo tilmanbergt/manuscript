@@ -4,7 +4,7 @@
  * run's strokes are then looked up in the page file. Pure: the record types, the payload parsing,
  * the matching, the phases and the summary.
  */
-import type {ExistenceCheck} from './penUpBuffer';
+import type {ExistenceCheck, PointsCheck} from './penUpBuffer';
 import type {Rect} from './textboxModel';
 
 /** One pen-up as the host reported it; times are epoch milliseconds. */
@@ -99,6 +99,10 @@ export type ProbeRun = {
 export type TagBufferCheck = {
   lasso?: {asked: number; byUuid: number; byRect: number; missing: number; sameNumber: number; extraInside: number; readMs: number; parts?: Record<string, number>};
   mark?: {asked: number; byUuid: number; byRect: number; missing: number; sameNumber: number; readMs: number};
+  /** The record's points against the lasso's (§12). */
+  points?: PointsCheck | null;
+  /** At the tap, how many recent strokes the written note already listed (does the lasso write the page?). */
+  written?: {recent: number; listed: number; ms: number; error: string | null};
 };
 
 /** A stretch in which the plugin's timers didn't fire. */
@@ -383,4 +387,16 @@ export function lassoPartsLine(check: TagBufferCheck | undefined): string | null
   return `Lasso read: ${Object.entries(parts)
     .map(([name, ms]) => `${name} ${ms}`)
     .join(' · ')} ms`;
+}
+
+/** "At the tap the written note listed 7 of 7 strokes of the last 2 min", or null. */
+export function writtenLine(check: TagBufferCheck | undefined): string | null {
+  const written = check?.written;
+  if (!written) {
+    return null;
+  }
+  if (written.error) {
+    return `Number list not read: ${written.error}`;
+  }
+  return `At the tap the written note listed ${written.listed} of ${written.recent} strokes of the last 2 min (${written.ms} ms)`;
 }

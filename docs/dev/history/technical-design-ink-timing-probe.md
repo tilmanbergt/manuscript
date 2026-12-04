@@ -214,6 +214,35 @@ on every pen-up only while the user switched recording on.
   - Not in this round: motion events (B3, cost unknown), insert right after the lasso (C3, crash
     risk), `reloadFile` / `jumpToPage` (C5), more timed runs.
 
+## 12. Probe round 3: the record with points, refresh and repair tests
+
+Background: the solution architecture for calm tagging (claude.ai project,
+`architecture-calm-tagging.md`): a pen-up record that knows each stroke's number, place and
+points, so that a tag reads almost nothing; the one insert as early as possible, with a save right
+before it; lost strokes shown at once or put back. Round 3 answers what that rests on, mostly
+passively:
+
+- **Points at every pen-up:** after the `canHandwrite` check, every pen-up that isn't a lasso trail
+  has its points and pressures read by uuid (one read at a time, chained) and kept for the newest
+  500 strokes (`actions/inkProbeRecord.ts`). Reads, count, average and longest time and failures
+  go into the diagnostic; the card's Ink test tab shows them.
+- **Record against the lasso:** at each tag, every lasso stroke found in the record by number and
+  place has its recorded points (converted from pen coordinates where they lie outside the page,
+  `emrToPage`) compared with the lasso's: same count, largest gap in page pixels.
+- **Does the lasso write the page:** at the tap, the number list is read once and the record's
+  strokes of the last 2 minutes on that page are looked up in it.
+- **Start log:** one line per plugin start and per life event in `probe-sessions.jsonl` in the
+  plugin folder (newest 400 lines), included in Write Diagnostic Data; shows when the plugin ran,
+  across restarts. Timer stalls after a lasso-toolbar tap come from the heartbeat (§11).
+- **Save before the insert:** an Ink test setting makes the tag save right before its insert
+  (`saveFirst`, steps `presave`/`presaved` in the tag step log). The `save` step now also carries
+  `createMs`, the part of the insert spent creating the elements.
+- **Write tests** (buttons, test note): *Copy last stroke* writes the newest recorded stroke of the
+  page again 60 px to the right from its recorded points (`buildStrokes`, insert, save) – can a
+  lost stroke be put back? *Save + reload* and *Save + jump* save, close the card and call
+  `reloadFile` or `jumpToPage` to the same page – do a tag's numbers show without a page flip, and
+  does ink written since stay?
+
 ## As built
 
 (filled in after the device test)

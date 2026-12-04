@@ -41,6 +41,11 @@ export type TagElementsRequest = {
   numbers: TagNumber[];
   /** The tagging step log (technical-design-mark-number-circles.md §10): awaited before each call to NOTE. */
   onStep?: (step: string, data?: Record<string, unknown>) => Promise<void>;
+  /**
+   * Save the note right before the insert (Ink test setting, technical-design-ink-timing-probe.md
+   * §12): what was written up to then can't be dropped by NOTE's reload after the insert.
+   */
+  saveFirst?: boolean;
 };
 
 export type TagElementsResult = {
@@ -151,6 +156,12 @@ export async function insertTagElements(request: TagElementsRequest): Promise<Ta
   lastCreateMs = 0;
   const onStep = request.onStep ?? (async () => undefined);
   try {
+    if (request.saveFirst) {
+      await onStep('presave');
+      const presaveStart = Date.now();
+      const presaved = await saveCurrentNote();
+      await onStep('presaved', {saved: presaved, ms: Date.now() - presaveStart});
+    }
     await onStep('insert', {
       rings: request.badges.map(badge => ({role: badge.role, points: badge.points.length})),
       numbers: request.numbers.map(number => ({role: number.role, rect: number.rect, text: number.text})),
@@ -168,7 +179,7 @@ export async function insertTagElements(request: TagElementsRequest): Promise<Ta
   const placed = error === null;
   const insertMs = Date.now() - insertStart;
   if (placed) {
-    await onStep('save', {insertMs, retried});
+    await onStep('save', {insertMs, createMs: lastCreateMs, retried});
   } else {
     await onStep('insert.failed', {error, insertMs});
   }

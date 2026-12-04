@@ -6,8 +6,8 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 import {checkRunAgain, findProbeRun, subscribeInkProbe} from '../../actions/inkProbe';
-import {existenceLine} from '../../domain/penUpBuffer';
-import {countsLine, lassoPartsLine, missingByPhase, PROBE_LABELS, tagBufferLine, timerGapsLine, waitsLine, type ProbeRun} from '../../domain/inkProbe';
+import {existenceLine, pointsCheckLine} from '../../domain/penUpBuffer';
+import {countsLine, lassoPartsLine, missingByPhase, PROBE_LABELS, tagBufferLine, writtenLine, timerGapsLine, waitsLine, type ProbeRun} from '../../domain/inkProbe';
 import PillButton from '../../ui/PillButton';
 import {COLORS, FONT, SPACING} from '../../ui/theme';
 
@@ -67,6 +67,8 @@ export default function ProbeResult({runId}: {runId: string}): React.JSX.Element
       {timerGapsLine(run.timerGaps) ? <Text style={styles.detail}>{timerGapsLine(run.timerGaps)}</Text> : null}
       {tagBufferLine(run.buffer) ? <Text style={styles.detail}>{tagBufferLine(run.buffer)}</Text> : null}
       {lassoPartsLine(run.buffer) ? <Text style={styles.detail}>{lassoPartsLine(run.buffer)}</Text> : null}
+      {pointsCheckLine(run.buffer?.points ?? undefined) ? <Text style={styles.detail}>{pointsCheckLine(run.buffer?.points ?? undefined)}</Text> : null}
+      {writtenLine(run.buffer) ? <Text style={styles.detail}>{writtenLine(run.buffer)}</Text> : null}
       {run.existence ? <Text style={styles.detail}>Still there? {existenceLine(run.existence)}</Text> : null}
       {run.matchedBy ? (
         <Text style={styles.detail}>

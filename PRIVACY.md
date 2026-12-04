@@ -76,10 +76,12 @@ page**: then the textboxes of the current page, the text previews of the marks, 
 tagged texts and the names of your layers are in it too.
 
 **Ink test** (Manuscript → Settings → Ink test, off unless you switch on "Record pen timeline")
-records, in memory only, when you lift the pen and where the stroke is on the page - no text, and
-of the strokes' shapes only the first three points of one stroke every few seconds - the pen tool
-settings NOTE reports, when the plugin is shown or hidden, and the steps of the plugin's own calls
-to NOTE, so a run can tell which strokes made it into the note file. Its runs put a small square in the page's top-left corner and
+records, in memory only, when you lift the pen, where the stroke is on the page and its shape (its
+points, kept for the newest 500 strokes) - no text - the pen tool settings NOTE reports, when the
+plugin is shown or hidden, and the steps of the plugin's own calls to NOTE, so a run can tell which
+strokes made it into the note file. A small log of when the plugin started and was shown or hidden
+is kept in the plugin folder. Write Diagnostic Data includes counts and times, of the shapes only
+the first point of the newest strokes. Its runs put a small square in the page's top-left corner and
 remove it again; use them in a test note. While recording, Write Diagnostic Data includes this
 timeline and the runs.
 

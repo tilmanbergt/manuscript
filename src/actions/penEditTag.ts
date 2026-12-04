@@ -202,6 +202,7 @@ export async function tagPenEdit(
       lasso.lassoRect,
       steps.lasso ?? 0,
       lassoSnap.timingsMs,
+      {nums: lassoSnap.strokeNums, rects: lassoSnap.strokeRects, strokes: lassoSnap.strokes, pageSize: lassoSnap.pageSize},
     );
 
     const {index} = (await indexRead) ?? (await readPenEditIndex());

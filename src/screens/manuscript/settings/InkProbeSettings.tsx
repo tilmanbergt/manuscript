@@ -8,15 +8,19 @@ import {
   checkBufferAgainstPage,
   hostRecordingLine,
   isRecording,
+  isSavingBeforeInsert,
+  probeChanged,
   latestBufferCheck,
   probeBusyText,
   probeRuns,
   setPenTimeline,
+  setSaveBeforeInsert,
   startProbeRun,
   subscribeInkProbe,
 } from '../../../actions/inkProbe';
 import {countsLine, type ProbeKind} from '../../../domain/inkProbe';
 import {bufferCheckLine, existenceLine} from '../../../domain/penUpBuffer';
+import {copyLastStroke, lastWriteTest, refreshAfterSave} from '../../../actions/inkProbeRecord';
 import Checkbox from '../../../ui/Checkbox';
 import PillButton from '../../../ui/PillButton';
 import {COLORS, FONT, SPACING} from '../../../ui/theme';
@@ -29,14 +33,24 @@ const RECOGNITION_RUNS: ProbeKind[] = ['R1', 'R2'];
 const LISTED_RUNS = 3;
 
 function useInkProbeState() {
-  const read = () => ({recording: isRecording(), busy: probeBusyText(), runs: probeRuns(), host: hostRecordingLine(), check: latestBufferCheck()});
+  const read = () => ({recording: isRecording(), busy: probeBusyText(), runs: probeRuns(), host: hostRecordingLine(), check: latestBufferCheck(), saveFirst: isSavingBeforeInsert(), writeTest: lastWriteTest()});
   const [state, setState] = useState(read);
   useEffect(() => subscribeInkProbe(() => setState(read())), []);
   return state;
 }
 
 export default function InkProbeSettings(): React.JSX.Element {
-  const {recording, busy, runs, host, check} = useInkProbeState();
+  const {recording, busy, runs, host, check, saveFirst, writeTest} = useInkProbeState();
+  const [testing, setTesting] = useState(false);
+  const runTest = useCallback((test: () => Promise<unknown>) => {
+    setTesting(true);
+    test()
+      .catch(() => undefined)
+      .finally(() => {
+        setTesting(false);
+        probeChanged();
+      });
+  }, []);
   const [keepOpen, setKeepOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [openRun, setOpenRun] = useState<string | null>(null);
@@ -106,6 +120,19 @@ export default function InkProbeSettings(): React.JSX.Element {
         {!checkMessage && check?.existence?.probes.find(probe => probe.got)?.got ? (
           <Text style={styles.status}>Element by number: {check.existence.probes.find(probe => probe.got)?.got?.join(' · ')}</Text>
         ) : null}
+      </Section>
+      <Section title="Tagging and write tests (test note only)">
+        <Checkbox label="Save right before a tag's insert" checked={saveFirst} onChange={setSaveBeforeInsert} disabled={!recording} />
+        <Hint>
+          Copy last stroke writes the newest dash of this page again, 60 px to the right. Save + reload and Save + jump close this card,
+          save and refresh the page: do the numbers of the last tag show, and do dashes written since stay?
+        </Hint>
+        <Row>
+          <PillButton size="small" label="Copy last stroke" disabled={!recording || testing} onPress={() => runTest(copyLastStroke)} />
+          <PillButton size="small" label="Save + reload" disabled={!recording || testing} onPress={() => runTest(() => refreshAfterSave('reload'))} />
+          <PillButton size="small" label="Save + jump" disabled={!recording || testing} onPress={() => runTest(() => refreshAfterSave('jump'))} />
+        </Row>
+        {writeTest ? <Text style={styles.status}>{`${writeTest.name}: ${writeTest.result}`}</Text> : null}
       </Section>
       <Section title="Newest runs">
         {runs.length === 0 ? <Hint>No runs yet. While recording, every tag is a run too (W5).</Hint> : null}

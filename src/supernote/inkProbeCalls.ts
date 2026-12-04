@@ -1,6 +1,8 @@
 import {ElementDataAccessor, ElementPointDataType, PluginCommAPI, PluginFileAPI, PluginManager, PluginNoteAPI, type Element} from 'sn-plugin-lib';
 import {isProbeUserData, probeUserData, type PageStroke} from '../domain/inkProbe';
-import type {ExistenceAnswer, ExistenceProbe} from '../domain/penUpBuffer';
+import type {ExistenceAnswer, ExistenceProbe, XY} from '../domain/penUpBuffer';
+import type {PageSize, StoredStroke} from '../domain/penEditModel';
+import {buildStrokes} from './strokeRecognition';
 import {ELEMENT_TYPE_GEO, ELEMENT_TYPE_STROKE, MAIN_LAYER, type Point} from '../domain/textboxModel';
 import {readPageElements, recycleElements} from './noteElements';
 import {sdkErrorText, type SdkResponse} from './sdkResult';
@@ -317,4 +319,74 @@ export async function probeExistence(notePath: string, page: number, strokes: Ar
     }),
   );
   return probes;
+}
+
+/** A stroke's points and pressures read at its pen-up (§12), or why not. */
+export type PenUpStroke = {points: XY[]; pressures: number[]; ms: number; error: string | null};
+
+export async function readPenUpStroke(uuid: string): Promise<PenUpStroke> {
+  const start = Date.now();
+  try {
+    const points = new ElementDataAccessor<XY>(uuid, ElementPointDataType.STROKE_SAMPLE_POINT, 'point');
+    const count = await points.size();
+    const read = count > 0 ? await points.getRange(0, count) : [];
+    const pressureAccessor = new ElementDataAccessor<number>(uuid, ElementPointDataType.STROKE_PRESSURE_POINT, 'number');
+    const pressureCount = await pressureAccessor.size();
+    const pressures = pressureCount > 0 ? await pressureAccessor.getRange(0, pressureCount) : [];
+    return {
+      points: read.filter(point => typeof point?.x === 'number' && typeof point?.y === 'number').map(point => ({x: point.x, y: point.y})),
+      pressures: pressures.filter(value => typeof value === 'number'),
+      ms: Date.now() - start,
+      error: count < 0 ? `size ${count}` : null,
+    };
+  } catch (caught) {
+    return {points: [], pressures: [], ms: Date.now() - start, error: errorText(caught)};
+  }
+}
+
+/** The page size (`getPageSize`), or null. */
+export async function readPageSize(notePath: string, page: number): Promise<PageSize | null> {
+  try {
+    const response = (await PluginFileAPI.getPageSize(notePath, page)) as SdkResponse<PageSize>;
+    return response?.success && response.result ? response.result : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Writes one stroke from stored points onto `page` and saves (the repair test, §12). */
+export async function insertStoredStroke(stroke: StoredStroke, page: number): Promise<string | null> {
+  let built: Element[] = [];
+  try {
+    built = await buildStrokes([stroke], page);
+    const response = (await PluginCommAPI.insertPageElements(built, page, null)) as SdkResponse<boolean>;
+    if (!response?.success) {
+      return 'insertPageElements: ' + sdkErrorText(response, 'failed');
+    }
+    return await saveNote();
+  } catch (caught) {
+    return errorText(caught);
+  } finally {
+    recycleByUuid(built);
+  }
+}
+
+/** `reloadFile`; null when it worked. */
+export async function reloadNoteFile(): Promise<string | null> {
+  try {
+    const response = (await PluginCommAPI.reloadFile()) as SdkResponse<boolean>;
+    return response?.success ? null : 'reloadFile: ' + sdkErrorText(response, 'failed');
+  } catch (caught) {
+    return errorText(caught);
+  }
+}
+
+/** `jumpToPage` to `page`; null when it worked. */
+export async function jumpToNotePage(page: number): Promise<string | null> {
+  try {
+    const response = (await PluginCommAPI.jumpToPage(page)) as SdkResponse<boolean>;
+    return response?.success ? null : 'jumpToPage: ' + sdkErrorText(response, 'failed');
+  } catch (caught) {
+    return errorText(caught);
+  }
 }

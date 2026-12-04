@@ -1,4 +1,5 @@
 import {PluginCommAPI, type Element} from 'sn-plugin-lib';
+import {getSettings} from '../storage/settingsFile';
 import {inheritedText, upsertPenEdit, WAITING_RECOGNITION, type NoteInfo, type PenEditEntry, type PenEditMark} from '../domain/penEditModel';
 import {parsePenEditUserData} from '../domain/penEditTags';
 import {handwritingBounds, snippetBadgeRect, snippetSign, type PenEditKind} from '../domain/penEditTags';
@@ -228,6 +229,7 @@ async function writeSidemarkHeld(
     badges: [...sign.badges, ...write.extra.badges],
     numbers: [...sign.numbers, ...write.extra.numbers],
     onStep: log,
+    saveFirst: getSettings().diagnostics.saveBeforeInsert,
   });
   step('elements');
   await log('placed', {placed: placed.placed, saved: placed.saved, retried: placed.retried, error: placed.error, insertMs: placed.insertMs, saveMs: placed.saveMs});

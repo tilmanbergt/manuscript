@@ -327,3 +327,62 @@ export function existenceSamples(penUps: PenUp[], page: number, strokes: KnownSt
   }
   return {present, gone};
 }
+
+/** A point as the SDK's accessors give it. */
+export type XY = {x: number; y: number};
+
+/**
+ * Pen (EMR) coordinates of a pen-up's points to page pixels: x runs along the page's height,
+ * y back across its width (device finding, supernote-host-facts.md).
+ */
+export function emrToPage(points: XY[], maxX: number, maxY: number, size: {width: number; height: number}): XY[] {
+  return points.map(point => ({x: ((maxY - point.y) * size.width) / maxY, y: (point.x * size.height) / maxX}));
+}
+
+/** Whether points can't be page pixels: some lie outside the page. */
+export function looksLikePenCoordinates(points: XY[], size: {width: number; height: number}): boolean {
+  return points.some(point => point.x > size.width + 1 || point.y > size.height + 1);
+}
+
+/** One stroke's points from the record against the lasso's: counts and the largest gap. */
+export type PointsDiff = {recordCount: number; lassoCount: number; maxDeltaPx: number};
+
+export function comparePoints(record: XY[], lasso: XY[]): PointsDiff {
+  const shared = Math.min(record.length, lasso.length);
+  let maxDeltaPx = 0;
+  for (let index = 0; index < shared; index++) {
+    maxDeltaPx = Math.max(maxDeltaPx, Math.hypot(record[index].x - lasso[index].x, record[index].y - lasso[index].y));
+  }
+  return {recordCount: record.length, lassoCount: lasso.length, maxDeltaPx: Math.round(maxDeltaPx * 10) / 10};
+}
+
+/** The record's points against a tag's lasso, over all strokes found in the record. */
+export type PointsCheck = {compared: number; sameCount: number; maxDeltaPx: number; converted: boolean; noPoints: number};
+
+export function summarisePointDiffs(diffs: PointsDiff[], converted: boolean, noPoints: number): PointsCheck {
+  return {
+    compared: diffs.length,
+    sameCount: diffs.filter(diff => diff.recordCount === diff.lassoCount).length,
+    maxDeltaPx: diffs.reduce((max, diff) => Math.max(max, diff.maxDeltaPx), 0),
+    converted,
+    noPoints,
+  };
+}
+
+/** "Points: 12 of 12 same count, largest gap 0.4 px", or null without a comparison. */
+export function pointsCheckLine(check: PointsCheck | undefined): string | null {
+  if (!check || check.compared === 0) {
+    return null;
+  }
+  return `Points: ${check.sameCount} of ${check.compared} same count, largest gap ${check.maxDeltaPx} px${check.converted ? ' (converted)' : ''}${check.noPoints > 0 ? `, ${check.noPoints} without points` : ''}`;
+}
+
+/**
+ * Whether the lasso made NOTE write the page: of the record's strokes on the page (written in the
+ * last `windowMs`), how many numbers the written note already lists at the tap.
+ */
+export function writtenAtTap(penUps: PenUp[], page: number, nums: number[], at: number, windowMs: number): {recent: number; listed: number} {
+  const listed = new Set(nums);
+  const recent = onPage(penUps, page).filter(penUp => at - penUp.at <= windowMs && penUp.numInPage !== null);
+  return {recent: recent.length, listed: recent.filter(penUp => listed.has(penUp.numInPage as number)).length};
+}

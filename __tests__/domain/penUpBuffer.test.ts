@@ -2,7 +2,13 @@ import {lassoPartsLine, matchedByOf, strokeRows, tagBufferLine, type PenUp, type
 import {
   bufferCheckLine,
   checkBuffer,
+  comparePoints,
+  emrToPage,
   existenceLine,
+  looksLikePenCoordinates,
+  pointsCheckLine,
+  summarisePointDiffs,
+  writtenAtTap,
   looksLikeLassoTrail,
   existenceSamples,
   extraInside,
@@ -177,5 +183,31 @@ describe('lasso trails', () => {
     const check = checkBuffer(buffer, 0, [{uuid: 'a', numInPage: 1, rect: rect(0, 0)}], 5);
     expect([check.buffered, check.gone, check.lassoTrails]).toEqual([1, 0, 1]);
     expect(extraInside(rect(0, 0, 300), [], buffer, 0)).toBe(1);
+  });
+});
+
+describe('record points', () => {
+  it('turns pen coordinates into page pixels', () => {
+    // Dash 1 of the device run: first point 4663 / 11414 lies at x 385, y 416 on the page.
+    const [point] = emrToPage([{x: 4663, y: 11414}], 20967, 15725, {width: 1404, height: 1872});
+    expect(Math.round(point.x)).toBe(385);
+    expect(Math.round(point.y)).toBe(416);
+    expect(looksLikePenCoordinates([{x: 4663, y: 11414}], {width: 1404, height: 1872})).toBe(true);
+    expect(looksLikePenCoordinates([{x: 385, y: 416}], {width: 1404, height: 1872})).toBe(false);
+  });
+
+  it('compares the record with the lasso point by point', () => {
+    const diff = comparePoints([{x: 0, y: 0}, {x: 3, y: 4}], [{x: 0, y: 0}, {x: 0, y: 0}, {x: 1, y: 1}]);
+    expect(diff).toEqual({recordCount: 2, lassoCount: 3, maxDeltaPx: 5});
+    const check = summarisePointDiffs([diff, {recordCount: 4, lassoCount: 4, maxDeltaPx: 0.4}], true, 1);
+    expect(check).toEqual({compared: 2, sameCount: 1, maxDeltaPx: 5, converted: true, noPoints: 1});
+    expect(pointsCheckLine(check)).toBe('Points: 1 of 2 same count, largest gap 5 px (converted), 1 without points');
+    expect(pointsCheckLine(undefined)).toBeNull();
+  });
+
+  it('counts recent strokes the written note already lists', () => {
+    const buffer = [penUp(1000, {numInPage: 4}), penUp(5000, {numInPage: 5}), penUp(5500, {numInPage: 6, lasso: true}), penUp(5600, {numInPage: 7, page: 2})];
+    expect(writtenAtTap(buffer, 0, [5], 6000, 3000)).toEqual({recent: 1, listed: 1});
+    expect(writtenAtTap(buffer, 0, [], 6000, 10000)).toEqual({recent: 2, listed: 0});
   });
 });

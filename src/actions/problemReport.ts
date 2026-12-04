@@ -43,7 +43,11 @@ import {pageSyncLogSnapshot} from '../utils/penEditSyncLog';
 import {diagnosticsPagesRead} from './markerCalibration';
 import {elementRect} from './penEditReview';
 import {parseTagStepLines, TAG_LOG_REPORT_LINES} from '../domain/tagStepLog';
+import {readProbeSessionLines} from '../storage/probeSessionFile';
 import {readTagStepLines} from '../storage/tagStepLogFile';
+
+/** Lines of the ink probe's start log in a diagnostic export. */
+const PROBE_SESSION_REPORT_LINES = 200;
 
 export function reportBuild(): ReportBuild {
   return {
@@ -223,7 +227,7 @@ export async function writeProblemReport(includeText: boolean, onProgress?: (tex
       enabled: getSettings().diagnostics.logTagSteps,
       lines: parseTagStepLines(await readTagStepLines(TAG_LOG_REPORT_LINES)),
     },
-    inkProbe: inkProbeSnapshot(),
+    inkProbe: {...inkProbeSnapshot(), sessions: await readProbeSessionLines(PROBE_SESSION_REPORT_LINES)},
   });
   return writeJsonExportFile(reportFileName(createdAt), report);
 }

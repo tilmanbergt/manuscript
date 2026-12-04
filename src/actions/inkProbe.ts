@@ -34,7 +34,17 @@ import {
   type ExistenceCheck,
   type KnownStroke,
   type PenUpDetail,
+  writtenAtTap,
 } from '../domain/penUpBuffer';
+import type {PageSize, StoredStroke} from '../domain/penEditModel';
+import {
+  comparePointsWithLasso,
+  lastWriteTest,
+  logLifeEvent,
+  logPluginStart,
+  recordStrokePoints,
+  strokeRecordSnapshot,
+} from './inkProbeRecord';
 import type {Rect} from '../domain/textboxModel';
 import {storageId} from '../domain/penEditModel';
 import {readPenEditIndex, readPenEditStrokes} from '../storage/penEditStore';
@@ -50,7 +60,6 @@ import {
   readCanHandwrite,
   readCurrentNotePath,
   readNumList,
-  readPenUpPoints,
   readProbeElements,
   type PenUpPoints,
   removeProbeElements,
@@ -210,6 +219,7 @@ export function applyPenTimelineSetting(): void {
       console.log('[InkProbe] recording pen-ups');
     }
     startHostRecording();
+    logPluginStart();
   } else if (isListeningToPenUps()) {
     stopListeningToPenUps();
     listeningSince = null;
@@ -253,6 +263,7 @@ function onLife(message: unknown, at: number): void {
   // Another note may be open now.
   cachedNotePath = null;
   probeMark('host', `life:${state ?? '?'}`);
+  logLifeEvent(state);
   void notePenInfo(`life:${state ?? '?'}`);
 }
 
@@ -287,27 +298,37 @@ function recordHostDetail(payload: unknown, at: number): void {
   }
   const newest = penUpsOf(payload, at)[0];
   if (newest) {
-    void checkHandwrite(newest, penUpDetailsOf(payload, at)[0]?.thickness ?? null);
+    const detail = penUpDetailsOf(payload, at)[0];
+    const stroke = payloadItems(payload)[0]?.stroke as Record<string, unknown> | undefined;
+    void checkHandwrite(newest, {
+      thickness: detail?.thickness ?? null,
+      maxX: detail?.maxX ?? null,
+      maxY: detail?.maxY ?? null,
+      penColor: typeof stroke?.penColor === 'number' ? stroke.penColor : null,
+      penType: typeof stroke?.penType === 'number' ? stroke.penType : null,
+    });
   }
-  const uuid = newest?.uuid;
-  if (uuid && at - lastPointReadAt >= HOST_READ_EVERY_MS) {
+  if (newest?.uuid && at - lastPointReadAt >= HOST_READ_EVERY_MS) {
     if (newest.page !== null && newest.numInPage !== null) {
       void checkFreshness(newest.page, newest.numInPage, at);
     }
     lastPointReadAt = at;
-    readPenUpPoints(uuid)
-      .then(read => {
-        pushCapped(pointReads, {at, ...read}, MAX_POINT_READS);
-      })
-      .catch(() => undefined);
   }
 }
 
 /** `canHandwrite` right after a pen-up; a lasso trail is marked in the buffer (§11). */
-async function checkHandwrite(penUp: PenUp, thickness: number | null): Promise<void> {
+async function checkHandwrite(
+  penUp: PenUp,
+  pen: {thickness: number | null; maxX: number | null; maxY: number | null; penColor: number | null; penType: number | null},
+): Promise<void> {
+  const {thickness} = pen;
   const start = Date.now();
   const canHandwrite = await readCanHandwrite();
   const lasso = looksLikeLassoTrail(thickness, canHandwrite);
+  if (!lasso) {
+    // Its points now, while the user writes on: a tag then needs no point reads (§12).
+    recordStrokePoints({...penUp, ...pen});
+  }
   if (lasso) {
     const record = penUps.find(item => item.uuid === penUp.uuid && item.at === penUp.at);
     if (record) {
@@ -337,6 +358,21 @@ export function knownStroke(uuid: unknown, numInPage: unknown, rect: Rect | null
   return {uuid: typeof uuid === 'string' ? uuid : null, numInPage: typeof numInPage === 'number' ? numInPage : null, rect};
 }
 
+/** Strokes written in this window before the tap count for "did the lasso write the page". */
+const WRITTEN_WINDOW_MS = 120_000;
+
+/** Does the written note already list the strokes written just before the tap? (§12) */
+async function checkWrittenAtTap(run: ProbeRun, page: number): Promise<void> {
+  cachedNotePath = cachedNotePath ?? (await readCurrentNotePath());
+  if (!cachedNotePath) {
+    return;
+  }
+  const read = await readNumList(cachedNotePath, page);
+  const counts = writtenAtTap(penUps, page, read.nums ?? [], run.startedAt, WRITTEN_WINDOW_MS);
+  run.buffer = {...run.buffer, written: {...counts, ms: read.ms, error: read.error}};
+  changed();
+}
+
 /** At a tag's lasso read: its strokes looked up in the buffer (§11, idea 1). */
 export function probeLassoAgainstBuffer(
   id: string,
@@ -345,6 +381,7 @@ export function probeLassoAgainstBuffer(
   lassoRect: Rect | null,
   readMs: number,
   parts: Record<string, number> = {},
+  lasso: {nums: number[]; rects: Rect[]; strokes: StoredStroke[]; pageSize: PageSize | null} | null = null,
 ): void {
   if (!isRecording()) {
     return;
@@ -355,7 +392,12 @@ export function probeLassoAgainstBuffer(
   }
   void notePenInfo('tag');
   const found = lookUpInBuffer(strokes, penUps, page);
-  run.buffer = {...run.buffer, lasso: {...found, extraInside: lassoRect ? extraInside(lassoRect, strokes, penUps, page) : 0, readMs, parts}};
+  run.buffer = {
+    ...run.buffer,
+    lasso: {...found, extraInside: lassoRect ? extraInside(lassoRect, strokes, penUps, page) : 0, readMs, parts},
+    points: lasso ? comparePointsWithLasso(page, lasso, lasso.pageSize) : null,
+  };
+  void checkWrittenAtTap(run, page);
   tagStrokes.set(id, {mark: tagStrokes.get(id)?.mark ?? [], lasso: strokes.slice(0, MAX_TAG_LASSO_SAMPLES)});
 }
 
@@ -402,7 +444,23 @@ export function latestBufferCheck(): (BufferCheck & {existence?: ExistenceCheck}
 
 /** "Life events 4 · timer stalls 3 · pen infos 2 · point reads 6" for the settings tab. */
 export function hostRecordingLine(): string {
-  return `Pen-ups ${penUps.length} · life events ${lifeEvents.length} · timer stalls ${stalls.length} · pen infos ${penInfos.length} · point reads ${pointReads.length}`;
+  const record = strokeRecordSnapshot();
+  return `Pen-ups ${penUps.length} · life events ${lifeEvents.length} · timer stalls ${stalls.length} · points kept ${record.kept} (avg ${record.readMsAverage ?? '–'} ms, max ${record.readMsMax} ms, failed ${record.readErrors})`;
+}
+
+/** Ink test setting: save right before a tag's insert (§12). */
+export function setSaveBeforeInsert(on: boolean): void {
+  updateSettings(current => ({...current, diagnostics: {...current.diagnostics, saveBeforeInsert: on}}));
+  changed();
+}
+
+export function isSavingBeforeInsert(): boolean {
+  return getSettings().diagnostics.saveBeforeInsert;
+}
+
+/** Tells the card that a write test finished. */
+export function probeChanged(): void {
+  changed();
 }
 
 export function setPenTimeline(on: boolean): void {
@@ -825,6 +883,8 @@ export function inkProbeSnapshot(): Record<string, unknown> {
       handwriteChecks,
       penInfos,
       bufferChecks,
+      record: strokeRecordSnapshot(),
+      writeTest: lastWriteTest(),
     },
   };
 }

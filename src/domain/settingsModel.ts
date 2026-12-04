@@ -68,7 +68,7 @@ export type PluginSettings = {
    * unless switched off; Settings → Ink test: the pen timeline (technical-design-ink-timing-probe.md
    * §4), off unless switched on.
    */
-  diagnostics: {logTagSteps: boolean; penTimeline: boolean};
+  diagnostics: {logTagSteps: boolean; penTimeline: boolean; saveBeforeInsert: boolean};
 };
 
 export const DEFAULT_OUTLINE_SETTINGS: OutlineSettings = {
@@ -90,7 +90,7 @@ export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = {
   outline: DEFAULT_OUTLINE_SETTINGS,
   urlImport: {recentUrls: [], targetFolder: IMPORT_FOLDER},
   onboarding: {seen: false},
-  diagnostics: {logTagSteps: true, penTimeline: false},
+  diagnostics: {logTagSteps: true, penTimeline: false, saveBeforeInsert: false},
 };
 
 /** Calibration values beyond this are a mistake, not a correction. */
@@ -279,6 +279,7 @@ export function parseSettings(json: string | null): PluginSettings {
     diagnostics: {
       logTagSteps: asObject(raw.diagnostics).logTagSteps !== false,
       penTimeline: asObject(raw.diagnostics).penTimeline === true,
+      saveBeforeInsert: asObject(raw.diagnostics).saveBeforeInsert === true,
     },
   };
 }

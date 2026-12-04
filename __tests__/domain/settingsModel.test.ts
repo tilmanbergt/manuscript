@@ -98,6 +98,8 @@ describe('parseSettings', () => {
     expect(parseSettings('{}').diagnostics.penTimeline).toBe(false);
     expect(parseSettings(JSON.stringify({diagnostics: {penTimeline: true}})).diagnostics.penTimeline).toBe(true);
     expect(parseSettings(JSON.stringify({diagnostics: {penTimeline: 'yes'}})).diagnostics.penTimeline).toBe(false);
+    expect(parseSettings('{}').diagnostics.saveBeforeInsert).toBe(false);
+    expect(parseSettings(JSON.stringify({diagnostics: {saveBeforeInsert: true}})).diagnostics.saveBeforeInsert).toBe(true);
   });
 
   it('reads the heading gap within limits', () => {
