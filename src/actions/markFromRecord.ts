@@ -14,6 +14,7 @@ import {
   MAX_GAP_READS,
   recordNumberOf,
   recordWindow,
+  trailStillThere,
   unexplainedNumbers,
   type RecordFallback,
 } from '../domain/penUpRecord';
@@ -64,6 +65,9 @@ async function fromRecord(ask: Ask): Promise<FoundMark | RecordFallback> {
   }
   const listed = await readElementNumbers(notePath, page);
   if (!listed) {
+    return 'unexplained';
+  }
+  if (trailStillThere(plan.trails, listed)) {
     return 'unexplained';
   }
   let read = 0;

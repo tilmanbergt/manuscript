@@ -159,7 +159,7 @@ export type RecordFallback = 'empty' | 'noPoints' | 'shape' | 'tooShort' | 'unex
 export const MAX_GAP_READS = 6;
 
 export type RecordWindow =
-  | {ok: true; window: MarkStroke[]; known: Set<number>; from: number}
+  | {ok: true; window: MarkStroke[]; known: Set<number>; trails: number[]; from: number}
   | {ok: false; reason: RecordFallback};
 
 /**
@@ -178,10 +178,12 @@ export function recordWindow(
 ): RecordWindow {
   const window: MarkStroke[] = [];
   const known = new Set<number>();
+  const trails: number[] = [];
   let from = 1;
   for (const entry of entries) {
     known.add(entry.num);
     if (entry.kind === 'trail') {
+      trails.push(entry.num);
       continue;
     }
     if (entry.kind === 'other') {
@@ -206,7 +208,16 @@ export function recordWindow(
   if (window.length === 0) {
     return {ok: false, reason: 'empty'};
   }
-  return {ok: true, window, known, from};
+  return {ok: true, window, known, trails: trails.filter(value => value >= from), from};
+}
+
+/**
+ * Whether a stroke taken for a lasso trail is still on the page: then it was a thin pen stroke,
+ * not a trail (a trail is gone once the lasso closes), and the record can't vouch for the window.
+ */
+export function trailStillThere(trails: number[], listed: number[]): boolean {
+  const onPage = new Set(listed);
+  return trails.some(value => onPage.has(value));
 }
 
 /** Numbers on the page from `from` below `lowest` the record doesn't know. */

@@ -6,6 +6,7 @@ import {
   recordStrokeId,
   recordWindow,
   storedStrokeOf,
+  trailStillThere,
   unexplainedNumbers,
   type RecordEntry,
 } from '../../src/domain/penUpRecord';
@@ -117,6 +118,7 @@ describe('recordWindow', () => {
     expect(plan.ok && plan.window.map(stroke => stroke.numInPage)).toEqual([8, 6, 5]);
     expect(plan.ok && plan.from).toBe(5);
     expect(plan.ok && [...plan.known].sort()).toEqual([5, 6, 7, 8, 9]);
+    expect(plan.ok && plan.trails).toEqual([9]);
   });
 
   it('vouches for nothing below when the window is not full', () => {
@@ -136,6 +138,11 @@ describe('gaps and ids', () => {
   it('lists the numbers between window and lasso the record does not know', () => {
     expect(unexplainedNumbers([1, 2, 4, 5, 6, 9, 10], 4, 9, new Set([4, 6]))).toEqual([5]);
     expect(unexplainedNumbers([3, 7], 1, 8, new Set([7]))).toEqual([3]);
+  });
+
+  it('tells a thin pen stroke from a lasso trail by whether it is still on the page', () => {
+    expect(trailStillThere([9], [1, 2, 8])).toBe(false);
+    expect(trailStillThere([9], [8, 9])).toBe(true);
   });
 
   it('maps window ids back to numbers', () => {
