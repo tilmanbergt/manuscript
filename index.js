@@ -22,6 +22,7 @@ import {
   BUTTON_ID_TOOLBAR_PEN_EDIT,
 } from './src/domain/buttonIds';
 import {applyPenTimelineSetting} from './src/actions/inkProbe';
+import {applyPenUpRecordSetting} from './src/actions/penUpRecord';
 import {startNoteTag} from './src/actions/noteTag';
 import {loadSettings} from './src/storage/settingsFile';
 import {presentEarlyNoMark, presentTagOutcome, tagPenEdit} from './src/actions/penEditTag';
@@ -38,7 +39,10 @@ PluginManager.init();
 // The ink timing probe's pen-up listener follows its setting from the start, so real tags are
 // recorded without the card ever opening (docs/dev/history/technical-design-ink-timing-probe.md §5).
 loadSettings()
-  .then(() => applyPenTimelineSetting())
+  .then(() => {
+    applyPenTimelineSetting();
+    applyPenUpRecordSetting();
+  })
   .catch(error => console.warn('[InkProbe] setting not applied at start', String(error)));
 
 // "Insertion or Replacement" (docs/dev/history/technical-design-pen-edits-2.md §3, §4): one tap, no

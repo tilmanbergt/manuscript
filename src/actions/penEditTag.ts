@@ -1,4 +1,5 @@
 import type {Element} from 'sn-plugin-lib';
+import {holdHostWork} from './hostWork';
 import {
   activePenEditsOnPage,
   badgeAnchor,
@@ -147,11 +148,21 @@ export function presentTagOutcome(result: PenEditTagOutcome): boolean {
 
 let running = false;
 
+/** Holds the host queue (pen-up record reads, background recognition) while it runs (technical-design-pen-up-record.md §2). */
+export async function tagPenEdit(options: {onNoMark?: (notice: {id: string}) => void} = {}): Promise<PenEditTagOutcome> {
+  const release = holdHostWork();
+  try {
+    return await tagPenEditHeld(options);
+  } finally {
+    release();
+  }
+}
+
 /**
  * `onNoMark` is called as soon as the search found no mark, before the slow part of the tag
  * (writing onto the page and saving the note): the card can open right away and wait there.
  */
-export async function tagPenEdit(
+async function tagPenEditHeld(
   options: {onNoMark?: (notice: {id: string}) => void} = {},
 ): Promise<PenEditTagOutcome> {
   if (running) {
@@ -190,7 +201,13 @@ export async function tagPenEdit(
       await log('end', {outcome: read.lasso.empty ? 'empty' : 'failed', detail: read.lasso.empty ? null : read.lasso.detail});
       return read.lasso.empty ? {kind: 'empty'} : {kind: 'failed', detail: read.lasso.detail};
     }
-    await log('lasso.done', {page: read.lasso.page, strokes: read.lasso.snap.strokes.length, lassoRect: read.lasso.lassoRect});
+    await log('lasso.done', {
+      page: read.lasso.page,
+      strokes: read.lasso.snap.strokes.length,
+      lassoRect: read.lasso.lassoRect,
+      fromRecord: read.lasso.snap.fromRecord,
+      strokesMs: read.lasso.snap.timingsMs.strokes ?? null,
+    });
     const lasso = read.lasso;
     const {notePath, page} = lasso;
     const lassoSnap = lasso.snap;

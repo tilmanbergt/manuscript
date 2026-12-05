@@ -69,7 +69,11 @@ export type PluginSettings = {
    * §4), off unless switched on.
    */
   diagnostics: {logTagSteps: boolean; penTimeline: boolean; saveBeforeInsert: boolean};
+  /** Settings → Ink test, calm tagging (technical-design-pen-up-record.md §1): off unless switched on. */
+  experimental: ExperimentalSettings;
 };
+
+export type ExperimentalSettings = {penUpRecord: boolean; markFromRecord: boolean; backgroundRecognition: boolean};
 
 export const DEFAULT_OUTLINE_SETTINGS: OutlineSettings = {
   defaultHeadingLevel: 1,
@@ -91,6 +95,7 @@ export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = {
   urlImport: {recentUrls: [], targetFolder: IMPORT_FOLDER},
   onboarding: {seen: false},
   diagnostics: {logTagSteps: true, penTimeline: false, saveBeforeInsert: false},
+  experimental: {penUpRecord: false, markFromRecord: false, backgroundRecognition: false},
 };
 
 /** Calibration values beyond this are a mistake, not a correction. */
@@ -280,6 +285,11 @@ export function parseSettings(json: string | null): PluginSettings {
       logTagSteps: asObject(raw.diagnostics).logTagSteps !== false,
       penTimeline: asObject(raw.diagnostics).penTimeline === true,
       saveBeforeInsert: asObject(raw.diagnostics).saveBeforeInsert === true,
+    },
+    experimental: {
+      penUpRecord: asObject(raw.experimental).penUpRecord === true,
+      markFromRecord: asObject(raw.experimental).markFromRecord === true,
+      backgroundRecognition: asObject(raw.experimental).backgroundRecognition === true,
     },
   };
 }

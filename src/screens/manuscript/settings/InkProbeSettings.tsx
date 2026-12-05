@@ -21,6 +21,7 @@ import {
 import {countsLine, type ProbeKind} from '../../../domain/inkProbe';
 import {bufferCheckLine, existenceLine} from '../../../domain/penUpBuffer';
 import {copyLastStroke, lastWriteTest, refreshAfterSave} from '../../../actions/inkProbeRecord';
+import {calmTaggingSwitches, setCalmTaggingSwitch} from '../../../actions/calmTagging';
 import Checkbox from '../../../ui/Checkbox';
 import PillButton from '../../../ui/PillButton';
 import {COLORS, FONT, SPACING} from '../../../ui/theme';
@@ -33,14 +34,18 @@ const RECOGNITION_RUNS: ProbeKind[] = ['R1', 'R2'];
 const LISTED_RUNS = 3;
 
 function useInkProbeState() {
-  const read = () => ({recording: isRecording(), busy: probeBusyText(), runs: probeRuns(), host: hostRecordingLine(), check: latestBufferCheck(), saveFirst: isSavingBeforeInsert(), writeTest: lastWriteTest()});
+  const read = () => ({recording: isRecording(), busy: probeBusyText(), runs: probeRuns(), host: hostRecordingLine(), check: latestBufferCheck(), saveFirst: isSavingBeforeInsert(), writeTest: lastWriteTest(), calm: calmTaggingSwitches()});
   const [state, setState] = useState(read);
   useEffect(() => subscribeInkProbe(() => setState(read())), []);
   return state;
 }
 
 export default function InkProbeSettings(): React.JSX.Element {
-  const {recording, busy, runs, host, check, saveFirst, writeTest} = useInkProbeState();
+  const {recording, busy, runs, host, check, saveFirst, writeTest, calm} = useInkProbeState();
+  const toggle = useCallback((key: 'penUpRecord' | 'markFromRecord' | 'backgroundRecognition', on: boolean) => {
+    setCalmTaggingSwitch(key, on);
+    probeChanged();
+  }, []);
   const [testing, setTesting] = useState(false);
   const runTest = useCallback((test: () => Promise<unknown>) => {
     setTesting(true);
@@ -83,6 +88,20 @@ export default function InkProbeSettings(): React.JSX.Element {
   const disabled = !recording || !!busy;
   return (
     <View style={styles.body}>
+      <Section title="Calm tagging (experimental)">
+        <Hint>
+          Faster tags from what the plugin notes while you write. Each switch can be turned off on its own; with all off,
+          tags work as before.
+        </Hint>
+        <Checkbox label="Fast lasso read (pen-up record)" checked={calm.penUpRecord} onChange={on => toggle('penUpRecord', on)} />
+        <Checkbox
+          label="Mark from the record (needs fast lasso read)"
+          checked={calm.markFromRecord}
+          onChange={on => toggle('markFromRecord', on)}
+          disabled={!calm.penUpRecord}
+        />
+        <Checkbox label="Recognise in the background" checked={calm.backgroundRecognition} onChange={on => toggle('backgroundRecognition', on)} />
+      </Section>
       <Section title="Writing while the plugin works">
         <Hint>
           Use a test note. A run starts on the page shown and closes this card: write short dashes | | | left to

@@ -27,6 +27,9 @@ import {
   saveNote,
 } from '../supernote/inkProbeCalls';
 import {readNoteInfo} from '../supernote/noteElements';
+import {getSettings} from '../storage/settingsFile';
+import {queueHostWork} from './hostWork';
+import {recordedPageStroke} from './penUpRecord';
 
 /** Strokes whose points are kept. */
 const MAX_STROKES = 500;
@@ -55,8 +58,6 @@ let reads = 0;
 let readErrors = 0;
 let readMsTotal = 0;
 let readMsMax = 0;
-/** One read at a time: the pen-ups' reads never overlap. */
-let chain: Promise<unknown> = Promise.resolve();
 
 export type PenUpForRecord = PenUp & {
   thickness: number | null;
@@ -72,8 +73,11 @@ export function recordStrokePoints(penUp: PenUpForRecord): void {
   if (!uuid || page === null || numInPage === null || !rect || (penUp.type !== null && penUp.type !== 0)) {
     return;
   }
-  chain = chain
-    .then(async () => {
+  if (getSettings().experimental.penUpRecord) {
+    // The pen-up record reads the points; comparisons use it (comparePointsWithLasso).
+    return;
+  }
+  queueHostWork('probe.points', async () => {
       const read = await readPenUpStroke(uuid);
       reads += 1;
       readMsTotal += read.ms;
@@ -100,8 +104,7 @@ export function recordStrokePoints(penUp: PenUpForRecord): void {
         dropped += strokes.length - MAX_STROKES;
         strokes.splice(0, strokes.length - MAX_STROKES);
       }
-    })
-    .catch(error => console.warn('[InkProbe] points not recorded', String(error)));
+  });
 }
 
 /** The newest recorded stroke with this number and place on `page`. */
@@ -149,6 +152,12 @@ export function comparePointsWithLasso(
     const rect = lasso.rects[index];
     const stroke = rect ? recordedStroke(page, num, rect) : null;
     if (!stroke) {
+      // The pen-up record's own entry, when that runs instead (technical-design-pen-up-record.md).
+      const fromRecord = rect ? recordedPageStroke(page, num, rect, size) : null;
+      if (fromRecord) {
+        diffs.push(comparePoints(fromRecord.points, flatToXY(lasso.strokes[index]?.points ?? [])));
+        converted = converted || fromRecord.converted;
+      }
       return;
     }
     if (stroke.points.length === 0) {

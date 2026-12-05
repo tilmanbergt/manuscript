@@ -67,7 +67,8 @@ import {
   showPluginView,
 } from '../supernote/inkProbeCalls';
 import {readNoteInfo, recycleElements} from '../supernote/noteElements';
-import {isListeningToPenUps, listenToLife, listenToPenUps, stopListeningToLife, stopListeningToPenUps} from '../supernote/penUpListener';
+import {addLifeHandler, addPenUpHandler, hasPenUpHandler, removeLifeHandler, removePenUpHandler} from '../supernote/penUpListener';
+import {queueHostWork} from './hostWork';
 import {cancelRecognition, recognizeStrokes} from '../supernote/strokeRecognition';
 
 const MAX_PEN_UPS = 1000;
@@ -211,17 +212,20 @@ function onPenUp(payload: unknown, at: number): void {
   }
 }
 
+/** The probe's key with the shared pen-up and life listeners. */
+const PROBE_KEY = 'inkProbe';
+
 /** Registers or removes the pen-up listener to match the setting (at start and on every change). */
 export function applyPenTimelineSetting(): void {
   if (isRecording()) {
-    if (!isListeningToPenUps() && listenToPenUps(onPenUp)) {
+    if (!hasPenUpHandler(PROBE_KEY) && addPenUpHandler(PROBE_KEY, onPenUp)) {
       listeningSince = Date.now();
       console.log('[InkProbe] recording pen-ups');
     }
     startHostRecording();
     logPluginStart();
-  } else if (isListeningToPenUps()) {
-    stopListeningToPenUps();
+  } else if (hasPenUpHandler(PROBE_KEY)) {
+    removePenUpHandler(PROBE_KEY);
     listeningSince = null;
     console.log('[InkProbe] stopped recording pen-ups');
     stopHostRecording();
@@ -231,7 +235,7 @@ export function applyPenTimelineSetting(): void {
 // ---- round 2 recording --------------------------------------------------------------------
 
 function startHostRecording(): void {
-  listenToLife(onLife);
+  addLifeHandler(PROBE_KEY, onLife);
   if (!hostBeat) {
     lastBeatAt = Date.now();
     // A stall of the plugin's timers shows as a late beat (§11): it goes on the timeline.
@@ -248,7 +252,7 @@ function startHostRecording(): void {
 }
 
 function stopHostRecording(): void {
-  stopListeningToLife();
+  removeLifeHandler(PROBE_KEY);
   if (hostBeat) {
     clearInterval(hostBeat);
     hostBeat = null;
@@ -264,7 +268,7 @@ function onLife(message: unknown, at: number): void {
   cachedNotePath = null;
   probeMark('host', `life:${state ?? '?'}`);
   logLifeEvent(state);
-  void notePenInfo(`life:${state ?? '?'}`);
+  queueHostWork('probe.penInfo', () => notePenInfo(`life:${state ?? '?'}`));
 }
 
 /** Pen info, kept only when it changed; `reason` says what asked for it. */
@@ -294,23 +298,26 @@ function recordHostDetail(payload: unknown, at: number): void {
     samples.set(signature, sample);
   }
   if (at - lastPenInfoAt >= HOST_READ_EVERY_MS) {
-    void notePenInfo('penUp');
+    lastPenInfoAt = at;
+    queueHostWork('probe.penInfo', () => notePenInfo('penUp'));
   }
   const newest = penUpsOf(payload, at)[0];
   if (newest) {
     const detail = penUpDetailsOf(payload, at)[0];
     const stroke = payloadItems(payload)[0]?.stroke as Record<string, unknown> | undefined;
-    void checkHandwrite(newest, {
+    const pen = {
       thickness: detail?.thickness ?? null,
       maxX: detail?.maxX ?? null,
       maxY: detail?.maxY ?? null,
       penColor: typeof stroke?.penColor === 'number' ? stroke.penColor : null,
       penType: typeof stroke?.penType === 'number' ? stroke.penType : null,
-    });
+    };
+    queueHostWork('probe.handwrite', () => checkHandwrite(newest, pen));
   }
   if (newest?.uuid && at - lastPointReadAt >= HOST_READ_EVERY_MS) {
     if (newest.page !== null && newest.numInPage !== null) {
-      void checkFreshness(newest.page, newest.numInPage, at);
+      const {page, numInPage} = newest;
+      queueHostWork('probe.freshness', () => checkFreshness(page, numInPage, at));
     }
     lastPointReadAt = at;
   }

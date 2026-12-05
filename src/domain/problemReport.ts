@@ -56,6 +56,8 @@ export type ProblemReportInput = {
   tagSteps?: {enabled: boolean; lines: unknown[]};
   /** The ink timing probe's pen timeline, marks and runs (technical-design-ink-timing-probe.md §4); no text in it. */
   inkProbe?: unknown;
+  /** Calm tagging's switches and counters (technical-design-pen-up-record.md §6). */
+  calmTagging?: unknown;
 };
 
 export const REPORT_KIND = 'manuscript-report';
@@ -93,6 +95,7 @@ export function buildProblemReport(input: ProblemReportInput): Record<string, un
     ...(input.syncLog ? {syncLog: input.syncLog} : {}),
     ...(input.tagSteps ? {tagSteps: input.tagSteps} : {}),
     ...(input.inkProbe ? {inkProbe: input.inkProbe} : {}),
+    ...(input.calmTagging ? {calmTagging: input.calmTagging} : {}),
     ...(includeText ? {text: input.pageText} : {}),
   };
 }

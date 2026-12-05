@@ -1,4 +1,5 @@
 import {PluginCommAPI, type Element} from 'sn-plugin-lib';
+import {knownStroke, penUpRecordOn} from './penUpRecord';
 import {getSettings} from '../storage/settingsFile';
 import {inheritedText, upsertPenEdit, WAITING_RECOGNITION, type NoteInfo, type PenEditEntry, type PenEditMark} from '../domain/penEditModel';
 import {parsePenEditUserData} from '../domain/penEditTags';
@@ -72,7 +73,12 @@ export async function readSidemarkLasso(
   id: string,
   log: string,
 ): Promise<{lasso: SidemarkLasso; snap: LassoSnapshot | null}> {
-  const snap = await readLasso({picturePath: await temporaryPicturePath(id), keepStrokeElements: true});
+  const snap = await readLasso({
+    picturePath: await temporaryPicturePath(id),
+    keepStrokeElements: true,
+    // Points of strokes the pen-up record knows come from there (technical-design-pen-up-record.md §3.4).
+    ...(penUpRecordOn() ? {knownStroke} : {}),
+  });
   if (!snap.path || snap.page === null) {
     return {snap, lasso: {ok: false, empty: false, detail: 'Could not tell which note and page the lasso is on.'}};
   }

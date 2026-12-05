@@ -30,6 +30,8 @@ export type LassoSnapshot = {
    */
   strokeElements: Element[];
   elementCount: number;
+  /** Strokes whose points came from the pen-up record instead of a read. */
+  fromRecord: number;
   errors: string[];
   timingsMs: Record<string, number>;
 };
@@ -98,8 +100,14 @@ function pointBounds(flat: number[]): Rect | null {
   return {left, top, right, bottom};
 }
 
+/**
+ * A stroke the pen-up record already knows (technical-design-pen-up-record.md §3.4): its points
+ * as stored, or null to read them from the element.
+ */
+export type KnownStroke = (notePath: string, page: number, num: number, rect: Rect, size: PageSize | null) => StoredStroke | null;
+
 export async function readLasso(
-  options: {picturePath?: string; keepStrokeElements?: boolean} = {},
+  options: {picturePath?: string; keepStrokeElements?: boolean; knownStroke?: KnownStroke} = {},
 ): Promise<LassoSnapshot> {
   const timings: Record<string, number> = {};
   const errors: string[] = [];
@@ -114,6 +122,7 @@ export async function readLasso(
     strokeNums: [],
     strokeElements: [],
     elementCount: 0,
+    fromRecord: 0,
     errors,
     timingsMs: timings,
   };
@@ -166,7 +175,12 @@ export async function readLasso(
         continue;
       }
       try {
-        const stroke = await readStoredStroke(element);
+        const rect = buildRecognizeRect(element.recognizeResult);
+        const known = options.knownStroke && snap.path && snap.page !== null && rect ? options.knownStroke(snap.path, snap.page, element.numInPage, rect, snap.pageSize) : null;
+        if (known) {
+          snap.fromRecord += 1;
+        }
+        const stroke = known ?? (await readStoredStroke(element));
         if (stroke && stroke.points.length > 0) {
           snap.strokes.push(stroke);
           snap.strokeRects.push(buildRecognizeRect(element.recognizeResult) ?? pointBounds(stroke.points) ?? {left: 0, top: 0, right: 0, bottom: 0});

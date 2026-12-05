@@ -1,72 +1,88 @@
 import {PluginManager} from 'sn-plugin-lib';
 
 /**
- * The pen-up listener of the ink timing probe (technical-design-ink-timing-probe.md §4): NOTE
- * calls it after every stroke with the new elements. Registered only while the user records the
- * pen timeline; the callback must stay tiny, it runs on every stroke.
+ * NOTE's pen-up event and the plugin's life events, shared by the pen-up record
+ * (technical-design-pen-up-record.md §3) and the ink probe (technical-design-ink-timing-probe.md
+ * §4): one registration each, handed to every handler under its own key. Registered while at least
+ * one handler is there. Handlers must stay tiny: the pen-up one runs on every stroke.
  */
 const PEN_UP_EVENT = 'event_pen_up';
 /** Registration order "always last": other plugins' listeners go first. */
 const ORDER_LAST = 2;
 
-let subscription: {remove: () => void} | null = null;
+type Handler = (payload: unknown, at: number) => void;
 
-export function isListeningToPenUps(): boolean {
-  return subscription !== null;
+type Channel = {
+  handlers: Map<string, Handler>;
+  subscription: {remove: () => void} | null;
+};
+
+const penUps: Channel = {handlers: new Map(), subscription: null};
+const life: Channel = {handlers: new Map(), subscription: null};
+
+function dispatch(channel: Channel, payload: unknown): void {
+  const at = Date.now();
+  for (const [key, handler] of channel.handlers) {
+    try {
+      handler(payload, at);
+    } catch (error) {
+      console.warn('[PenUpListener] handler failed', key, String(error));
+    }
+  }
 }
 
-/** Registers the listener once; `onPenUp` gets the raw payload and the time it arrived. */
-export function listenToPenUps(onPenUp: (payload: unknown, at: number) => void): boolean {
-  if (subscription) {
+function add(channel: Channel, key: string, handler: Handler, register: () => {remove: () => void}): boolean {
+  channel.handlers.set(key, handler);
+  if (channel.subscription) {
     return true;
   }
   try {
-    subscription = PluginManager.registerEventListener(PEN_UP_EVENT, ORDER_LAST, {
-      onMsg: (msg: unknown) => onPenUp(msg, Date.now()),
-    });
+    channel.subscription = register();
     return true;
   } catch (error) {
     console.warn('[PenUpListener] not registered', String(error));
-    subscription = null;
+    channel.subscription = null;
+    channel.handlers.delete(key);
     return false;
   }
 }
 
-export function stopListeningToPenUps(): void {
+function remove(channel: Channel, key: string): void {
+  channel.handlers.delete(key);
+  if (channel.handlers.size > 0 || !channel.subscription) {
+    return;
+  }
   try {
-    subscription?.remove();
+    channel.subscription.remove();
   } catch (error) {
     console.warn('[PenUpListener] not removed', String(error));
   }
-  subscription = null;
+  channel.subscription = null;
 }
 
-let lifeSubscription: {remove: () => void} | null = null;
+/** Hands every pen-up's raw payload and arrival time to `handler`, under `key`. */
+export function addPenUpHandler(key: string, handler: Handler): boolean {
+  return add(penUps, key, handler, () =>
+    PluginManager.registerEventListener(PEN_UP_EVENT, ORDER_LAST, {onMsg: (msg: unknown) => dispatch(penUps, msg)}),
+  );
+}
+
+export function removePenUpHandler(key: string): void {
+  remove(penUps, key);
+}
+
+export function hasPenUpHandler(key: string): boolean {
+  return penUps.handlers.has(key);
+}
 
 /**
  * The plugin's life events (`registerPluginLifeListener`: 2 view in the foreground, 3 no view,
- * still running), for probe round 2 (technical-design-ink-timing-probe.md §11). The SDK replays
- * the last event to a new listener.
+ * still running). The SDK replays the last event to a new listener.
  */
-export function listenToLife(onLife: (message: unknown, at: number) => void): boolean {
-  if (lifeSubscription) {
-    return true;
-  }
-  try {
-    lifeSubscription = PluginManager.registerPluginLifeListener({onMsg: (msg: unknown) => onLife(msg, Date.now())});
-    return true;
-  } catch (error) {
-    console.warn('[PenUpListener] life listener not registered', String(error));
-    lifeSubscription = null;
-    return false;
-  }
+export function addLifeHandler(key: string, handler: Handler): boolean {
+  return add(life, key, handler, () => PluginManager.registerPluginLifeListener({onMsg: (msg: unknown) => dispatch(life, msg)}));
 }
 
-export function stopListeningToLife(): void {
-  try {
-    lifeSubscription?.remove();
-  } catch (error) {
-    console.warn('[PenUpListener] life listener not removed', String(error));
-  }
-  lifeSubscription = null;
+export function removeLifeHandler(key: string): void {
+  remove(life, key);
 }

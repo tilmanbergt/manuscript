@@ -1,4 +1,5 @@
 import type {NoteKind} from '../domain/penEditTags';
+import {holdHostWork} from './hostWork';
 import {newPenEditId} from '../domain/penEditTags';
 import type {LassoSnapshot} from '../supernote/lassoRead';
 import {
@@ -41,11 +42,21 @@ async function forgetPending(): Promise<void> {
   }
 }
 
+/** Holds the host queue while it runs (technical-design-pen-up-record.md §2). */
+export async function startNoteTag(): Promise<PenEditTagOutcome> {
+  const release = holdHostWork();
+  try {
+    return await startNoteTagHeld();
+  } finally {
+    release();
+  }
+}
+
 /**
  * Reads the lasso for a comment or image. `chooseNote` means the card is to open and wait for the
  * choice; anything else is the outcome to show.
  */
-export async function startNoteTag(): Promise<PenEditTagOutcome> {
+async function startNoteTagHeld(): Promise<PenEditTagOutcome> {
   if (running) {
     console.warn('[NoteTag] tag already running - press ignored');
     return {kind: 'busy'};
@@ -80,11 +91,21 @@ export async function startNoteTag(): Promise<PenEditTagOutcome> {
   }
 }
 
+/** Holds the host queue while it runs (technical-design-pen-up-record.md §2). */
+export async function chooseNoteKind(kind: NoteKind): Promise<PenEditTagOutcome | null> {
+  const release = holdHostWork();
+  try {
+    return await chooseNoteKindHeld(kind);
+  } finally {
+    release();
+  }
+}
+
 /**
  * The card's choice: the entry with its kind, the tag on the strokes, the sign, save. Returns
  * null when it is on the page, else the outcome that says why not.
  */
-export async function chooseNoteKind(kind: NoteKind): Promise<PenEditTagOutcome | null> {
+async function chooseNoteKindHeld(kind: NoteKind): Promise<PenEditTagOutcome | null> {
   const current = pending;
   if (!current || running) {
     return {kind: 'failed', detail: 'The lassoed handwriting is no longer known. Please lasso it again.'};
