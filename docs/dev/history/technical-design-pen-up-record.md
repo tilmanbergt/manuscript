@@ -146,7 +146,51 @@ Recognition works on the stored copies as today. PRIVACY.md: a line for the reco
 4. Tag, write 3 dashes, open the card, Save + jump: do the numbers show?
 5. Write Diagnostic Data.
 
-## 9. Later increments
+## 9. Insert first (increment 2)
 
-Insert first with a save before it; ink check, repair and reload in a writing pause; the switches
-on by default and then removed; the probe's leftovers taken out.
+Device run 2026-12-05 (3 tags, all switches on): the number appeared 4.4–5 s after the tap. Before
+the insert came tagging the user's strokes (0.5–0.6 s) and the index write (1.1–1.25 s, a
+plugin file). With the switch **Insert first** (`experimental.insertFirst`, needs Fast lasso read
+for the pen-rest signal), the tag of a replacement or insertion runs:
+
+1. Lasso read and mark as before (record where switched on).
+2. The rest of the 0.9 s redraw wait (`settleAfterLasso`), then the page-write gate.
+3. **The index write starts and runs alongside** – a plugin file, not a call to NOTE (the picture
+   and strokes are stored alongside the tag the same way already). The entry is written with
+   `strokesTagged: false`.
+4. **Save, insert the signs and numbers, save** (`insertTagElements` with `saveFirst`). The number
+   is on the page ~2–2.5 s after the tap.
+5. The index write is awaited. Insert or index write failed → the entry is taken back and the tag
+   fails with a message, as today.
+6. The tag ends; the user's strokes are tagged **later** (step 7). Background recognition is
+   queued as before.
+7. **Tagging the strokes later** (`actions/deferredStrokeTag.ts`), a job on the host queue that
+   starts once the pen has rested 1.5 s (last pen-up from the record; timers run after a
+   lasso-toolbar tap). It
+   - checks the note is still the open one (else it leaves the entry untagged),
+   - holds the page-write gate, reads the page (`getElements`) and finds the lasso's and the
+     mark's strokes by place (`sameStroke` on the stored rects; a place matched by two strokes is
+     skipped) – the elements read at the tap are no longer valid: inserting and saving renumber
+     the page (`supernote-host-facts.md`), so they are never modified after the insert,
+   - tags them (`modifyPageElements`), saves, and sets `strokesTagged` in the index when all were
+     tagged.
+
+   Round 3 showed NOTE can crash when strokes are modified while the user writes; waiting for the
+   pen to rest avoids that. Until then the entry is found by its sign and stored rects, as an entry
+   whose tagging failed today.
+
+Comments and images ("Comment or Image") and Select mark keep today's order.
+
+Tag step log: `index.started`, `index.done`, `strokes.deferred`; the later job logs under the
+action `tagLater` (`strokes.later`, then `end` with wanted, matched, tagged, saved and ms).
+Diagnostic (`calmTagging.tagLater`): queued, done, partial, failed, skipped. The switch is labelled
+"Number first, tag strokes when the pen rests".
+
+Device test: Insert first on (with Fast lasso read): tag, write 5 dashes at once, twice; note when
+the number appears and which dashes stay; pause, then open the review: the texts are there;
+Write Diagnostic Data – `strokes.later` matched all strokes.
+
+## 10. Later increments
+
+Ink check, repair and reload in a writing pause; the switches on by default and then removed; the
+probe's leftovers taken out.

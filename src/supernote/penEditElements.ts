@@ -14,7 +14,9 @@ import {
 } from '../domain/penEditTags';
 import {occurrenceItems} from '../domain/penEditOccurrence';
 import {readPageElements, recycleElements} from './noteElements';
-import {ELEMENT_TYPE_GEO, MAIN_LAYER, TEXT_TYPE_NORMAL, type Point, type Rect} from '../domain/textboxModel';
+import {ELEMENT_TYPE_GEO, ELEMENT_TYPE_STROKE, MAIN_LAYER, TEXT_TYPE_NORMAL, type Point, type Rect} from '../domain/textboxModel';
+import {buildRecognizeRect} from '../domain/markerStrokes';
+import {matchByPlace} from '../domain/penUpRecord';
 import {sdkErrorText, type SdkResponse} from './sdkResult';
 import {recycleByUuid} from './sdkElements';
 
@@ -381,5 +383,40 @@ export async function removeSidemarkTags(
     return {done: false, error: caught instanceof Error ? caught.message : String(caught)};
   } finally {
     await recycleElements(elements);
+  }
+}
+
+/** What tagging the strokes later did (technical-design-pen-up-record.md §9). */
+export type LaterTagResult = {wanted: number; matched: number; tagged: boolean; saved: boolean; error: string | null; ms: number};
+
+/**
+ * Tags a text's strokes after its signs are on the page: reads the page, finds the lasso's and
+ * the mark's strokes by place (the elements read at the tap are no longer valid once the page was
+ * renumbered), tags them and saves. Never throws.
+ */
+export async function tagStrokesByPlace(
+  notePath: string,
+  page: number,
+  id: string,
+  wanted: Array<{rect: Rect; role: Extract<PenEditRole, 'stroke' | 'mark'>}>,
+): Promise<LaterTagResult> {
+  const start = Date.now();
+  let elements: Element[] = [];
+  try {
+    elements = await readPageElements(notePath, page, 'The page could not be read.');
+    const strokes = elements
+      .filter(element => element.type === ELEMENT_TYPE_STROKE && element.layerNum === MAIN_LAYER)
+      .map(element => ({element, rect: buildRecognizeRect(element.recognizeResult), tagId: parsePenEditUserData(element.userData)?.id ?? null}));
+    const found = matchByPlace(strokes, wanted, id);
+    if (found.length === 0) {
+      return {wanted: wanted.length, matched: 0, tagged: false, saved: false, error: 'no stroke found in its place', ms: Date.now() - start};
+    }
+    const tagged = await tagUserStrokes(page, id, found.map(item => ({element: item.stroke.element, role: item.role})));
+    const saved = tagged.tagged ? await saveCurrentNote() : false;
+    return {wanted: wanted.length, matched: found.length, tagged: tagged.tagged, saved, error: tagged.error, ms: Date.now() - start};
+  } catch (caught) {
+    return {wanted: wanted.length, matched: 0, tagged: false, saved: false, error: caught instanceof Error ? caught.message : String(caught), ms: Date.now() - start};
+  } finally {
+    recycleByUuid(elements);
   }
 }

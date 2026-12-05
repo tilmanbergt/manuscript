@@ -6,6 +6,7 @@ import type {ExperimentalSettings} from '../domain/settingsModel';
 import {getSettings, updateSettings} from '../storage/settingsFile';
 import {hostWorkSnapshot} from './hostWork';
 import {backgroundRecognitionSnapshot} from './backgroundRecognition';
+import {deferredStrokeTagSnapshot} from './deferredStrokeTag';
 import {markFromRecordSnapshot} from './markFromRecord';
 import {applyPenUpRecordSetting, penUpRecordSnapshot} from './penUpRecord';
 
@@ -27,6 +28,7 @@ export function calmTaggingSnapshot(): Record<string, unknown> {
     record: penUpRecordSnapshot(),
     marks: markFromRecordSnapshot(),
     recognition: backgroundRecognitionSnapshot(),
+    tagLater: deferredStrokeTagSnapshot(),
     hostWork: hostWorkSnapshot(),
   };
 }

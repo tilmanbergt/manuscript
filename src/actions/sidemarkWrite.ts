@@ -8,6 +8,8 @@ import type {Rect} from '../domain/textboxModel';
 import {changePenEditIndex, deletePenEditData, savePenEditData, temporaryPicturePath} from '../storage/penEditStore';
 import {readLasso, type LassoSnapshot} from '../supernote/lassoRead';
 import {hideLassoBox} from '../supernote/noteElements';
+import {buildRecognizeRect} from '../domain/markerStrokes';
+import {tagStrokesLater} from './deferredStrokeTag';
 import {insertTagElements, tagUserStrokes, type TagBadge, type TagElementsResult, type TagNumber} from '../supernote/penEditElements';
 import {ensurePermissions} from '../supernote/permissions';
 import {beginPageWrite} from './pageWrites';
@@ -148,6 +150,12 @@ export type SidemarkWrite = {
   storing: SidemarkStoring;
   /** The tagging step log (technical-design-mark-number-circles.md §10). */
   log?: TagLog;
+  /**
+   * Insert first (technical-design-pen-up-record.md §9): the signs go on the page before the
+   * strokes are tagged; the strokes are tagged once the pen rests. Only Insertion and Replacement
+   * pass it, and only with the record on.
+   */
+  insertFirst?: boolean;
 };
 
 export type SidemarkWritten =
@@ -188,6 +196,9 @@ async function writeSidemarkHeld(
   step: (name: string) => void,
 ): Promise<SidemarkWritten> {
   const {id, kind, lasso, number, mark} = write;
+  if (write.insertFirst && penUpRecordOn()) {
+    return writeSignsFirst(write, log, earlierTags, step);
+  }
   await log('strokes.tag', {strokes: write.strokes.filter(item => item.role === 'stroke').length, mark: write.strokes.filter(item => item.role === 'mark').length});
   const tagged = await tagUserStrokes(lasso.page, id, write.strokes);
   step('tagStrokes');
@@ -245,4 +256,86 @@ async function writeSidemarkHeld(
     return {ok: false, detail: `Could not put the tag on the page (${placed.error ?? 'unknown error'}). Nothing was tagged; please try again.`};
   }
   return {ok: true, entry: stored, tagged, picture: {kept: picture.kept, error: picture.error}, placed};
+}
+
+/** The places of the strokes to tag later; a stroke without a rect can't be found again. */
+function laterPlaces(strokes: SidemarkWrite['strokes']): Array<{rect: Rect; role: 'stroke' | 'mark'}> {
+  return strokes.flatMap(({element, role}) => {
+    const rect = buildRecognizeRect(element.recognizeResult);
+    return rect ? [{rect, role}] : [];
+  });
+}
+
+/**
+ * Insert first: the entry is written while the signs go onto the page (save, insert, save), and the
+ * strokes are tagged by place once the pen rests. Elements read at the tap are renumbered by the
+ * insert, so the later job reads the page again instead of using them.
+ */
+async function writeSignsFirst(
+  write: SidemarkWrite,
+  log: TagLog,
+  earlierTags: Array<string | null>,
+  step: (name: string) => void,
+): Promise<SidemarkWritten> {
+  const {id, kind, lasso, number, mark} = write;
+  const picture = await write.storing;
+  if (picture.failure) {
+    throw picture.failure instanceof Error ? picture.failure : new Error(String(picture.failure));
+  }
+  const badge = snippetBadgeRect(handwritingBounds(lasso.snap.strokeRects, lasso.lassoRect));
+  const entry: PenEditEntry = {
+    id,
+    kind,
+    notePath: lasso.notePath,
+    page: lasso.page,
+    number,
+    createdAt: new Date().toISOString(),
+    rect: lasso.lassoRect,
+    strokeRects: lasso.snap.strokeRects,
+    iconRect: badge,
+    strokesTagged: false,
+    mark,
+    hasPicture: picture.kept,
+    recognition: WAITING_RECOGNITION,
+    correctedText: null,
+    state: 'active',
+    awaitingMark: null,
+    edges: null,
+    ...(write.note ? {note: write.note} : {}),
+  };
+  let stored = entry;
+  await log('index.started', {kind, number, mark: mark?.kind ?? null, sign: badge, insertFirst: true});
+  // The index is a plugin file: written while NOTE inserts.
+  const indexWrite = changePenEditIndex(current => {
+    const text = inheritedText(current, earlierTags, {notePath: lasso.notePath, page: lasso.page, rect: lasso.lassoRect});
+    stored = text ? {...entry, ...text} : entry;
+    return upsertPenEdit(current, stored);
+  }).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  const sign = snippetSignElements(kind, badge, number);
+  const placed = await insertTagElements({
+    page: lasso.page,
+    id,
+    badges: [...sign.badges, ...write.extra.badges],
+    numbers: [...sign.numbers, ...write.extra.numbers],
+    onStep: log,
+    saveFirst: true,
+  });
+  step('elements');
+  await log('placed', {placed: placed.placed, saved: placed.saved, retried: placed.retried, error: placed.error, insertMs: placed.insertMs, saveMs: placed.saveMs});
+  const indexError = await indexWrite;
+  await log('index.done', {error: indexError === null ? null : String(indexError)});
+  step('stored');
+  if (indexError !== null || !placed.placed) {
+    // Without its sign the entry would never be found again; without its entry the sign means
+    // nothing. Either way the entry is taken back (the sign, if placed, reads as an orphan).
+    await changePenEditIndex(current => ({...current, entries: current.entries.filter(item => item.id !== id)})).catch(() => undefined);
+    const why = indexError !== null ? `the entry could not be stored (${String(indexError)})` : `could not put the tag on the page (${placed.error ?? 'unknown error'})`;
+    return {ok: false, detail: `Tagging failed: ${why}. Nothing was tagged; please try again.`};
+  }
+  tagStrokesLater({id, notePath: lasso.notePath, page: lasso.page, wanted: laterPlaces(write.strokes)});
+  await log('strokes.deferred', {strokes: write.strokes.length});
+  return {ok: true, entry: stored, tagged: {tagged: false, error: 'deferred', ms: 0}, picture: {kept: picture.kept, error: picture.error}, placed};
 }

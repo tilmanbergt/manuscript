@@ -18,6 +18,7 @@ const KEY = 'penUpRecord';
 const record = new PenUpRecord();
 let notePath: string | null = null;
 let since: number | null = null;
+let lastPenUpAt = 0;
 
 const num = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
@@ -45,6 +46,7 @@ export function applyPenUpRecordSetting(): void {
 }
 
 function onPenUp(payload: unknown, at: number): void {
+  lastPenUpAt = at;
   for (const item of payloadItems(payload)) {
     const page = num(item.pageNum);
     const number = num(item.numInPage);
@@ -82,6 +84,11 @@ function onPenUp(payload: unknown, at: number): void {
       }
     });
   }
+}
+
+/** When the pen last lifted (0: not since the record started); the pen-rest signal. */
+export function lastPenUp(): number {
+  return lastPenUpAt;
 }
 
 /** For the lasso read: the stroke from the record when note, page, number and place match. */

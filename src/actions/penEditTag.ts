@@ -43,6 +43,7 @@ import {startTiming} from '../utils/perf';
 import {knownStroke, probeLassoAgainstBuffer, probeMarkAgainstBuffer} from './inkProbe';
 import {beginPageWrite} from './pageWrites';
 import {startTagLog} from './tagStepLog';
+import {getSettings} from '../storage/settingsFile';
 import {
   discardSidemarkData,
   readSidemarkLasso,
@@ -319,6 +320,7 @@ async function tagPenEditHeld(
         extra,
         storing,
         log,
+        insertFirst: getSettings().experimental.insertFirst,
       },
       step,
     );

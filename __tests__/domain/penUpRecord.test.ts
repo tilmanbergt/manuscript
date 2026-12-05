@@ -1,6 +1,7 @@
 import {
   kindOf,
   markStrokeOf,
+  matchByPlace,
   PenUpRecord,
   recordNumberOf,
   recordStrokeId,
@@ -153,5 +154,33 @@ describe('gaps and ids', () => {
   it('maps window ids back to numbers', () => {
     expect(recordNumberOf(recordStrokeId(12))).toBe(12);
     expect(recordNumberOf('a1b2')).toBeNull();
+  });
+});
+
+describe('matchByPlace', () => {
+  const stroke = (left: number, tagId: string | null = null) => ({rect: rect(left, 100), tagId});
+
+  it('finds each place once, skipping doubled places and other texts', () => {
+    const a = stroke(0);
+    const b = stroke(40);
+    const twinA = stroke(200);
+    const twinB = stroke(201);
+    const other = stroke(300, 'pe-other');
+    const found = matchByPlace([a, b, twinA, twinB, other], [
+      {rect: rect(0, 100), role: 'stroke'},
+      {rect: rect(41, 101), role: 'mark'},
+      {rect: rect(200, 100), role: 'stroke'},
+      {rect: rect(300, 100), role: 'stroke'},
+      {rect: rect(0, 100), role: 'stroke'},
+    ], 'pe-me');
+    expect(found).toEqual([
+      {stroke: a, role: 'stroke'},
+      {stroke: b, role: 'mark'},
+    ]);
+  });
+
+  it('takes a stroke already tagged for this text', () => {
+    const mine = stroke(0, 'pe-me');
+    expect(matchByPlace([mine], [{rect: rect(0, 100), role: 'stroke'}], 'pe-me')).toEqual([{stroke: mine, role: 'stroke'}]);
   });
 });

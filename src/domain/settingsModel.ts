@@ -73,7 +73,7 @@ export type PluginSettings = {
   experimental: ExperimentalSettings;
 };
 
-export type ExperimentalSettings = {penUpRecord: boolean; markFromRecord: boolean; backgroundRecognition: boolean};
+export type ExperimentalSettings = {penUpRecord: boolean; markFromRecord: boolean; backgroundRecognition: boolean; insertFirst: boolean};
 
 export const DEFAULT_OUTLINE_SETTINGS: OutlineSettings = {
   defaultHeadingLevel: 1,
@@ -95,7 +95,7 @@ export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = {
   urlImport: {recentUrls: [], targetFolder: IMPORT_FOLDER},
   onboarding: {seen: false},
   diagnostics: {logTagSteps: true, penTimeline: false, saveBeforeInsert: false},
-  experimental: {penUpRecord: false, markFromRecord: false, backgroundRecognition: false},
+  experimental: {penUpRecord: false, markFromRecord: false, backgroundRecognition: false, insertFirst: false},
 };
 
 /** Calibration values beyond this are a mistake, not a correction. */
@@ -290,6 +290,7 @@ export function parseSettings(json: string | null): PluginSettings {
       penUpRecord: asObject(raw.experimental).penUpRecord === true,
       markFromRecord: asObject(raw.experimental).markFromRecord === true,
       backgroundRecognition: asObject(raw.experimental).backgroundRecognition === true,
+      insertFirst: asObject(raw.experimental).insertFirst === true,
     },
   };
 }

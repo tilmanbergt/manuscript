@@ -231,3 +231,25 @@ export function recordNumberOf(id: string): number | null {
   const match = /^rec:(\d+)$/.exec(id);
   return match ? Number(match[1]) : null;
 }
+
+/**
+ * Tagging the strokes later (technical-design-pen-up-record.md §9): for each wanted place, the
+ * one stroke on the page in that place (`sameStroke`). A place two strokes match is skipped, so is
+ * a stroke another place took or that is tagged for another text.
+ */
+export function matchByPlace<T extends {rect: Rect | null; tagId: string | null}>(
+  strokes: T[],
+  wanted: Array<{rect: Rect; role: 'stroke' | 'mark'}>,
+  ownId: string,
+): Array<{stroke: T; role: 'stroke' | 'mark'}> {
+  const used = new Set<T>();
+  const found: Array<{stroke: T; role: 'stroke' | 'mark'}> = [];
+  for (const place of wanted) {
+    const hits = strokes.filter(item => item.rect && sameStroke(item.rect, place.rect) && (item.tagId === null || item.tagId === ownId));
+    if (hits.length === 1 && !used.has(hits[0])) {
+      used.add(hits[0]);
+      found.push({stroke: hits[0], role: place.role});
+    }
+  }
+  return found;
+}

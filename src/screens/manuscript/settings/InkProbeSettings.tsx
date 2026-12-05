@@ -42,7 +42,7 @@ function useInkProbeState() {
 
 export default function InkProbeSettings(): React.JSX.Element {
   const {recording, busy, runs, host, check, saveFirst, writeTest, calm} = useInkProbeState();
-  const toggle = useCallback((key: 'penUpRecord' | 'markFromRecord' | 'backgroundRecognition', on: boolean) => {
+  const toggle = useCallback((key: 'penUpRecord' | 'markFromRecord' | 'backgroundRecognition' | 'insertFirst', on: boolean) => {
     setCalmTaggingSwitch(key, on);
     probeChanged();
   }, []);
@@ -101,6 +101,12 @@ export default function InkProbeSettings(): React.JSX.Element {
           disabled={!calm.penUpRecord}
         />
         <Checkbox label="Recognise in the background" checked={calm.backgroundRecognition} onChange={on => toggle('backgroundRecognition', on)} />
+        <Checkbox
+          label="Number first, tag strokes when the pen rests (needs fast lasso read)"
+          checked={calm.insertFirst}
+          onChange={on => toggle('insertFirst', on)}
+          disabled={!calm.penUpRecord}
+        />
       </Section>
       <Section title="Writing while the plugin works">
         <Hint>
