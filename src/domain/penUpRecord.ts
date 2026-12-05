@@ -151,3 +151,71 @@ export function markStrokeOf(entry: RecordEntry, size: PageSize): MarkStroke | n
   }
   return {id: recordStrokeId(entry.num), numInPage: entry.num, rect: entry.rect, points, straightLine: false};
 }
+
+/** Why a mark wasn't taken from the record; today's look-back runs instead. */
+export type RecordFallback = 'empty' | 'noPoints' | 'shape' | 'tooShort' | 'unexplained' | 'confirm' | 'noMark';
+
+/** How many numbers without a record entry are read to explain them before giving up. */
+export const MAX_GAP_READS = 6;
+
+export type RecordWindow =
+  | {ok: true; window: MarkStroke[]; known: Set<number>; from: number}
+  | {ok: false; reason: RecordFallback};
+
+/**
+ * The look-back window built from the record (technical-design-pen-up-record.md §4): the newest
+ * pen strokes below the lasso's lowest number, as window strokes with their points, those owned
+ * by tagged texts left out, up to `maxStrokes`. A shape or a stroke without points among them, or
+ * no stroke at all, sends the tag to today's look-back. `from` is the lowest number the window
+ * vouches for: the oldest stroke taken, or 1 when the window isn't full (older strokes might
+ * belong to the mark).
+ */
+export function recordWindow(
+  entries: RecordEntry[],
+  size: PageSize,
+  isOwned: (rect: Rect) => boolean,
+  maxStrokes: number,
+): RecordWindow {
+  const window: MarkStroke[] = [];
+  const known = new Set<number>();
+  let from = 1;
+  for (const entry of entries) {
+    known.add(entry.num);
+    if (entry.kind === 'trail') {
+      continue;
+    }
+    if (entry.kind === 'other') {
+      return {ok: false, reason: 'shape'};
+    }
+    if (!entry.rect) {
+      return {ok: false, reason: 'noPoints'};
+    }
+    if (isOwned(entry.rect)) {
+      continue;
+    }
+    const stroke = markStrokeOf(entry, size);
+    if (!stroke) {
+      return {ok: false, reason: 'noPoints'};
+    }
+    window.push(stroke);
+    if (window.length >= maxStrokes) {
+      from = entry.num;
+      break;
+    }
+  }
+  if (window.length === 0) {
+    return {ok: false, reason: 'empty'};
+  }
+  return {ok: true, window, known, from};
+}
+
+/** Numbers on the page from `from` below `lowest` the record doesn't know. */
+export function unexplainedNumbers(listed: number[], from: number, lowest: number, known: Set<number>): number[] {
+  return listed.filter(value => value >= from && value < lowest && !known.has(value)).sort((a, b) => b - a);
+}
+
+/** The record number behind a window stroke id, or null. */
+export function recordNumberOf(id: string): number | null {
+  const match = /^rec:(\d+)$/.exec(id);
+  return match ? Number(match[1]) : null;
+}

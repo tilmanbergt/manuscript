@@ -5,6 +5,7 @@
 import type {ExperimentalSettings} from '../domain/settingsModel';
 import {getSettings, updateSettings} from '../storage/settingsFile';
 import {hostWorkSnapshot} from './hostWork';
+import {markFromRecordSnapshot} from './markFromRecord';
 import {applyPenUpRecordSetting, penUpRecordSnapshot} from './penUpRecord';
 
 export type CalmTaggingSwitch = keyof ExperimentalSettings;
@@ -23,6 +24,7 @@ export function calmTaggingSnapshot(): Record<string, unknown> {
   return {
     switches: calmTaggingSwitches(),
     record: penUpRecordSnapshot(),
+    marks: markFromRecordSnapshot(),
     hostWork: hostWorkSnapshot(),
   };
 }

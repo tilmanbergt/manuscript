@@ -1,4 +1,14 @@
-import {kindOf, markStrokeOf, PenUpRecord, recordStrokeId, storedStrokeOf, type RecordEntry} from '../../src/domain/penUpRecord';
+import {
+  kindOf,
+  markStrokeOf,
+  PenUpRecord,
+  recordNumberOf,
+  recordStrokeId,
+  recordWindow,
+  storedStrokeOf,
+  unexplainedNumbers,
+  type RecordEntry,
+} from '../../src/domain/penUpRecord';
 
 const size = {width: 1404, height: 1872};
 const rect = (left: number, top: number) => ({left, top, right: left + 10, bottom: top + 60});
@@ -94,5 +104,42 @@ describe('record entries as strokes', () => {
     const stroke = markStrokeOf(entry(7, {points: [{x: 300, y: 400}]}), size);
     expect(stroke).toEqual({id: recordStrokeId(7), numInPage: 7, rect: rect(140, 100), points: [{x: 300, y: 400}], straightLine: false});
     expect(markStrokeOf(entry(7, {points: [{x: 1, y: 1}], rect: null}), size)).toBeNull();
+  });
+});
+
+describe('recordWindow', () => {
+  const withPoints = (num: number, extra: Partial<RecordEntry> = {}) => entry(num, {points: [{x: 300, y: 400 + num}], ...extra});
+  const nobody = () => false;
+
+  it('takes the newest pen strokes, skipping trails and owned strokes, up to the window size', () => {
+    const entries = [withPoints(9, {kind: 'trail'}), withPoints(8), withPoints(7, {rect: rect(500, 500)}), withPoints(6), withPoints(5), withPoints(4)];
+    const plan = recordWindow(entries, size, r => r.left === 500, 3);
+    expect(plan.ok && plan.window.map(stroke => stroke.numInPage)).toEqual([8, 6, 5]);
+    expect(plan.ok && plan.from).toBe(5);
+    expect(plan.ok && [...plan.known].sort()).toEqual([5, 6, 7, 8, 9]);
+  });
+
+  it('vouches for nothing below when the window is not full', () => {
+    const plan = recordWindow([withPoints(3)], size, nobody, 4);
+    expect(plan.ok && plan.from).toBe(1);
+  });
+
+  it('falls back on shapes, missing points and an empty record', () => {
+    expect(recordWindow([withPoints(5, {kind: 'other'})], size, nobody, 4)).toEqual({ok: false, reason: 'shape'});
+    expect(recordWindow([entry(5)], size, nobody, 4)).toEqual({ok: false, reason: 'noPoints'});
+    expect(recordWindow([], size, nobody, 4)).toEqual({ok: false, reason: 'empty'});
+    expect(recordWindow([withPoints(5, {kind: 'trail'})], size, nobody, 4)).toEqual({ok: false, reason: 'empty'});
+  });
+});
+
+describe('gaps and ids', () => {
+  it('lists the numbers between window and lasso the record does not know', () => {
+    expect(unexplainedNumbers([1, 2, 4, 5, 6, 9, 10], 4, 9, new Set([4, 6]))).toEqual([5]);
+    expect(unexplainedNumbers([3, 7], 1, 8, new Set([7]))).toEqual([3]);
+  });
+
+  it('maps window ids back to numbers', () => {
+    expect(recordNumberOf(recordStrokeId(12))).toBe(12);
+    expect(recordNumberOf('a1b2')).toBeNull();
   });
 });

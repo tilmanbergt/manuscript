@@ -1,4 +1,5 @@
 import type {Element} from 'sn-plugin-lib';
+import {findMark} from './markFromRecord';
 import {holdHostWork} from './hostWork';
 import {
   activePenEditsOnPage,
@@ -15,9 +16,9 @@ import {
   type PenEditEntry,
   type PenEditMark,
 } from '../domain/penEditModel';
-import {lookBackNumbers, ownedRects, withoutOwned} from '../domain/penEditPairing';
+import {ownedRects} from '../domain/penEditPairing';
 import type {MarkStroke} from '../domain/marks/markStroke';
-import {readDeclared, readLookBack, readLookBackReplace} from '../domain/marks/pass1';
+import {readDeclared} from '../domain/marks/pass1';
 import {idsWithRole, type Reading} from '../domain/marks/reading';
 import {markSign} from '../domain/marks/markSign';
 import {NO_MARK_REASON} from '../domain/marks/reasons';
@@ -36,7 +37,7 @@ import {
 import {changePenEditIndex, readPenEditIndex} from '../storage/penEditStore';
 import type {LassoSnapshot} from '../supernote/lassoRead';
 import {insertTagElements, setSnippetNumber, tagUserStrokes, type TagBadge, type TagNumber} from '../supernote/penEditElements';
-import {readLookBackWindow, recycleWindow, withLookBackPoints} from '../supernote/penEditPageRead';
+import {recycleWindow} from '../supernote/penEditPageRead';
 import {startTiming} from '../utils/perf';
 import {knownStroke, probeLassoAgainstBuffer, probeMarkAgainstBuffer} from './inkProbe';
 import {beginPageWrite} from './pageWrites';
@@ -248,16 +249,12 @@ async function tagPenEditHeld(
     const lowest = Math.min(...lassoSnap.strokeNums);
     const taken = {strikes: takenStrikeRects(index, notePath, page), carets: takenCaretRects(index, notePath, page)};
     const owned = ownedRects(activePenEditsOnPage(index, notePath, page));
-    // A slash alone never ends the reads early: it may be a leg of a caret read next.
     await log('lookBack.read', {lowest});
-    const result = await readLookBackWindow(notePath, page, lookBackNumbers(lowest), window =>
-      readLookBackReplace(withoutOwned(window, owned), taken.strikes, {slash: false}) !== null,
-    );
+    // From the pen-up record when that is switched on and can vouch for it, else read from the
+    // page (technical-design-pen-up-record.md §4).
+    const result = await findMark({notePath, page, lowest, pageSize: lassoSnap.pageSize, taken, owned});
     windowElements = result.elements;
-    const window = await withLookBackPoints(withoutOwned(result.window, owned), result.elements, taken);
-    const endPass1 = startTiming('tag.pass1', {page});
-    const reading = readLookBack(window, taken);
-    endPass1({found: reading?.kind ?? null});
+    const {window, reading} = result;
     const lookBack = {read: result.read, ms: Date.now() - last};
     step('lookBack');
     if (reading && windowElements) {
@@ -279,6 +276,8 @@ async function tagPenEditHeld(
     const number = mark ? nextPenEditNumber(linkedNumbersOnPage(index, notePath, page)) : null;
     const extra = markBadges(reading, number, lassoSnap.pageSize?.width ?? 0);
     await log('lookBack.done', {
+      source: result.source,
+      ...(result.fallback ? {fallback: result.fallback} : {}),
       read: result.read,
       window: window.length,
       mark: reading ? markKindOf(reading) : null,
