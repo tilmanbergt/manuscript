@@ -1,4 +1,5 @@
 import type {Element} from 'sn-plugin-lib';
+import {recognizeInBackground} from './backgroundRecognition';
 import {findMark} from './markFromRecord';
 import {holdHostWork} from './hostWork';
 import {
@@ -356,6 +357,8 @@ async function tagPenEditHeld(
       }),
     );
     await log('end', {outcome: !mark || number === null ? 'noMark' : 'tagged', totalMs: Date.now() - start});
+    // Starts once this tag has ended and released the host queue (technical-design-pen-up-record.md §5).
+    recognizeInBackground(id, page);
     if (!mark || number === null) {
       return {kind: 'noMark', id};
     }

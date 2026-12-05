@@ -1,4 +1,5 @@
 import type {Element} from 'sn-plugin-lib';
+import {recognitionInFlight} from './recognitionInFlight';
 import {
   buildRecognizeRect,
   isSupportedEditMarkerElement,
@@ -700,7 +701,14 @@ export async function locateMarkOnPage<T extends TextElementData>(
 export async function recognizePenEdit(
   id: string,
   page: number,
+  options: {fromBackground?: boolean} = {},
 ): Promise<PenTextState | null> {
+  // Already being recognised in the background (technical-design-pen-up-record.md §5): wait for
+  // that and show its result instead of recognising twice.
+  const pending = options.fromBackground ? null : recognitionInFlight(id);
+  if (pending) {
+    await pending.catch(() => undefined);
+  }
   const {index} = await readPenEditIndex();
   const entry = index.entries.find(item => item.id === id);
   if (!entry) {
