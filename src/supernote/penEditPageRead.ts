@@ -151,10 +151,11 @@ async function readElementAt(notePath: string, page: number, num: number): Promi
 }
 
 /**
- * Whether every number is our decoration or a stroke of a tagged text (both skipped by the
- * look-back too); false at the first that is anything else or can't be read.
+ * Whether no number can be part of a mark: each is our decoration, a stroke of a tagged text, or
+ * an element the look-back never takes for a mark (a textbox, a picture), so skipped by today's
+ * look-back too; false at the first possible mark stroke or one that can't be read.
  */
-export async function onlyTaggedOrDecoration(notePath: string, page: number, numbers: number[]): Promise<boolean> {
+export async function noMarkCandidates(notePath: string, page: number, numbers: number[]): Promise<boolean> {
   for (const num of numbers) {
     let element: Element | null = null;
     try {
@@ -162,7 +163,7 @@ export async function onlyTaggedOrDecoration(notePath: string, page: number, num
       if (!element) {
         continue;
       }
-      if (!isPenEditDecoration(element) && parsePenEditUserData(element.userData) === null) {
+      if (!isPenEditDecoration(element) && parsePenEditUserData(element.userData) === null && isSupportedEditMarkerElement(element)) {
         return false;
       }
     } catch (error) {

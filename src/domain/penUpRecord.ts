@@ -167,19 +167,20 @@ export type RecordWindow =
  * pen strokes below the lasso's lowest number, as window strokes with their points, those owned
  * by tagged texts left out, up to `maxStrokes`. A shape or a stroke without points among them, or
  * no stroke at all, sends the tag to today's look-back. `from` is the lowest number the window
- * vouches for: the oldest stroke taken, or 1 when the window isn't full (older strokes might
- * belong to the mark).
+ * vouches for: the oldest stroke taken, or `floor` when the window isn't full – the lowest number
+ * today's look-back would read (older strokes might belong to the mark).
  */
 export function recordWindow(
   entries: RecordEntry[],
   size: PageSize,
   isOwned: (rect: Rect) => boolean,
   maxStrokes: number,
+  floor = 1,
 ): RecordWindow {
   const window: MarkStroke[] = [];
   const known = new Set<number>();
   const trails: number[] = [];
-  let from = 1;
+  let from = Math.max(1, floor);
   for (const entry of entries) {
     known.add(entry.num);
     if (entry.kind === 'trail') {

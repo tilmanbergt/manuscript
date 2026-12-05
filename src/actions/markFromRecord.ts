@@ -9,7 +9,7 @@ import type {Reading} from '../domain/marks/reading';
 import type {MarkStroke} from '../domain/marks/markStroke';
 import type {PageSize} from '../domain/penEditModel';
 import {rectsMatch} from '../domain/penEditMatching';
-import {LOOK_BACK_WINDOW, lookBackNumbers, withoutOwned} from '../domain/penEditPairing';
+import {LOOK_BACK_MAX_READS, LOOK_BACK_WINDOW, lookBackNumbers, withoutOwned} from '../domain/penEditPairing';
 import {
   MAX_GAP_READS,
   recordNumberOf,
@@ -22,7 +22,7 @@ import type {Rect} from '../domain/textboxModel';
 import {getSettings} from '../storage/settingsFile';
 import {
   confirmMarkElements,
-  onlyTaggedOrDecoration,
+  noMarkCandidates,
   readElementNumbers,
   readLookBackWindow,
   withLookBackPoints,
@@ -59,7 +59,9 @@ async function fromRecord(ask: Ask): Promise<FoundMark | RecordFallback> {
   if (!pageSize) {
     return 'noPoints';
   }
-  const plan = recordWindow(recordBelow(notePath, page, lowest), pageSize, rect => owned.some(item => rectsMatch(item, rect)), LOOK_BACK_WINDOW);
+  // Not full, the window vouches down to where today's look-back would stop reading.
+  const floor = lowest - LOOK_BACK_MAX_READS;
+  const plan = recordWindow(recordBelow(notePath, page, lowest), pageSize, rect => owned.some(item => rectsMatch(item, rect)), LOOK_BACK_WINDOW, floor);
   if (!plan.ok) {
     return plan.reason;
   }
@@ -77,7 +79,7 @@ async function fromRecord(ask: Ask): Promise<FoundMark | RecordFallback> {
   }
   if (gaps.length > 0) {
     read += gaps.length;
-    if (!(await onlyTaggedOrDecoration(notePath, page, gaps))) {
+    if (!(await noMarkCandidates(notePath, page, gaps))) {
       return plan.from === 1 ? 'tooShort' : 'unexplained';
     }
   }

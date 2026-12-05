@@ -121,9 +121,14 @@ describe('recordWindow', () => {
     expect(plan.ok && plan.trails).toEqual([9]);
   });
 
-  it('vouches for nothing below when the window is not full', () => {
-    const plan = recordWindow([withPoints(3)], size, nobody, 4);
-    expect(plan.ok && plan.from).toBe(1);
+  it('vouches down to the look-back floor when the window is not full', () => {
+    expect(recordWindow([withPoints(3)], size, nobody, 4)).toMatchObject({ok: true, from: 1});
+    // Device run 2026-12-05: mark #19 alone above tagged text, lasso from #20; today's look-back
+    // reads down to #6 only, so numbers below that never count as unexplained.
+    const plan = recordWindow([withPoints(19)], size, nobody, 4, 20 - 14);
+    expect(plan.ok && plan.from).toBe(6);
+    expect(plan.ok && unexplainedNumbers([1, 2, 3, 4, 5, 6, 15, 19], plan.from, 20, plan.known)).toEqual([15, 6]);
+    expect(recordWindow([withPoints(3)], size, nobody, 4, -10)).toMatchObject({from: 1});
   });
 
   it('falls back on shapes, missing points and an empty record', () => {
