@@ -1,6 +1,7 @@
 import {badgeAnchor, canConvertSidemark, convertSidemarkEntry, tagId, updatePenEdit, type SidemarkKind} from '../domain/penEditModel';
 import {changePenEditIndex, readPenEditIndex} from '../storage/penEditStore';
 import {replaceSnippetSign} from '../supernote/penEditElements';
+import {getSettings} from '../storage/settingsFile';
 
 /**
  * A sidemark becomes "?" (text waiting for its mark), a comment or an image
@@ -27,7 +28,7 @@ export async function convertSidemark(id: string, kind: SidemarkKind): Promise<v
     to: kind,
     fallback: badgeAnchor(before),
     anchor: badgeAnchor(before),
-  });
+  }, getSettings().experimental.drawnNumbers);
   console.log('[Sidemark] convert', JSON.stringify({id, from: before.kind, to: kind, page: before.page, signChanged: sign.changed, error: sign.error}));
   if (!sign.changed) {
     await changePenEditIndex(current => updatePenEdit(current, id, () => before)).catch(error =>

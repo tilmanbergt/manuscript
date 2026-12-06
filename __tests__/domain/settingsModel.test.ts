@@ -99,12 +99,13 @@ describe('parseSettings', () => {
     expect(parseSettings(JSON.stringify({diagnostics: {penTimeline: true}})).diagnostics.penTimeline).toBe(true);
     expect(parseSettings(JSON.stringify({diagnostics: {penTimeline: 'yes'}})).diagnostics.penTimeline).toBe(false);
     expect(parseSettings('{}').diagnostics.saveBeforeInsert).toBe(false);
-    expect(parseSettings('{}').experimental).toEqual({penUpRecord: true, markFromRecord: true, backgroundRecognition: true, insertFirst: true});
+    expect(parseSettings('{}').experimental).toEqual({penUpRecord: true, markFromRecord: true, backgroundRecognition: true, insertFirst: true, drawnNumbers: true});
     expect(parseSettings(JSON.stringify({experimental: {penUpRecord: false, markFromRecord: 'no', backgroundRecognition: true}})).experimental).toEqual({
       penUpRecord: false,
       markFromRecord: true,
       backgroundRecognition: true,
       insertFirst: true,
+      drawnNumbers: true,
     });
     expect(parseSettings('{}').diagnostics.timing).toEqual({busyProbe: false, insertDelayMs: 0, noPresave: false, indexAfterInsert: false, splitInsert: false});
     expect(

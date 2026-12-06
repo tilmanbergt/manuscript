@@ -13,6 +13,7 @@ import {
   type PenEditRole,
 } from '../domain/penEditTags';
 import {occurrenceItems} from '../domain/penEditOccurrence';
+import {canDrawText, glyphPolygons, MARK_GLYPH_MAX_PX, SNIPPET_GLYPH_MAX_PX} from '../domain/digitGlyphs';
 import {readPageElements, recycleElements} from './noteElements';
 import {ELEMENT_TYPE_GEO, ELEMENT_TYPE_STROKE, MAIN_LAYER, TEXT_TYPE_NORMAL, type Point, type Rect} from '../domain/textboxModel';
 import {buildRecognizeRect} from '../domain/markerStrokes';
@@ -33,8 +34,10 @@ const BUSY_ERROR = '105';
 const RETRY_DELAY_MS = 500;
 
 /** A small textbox in a sign: a number, "?" (text without a mark) or "C" (a comment). */
-export type TagNumber = {role: Extract<PenEditRole, 'marknum' | 'snippetnum'>; rect: Rect; text: string};
-export type TagBadge = {role: Extract<PenEditRole, 'snippet' | 'markring'>; points: Point[]};
+/** `rect`: the textbox's place; `box`: the ring (or bubble) drawn digits are centred in. */
+export type TagNumber = {role: Extract<PenEditRole, 'marknum' | 'snippetnum'>; rect: Rect; box: Rect; text: string};
+/** A polygon of the sign: a ring, bubble or frame, or one line of a drawn number. */
+export type TagBadge = {role: Extract<PenEditRole, 'snippet' | 'markring' | 'snippetnum' | 'marknum'>; points: Point[]};
 
 export type TagElementsRequest = {
   page: number;
@@ -50,6 +53,8 @@ export type TagElementsRequest = {
   saveFirst?: boolean;
   /** Timing test (technical-design-pen-up-record.md §11): the rings, then the numbers, in two inserts. */
   split?: boolean;
+  /** Numbers as drawn lines (geometry) instead of text boxes (technical-design-drawn-numbers-and-index.md §3). */
+  drawn?: boolean;
 };
 
 export type TagElementsResult = {
@@ -173,7 +178,23 @@ async function saveCurrentNote(): Promise<boolean> {
 }
 
 /** Puts the badges and the numbers onto `page` of the open note, then saves it. */
-export async function insertTagElements(request: TagElementsRequest): Promise<TagElementsResult> {
+/**
+ * With `drawn`, the numbers become polygons of their glyphs (one per line, the number's role), put
+ * in among the sign's polygons; text no glyph exists for stays a textbox.
+ */
+export function withDrawnNumbers(request: TagElementsRequest): TagElementsRequest {
+  if (!request.drawn) {
+    return request;
+  }
+  const drawable = request.numbers.filter(number => canDrawText(number.text));
+  const lines: TagBadge[] = drawable.flatMap(number =>
+    glyphPolygons(number.text, number.box, number.role === 'snippetnum' ? SNIPPET_GLYPH_MAX_PX : MARK_GLYPH_MAX_PX).map(points => ({role: number.role, points})),
+  );
+  return {...request, badges: [...request.badges, ...lines], numbers: request.numbers.filter(number => !drawable.includes(number))};
+}
+
+export async function insertTagElements(asked: TagElementsRequest): Promise<TagElementsResult> {
+  const request = withDrawnNumbers(asked);
   let retried = false;
   let error: string | null = null;
   const insertStart = Date.now();
@@ -289,12 +310,16 @@ export async function setSnippetNumber(
   try {
     elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
     const own = occurrenceOf(elements, id, anchor);
-    const numberBox = own.find(element => parsePenEditUserData(element.userData)?.role === 'snippetnum');
+    const numberParts = own.filter(element => parsePenEditUserData(element.userData)?.role === 'snippetnum');
+    const numberBox = numberParts.find(element => element.textBox);
+    const badge = own.find(element => parsePenEditUserData(element.userData)?.role === 'snippet');
+    const badgeRect = boundsOfPoints(badge?.geometry?.points ?? []);
+    if (!numberBox?.textBox && numberParts.length > 0 && badgeRect) {
+      return await redrawNumber(page, id, numberParts, badgeRect, number);
+    }
     if (!numberBox?.textBox) {
       return {changed: false, error: 'the text\'s "?" is not on the page'};
     }
-    const badge = own.find(element => parsePenEditUserData(element.userData)?.role === 'snippet');
-    const badgeRect = boundsOfPoints(badge?.geometry?.points ?? []);
     numberBox.textBox.textContentFull = penEditNumberText(number);
     if (badgeRect) {
       numberBox.textBox.textRect = badgeNumberRect(badgeRect, number, numberBox.textBox.fontSize ?? SNIPPET_NUMBER_FONT_SIZE);
@@ -310,6 +335,28 @@ export async function setSnippetNumber(
 }
 
 /**
+ * A drawn number changes (technical-design-drawn-numbers-and-index.md §3.3): its lines are deleted,
+ * the new number's lines inserted in the ring (deleting first: inserting renumbers the page), and
+ * the note saved. If the new lines can't be inserted, the ring is left without a number and the
+ * error returned (an insert that fails here fails before NOTE changes the page).
+ */
+async function redrawNumber(page: number, id: string, lines: Element[], ring: Rect, number: number | null): Promise<{changed: boolean; error: string | null}> {
+  const deleted = (await PluginCommAPI.deletePageElements(lines.map(element => element.numInPage), page, null)) as SdkResponse<boolean>;
+  if (!deleted?.success) {
+    return {changed: false, error: 'deletePageElements: ' + sdkErrorText(deleted, 'failed')};
+  }
+  const rect = badgeNumberRect(ring, number, SNIPPET_NUMBER_FONT_SIZE);
+  const placed = await insertTagElements({
+    page,
+    id,
+    badges: [],
+    numbers: [{role: 'snippetnum', rect, box: ring, text: penEditNumberText(number)}],
+    drawn: true,
+  });
+  return {changed: placed.placed, error: placed.error};
+}
+
+/**
  * A sidemark changes between "?", comment and image (technical-design-comments-images.md §3.3):
  * its sign is replaced where it is now (a ring with "?", a bubble with "C", a frame). One read of
  * the page finds the old sign and its text by `userData`; they are deleted, then the new ones
@@ -322,6 +369,7 @@ export async function replaceSnippetSign(
   page: number,
   id: string,
   change: {from: PenEditKind; to: PenEditKind; fallback: Rect; anchor?: Rect | null},
+  drawn = false,
 ): Promise<{changed: boolean; error: string | null}> {
   let elements: Element[] = [];
   try {
@@ -338,7 +386,8 @@ export async function replaceSnippetSign(
         page,
         id,
         badges: [{role: 'snippet', points: sign.points}],
-        numbers: sign.text !== null && sign.textRect ? [{role: 'snippetnum', rect: sign.textRect, text: sign.text}] : [],
+        numbers: sign.text !== null && sign.textRect && sign.textIn ? [{role: 'snippetnum', rect: sign.textRect, box: sign.textIn, text: sign.text}] : [],
+        drawn,
       };
     };
     if (own.length > 0) {

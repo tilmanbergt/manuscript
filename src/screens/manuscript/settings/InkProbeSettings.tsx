@@ -42,7 +42,7 @@ function useInkProbeState() {
 
 export default function InkProbeSettings(): React.JSX.Element {
   const {recording, busy, runs, host, check, saveFirst, writeTest, calm, timing, loss} = useInkProbeState();
-  const toggle = useCallback((key: 'penUpRecord' | 'markFromRecord' | 'backgroundRecognition' | 'insertFirst', on: boolean) => {
+  const toggle = useCallback((key: 'penUpRecord' | 'markFromRecord' | 'backgroundRecognition' | 'insertFirst' | 'drawnNumbers', on: boolean) => {
     setCalmTaggingSwitch(key, on);
     probeChanged();
   }, []);
@@ -111,6 +111,7 @@ export default function InkProbeSettings(): React.JSX.Element {
           onChange={on => toggle('insertFirst', on)}
           disabled={!calm.penUpRecord}
         />
+        <Checkbox label="Numbers as drawn lines (not text boxes)" checked={calm.drawnNumbers} onChange={on => toggle('drawnNumbers', on)} />
         <Text style={styles.status}>{loss}</Text>
       </Section>
       <Section title="Timing tests (test note only)">

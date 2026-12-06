@@ -91,15 +91,15 @@ the same pen, the same `insertPageElements` call, `userData` with the roles `sni
 - **Glyphs** (`domain/digitGlyphs.ts`, pure, Jest-tested): 0–9, "?" and "C" as paths in a unit box
   (width 0.6, height 1), each **one stroke**: 4 in the open German form (down the left arm,
   across, then the stem from the top down), 5 (top bar from right to left, down, the belly), 7
-  with a short bar, 1 with a flag, 8 as one loop-through-loop path. A two-digit number is two glyphs
-  side by side.
+  without a bar, 1 with a flag, 8 as one loop-through-loop path; "?" is the one sign with two lines
+  (hook and dot). A two-digit number is two glyphs side by side.
 - **Open lines from a polygon:** a polygon is closed. Each glyph's path is drawn out and back (the
   points, then the same points reversed without the last), so the closing line runs over the path
   itself and NOTE shows an open line. Whether NOTE draws such a polygon cleanly (no fill, no
   simplification) is the one thing to check on the device first (§5).
-- **Layout** (`glyphPolygons(text, rect)`): the glyphs fill ~70 % of the number rect's height,
-  centred where the text box's text sat (`badgeNumberRect` / `badgeTextRect` as today), points
-  rounded to whole pixels.
+- **Layout** (`glyphPolygons(text, box, maxHeight)`): centred in the ring (or the bubble's body,
+  or the user's loop at a mark: `TagNumber.box`), half the box's height, at most 20 px beside the
+  handwriting and 16 px at a mark, points rounded to whole pixels.
 - **One element per glyph.** A ring and its digit can't be one element without a visible line
   joining them. Ring and glyphs go in with one insert call anyway: a tag inserts 2 rings + 2–4
   glyphs instead of 2 rings + 2 text boxes.

@@ -322,21 +322,22 @@ export function framePolygon(box: Rect): Point[] {
 /**
  * The sign at a tagged text and what it says: a ring with the number ("?" without a mark), a
  * bubble with "C" for a comment, the frame alone for an image. `textRect` is where its textbox
- * goes; null when the sign has no text.
+ * goes, `textIn` the shape drawn text is centred in; both null when the sign has no text.
  */
 export function snippetSign(
   kind: PenEditKind,
   box: Rect,
   number: number | null,
-): {points: Point[]; text: string | null; textRect: Rect | null} {
+): {points: Point[]; text: string | null; textRect: Rect | null; textIn: Rect | null} {
   if (kind === 'comment') {
-    return {points: bubblePolygon(box), text: COMMENT_SIGN_TEXT, textRect: badgeTextRect(bubbleBody(box), COMMENT_SIGN_TEXT, SNIPPET_NUMBER_FONT_SIZE)};
+    const body = bubbleBody(box);
+    return {points: bubblePolygon(box), text: COMMENT_SIGN_TEXT, textRect: badgeTextRect(body, COMMENT_SIGN_TEXT, SNIPPET_NUMBER_FONT_SIZE), textIn: body};
   }
   if (kind === 'image') {
-    return {points: framePolygon(box), text: null, textRect: null};
+    return {points: framePolygon(box), text: null, textRect: null, textIn: null};
   }
   const text = penEditNumberText(number);
-  return {points: snippetBadgePolygon(box), text, textRect: badgeTextRect(box, text, SNIPPET_NUMBER_FONT_SIZE)};
+  return {points: snippetBadgePolygon(box), text, textRect: badgeTextRect(box, text, SNIPPET_NUMBER_FONT_SIZE), textIn: box};
 }
 
 /** Bounds of a polygon's points (a badge's current place on the page). */

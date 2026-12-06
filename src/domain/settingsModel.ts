@@ -97,7 +97,14 @@ export const INSERT_DELAYS_MS = [0, 1000, 2000, 3000];
 
 export const DEFAULT_TIMING_TESTS: TimingTests = {busyProbe: false, insertDelayMs: 0, noPresave: false, indexAfterInsert: false, splitInsert: false};
 
-export type ExperimentalSettings = {penUpRecord: boolean; markFromRecord: boolean; backgroundRecognition: boolean; insertFirst: boolean};
+export type ExperimentalSettings = {
+  penUpRecord: boolean;
+  markFromRecord: boolean;
+  backgroundRecognition: boolean;
+  insertFirst: boolean;
+  /** Numbers as drawn lines, not text boxes (technical-design-drawn-numbers-and-index.md §3). */
+  drawnNumbers: boolean;
+};
 
 export const DEFAULT_OUTLINE_SETTINGS: OutlineSettings = {
   defaultHeadingLevel: 1,
@@ -119,7 +126,7 @@ export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = {
   urlImport: {recentUrls: [], targetFolder: IMPORT_FOLDER},
   onboarding: {seen: false},
   diagnostics: {logTagSteps: true, penTimeline: false, saveBeforeInsert: false, timing: DEFAULT_TIMING_TESTS},
-  experimental: {penUpRecord: true, markFromRecord: true, backgroundRecognition: true, insertFirst: true},
+  experimental: {penUpRecord: true, markFromRecord: true, backgroundRecognition: true, insertFirst: true, drawnNumbers: true},
 };
 
 /** Calibration values beyond this are a mistake, not a correction. */
@@ -316,6 +323,7 @@ export function parseSettings(json: string | null): PluginSettings {
       markFromRecord: asObject(raw.experimental).markFromRecord !== false,
       backgroundRecognition: asObject(raw.experimental).backgroundRecognition !== false,
       insertFirst: asObject(raw.experimental).insertFirst !== false,
+      drawnNumbers: asObject(raw.experimental).drawnNumbers !== false,
     },
   };
 }

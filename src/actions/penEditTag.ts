@@ -400,7 +400,7 @@ function markBadges(reading: Reading | null, number: number | null, pageWidth: n
   const sign = markSign(reading, BADGE_SIZE_PX, pageWidth);
   return {
     badges: sign.ring ? [{role: 'markring', points: circlePolygon(sign.ring)}] : [],
-    numbers: [{role: 'marknum', rect: badgeNumberRect(sign.numberIn, number), text: penEditNumberText(number)}],
+    numbers: [{role: 'marknum', rect: badgeNumberRect(sign.numberIn, number), box: sign.numberIn, text: penEditNumberText(number)}],
   };
 }
 
@@ -493,7 +493,14 @@ async function attachSelectedMark(
       console.warn('[PenEdit] select mark: "?" not changed', JSON.stringify({id: waiting.id, error: renumbered.error}));
     }
     const markTags = markBadges(reading, number, snap.pageSize?.width ?? 0);
-    const placed = await insertTagElements({page, id: tag, badges: markTags.badges, numbers: markTags.numbers, onStep: log});
+    const placed = await insertTagElements({
+      page,
+      id: tag,
+      badges: markTags.badges,
+      numbers: markTags.numbers,
+      onStep: log,
+      drawn: getSettings().experimental.drawnNumbers,
+    });
     await log('placed', {placed: placed.placed, saved: placed.saved, retried: placed.retried, error: placed.error, renumbered: renumbered.changed});
     if (!placed.placed) {
       if (renumbered.changed) {

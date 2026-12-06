@@ -136,7 +136,7 @@ export function snippetSignElements(kind: PenEditKind, badge: Rect, number: numb
   const sign = snippetSign(kind, badge, number);
   return {
     badges: [{role: 'snippet', points: sign.points}],
-    numbers: sign.text !== null && sign.textRect ? [{role: 'snippetnum', rect: sign.textRect, text: sign.text}] : [],
+    numbers: sign.text !== null && sign.textRect && sign.textIn ? [{role: 'snippetnum', rect: sign.textRect, box: sign.textIn, text: sign.text}] : [],
   };
 }
 
@@ -250,6 +250,7 @@ async function writeSidemarkHeld(
     badges: [...sign.badges, ...write.extra.badges],
     numbers: [...sign.numbers, ...write.extra.numbers],
     onStep: log,
+    drawn: getSettings().experimental.drawnNumbers,
     saveFirst: getSettings().diagnostics.saveBeforeInsert,
   });
   step('elements');
@@ -337,6 +338,7 @@ async function writeSignsFirst(
     badges: [...sign.badges, ...write.extra.badges],
     numbers: [...sign.numbers, ...write.extra.numbers],
     onStep: log,
+    drawn: getSettings().experimental.drawnNumbers,
     saveFirst: !timing.noPresave,
     split: timing.splitInsert,
   });
