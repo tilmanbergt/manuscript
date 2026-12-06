@@ -1,4 +1,6 @@
 import {HostQueue} from '../domain/hostQueue';
+import {flushPenEditIndex, setIndexFlushGate} from '../storage/penEditStore';
+import {addLifeHandler} from '../supernote/penUpListener';
 
 /**
  * The plugin's own requests to NOTE outside a tag – the pen-up record's point reads, background
@@ -19,6 +21,21 @@ export function holdHostWork(): () => void {
 
 export function hostWorkHeld(): boolean {
   return queue.held;
+}
+
+// The index is written when no tag runs (technical-design-drawn-numbers-and-index.md §2.2).
+setIndexFlushGate(hostWorkHeld);
+
+/**
+ * Writes the index whenever the plugin is shown, hidden or stopped: NOTE may end the plugin right
+ * after, and what is only in memory would be lost (the pending file covers a tag's new entry).
+ */
+export function startIndexFlushOnLife(): void {
+  addLifeHandler('indexFlush', () => {
+    if (!queue.held) {
+      flushPenEditIndex().catch(error => console.warn('[HostWork] index not written on life event', String(error)));
+    }
+  });
 }
 
 export function hostWorkSnapshot(): Record<string, number | boolean> {

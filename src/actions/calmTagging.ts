@@ -5,6 +5,7 @@
 import {INSERT_DELAYS_MS, type ExperimentalSettings, type TimingTests} from '../domain/settingsModel';
 import {getSettings, updateSettings} from '../storage/settingsFile';
 import {hostWorkSnapshot} from './hostWork';
+import {penEditIndexSnapshot} from '../storage/penEditStore';
 import {backgroundRecognitionSnapshot} from './backgroundRecognition';
 import {deferredStrokeTagSnapshot, strokeLossLine} from './deferredStrokeTag';
 import {markFromRecordSnapshot} from './markFromRecord';
@@ -49,5 +50,6 @@ export function calmTaggingSnapshot(): Record<string, unknown> {
     recognition: backgroundRecognitionSnapshot(),
     tagLater: deferredStrokeTagSnapshot(),
     hostWork: hostWorkSnapshot(),
+    index: penEditIndexSnapshot(),
   };
 }

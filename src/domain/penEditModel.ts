@@ -524,7 +524,7 @@ export function parsePenEditIndex(json: string | null): ParsedPenEditIndex {
 }
 
 export function serializePenEditIndex(index: PenEditIndex): string {
-  return JSON.stringify({version: PEN_EDIT_INDEX_VERSION, entries: index.entries}, null, 1);
+  return JSON.stringify({version: PEN_EDIT_INDEX_VERSION, entries: index.entries});
 }
 
 /** Adds the entry, replacing one with the same id. */

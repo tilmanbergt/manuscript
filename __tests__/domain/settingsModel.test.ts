@@ -107,10 +107,10 @@ describe('parseSettings', () => {
       insertFirst: true,
       drawnNumbers: true,
     });
-    expect(parseSettings('{}').diagnostics.timing).toEqual({busyProbe: false, insertDelayMs: 0, noPresave: false, indexAfterInsert: false, splitInsert: false});
+    expect(parseSettings('{}').diagnostics.timing).toEqual({busyProbe: false, insertDelayMs: 0, noPresave: false, splitInsert: false});
     expect(
       parseSettings(JSON.stringify({diagnostics: {timing: {busyProbe: true, insertDelayMs: 2000, noPresave: 'yes', splitInsert: true}}})).diagnostics.timing,
-    ).toEqual({busyProbe: true, insertDelayMs: 2000, noPresave: false, indexAfterInsert: false, splitInsert: true});
+    ).toEqual({busyProbe: true, insertDelayMs: 2000, noPresave: false, splitInsert: true});
     expect(parseSettings(JSON.stringify({diagnostics: {timing: {insertDelayMs: 1500}}})).diagnostics.timing.insertDelayMs).toBe(0);
     expect(parseSettings(JSON.stringify({diagnostics: {saveBeforeInsert: true}})).diagnostics.saveBeforeInsert).toBe(true);
   });

@@ -126,12 +126,6 @@ export default function InkProbeSettings(): React.JSX.Element {
         />
         <Checkbox label="No save before the insert" checked={timing.noPresave} onChange={on => setTiming({noPresave: on})} disabled={!calm.insertFirst} />
         <Checkbox
-          label="Write the index after the insert"
-          checked={timing.indexAfterInsert}
-          onChange={on => setTiming({indexAfterInsert: on})}
-          disabled={!calm.insertFirst}
-        />
-        <Checkbox
           label="Insert rings and numbers separately"
           checked={timing.splitInsert}
           onChange={on => setTiming({splitInsert: on})}

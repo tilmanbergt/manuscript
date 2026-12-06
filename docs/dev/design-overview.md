@@ -172,8 +172,10 @@ mark written just before it (a replace mark or a caret, pass 1's `readLookBack`)
 is; badges with a number on the page show which text belongs to which mark (a circle the user drew
 near the mark right after it holds the number, `marks/shapes/numberCircle.ts`; else the plugin's
 small ring beside the mark, clear of the text, `marks/markSign.ts`). Numbers are given at link time and count only the page's linked
-texts; text without a mark shows "?" (`number: null`), and the index entry is written before
-anything is put on the page. A snippet without a mark can be given one later (Select mark, pass 1's
+texts; text without a mark shows "?" (`number: null`), and the index entry is in memory and in
+`pen-edits/pending.json` before anything is put on the page; `storage/penEditStore.ts` keeps the
+index in memory and writes the file a moment later, never while a tag runs. New numbers, "?" and
+"C" are drawn lines (geometry, `domain/digitGlyphs.ts`); older pages keep number textboxes. A snippet without a mark can be given one later (Select mark, pass 1's
 `readDeclared`, which turns its "?" into the next number), or go in as a new paragraph
 where its handwriting starts (Insert right here, `domain/marks/place/here.ts`, offered on the "No
 mark found" card and under To decide). The tagged strokes and a picture are stored in the plugin folder (`pen-edits/`);

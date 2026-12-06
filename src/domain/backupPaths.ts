@@ -43,6 +43,11 @@ export function buildPenEditEntryDir(pluginDir: string, id: string): string {
 }
 
 /** Where an unreadable index is kept aside: `index.broken-<ISO time with ":" and "." replaced>.json`. */
+/** A tag's new entry until the index is written after its insert (technical-design-drawn-numbers-and-index.md §2.3). */
+export function buildPenEditPendingPath(pluginDir: string): string {
+  return `${buildPenEditDir(pluginDir)}/pending.json`;
+}
+
 export function buildBrokenPenEditIndexPath(pluginDir: string, createdAtIso: string): string {
   return `${buildPenEditDir(pluginDir)}/index.broken-${createdAtIso.replace(/[:.]/g, '-')}.json`;
 }

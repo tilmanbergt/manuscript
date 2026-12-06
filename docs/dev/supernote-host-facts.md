@@ -143,6 +143,12 @@ Library: `sn-plugin-lib` 0.2.3.
   `getElement` don't contain strokes written since NOTE last wrote the page (seen: not after
   30 s); `getElements` for the open page does. Drawing a lasso appears to make NOTE write the
   page (the look-back by `getElement` finds a mark written just before).
+- **Inserting text boxes is slow.** Two number text boxes took 1.9–2.7 s to insert, two geometry
+  polygons 0.6–1.1 s (A5 X, one `insertPageElements` each). Strokes written during an insert
+  and the save after it are dropped by NOTE's reload.
+- **The plugin's own file calls hold up its calls to NOTE.** While the plugin wrote its index
+  (8 file calls, 1.5–2 s) a `getCurrentPageNum` took up to 1.8 s and the insert ran late; after
+  it, the same call took under 20 ms. Plugin file work belongs outside a tag.
 
 ## 4. Text measurement
 

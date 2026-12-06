@@ -44,8 +44,11 @@ file is what survives a restart of the plugin (NOTE stops and restarts it often)
   flush.
 - **What a flush writes:** compact JSON (no indentation); `writeFile` of the temporary file and
   `moveFile` onto the index, which replaces it in one step (rename; no `unlink`, so the moment
-  without an index file goes away); then one `stat` for the copy's stamp. `mkdir` once per
-  session. **4 file calls instead of 8.**
+  without an index file goes away; where a rename can't replace a file, the old unlink + move);
+  then one `stat` for the copy's stamp. `mkdir` once per JS context. **4 file calls instead of 8**
+  (`stat`, `writeFile`, `moveFile`, `stat`).
+- **Also on every life event** of the plugin (shown, hidden, stopped) when no tag runs
+  (`startIndexFlushOnLife`), since NOTE may end the plugin right after.
 - **Changed by someone else** (a restored backup; another plugin context): before a flush, `stat`
   compares the file with the stamp of our last read or write. When it differs, the file is read
   again and the changes made since the last flush are applied to it again (they are kept as the
@@ -71,14 +74,15 @@ in those few seconds, the restarted plugin would find a sign without an entry.
 ### 2.4 What changes for the callers
 
 Nothing in their code: `changePenEditIndex`, `readPenEditIndex` and `peekPenEditIndex` keep their
-signatures. `changePenEditIndex` resolves when the change is in memory. A new `flushPenEditIndex()`
-(awaited by Write Diagnostic Data, the export and the review's Apply, which must see the file
-written) and `penEditIndexSnapshot()` for the diagnostic (flushes, average and longest ms, bytes,
-re-reads after outside changes, pending entries recovered).
+signatures. `changePenEditIndex` resolves when the change is in memory. A new `flushPenEditIndex()` writes
+at once (nothing has to wait for it: every reader reads memory), and `penEditIndexSnapshot()`
+gives the diagnostic (`calmTagging.index`: flushes, average and longest ms, bytes, failures,
+re-reads after outside changes, pending entries written and recovered).
 
-The Number first path (`sidemarkWrite.writeSignsFirst`) no longer writes the index alongside the
-insert: the entry goes into memory (and `pending.json` during the redraw wait) before the insert;
-the flush follows after the save.
+The Number first path: `prepareSignsFirst` runs during the redraw wait (awaits the stored
+handwriting, builds the entry, writes `pending.json`, step `pending.written`); `writeSignsFirst`
+puts the entry into memory (`index.memory`), inserts and saves; the flush follows once the tag
+has released the host work. The timing test "index after insert" is gone with it.
 
 ## 3. Drawn numbers
 

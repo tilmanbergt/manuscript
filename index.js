@@ -23,6 +23,7 @@ import {
 } from './src/domain/buttonIds';
 import {applyPenTimelineSetting} from './src/actions/inkProbe';
 import {applyPenUpRecordSetting} from './src/actions/penUpRecord';
+import {startIndexFlushOnLife} from './src/actions/hostWork';
 import {startNoteTag} from './src/actions/noteTag';
 import {loadSettings} from './src/storage/settingsFile';
 import {presentEarlyNoMark, presentTagOutcome, tagPenEdit} from './src/actions/penEditTag';
@@ -42,6 +43,7 @@ loadSettings()
   .then(() => {
     applyPenTimelineSetting();
     applyPenUpRecordSetting();
+    startIndexFlushOnLife();
   })
   .catch(error => console.warn('[InkProbe] setting not applied at start', String(error)));
 

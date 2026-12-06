@@ -87,15 +87,13 @@ export type TimingTests = {
   insertDelayMs: number;
   /** No save before the insert. */
   noPresave: boolean;
-  /** The index is written after the insert, not alongside it. */
-  indexAfterInsert: boolean;
   /** The rings and the numbers are inserted in two calls, each timed. */
   splitInsert: boolean;
 };
 
 export const INSERT_DELAYS_MS = [0, 1000, 2000, 3000];
 
-export const DEFAULT_TIMING_TESTS: TimingTests = {busyProbe: false, insertDelayMs: 0, noPresave: false, indexAfterInsert: false, splitInsert: false};
+export const DEFAULT_TIMING_TESTS: TimingTests = {busyProbe: false, insertDelayMs: 0, noPresave: false, splitInsert: false};
 
 export type ExperimentalSettings = {
   penUpRecord: boolean;
@@ -335,7 +333,6 @@ function parseTimingTests(raw: unknown): TimingTests {
     busyProbe: value.busyProbe === true,
     insertDelayMs: delay,
     noPresave: value.noPresave === true,
-    indexAfterInsert: value.indexAfterInsert === true,
     splitInsert: value.splitInsert === true,
   };
 }
