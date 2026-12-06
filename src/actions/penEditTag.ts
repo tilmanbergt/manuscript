@@ -24,7 +24,6 @@ import {idsWithRole, type Reading} from '../domain/marks/reading';
 import {markSign} from '../domain/marks/markSign';
 import {NO_MARK_REASON} from '../domain/marks/reasons';
 import {storedMarkOf} from '../domain/marks/storedMark';
-import {buildRecognizeRect} from '../domain/markerStrokes';
 import {
   BADGE_SIZE_PX,
   badgeNumberRect,
@@ -40,7 +39,6 @@ import type {LassoSnapshot} from '../supernote/lassoRead';
 import {insertTagElements, setSnippetNumber, tagUserStrokes, type TagBadge, type TagNumber} from '../supernote/penEditElements';
 import {recycleWindow} from '../supernote/penEditPageRead';
 import {startTiming} from '../utils/perf';
-import {knownStroke, probeLassoAgainstBuffer, probeMarkAgainstBuffer} from './inkProbe';
 import {beginPageWrite} from './pageWrites';
 import {startTagLog} from './tagStepLog';
 import {getSettings} from '../storage/settingsFile';
@@ -216,16 +214,6 @@ async function tagPenEditHeld(
     const lasso = read.lasso;
     const {notePath, page} = lasso;
     const lassoSnap = lasso.snap;
-    // Ink probe round 2: would the pen-up buffer have known these strokes? (no-op unless recording)
-    probeLassoAgainstBuffer(
-      id,
-      page,
-      lassoSnap.strokeElements.map(element => knownStroke(element.uuid, element.numInPage, buildRecognizeRect(element.recognizeResult))),
-      lasso.lassoRect,
-      steps.lasso ?? 0,
-      lassoSnap.timingsMs,
-      {nums: lassoSnap.strokeNums, rects: lassoSnap.strokeRects, strokes: lassoSnap.strokes, pageSize: lassoSnap.pageSize},
-    );
 
     const {index} = (await indexRead) ?? (await readPenEditIndex());
     step('index');
@@ -261,18 +249,6 @@ async function tagPenEditHeld(
     const {window, reading} = result;
     const lookBack = {read: result.read, ms: Date.now() - last};
     step('lookBack');
-    if (reading && windowElements) {
-      const elements = windowElements;
-      probeMarkAgainstBuffer(
-        id,
-        page,
-        reading.strokes
-          .map(strokeId => elements.get(strokeId))
-          .filter((element): element is Element => !!element)
-          .map(element => knownStroke(element.uuid, element.numInPage, buildRecognizeRect(element.recognizeResult))),
-        lookBack.ms,
-      );
-    }
     const mark: PenEditMark | null = reading ? storedMarkOf(reading) : null;
     const tagKind = kindOfMark(mark);
     // Numbers are given at link time and count only the page's linked texts; text without a mark
@@ -322,7 +298,7 @@ async function tagPenEditHeld(
         extra,
         storing,
         log,
-        insertFirst: getSettings().experimental.insertFirst,
+        insertFirst: true,
       },
       step,
     );

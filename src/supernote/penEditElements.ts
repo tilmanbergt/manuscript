@@ -47,12 +47,11 @@ export type TagElementsRequest = {
   /** The tagging step log (technical-design-mark-number-circles.md §10): awaited before each call to NOTE. */
   onStep?: (step: string, data?: Record<string, unknown>) => Promise<void>;
   /**
-   * Save the note right before the insert (Ink test setting, technical-design-ink-timing-probe.md
-   * §12): what was written up to then can't be dropped by NOTE's reload after the insert.
+   * Save the note right before the insert (technical-design-ink-timing-probe.md §12): what was
+   * written up to then can't be dropped by NOTE's reload after the insert, and NOTE draws the new
+   * signs (without it, it sometimes didn't until a refresh).
    */
   saveFirst?: boolean;
-  /** Timing test (technical-design-pen-up-record.md §11): the rings, then the numbers, in two inserts. */
-  split?: boolean;
   /** Numbers as drawn lines (geometry) instead of text boxes (technical-design-drawn-numbers-and-index.md §3). */
   drawn?: boolean;
 };
@@ -147,26 +146,6 @@ async function insertOnce(request: TagElementsRequest): Promise<string | null> {
   }
 }
 
-/** The rings, then the numbers, each insert timed in the step log; the first error ends it. */
-async function insertInParts(request: TagElementsRequest, onStep: NonNullable<TagElementsRequest['onStep']>): Promise<string | null> {
-  const parts: Array<[string, TagElementsRequest]> = [
-    ['rings', {...request, numbers: []}],
-    ['numbers', {...request, badges: []}],
-  ];
-  for (const [part, partRequest] of parts) {
-    if (partRequest.badges.length + partRequest.numbers.length === 0) {
-      continue;
-    }
-    const start = Date.now();
-    const error = await insertOnce(partRequest);
-    await onStep('insert.part', {part, ms: Date.now() - start, createMs: lastCreateMs, error});
-    if (error) {
-      return error;
-    }
-  }
-  return null;
-}
-
 async function saveCurrentNote(): Promise<boolean> {
   try {
     const response = (await PluginNoteAPI.saveCurrentNote()) as SdkResponse<boolean>;
@@ -211,8 +190,8 @@ export async function insertTagElements(asked: TagElementsRequest): Promise<TagE
       rings: request.badges.map(badge => ({role: badge.role, points: badge.points.length})),
       numbers: request.numbers.map(number => ({role: number.role, rect: number.rect, text: number.text})),
     });
-    error = request.split ? await insertInParts(request, onStep) : await insertOnce(request);
-    if (error && error.includes(BUSY_ERROR) && !request.split) {
+    error = await insertOnce(request);
+    if (error && error.includes(BUSY_ERROR)) {
       retried = true;
       await onStep('insert.retry', {error});
       await sleep(RETRY_DELAY_MS);

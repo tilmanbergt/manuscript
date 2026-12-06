@@ -2,7 +2,7 @@
  * Recognising a tag's handwriting right after the tag (technical-design-pen-up-record.md §5): one
  * tag at a time on the host queue, which pauses while a tag runs. The text is stored with the tag
  * as when the review recognises it; the review waits for a recognition already under way instead
- * of starting its own. Runs while Settings → Ink test → Recognise in the background is on.
+ * of starting its own. Runs unless Settings → Diagnostics → Calm tagging switches it off.
  */
 import {getSettings} from '../storage/settingsFile';
 import {queueHostWork} from './hostWork';

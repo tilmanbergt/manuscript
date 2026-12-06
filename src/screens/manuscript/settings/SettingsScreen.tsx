@@ -1,7 +1,7 @@
 /**
  * Settings of the Manuscript card (technical-design-settings-layout-files.md §3), one tab per
  * area: the Outline's headings, the page layout, the export rules, the calibration of the text
- * measurement, diagnostics and timings, and the ink test (technical-design-ink-timing-probe.md §4). Shares the card's state, so a calibration change re-reads
+ * measurement, diagnostics and timings. Shares the card's state, so a calibration change re-reads
  * the page the review shows and a heading setting reads the outline again.
  */
 import React, {useState} from 'react';
@@ -16,11 +16,10 @@ import CalibrationSettings from './CalibrationSettings';
 import CleanupSection from './CleanupSection';
 import DiagnosticsSettings from './DiagnosticsSettings';
 import ExportSettings from './ExportSettings';
-import InkProbeSettings from './InkProbeSettings';
 import LayoutSettings from './LayoutSettings';
 import OutlineSettings from './OutlineSettings';
 
-export type SettingsTab = 'outline' | 'layout' | 'export' | 'calibration' | 'diagnostics' | 'ink';
+export type SettingsTab = 'outline' | 'layout' | 'export' | 'calibration' | 'diagnostics';
 
 interface Props {
   review: ManuscriptReview;
@@ -61,7 +60,6 @@ export default function SettingsScreen({
             {key: 'export', label: 'Export'},
             {key: 'calibration', label: 'Calibration'},
             {key: 'diagnostics', label: 'Diagnostics'},
-            {key: 'ink', label: 'Ink test'},
           ]}
           activeKey={tab}
           onChange={setTab}
@@ -75,7 +73,6 @@ export default function SettingsScreen({
         {tab === 'export' ? <ExportSettings /> : null}
         {tab === 'calibration' ? <CalibrationSettings review={review} /> : null}
         {tab === 'diagnostics' ? <DiagnosticsSettings review={review} /> : null}
-        {tab === 'ink' ? <InkProbeSettings /> : null}
       </View>
     </ScreenFrame>
   );

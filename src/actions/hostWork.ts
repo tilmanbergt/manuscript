@@ -4,7 +4,7 @@ import {addLifeHandler} from '../supernote/penUpListener';
 
 /**
  * The plugin's own requests to NOTE outside a tag – the pen-up record's point reads, background
- * recognition, the ink probe's reads – one at a time, paused while a tag runs
+ * recognition, the later stroke tagging – one at a time, paused while a tag runs
  * (technical-design-pen-up-record.md §2).
  */
 const queue = new HostQueue((label, error) => console.warn('[HostWork] job failed', label, String(error)));

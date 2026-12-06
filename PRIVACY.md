@@ -75,21 +75,11 @@ Your text is in it only when you tick **Include the text of this
 page**: then the textboxes of the current page, the text previews of the marks, the recognized
 tagged texts and the names of your layers are in it too.
 
-**Ink test** (Manuscript → Settings → Ink test, off unless you switch on "Record pen timeline")
-records, in memory only, when you lift the pen, where the stroke is on the page and its shape (its
-points, kept for the newest 500 strokes) - no text - the pen tool settings NOTE reports, when the
-plugin is shown or hidden, and the steps of the plugin's own calls to NOTE, so a run can tell which
-strokes made it into the note file.
-
-**Fast lasso read** (Settings → Ink test → Calm tagging, on unless switched off) keeps, in memory only,
-each stroke you write with its place and shape - no text, nothing written to files - so a tag can
-take the lassoed strokes from there instead of reading them again. After a tag it compares the
-strokes written since with the page and counts those NOTE dropped; the tag step log keeps their
-places (coordinates only). A small log of when the plugin started and was shown or hidden
-is kept in the plugin folder. Write Diagnostic Data includes counts and times, of the shapes only
-the first point of the newest strokes. Its runs put a small square in the page's top-left corner and
-remove it again; use them in a test note. While recording, Write Diagnostic Data includes this
-timeline and the runs.
+**Calm tagging** (Settings → Diagnostics, on unless switched off) keeps, in memory only, each
+stroke you write with its place and shape - no text, nothing written to files - so a tag can take
+the lassoed strokes and the mark from there instead of reading them again. After a tag it compares
+the strokes written since with the page and counts those NOTE dropped; the tag step log keeps their
+places (coordinates only). Write Diagnostic Data includes counts and times, no shapes.
 
 The session's errors and warnings are kept in memory only (the newest 50) and are gone when the
 plugin is closed. Messages also go to the Android system log (`logcat`) on the device. Nothing is

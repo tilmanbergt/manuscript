@@ -10,7 +10,6 @@
  */
 
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {clearProbeResult, getProbeResultRun, subscribeInkProbe} from './src/actions/inkProbe';
 import {DeviceEventEmitter} from 'react-native';
 import {PluginManager} from 'sn-plugin-lib';
 import {setEditMarkerCalibration} from './src/actions/markerCalibration';
@@ -27,7 +26,6 @@ import {loadSettings} from './src/storage/settingsFile';
 import {ensurePermissions} from './src/supernote/permissions';
 import {PLUGIN_BUTTON_EVENT, checkPendingButton} from './src/supernote/pluginRouting';
 import {BUTTON_ID_NOTE_MANUSCRIPT, BUTTON_ID_TEXTBOX_TOOLS} from './src/domain/buttonIds';
-import ProbeResultCard from './src/screens/inkProbe/ProbeResultCard';
 import ManuscriptScreen from './src/screens/manuscript/ManuscriptScreen';
 import NoteKindCard from './src/screens/penEdit/NoteKindCard';
 import PenEditOutcomeScreen from './src/screens/penEdit/PenEditOutcomeScreen';
@@ -49,18 +47,6 @@ function App(): React.JSX.Element | null {
   }, []);
 
   useEffect(() => subscribePenEditOutcome(() => setPenEditOutcomeState(getPenEditOutcome())), []);
-
-  // An ink test run with the card closed has ended: its result shows first
-  // (docs/dev/history/technical-design-ink-timing-probe.md §4).
-  const [probeResult, setProbeResult] = useState(getProbeResultRun());
-  useEffect(() => subscribeInkProbe(() => setProbeResult(getProbeResultRun())), []);
-  const closeProbeResult = useCallback(() => {
-    const autoShown = getProbeResultRun()?.autoShown ?? false;
-    clearProbeResult();
-    if (autoShown) {
-      PluginManager.closePluginView();
-    }
-  }, []);
 
   // A mark selected from the Manuscript card (Select mark): the card opens again at that snippet's
   // change.
@@ -137,9 +123,6 @@ function App(): React.JSX.Element | null {
     };
   }, []);
 
-  if (probeResult) {
-    return <ProbeResultCard runId={probeResult.run.id} onClose={closeProbeResult} />;
-  }
 
   if (penEditOutcome?.kind === 'chooseNote') {
     return (

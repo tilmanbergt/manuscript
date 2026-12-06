@@ -154,7 +154,10 @@ drops them on the next save.
 ### 4.2 Kept (production diagnostics)
 
 - **Tag step log** (on by default): every step of a tag and of the later stroke tagging, with the
-  lasso calls timed, the insert, the saves, the flush.
+  lasso calls timed, the insert, the saves. The device run showed each awaited line cost ~6–50 ms
+  (about 20 per tag), so the lines are kept in memory while a tag runs and appended once no tag
+  holds the host work (`flushTagStepLog`, also before Write Diagnostic Data reads the file).
+  **Write each step at once** (Settings → Diagnostics, off) keeps the old behaviour for a crash.
 - **Calm tagging section** of Write Diagnostic Data: the record (entries, reads, lasso strokes from
   it), marks from the record vs fall-backs, background recognition, later stroke tagging with the
   **loss counter**, host work, index flushes.
@@ -168,6 +171,13 @@ drops them on the next save.
 "105: No note-related app is bound" (one of 15 tags): the job is queued again once the plugin is
 bound to the note (next life event or next pen-up), at most twice, then left untagged (the entry
 is still found by its sign and stored places).
+
+### 4.4 Device run of steps 1 and 2 (2026-12-06, 4 tags)
+
+Number on the page 2.0–2.6 s after the tap (before 4.6–5.0 s), insert 0.5–1.0 s (before ~2 s),
+tag done after 2.5–3.4 s; 13 strokes written after the lasso closed, none lost; the later stroke
+tagging found every stroke. The index flush took 1.0–1.7 s (90 KB) – off the tag's path, but it
+held up the job next to it; its cost is in `supernote-host-facts.md` §5 as an open question.
 
 ## 5. Order of work and device check
 

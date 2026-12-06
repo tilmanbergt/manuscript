@@ -1,8 +1,6 @@
 import {PluginCommAPI, type Element} from 'sn-plugin-lib';
 import {knownStroke, penUpRecordOn} from './penUpRecord';
 import {getSettings} from '../storage/settingsFile';
-import type {TimingTests} from '../domain/settingsModel';
-import {probeHostBusy} from '../supernote/hostBusyProbe';
 import {inheritedText, upsertPenEdit, WAITING_RECOGNITION, type NoteInfo, type PenEditEntry, type PenEditMark} from '../domain/penEditModel';
 import {parsePenEditUserData} from '../domain/penEditTags';
 import {handwritingBounds, snippetBadgeRect, snippetSign, type PenEditKind} from '../domain/penEditTags';
@@ -252,7 +250,6 @@ async function writeSidemarkHeld(
     numbers: [...sign.numbers, ...write.extra.numbers],
     onStep: log,
     drawn: getSettings().experimental.drawnNumbers,
-    saveFirst: getSettings().diagnostics.saveBeforeInsert,
   });
   step('elements');
   await log('placed', {placed: placed.placed, saved: placed.saved, retried: placed.retried, error: placed.error, insertMs: placed.insertMs, saveMs: placed.saveMs});
@@ -328,14 +325,12 @@ async function writeSignsFirst(
   const {entry, picture} = prepared;
   const badge = entry.iconRect;
   let stored = entry;
-  const timing = getSettings().diagnostics.timing;
-  await log('index.memory', {kind, number, mark: mark?.kind ?? null, sign: badge, timing});
+  await log('index.memory', {kind, number, mark: mark?.kind ?? null, sign: badge});
   await changePenEditIndex(current => {
     const text = inheritedText(current, earlierTags, {notePath: lasso.notePath, page: lasso.page, rect: lasso.lassoRect});
     stored = text ? {...entry, ...text} : entry;
     return upsertPenEdit(current, stored);
   });
-  await runTimingTests(timing, lasso, log);
   const sign = snippetSignElements(kind, badge, number);
   const placed = await insertTagElements({
     page: lasso.page,
@@ -344,8 +339,8 @@ async function writeSignsFirst(
     numbers: [...sign.numbers, ...write.extra.numbers],
     onStep: log,
     drawn: getSettings().experimental.drawnNumbers,
-    saveFirst: !timing.noPresave,
-    split: timing.splitInsert,
+    // Without a save first NOTE sometimes didn't draw the new signs until a refresh.
+    saveFirst: true,
   });
   step('elements');
   await log('placed', {placed: placed.placed, saved: placed.saved, retried: placed.retried, error: placed.error, insertMs: placed.insertMs, saveMs: placed.saveMs});
@@ -359,24 +354,4 @@ async function writeSignsFirst(
   tagStrokesLater({id, notePath: lasso.notePath, page: lasso.page, wanted: laterPlaces(write.strokes), from: lasso.hiddenAt});
   await log('strokes.deferred', {strokes: write.strokes.length});
   return {ok: true, entry: stored, tagged: {tagged: false, error: 'deferred', ms: 0}, picture, placed};
-}
-
-/** How long the busy probe samples after the lasso box closed, and how often. */
-const BUSY_PROBE_MS = 4000;
-const BUSY_PROBE_EVERY_MS = 150;
-
-/** The timing tests that run before the insert (technical-design-pen-up-record.md §11). */
-async function runTimingTests(timing: TimingTests, lasso: SidemarkWrite['lasso'], log: TagLog): Promise<void> {
-  if (timing.busyProbe) {
-    await log('busy.probe');
-    const samples = await probeHostBusy(lasso.notePath, lasso.page, lasso.hiddenAt, BUSY_PROBE_MS, BUSY_PROBE_EVERY_MS);
-    await log('busy.probed', {samples: samples.map(sample => [sample.t, sample.pageMs, sample.countMs])});
-  }
-  const wait = timing.insertDelayMs - (Date.now() - lasso.hiddenAt);
-  if (timing.insertDelayMs > 0) {
-    await log('insert.delay', {delayMs: timing.insertDelayMs, waitMs: Math.max(0, wait)});
-    if (wait > 0) {
-      await new Promise<void>(resolve => setTimeout(resolve, wait));
-    }
-  }
 }

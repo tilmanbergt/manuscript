@@ -1,5 +1,5 @@
 import {ElementDataAccessor, ElementPointDataType, PluginCommAPI} from 'sn-plugin-lib';
-import type {XY} from '../domain/penUpBuffer';
+import type {XY} from '../domain/penCoordinates';
 import type {SdkResponse} from './sdkResult';
 
 const errorText = (caught: unknown) => (caught instanceof Error ? caught.message : String(caught));

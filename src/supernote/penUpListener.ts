@@ -2,8 +2,8 @@ import {PluginManager} from 'sn-plugin-lib';
 
 /**
  * NOTE's pen-up event and the plugin's life events, shared by the pen-up record
- * (technical-design-pen-up-record.md §3) and the ink probe (technical-design-ink-timing-probe.md
- * §4): one registration each, handed to every handler under its own key. Registered while at least
+ * (technical-design-pen-up-record.md §3) and the index writes: one registration each, handed to
+ * every handler under its own key. Registered while at least
  * one handler is there. Handlers must stay tiny: the pen-up one runs on every stroke.
  */
 const PEN_UP_EVENT = 'event_pen_up';

@@ -200,3 +200,27 @@ Library: `sn-plugin-lib` 0.2.3.
 - **Text is drawn inside a margin of the textbox.** NOTE starts a textbox's text about 15–18 px
   right of `textRect.left` (36 px font, A5 X2), and the line width is about 30 px less than the
   rect. Measurements place words from `textLeftX` = left + X offset + width adjustment / 2.
+
+## 5. Unknowns and possible problems
+
+Seen on the device, not yet understood; nothing in the plugin relies on them either way.
+
+- **Strokes not drawn until a refresh.** After a tag (2026-12-06) the tagged handwriting
+  disappeared for a while and came back with a page refresh. Earlier, without a save right
+  before the insert and when rings and numbers went in with two inserts, the new numbers weren't
+  drawn until a refresh. The data was always in the file. Unknown: which call leaves NOTE's screen
+  behind (the insert's reload, the later `modifyPageElements` + save of the stroke tagging), and
+  whether `reloadFile` or a page change would redraw it. Risk: the user takes strokes for lost.
+- **"No lasso action has been performed" (904) after a tap.** The lasso was gone when the
+  plugin read it; the tag ended as "nothing lassoed" after 4.9 s. Unknown: when NOTE drops the
+  lasso after a toolbar tap, and why giving up took that long.
+- **"105: No note-related app is bound."** `modifyPageElements` refused now and then, also for
+  the later stroke tagging (1 of 15 tags). Unknown: which state of NOTE or the plugin causes it;
+  the stroke tagging tries again twice, 5 s apart.
+- **Plugin file writes are slow.** Writing the 90 KB index (4 file calls) took 1.0–1.7 s,
+  one `writeFile` of a small file 25–35 ms. Unknown: which call costs the time (size, the
+  rename, `stat`), and whether file calls and NOTE calls share one queue in the host.
+- **Strokes lost while the lasso is read** never reach the plugin as a pen-up; strokes written
+  during an insert and the save after it are dropped by NOTE's reload but were seen as pen-ups.
+  Unknown: whether the lasso read can be shortened further, and whether a dropped stroke could
+  be put back from its pen-up without surprising the user.

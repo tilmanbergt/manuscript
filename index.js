@@ -21,7 +21,6 @@ import {
   BUTTON_ID_TOOLBAR_NOTE,
   BUTTON_ID_TOOLBAR_PEN_EDIT,
 } from './src/domain/buttonIds';
-import {applyPenTimelineSetting} from './src/actions/inkProbe';
 import {applyPenUpRecordSetting} from './src/actions/penUpRecord';
 import {startIndexFlushOnLife} from './src/actions/hostWork';
 import {startNoteTag} from './src/actions/noteTag';
@@ -37,15 +36,14 @@ AppRegistry.registerComponent(appName, () => App);
 
 PluginManager.init();
 
-// The ink timing probe's pen-up listener follows its setting from the start, so real tags are
-// recorded without the card ever opening (docs/dev/history/technical-design-ink-timing-probe.md §5).
+// The pen-up record and the index writes start with the plugin, so real tags are
+// recorded without the card ever opening (docs/dev/history/technical-design-pen-up-record.md §3).
 loadSettings()
   .then(() => {
-    applyPenTimelineSetting();
     applyPenUpRecordSetting();
     startIndexFlushOnLife();
   })
-  .catch(error => console.warn('[InkProbe] setting not applied at start', String(error)));
+  .catch(error => console.warn('[PenUpRecord] not started', String(error)));
 
 // "Insertion or Replacement" (docs/dev/history/technical-design-pen-edits-2.md §3, §4): one tap, no
 // plugin screen. A failure or a snippet without its mark opens App's small result card; a mark

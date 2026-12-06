@@ -4,8 +4,8 @@ import {lastLines, TAG_LOG_KEEP_LINES, TAG_LOG_MAX_BYTES} from '../domain/tagSte
 
 /**
  * The tagging step log's file in the plugin folder (technical-design-mark-number-circles.md §10).
- * Every write is awaited, so a line is on disk before the call to NOTE it names. Never throws: a
- * failed write is logged to the console and the action goes on.
+ * Lines come one by one (written at once) or several after a tag. Never throws: a failed write is
+ * logged to the console and the action goes on.
  */
 const FILE_NAME = 'tag-steps.jsonl';
 
@@ -22,11 +22,14 @@ async function logPath(): Promise<string> {
   return knownPath;
 }
 
-export async function appendTagStepLine(line: string): Promise<void> {
+export async function appendTagStepLines(lines: string[]): Promise<void> {
+  if (lines.length === 0) {
+    return;
+  }
   try {
-    await RNFS.appendFile(await logPath(), `${line}\n`, 'utf8');
+    await RNFS.appendFile(await logPath(), lines.map(line => `${line}\n`).join(''), 'utf8');
   } catch (error) {
-    console.warn('[TagStepLog] line not written', String(error));
+    console.warn('[TagStepLog] lines not written', String(error));
   }
 }
 

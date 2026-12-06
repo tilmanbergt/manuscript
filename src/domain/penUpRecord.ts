@@ -5,8 +5,7 @@
  */
 import type {MarkStroke} from './marks/markStroke';
 import type {PageSize, StoredStroke} from './penEditModel';
-import {emrToPage, looksLikePenCoordinates, type XY} from './penUpBuffer';
-import {sameStroke} from './inkProbe';
+import {emrToPage, looksLikePenCoordinates, sameStroke, type XY} from './penCoordinates';
 import type {Rect} from './textboxModel';
 
 /** The lasso's own trail is drawn this thin (device finding, supernote-host-facts.md). */

@@ -65,41 +65,22 @@ export type PluginSettings = {
   onboarding: {seen: boolean};
   /**
    * Settings → Diagnostics: the tagging step log (technical-design-mark-number-circles.md §10), on
-   * unless switched off; Settings → Ink test: the pen timeline (technical-design-ink-timing-probe.md
-   * §4), off unless switched on.
+   * unless switched off; kept in memory during a tag and written after it, or written before each
+   * step when `tagStepsAtOnce` is on (for a crash: slower, off unless switched on).
    */
-  diagnostics: {logTagSteps: boolean; penTimeline: boolean; saveBeforeInsert: boolean; timing: TimingTests};
+  diagnostics: {logTagSteps: boolean; tagStepsAtOnce: boolean};
   /**
-   * Settings → Ink test, calm tagging (technical-design-pen-up-record.md §1, §11): on unless
-   * switched off.
+   * Settings → Diagnostics → Calm tagging (technical-design-pen-up-record.md,
+   * technical-design-drawn-numbers-and-index.md): fallbacks, on unless switched off.
    */
   experimental: ExperimentalSettings;
 };
 
-/**
- * Settings → Ink test, timing tests (technical-design-pen-up-record.md §11): each changes how a
- * "Number first" tag runs, to see where its time goes. All off by default.
- */
-export type TimingTests = {
-  /** Polls NOTE with two cheap reads for a few seconds before the insert. */
-  busyProbe: boolean;
-  /** The insert starts no earlier than this long after the lasso box closed (0, 1000, 2000, 3000). */
-  insertDelayMs: number;
-  /** No save before the insert. */
-  noPresave: boolean;
-  /** The rings and the numbers are inserted in two calls, each timed. */
-  splitInsert: boolean;
-};
-
-export const INSERT_DELAYS_MS = [0, 1000, 2000, 3000];
-
-export const DEFAULT_TIMING_TESTS: TimingTests = {busyProbe: false, insertDelayMs: 0, noPresave: false, splitInsert: false};
-
 export type ExperimentalSettings = {
+  /** The pen-up record: fast lasso read, Number first, the loss counter. */
   penUpRecord: boolean;
   markFromRecord: boolean;
   backgroundRecognition: boolean;
-  insertFirst: boolean;
   /** Numbers as drawn lines, not text boxes (technical-design-drawn-numbers-and-index.md §3). */
   drawnNumbers: boolean;
 };
@@ -123,8 +104,8 @@ export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = {
   outline: DEFAULT_OUTLINE_SETTINGS,
   urlImport: {recentUrls: [], targetFolder: IMPORT_FOLDER},
   onboarding: {seen: false},
-  diagnostics: {logTagSteps: true, penTimeline: false, saveBeforeInsert: false, timing: DEFAULT_TIMING_TESTS},
-  experimental: {penUpRecord: true, markFromRecord: true, backgroundRecognition: true, insertFirst: true, drawnNumbers: true},
+  diagnostics: {logTagSteps: true, tagStepsAtOnce: false},
+  experimental: {penUpRecord: true, markFromRecord: true, backgroundRecognition: true, drawnNumbers: true},
 };
 
 /** Calibration values beyond this are a mistake, not a correction. */
@@ -312,28 +293,14 @@ export function parseSettings(json: string | null): PluginSettings {
     onboarding: {seen: asObject(raw.onboarding).seen === true},
     diagnostics: {
       logTagSteps: asObject(raw.diagnostics).logTagSteps !== false,
-      penTimeline: asObject(raw.diagnostics).penTimeline === true,
-      saveBeforeInsert: asObject(raw.diagnostics).saveBeforeInsert === true,
-      timing: parseTimingTests(asObject(raw.diagnostics).timing),
+      tagStepsAtOnce: asObject(raw.diagnostics).tagStepsAtOnce === true,
     },
     experimental: {
       penUpRecord: asObject(raw.experimental).penUpRecord !== false,
       markFromRecord: asObject(raw.experimental).markFromRecord !== false,
       backgroundRecognition: asObject(raw.experimental).backgroundRecognition !== false,
-      insertFirst: asObject(raw.experimental).insertFirst !== false,
       drawnNumbers: asObject(raw.experimental).drawnNumbers !== false,
     },
-  };
-}
-
-function parseTimingTests(raw: unknown): TimingTests {
-  const value = asObject(raw);
-  const delay = typeof value.insertDelayMs === 'number' && INSERT_DELAYS_MS.includes(value.insertDelayMs) ? value.insertDelayMs : 0;
-  return {
-    busyProbe: value.busyProbe === true,
-    insertDelayMs: delay,
-    noPresave: value.noPresave === true,
-    splitInsert: value.splitInsert === true,
   };
 }
 

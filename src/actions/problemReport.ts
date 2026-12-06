@@ -7,7 +7,6 @@
  * open, a host error): the report is written anyway and says why.
  */
 import {calmTaggingSnapshot} from './calmTagging';
-import {inkProbeSnapshot} from './inkProbe';
 import {Dimensions, Platform} from 'react-native';
 import {BUILD_INFO} from '../generated/buildInfo';
 import {countEvents, summarizePerf} from '../domain/perfLog';
@@ -44,11 +43,8 @@ import {pageSyncLogSnapshot} from '../utils/penEditSyncLog';
 import {diagnosticsPagesRead} from './markerCalibration';
 import {elementRect} from './penEditReview';
 import {parseTagStepLines, TAG_LOG_REPORT_LINES} from '../domain/tagStepLog';
-import {readProbeSessionLines} from '../storage/probeSessionFile';
 import {readTagStepLines} from '../storage/tagStepLogFile';
-
-/** Lines of the ink probe's start log in a diagnostic export. */
-const PROBE_SESSION_REPORT_LINES = 200;
+import {flushTagStepLog} from './tagStepLog';
 
 export function reportBuild(): ReportBuild {
   return {
@@ -226,9 +222,8 @@ export async function writeProblemReport(includeText: boolean, onProgress?: (tex
     syncLog: pageSyncLogSnapshot(),
     tagSteps: {
       enabled: getSettings().diagnostics.logTagSteps,
-      lines: parseTagStepLines(await readTagStepLines(TAG_LOG_REPORT_LINES)),
+      lines: parseTagStepLines(await flushTagStepLog().then(() => readTagStepLines(TAG_LOG_REPORT_LINES))),
     },
-    inkProbe: {...inkProbeSnapshot(), sessions: await readProbeSessionLines(PROBE_SESSION_REPORT_LINES)},
     calmTagging: calmTaggingSnapshot(),
   });
   return writeJsonExportFile(reportFileName(createdAt), report);

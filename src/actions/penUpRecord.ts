@@ -1,12 +1,12 @@
 /**
  * The pen-up record in the plugin (technical-design-pen-up-record.md §3.3): notes every stroke the
  * user writes at its pen-up and reads its points afterwards, one request at a time on the host
- * queue, paused while a tag runs. Runs while Settings → Ink test → Fast lasso read is on.
+ * queue, paused while a tag runs. Runs unless Settings → Diagnostics → Calm tagging switches it off.
  */
 import {buildRecognizeRect} from '../domain/markerStrokes';
 import type {PageSize, StoredStroke} from '../domain/penEditModel';
-import {payloadItems, type XY} from '../domain/penUpBuffer';
-import {kindOf, pagePointsOf, PenUpRecord, storedStrokeOf, type RecordEntry} from '../domain/penUpRecord';
+import {payloadItems} from '../domain/penCoordinates';
+import {kindOf, PenUpRecord, storedStrokeOf, type RecordEntry} from '../domain/penUpRecord';
 import type {Rect} from '../domain/textboxModel';
 import {getSettings} from '../storage/settingsFile';
 import {addLifeHandler, addPenUpHandler, hasPenUpHandler, removeLifeHandler, removePenUpHandler} from '../supernote/penUpListener';
@@ -111,13 +111,6 @@ export function recordBelow(path: string, page: number, number: number): RecordE
 /** The pen strokes noted on a note's page from `from` (ms) on (the loss counter). */
 export function recordStrokesSince(path: string, page: number, from: number): RecordEntry[] {
   return record.strokesSince(path, page, from);
-}
-
-/** For the ink probe: a recorded stroke's points in page pixels, on the note last seen. */
-export function recordedPageStroke(page: number, number: number, rect: Rect, size: PageSize): {points: XY[]; converted: boolean} | null {
-  const entry = notePath ? record.find(notePath, page, number, rect) : null;
-  const points = entry ? pagePointsOf(entry, size) : null;
-  return entry && points ? {points, converted: points !== entry.points} : null;
 }
 
 export function penUpRecordSnapshot(): Record<string, unknown> {

@@ -4,7 +4,7 @@ import {boundsOf, type MarkStroke, type Point} from '../domain/marks/markStroke'
 import {lookBackPointsWanted, type TakenMarks} from '../domain/marks/pass1';
 import {LOOK_BACK_WINDOW} from '../domain/penEditPairing';
 import {isPenEditDecoration, parsePenEditUserData} from '../domain/penEditTags';
-import {sameStroke} from '../domain/inkProbe';
+import {sameStroke} from '../domain/penCoordinates';
 import type {Rect} from '../domain/textboxModel';
 import {readAccessorRange} from './markerStrokeRead';
 import type {SdkResponse} from './sdkResult';

@@ -239,21 +239,19 @@ pruned after every backup write. Unlinking a file removes its two text copies; e
 their temporary file after the copy into EXPORT. Settings → Diagnostics → Storage shows the plugin
 folder's size and runs it on demand (Clean up now).
 
-The lasso actions that write onto the page (tagging, Select mark, Comment or Image) write a
-**tagging step log** to `tag-steps.jsonl` in the plugin folder (`actions/tagStepLog.ts`,
-`storage/tagStepLogFile.ts`, technical-design-mark-number-circles.md §10): one line, awaited,
-before each call to NOTE, so it survives a crash of NOTE; on unless switched off in Settings →
-Diagnostics. The **ink timing probe** (`domain/inkProbe.ts`, `actions/inkProbe.ts`,
-`supernote/penUpListener.ts`, `supernote/inkProbeCalls.ts`, Settings → Ink test,
-technical-design-ink-timing-probe.md §4-§5) records, while switched on, every pen-up and every tag
-step (through the tagging step log) on one in-memory timeline; its timed runs call NOTE every 3 s
-(change, insert or save a small probe square, read the page, recognize) while the user writes, and
-every real tag is a run too; 3 s after a run the page file is read once and each stroke of the run
-is marked in the file or not, with the call it was written during. Round 2 (§11,
-`domain/penUpBuffer.ts`) adds while recording: the pen-up payload's field kinds and extra fields,
-now and then a pen-up's points read by uuid and the pen info, the plugin's life events, stalls of
-its timers, each tag's lasso and mark strokes looked up in the pen-up buffer, and Check buffer
-(the page's strokes against the buffer). Every stage of a marker preview is also recorded in memory (`utils/editMarkerLog.ts`), and every
+The lasso actions that write onto the page (tagging, Select mark, Comment or Image) keep a
+**tagging step log** (`actions/tagStepLog.ts`, `storage/tagStepLogFile.ts`,
+technical-design-mark-number-circles.md §10): a line per step with its time, kept in memory while
+the tag runs and appended to `tag-steps.jsonl` in the plugin folder once no tag holds the host
+work; with "Write each step at once" each line is on disk before the call to NOTE it names (for a
+crash). On unless switched off in Settings → Diagnostics. **Calm tagging**
+(technical-design-pen-up-record.md, technical-design-drawn-numbers-and-index.md) lives in
+`actions/penUpRecord.ts` (every pen-up with its points, in memory; `domain/penUpRecord.ts`,
+`domain/penCoordinates.ts`), `actions/markFromRecord.ts`, `actions/backgroundRecognition.ts`,
+`actions/deferredStrokeTag.ts` (strokes tagged by place once the pen rests, and the loss counter)
+and `actions/hostWork.ts` (the plugin's own NOTE requests outside a tag, one at a time, held while
+a tag runs); Settings → Diagnostics → Calm tagging shows the loss line and the fallback switches,
+and Write Diagnostic Data has a `calmTagging` section with their counts. Every stage of a marker preview is also recorded in memory (`utils/editMarkerLog.ts`), and every
 `console.error` and `console.warn` goes into a ring of the session's newest 50 (`utils/errorLog.ts`).
 **Write Diagnostic Data** (Manuscript → Settings → Diagnostics, technical-design-release-readiness.md
 §4) writes one JSON file to EXPORT - only when the user taps it: build label, device, the open
