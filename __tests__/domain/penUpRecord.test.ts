@@ -1,7 +1,9 @@
 import {
   kindOf,
   markStrokeOf,
+  lossLine,
   matchByPlace,
+  missingStrokes,
   PenUpRecord,
   recordNumberOf,
   recordStrokeId,
@@ -182,5 +184,49 @@ describe('matchByPlace', () => {
   it('takes a stroke already tagged for this text', () => {
     const mine = stroke(0, 'pe-me');
     expect(matchByPlace([mine], [{rect: rect(0, 100), role: 'stroke'}], 'pe-me')).toEqual([{stroke: mine, role: 'stroke'}]);
+  });
+});
+
+describe('missingStrokes', () => {
+  const noted = (place: {left: number; top: number; right: number; bottom: number}, when: number, kind: 'stroke' | 'trail' = 'stroke'): RecordEntry => ({
+    at: when,
+    notePath: '/n.note',
+    page: 1,
+    num: when,
+    rect: place,
+    kind,
+    thickness: kind === 'trail' ? 200 : 400,
+    penColor: 0,
+    penType: 10,
+    layerNum: 0,
+    maxX: 20967,
+    maxY: 15725,
+    points: null,
+    pressures: null,
+    error: null,
+  });
+  const a = {left: 100, top: 100, right: 105, bottom: 160};
+  const b = {left: 140, top: 100, right: 145, bottom: 160};
+
+  it('names the noted strokes no longer on the page', () => {
+    expect(missingStrokes([noted(a, 1), noted(b, 2)], [{left: 101, top: 99, right: 104, bottom: 161}])).toEqual([b]);
+  });
+
+  it('keeps only strokes from the moment, of this note and page', () => {
+    const record = new PenUpRecord();
+    record.add(noted(a, 10));
+    record.add(noted(b, 20));
+    record.add(noted(b, 30, 'trail'));
+    record.add({...noted(b, 40), page: 2});
+    expect(record.strokesSince('/n.note', 1, 15).map(item => item.at)).toEqual([20]);
+  });
+});
+
+describe('lossLine', () => {
+  it('says how many strokes were lost in how many tags', () => {
+    expect(lossLine({checked: 0, strokesMissing: 0, tagsWithLoss: 0})).toBe('No tag checked for lost strokes yet in this session.');
+    expect(lossLine({checked: 1, strokesMissing: 0, tagsWithLoss: 0})).toBe('No strokes lost in 1 checked tag.');
+    expect(lossLine({checked: 3, strokesMissing: 1, tagsWithLoss: 1})).toBe('1 stroke lost in 1 of 3 checked tags.');
+    expect(lossLine({checked: 3, strokesMissing: 4, tagsWithLoss: 2})).toBe('4 strokes lost in 2 of 3 checked tags.');
   });
 });

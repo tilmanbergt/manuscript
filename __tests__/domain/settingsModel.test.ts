@@ -99,13 +99,18 @@ describe('parseSettings', () => {
     expect(parseSettings(JSON.stringify({diagnostics: {penTimeline: true}})).diagnostics.penTimeline).toBe(true);
     expect(parseSettings(JSON.stringify({diagnostics: {penTimeline: 'yes'}})).diagnostics.penTimeline).toBe(false);
     expect(parseSettings('{}').diagnostics.saveBeforeInsert).toBe(false);
-    expect(parseSettings('{}').experimental).toEqual({penUpRecord: false, markFromRecord: false, backgroundRecognition: false, insertFirst: false});
-    expect(parseSettings(JSON.stringify({experimental: {penUpRecord: true, markFromRecord: 'yes', backgroundRecognition: true}})).experimental).toEqual({
-      penUpRecord: true,
-      markFromRecord: false,
+    expect(parseSettings('{}').experimental).toEqual({penUpRecord: true, markFromRecord: true, backgroundRecognition: true, insertFirst: true});
+    expect(parseSettings(JSON.stringify({experimental: {penUpRecord: false, markFromRecord: 'no', backgroundRecognition: true}})).experimental).toEqual({
+      penUpRecord: false,
+      markFromRecord: true,
       backgroundRecognition: true,
-      insertFirst: false,
+      insertFirst: true,
     });
+    expect(parseSettings('{}').diagnostics.timing).toEqual({busyProbe: false, insertDelayMs: 0, noPresave: false, indexAfterInsert: false, splitInsert: false});
+    expect(
+      parseSettings(JSON.stringify({diagnostics: {timing: {busyProbe: true, insertDelayMs: 2000, noPresave: 'yes', splitInsert: true}}})).diagnostics.timing,
+    ).toEqual({busyProbe: true, insertDelayMs: 2000, noPresave: false, indexAfterInsert: false, splitInsert: true});
+    expect(parseSettings(JSON.stringify({diagnostics: {timing: {insertDelayMs: 1500}}})).diagnostics.timing.insertDelayMs).toBe(0);
     expect(parseSettings(JSON.stringify({diagnostics: {saveBeforeInsert: true}})).diagnostics.saveBeforeInsert).toBe(true);
   });
 

@@ -99,6 +99,11 @@ export class PenUpRecord {
     return null;
   }
 
+  /** Pen strokes noted on this note and page from `from` (ms) on, oldest first. */
+  strokesSince(notePath: string, page: number, from: number): RecordEntry[] {
+    return this.entries.filter(entry => entry.kind === 'stroke' && entry.notePath === notePath && entry.page === page && entry.at >= from);
+  }
+
   /** Entries of this note and page with a number below `num`, highest number first; one per number (the newest). */
   below(notePath: string, page: number, num: number): RecordEntry[] {
     const byNum = new Map<number, RecordEntry>();
@@ -252,4 +257,26 @@ export function matchByPlace<T extends {rect: Rect | null; tagId: string | null}
     }
   }
   return found;
+}
+
+/**
+ * The noted strokes no stroke on the page stands in for (same place, `sameStroke`): written after
+ * the tap and gone by the time the page is read. NOTE drops strokes written during an insert or a
+ * save; a stroke the user erased or moved counts too (erasing and moving send no pen-up).
+ */
+export function missingStrokes(noted: RecordEntry[], onPage: Rect[]): Rect[] {
+  return noted.flatMap(entry => (entry.rect && !onPage.some(rect => sameStroke(rect, entry.rect as Rect)) ? [entry.rect] : []));
+}
+
+/** "No strokes lost in 3 checked tags." / "2 strokes lost in 1 of 3 checked tags." */
+export function lossLine(counts: {checked: number; strokesMissing: number; tagsWithLoss: number}): string {
+  if (counts.checked === 0) {
+    return 'No tag checked for lost strokes yet in this session.';
+  }
+  const tags = `${counts.checked} checked ${counts.checked === 1 ? 'tag' : 'tags'}`;
+  if (counts.strokesMissing === 0) {
+    return `No strokes lost in ${tags}.`;
+  }
+  const strokes = `${counts.strokesMissing} ${counts.strokesMissing === 1 ? 'stroke' : 'strokes'}`;
+  return `${strokes} lost in ${counts.tagsWithLoss} of ${tags}.`;
 }

@@ -190,7 +190,54 @@ Device test: Insert first on (with Fast lasso read): tag, write 5 dashes at once
 the number appears and which dashes stay; pause, then open the review: the texts are there;
 Write Diagnostic Data – `strokes.later` matched all strokes.
 
-## 10. Later increments
+## 10. Device run of Insert first
 
-Ink check, repair and reload in a writing pause; the switches on by default and then removed; the
-probe's leftovers taken out.
+Five tags with all switches on (diagnostic 2026-12-06):
+
+- The number appeared 4.8–5.6 s after the tap; before, 4.4–5.1 s. The save before the insert took
+  1.1–1.6 s (in an earlier run with tagging first: 0.15 s), the insert 1.6–2.8 s (before 1.0–1.6 s).
+  After the lasso NOTE is busy for ~2.5–3 s writing what the lasso changed; the old order's tagging
+  and index write ran inside that time, so taking them out exposed the wait instead of saving it.
+- Strokes lost: 4 of ~19 dashes. One written while the lasso was read (NOTE never registers those);
+  three written during the insert and the save after it (NOTE drops them on its reload). Dashes
+  written during the look-back, the redraw wait and the save before the insert stayed. Lost strokes
+  did not come back.
+- Tagging the strokes later: 5 of 5, every stroke found by place (up to 55), 7–10 s after the tag,
+  no crash and no loss.
+- Mark from the record 4 of 5 (one correct fall-back), background recognition 5 of 5 (~6.7 s each).
+
+## 11. Defaults, loss counter and timing tests (increment 3)
+
+**Defaults.** The four calm-tagging switches are on unless switched off (parsed `!== false`). A
+settings file that already stores `false` keeps it.
+
+**Loss counter.** The later tagging (§9) reads the page anyway. It also takes the record's pen
+strokes on that note and page since the lasso box closed (`recordStrokesSince`, `strokesSince`) and
+counts those no stroke on the page stands in for (`missingStrokes`, `sameStroke`). Strokes written
+while the lasso is read are never noted, so this counts only what NOTE dropped after: those a repair
+could bring back. An erased or lasso-moved stroke counts too (no pen-up for either); in a test note
+that's known. Tag step log: the later job's `end` gets `noted`, `missing` and `missingRects`;
+diagnostic `calmTagging.tagLater`: checked, tagsWithLoss, strokesMissing, strokesNoted; Settings →
+Ink test shows one line ("2 strokes lost in 1 of 3 checked tags", `lossLine`).
+
+**Timing tests** (`diagnostics.timing`, Settings → Ink test, all off; only for Number first tags):
+
+| Test | What it does | What it shows |
+|---|---|---|
+| Measure how long NOTE stays busy | Before the insert, every 150 ms until 4 s after the lasso box closed: `getCurrentPageNum` (NOTE) and `getElementCounts` (note file), each timed; log `busy.probed` `[t, pageMs, countMs]` | When NOTE is idle after the lasso: the floor for any reorder |
+| Insert after the lasso: at once, 1, 2, 3 s | The insert starts no earlier than that after the box closed (`insert.delay`) | Whether waiting + insert stays constant (NOTE bound) or an early insert is quick |
+| No save before the insert | `saveFirst: false` | What the save before the insert costs and whether strokes before it are then lost |
+| Write the index after the insert | Index written after `placed`, not alongside | Whether the concurrent index write slows the insert |
+| Insert rings and numbers separately | Two inserts, each timed (`insert.part`); no busy retry | Whether the number text boxes are the expensive part |
+
+Always logged now: `index.done` with the index write's own `ms` and `entries`; `lasso.done` with
+`lassoTimings` (path, page, picture, rect, elements, pageSize, strokes, hide), to see which of
+NOTE's lasso calls take the 0.6–1.5 s.
+
+Device test: a test note; per test 3 tags with 5 dashes after each tap; Write Diagnostic Data after
+each test (or once at the end, the step log keeps 400 lines).
+
+## 12. Later increments
+
+Repair of dropped strokes (open question: bring them back when the pen rests, or only count and
+show them); the switches then removed; the probe's leftovers taken out.

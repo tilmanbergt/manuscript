@@ -108,6 +108,11 @@ export function recordBelow(path: string, page: number, number: number): RecordE
   return record.below(path, page, number);
 }
 
+/** The pen strokes noted on a note's page from `from` (ms) on (the loss counter). */
+export function recordStrokesSince(path: string, page: number, from: number): RecordEntry[] {
+  return record.strokesSince(path, page, from);
+}
+
 /** For the ink probe: a recorded stroke's points in page pixels, on the note last seen. */
 export function recordedPageStroke(page: number, number: number, rect: Rect, size: PageSize): {points: XY[]; converted: boolean} | null {
   const entry = notePath ? record.find(notePath, page, number, rect) : null;

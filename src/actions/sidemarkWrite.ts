@@ -1,6 +1,8 @@
 import {PluginCommAPI, type Element} from 'sn-plugin-lib';
 import {knownStroke, penUpRecordOn} from './penUpRecord';
 import {getSettings} from '../storage/settingsFile';
+import type {TimingTests} from '../domain/settingsModel';
+import {probeHostBusy} from '../supernote/hostBusyProbe';
 import {inheritedText, upsertPenEdit, WAITING_RECOGNITION, type NoteInfo, type PenEditEntry, type PenEditMark} from '../domain/penEditModel';
 import {parsePenEditUserData} from '../domain/penEditTags';
 import {handwritingBounds, snippetBadgeRect, snippetSign, type PenEditKind} from '../domain/penEditTags';
@@ -87,8 +89,10 @@ export async function readSidemarkLasso(
   if (snap.strokes.length === 0) {
     return {snap, lasso: {ok: false, empty: true, detail: ''}};
   }
+  const hideStart = Date.now();
   await hideLassoBox(log);
   const hiddenAt = Date.now();
+  snap.timingsMs.hide = hiddenAt - hideStart;
   const lassoRect = snap.rect ?? boundsOfFlatPoints(snap.strokes.map(stroke => stroke.points));
   if (!lassoRect) {
     return {snap, lasso: {ok: false, empty: false, detail: 'Could not tell where the lassoed handwriting is.'}};
@@ -304,16 +308,28 @@ async function writeSignsFirst(
     ...(write.note ? {note: write.note} : {}),
   };
   let stored = entry;
-  await log('index.started', {kind, number, mark: mark?.kind ?? null, sign: badge, insertFirst: true});
-  // The index is a plugin file: written while NOTE inserts.
-  const indexWrite = changePenEditIndex(current => {
-    const text = inheritedText(current, earlierTags, {notePath: lasso.notePath, page: lasso.page, rect: lasso.lassoRect});
-    stored = text ? {...entry, ...text} : entry;
-    return upsertPenEdit(current, stored);
-  }).then(
-    () => null,
-    (error: unknown) => error,
-  );
+  const timing = getSettings().diagnostics.timing;
+  let indexEntries = 0;
+  let indexMs = 0;
+  const writeIndex = (): Promise<unknown> => {
+    const indexStart = Date.now();
+    return changePenEditIndex(current => {
+      indexEntries = current.entries.length;
+      const text = inheritedText(current, earlierTags, {notePath: lasso.notePath, page: lasso.page, rect: lasso.lassoRect});
+      stored = text ? {...entry, ...text} : entry;
+      return upsertPenEdit(current, stored);
+    }).then(
+      () => {
+        indexMs = Date.now() - indexStart;
+        return null;
+      },
+      (error: unknown) => error,
+    );
+  };
+  await log('index.started', {kind, number, mark: mark?.kind ?? null, sign: badge, insertFirst: true, timing, afterInsert: timing.indexAfterInsert});
+  // The index is a plugin file: written while NOTE inserts, unless the timing test puts it after.
+  const indexWrite = timing.indexAfterInsert ? null : writeIndex();
+  await runTimingTests(timing, lasso, log);
   const sign = snippetSignElements(kind, badge, number);
   const placed = await insertTagElements({
     page: lasso.page,
@@ -321,12 +337,13 @@ async function writeSignsFirst(
     badges: [...sign.badges, ...write.extra.badges],
     numbers: [...sign.numbers, ...write.extra.numbers],
     onStep: log,
-    saveFirst: true,
+    saveFirst: !timing.noPresave,
+    split: timing.splitInsert,
   });
   step('elements');
   await log('placed', {placed: placed.placed, saved: placed.saved, retried: placed.retried, error: placed.error, insertMs: placed.insertMs, saveMs: placed.saveMs});
-  const indexError = await indexWrite;
-  await log('index.done', {error: indexError === null ? null : String(indexError)});
+  const indexError = await (indexWrite ?? writeIndex());
+  await log('index.done', {error: indexError === null ? null : String(indexError), ms: indexMs, entries: indexEntries});
   step('stored');
   if (indexError !== null || !placed.placed) {
     // Without its sign the entry would never be found again; without its entry the sign means
@@ -335,7 +352,27 @@ async function writeSignsFirst(
     const why = indexError !== null ? `the entry could not be stored (${String(indexError)})` : `could not put the tag on the page (${placed.error ?? 'unknown error'})`;
     return {ok: false, detail: `Tagging failed: ${why}. Nothing was tagged; please try again.`};
   }
-  tagStrokesLater({id, notePath: lasso.notePath, page: lasso.page, wanted: laterPlaces(write.strokes)});
+  tagStrokesLater({id, notePath: lasso.notePath, page: lasso.page, wanted: laterPlaces(write.strokes), from: lasso.hiddenAt});
   await log('strokes.deferred', {strokes: write.strokes.length});
   return {ok: true, entry: stored, tagged: {tagged: false, error: 'deferred', ms: 0}, picture: {kept: picture.kept, error: picture.error}, placed};
+}
+
+/** How long the busy probe samples after the lasso box closed, and how often. */
+const BUSY_PROBE_MS = 4000;
+const BUSY_PROBE_EVERY_MS = 150;
+
+/** The timing tests that run before the insert (technical-design-pen-up-record.md §11). */
+async function runTimingTests(timing: TimingTests, lasso: SidemarkWrite['lasso'], log: TagLog): Promise<void> {
+  if (timing.busyProbe) {
+    await log('busy.probe');
+    const samples = await probeHostBusy(lasso.notePath, lasso.page, lasso.hiddenAt, BUSY_PROBE_MS, BUSY_PROBE_EVERY_MS);
+    await log('busy.probed', {samples: samples.map(sample => [sample.t, sample.pageMs, sample.countMs])});
+  }
+  const wait = timing.insertDelayMs - (Date.now() - lasso.hiddenAt);
+  if (timing.insertDelayMs > 0) {
+    await log('insert.delay', {delayMs: timing.insertDelayMs, waitMs: Math.max(0, wait)});
+    if (wait > 0) {
+      await new Promise<void>(resolve => setTimeout(resolve, wait));
+    }
+  }
 }

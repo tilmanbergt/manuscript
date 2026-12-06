@@ -16,7 +16,7 @@ import {occurrenceItems} from '../domain/penEditOccurrence';
 import {readPageElements, recycleElements} from './noteElements';
 import {ELEMENT_TYPE_GEO, ELEMENT_TYPE_STROKE, MAIN_LAYER, TEXT_TYPE_NORMAL, type Point, type Rect} from '../domain/textboxModel';
 import {buildRecognizeRect} from '../domain/markerStrokes';
-import {matchByPlace} from '../domain/penUpRecord';
+import {matchByPlace, missingStrokes, type RecordEntry} from '../domain/penUpRecord';
 import {sdkErrorText, type SdkResponse} from './sdkResult';
 import {recycleByUuid} from './sdkElements';
 
@@ -48,6 +48,8 @@ export type TagElementsRequest = {
    * §12): what was written up to then can't be dropped by NOTE's reload after the insert.
    */
   saveFirst?: boolean;
+  /** Timing test (technical-design-pen-up-record.md §11): the rings, then the numbers, in two inserts. */
+  split?: boolean;
 };
 
 export type TagElementsResult = {
@@ -140,6 +142,26 @@ async function insertOnce(request: TagElementsRequest): Promise<string | null> {
   }
 }
 
+/** The rings, then the numbers, each insert timed in the step log; the first error ends it. */
+async function insertInParts(request: TagElementsRequest, onStep: NonNullable<TagElementsRequest['onStep']>): Promise<string | null> {
+  const parts: Array<[string, TagElementsRequest]> = [
+    ['rings', {...request, numbers: []}],
+    ['numbers', {...request, badges: []}],
+  ];
+  for (const [part, partRequest] of parts) {
+    if (partRequest.badges.length + partRequest.numbers.length === 0) {
+      continue;
+    }
+    const start = Date.now();
+    const error = await insertOnce(partRequest);
+    await onStep('insert.part', {part, ms: Date.now() - start, createMs: lastCreateMs, error});
+    if (error) {
+      return error;
+    }
+  }
+  return null;
+}
+
 async function saveCurrentNote(): Promise<boolean> {
   try {
     const response = (await PluginNoteAPI.saveCurrentNote()) as SdkResponse<boolean>;
@@ -168,8 +190,8 @@ export async function insertTagElements(request: TagElementsRequest): Promise<Ta
       rings: request.badges.map(badge => ({role: badge.role, points: badge.points.length})),
       numbers: request.numbers.map(number => ({role: number.role, rect: number.rect, text: number.text})),
     });
-    error = await insertOnce(request);
-    if (error && error.includes(BUSY_ERROR)) {
+    error = request.split ? await insertInParts(request, onStep) : await insertOnce(request);
+    if (error && error.includes(BUSY_ERROR) && !request.split) {
       retried = true;
       await onStep('insert.retry', {error});
       await sleep(RETRY_DELAY_MS);
@@ -387,7 +409,16 @@ export async function removeSidemarkTags(
 }
 
 /** What tagging the strokes later did (technical-design-pen-up-record.md §9). */
-export type LaterTagResult = {wanted: number; matched: number; tagged: boolean; saved: boolean; error: string | null; ms: number};
+export type LaterTagResult = {
+  wanted: number;
+  matched: number;
+  tagged: boolean;
+  saved: boolean;
+  error: string | null;
+  ms: number;
+  /** Of the `noted` strokes, those not on the page (the loss counter); null when the page wasn't read. */
+  missing: Rect[] | null;
+};
 
 /**
  * Tags a text's strokes after its signs are on the page: reads the page, finds the lasso's and
@@ -399,23 +430,27 @@ export async function tagStrokesByPlace(
   page: number,
   id: string,
   wanted: Array<{rect: Rect; role: Extract<PenEditRole, 'stroke' | 'mark'>}>,
+  noted: RecordEntry[] = [],
 ): Promise<LaterTagResult> {
   const start = Date.now();
   let elements: Element[] = [];
   try {
     elements = await readPageElements(notePath, page, 'The page could not be read.');
-    const strokes = elements
-      .filter(element => element.type === ELEMENT_TYPE_STROKE && element.layerNum === MAIN_LAYER)
+    const allStrokes = elements
+      .filter(element => element.type === ELEMENT_TYPE_STROKE)
       .map(element => ({element, rect: buildRecognizeRect(element.recognizeResult), tagId: parsePenEditUserData(element.userData)?.id ?? null}));
+    const missing = missingStrokes(noted, allStrokes.flatMap(stroke => (stroke.rect ? [stroke.rect] : [])));
+    const strokes = allStrokes.filter(stroke => stroke.element.layerNum === MAIN_LAYER);
     const found = matchByPlace(strokes, wanted, id);
     if (found.length === 0) {
-      return {wanted: wanted.length, matched: 0, tagged: false, saved: false, error: 'no stroke found in its place', ms: Date.now() - start};
+      return {wanted: wanted.length, matched: 0, tagged: false, saved: false, error: 'no stroke found in its place', ms: Date.now() - start, missing};
     }
     const tagged = await tagUserStrokes(page, id, found.map(item => ({element: item.stroke.element, role: item.role})));
     const saved = tagged.tagged ? await saveCurrentNote() : false;
-    return {wanted: wanted.length, matched: found.length, tagged: tagged.tagged, saved, error: tagged.error, ms: Date.now() - start};
+    return {wanted: wanted.length, matched: found.length, tagged: tagged.tagged, saved, error: tagged.error, ms: Date.now() - start, missing};
   } catch (caught) {
-    return {wanted: wanted.length, matched: 0, tagged: false, saved: false, error: caught instanceof Error ? caught.message : String(caught), ms: Date.now() - start};
+    const error = caught instanceof Error ? caught.message : String(caught);
+    return {wanted: wanted.length, matched: 0, tagged: false, saved: false, error, ms: Date.now() - start, missing: null};
   } finally {
     recycleByUuid(elements);
   }

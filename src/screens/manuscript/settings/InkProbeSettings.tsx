@@ -21,7 +21,7 @@ import {
 import {countsLine, type ProbeKind} from '../../../domain/inkProbe';
 import {bufferCheckLine, existenceLine} from '../../../domain/penUpBuffer';
 import {copyLastStroke, lastWriteTest, refreshAfterSave} from '../../../actions/inkProbeRecord';
-import {calmTaggingSwitches, setCalmTaggingSwitch} from '../../../actions/calmTagging';
+import {calmLossLine, calmTaggingSwitches, nextInsertDelay, setCalmTaggingSwitch, setTimingTest, timingTests} from '../../../actions/calmTagging';
 import Checkbox from '../../../ui/Checkbox';
 import PillButton from '../../../ui/PillButton';
 import {COLORS, FONT, SPACING} from '../../../ui/theme';
@@ -34,16 +34,20 @@ const RECOGNITION_RUNS: ProbeKind[] = ['R1', 'R2'];
 const LISTED_RUNS = 3;
 
 function useInkProbeState() {
-  const read = () => ({recording: isRecording(), busy: probeBusyText(), runs: probeRuns(), host: hostRecordingLine(), check: latestBufferCheck(), saveFirst: isSavingBeforeInsert(), writeTest: lastWriteTest(), calm: calmTaggingSwitches()});
+  const read = () => ({recording: isRecording(), busy: probeBusyText(), runs: probeRuns(), host: hostRecordingLine(), check: latestBufferCheck(), saveFirst: isSavingBeforeInsert(), writeTest: lastWriteTest(), calm: calmTaggingSwitches(), timing: timingTests(), loss: calmLossLine()});
   const [state, setState] = useState(read);
   useEffect(() => subscribeInkProbe(() => setState(read())), []);
   return state;
 }
 
 export default function InkProbeSettings(): React.JSX.Element {
-  const {recording, busy, runs, host, check, saveFirst, writeTest, calm} = useInkProbeState();
+  const {recording, busy, runs, host, check, saveFirst, writeTest, calm, timing, loss} = useInkProbeState();
   const toggle = useCallback((key: 'penUpRecord' | 'markFromRecord' | 'backgroundRecognition' | 'insertFirst', on: boolean) => {
     setCalmTaggingSwitch(key, on);
+    probeChanged();
+  }, []);
+  const setTiming = useCallback((patch: Parameters<typeof setTimingTest>[0]) => {
+    setTimingTest(patch);
     probeChanged();
   }, []);
   const [testing, setTesting] = useState(false);
@@ -107,6 +111,39 @@ export default function InkProbeSettings(): React.JSX.Element {
           onChange={on => toggle('insertFirst', on)}
           disabled={!calm.penUpRecord}
         />
+        <Text style={styles.status}>{loss}</Text>
+      </Section>
+      <Section title="Timing tests (test note only)">
+        <Hint>
+          Each changes how a Number first tag runs, to see where its time goes. Write Diagnostic Data after a few tags.
+        </Hint>
+        <Checkbox
+          label="Measure how long NOTE stays busy (4 s before the insert)"
+          checked={timing.busyProbe}
+          onChange={on => setTiming({busyProbe: on})}
+          disabled={!calm.insertFirst}
+        />
+        <Checkbox label="No save before the insert" checked={timing.noPresave} onChange={on => setTiming({noPresave: on})} disabled={!calm.insertFirst} />
+        <Checkbox
+          label="Write the index after the insert"
+          checked={timing.indexAfterInsert}
+          onChange={on => setTiming({indexAfterInsert: on})}
+          disabled={!calm.insertFirst}
+        />
+        <Checkbox
+          label="Insert rings and numbers separately"
+          checked={timing.splitInsert}
+          onChange={on => setTiming({splitInsert: on})}
+          disabled={!calm.insertFirst}
+        />
+        <Row>
+          <PillButton
+            size="small"
+            label={`Insert after the lasso: ${timing.insertDelayMs === 0 ? 'at once' : `${timing.insertDelayMs / 1000} s`}`}
+            disabled={!calm.insertFirst}
+            onPress={() => setTiming({insertDelayMs: nextInsertDelay(timing.insertDelayMs)})}
+          />
+        </Row>
       </Section>
       <Section title="Writing while the plugin works">
         <Hint>

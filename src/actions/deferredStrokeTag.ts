@@ -1,16 +1,18 @@
 /**
  * Tagging a text's strokes after its signs are on the page (technical-design-pen-up-record.md
  * §9): once the pen has rested, on the host queue, with the page-write gate held. The strokes are
- * found again by place; when all are tagged, the entry says so.
+ * found again by place; when all are tagged, the entry says so. The same page read counts the
+ * strokes written since the lasso that NOTE dropped (§11, the loss counter).
  */
 import {updatePenEdit} from '../domain/penEditModel';
+import {lossLine} from '../domain/penUpRecord';
 import type {Rect} from '../domain/textboxModel';
 import {changePenEditIndex} from '../storage/penEditStore';
 import {tagStrokesByPlace} from '../supernote/penEditElements';
 import {readCurrentNotePath} from '../supernote/penUpStrokeRead';
 import {queueHostWork} from './hostWork';
 import {beginPageWrite} from './pageWrites';
-import {lastPenUp} from './penUpRecord';
+import {lastPenUp, recordStrokesSince} from './penUpRecord';
 import {startTagLog} from './tagStepLog';
 
 /** The pen counts as resting after this long without a pen-up. */
@@ -19,13 +21,15 @@ const REST_CHECK_MS = 500;
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
-const counts = {queued: 0, done: 0, partial: 0, skipped: 0, failed: 0};
+const counts = {queued: 0, done: 0, partial: 0, skipped: 0, failed: 0, checked: 0, tagsWithLoss: 0, strokesMissing: 0, strokesNoted: 0};
 
 export type LaterTag = {
   id: string;
   notePath: string;
   page: number;
   wanted: Array<{rect: Rect; role: 'stroke' | 'mark'}>;
+  /** When the lasso box closed: strokes the record noted from then on are checked against the page. */
+  from: number;
 };
 
 /** Resolves once no pen-up came for PEN_REST_MS (timers run after a lasso-toolbar tap). */
@@ -49,7 +53,14 @@ async function tagLater(later: LaterTag): Promise<void> {
   const endWrite = beginPageWrite('tagLater');
   try {
     await log('strokes.later');
-    const result = await tagStrokesByPlace(later.notePath, later.page, later.id, later.wanted);
+    const noted = recordStrokesSince(later.notePath, later.page, later.from);
+    const result = await tagStrokesByPlace(later.notePath, later.page, later.id, later.wanted, noted);
+    if (result.missing) {
+      counts.checked += 1;
+      counts.strokesNoted += noted.length;
+      counts.strokesMissing += result.missing.length;
+      counts.tagsWithLoss += result.missing.length > 0 ? 1 : 0;
+    }
     const all = result.tagged && result.matched === result.wanted;
     if (all) {
       await changePenEditIndex(current => updatePenEdit(current, later.id, entry => ({...entry, strokesTagged: true})));
@@ -59,7 +70,14 @@ async function tagLater(later: LaterTag): Promise<void> {
     } else {
       counts.failed += 1;
     }
-    await log('end', {outcome: all ? 'tagged' : result.tagged ? 'partial' : 'failed', ...result});
+    const {missing, ...rest} = result;
+    await log('end', {
+      outcome: all ? 'tagged' : result.tagged ? 'partial' : 'failed',
+      ...rest,
+      noted: noted.length,
+      missing: missing?.length ?? null,
+      missingRects: missing && missing.length > 0 ? missing : undefined,
+    });
   } finally {
     endWrite();
   }
@@ -75,4 +93,9 @@ export function tagStrokesLater(later: LaterTag): void {
 
 export function deferredStrokeTagSnapshot(): Record<string, number> {
   return {...counts};
+}
+
+/** For Settings → Ink test: strokes lost while tags ran, in this session. */
+export function strokeLossLine(): string {
+  return lossLine(counts);
 }

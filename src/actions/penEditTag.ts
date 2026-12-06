@@ -210,6 +210,8 @@ async function tagPenEditHeld(
       lassoRect: read.lasso.lassoRect,
       fromRecord: read.lasso.snap.fromRecord,
       strokesMs: read.lasso.snap.timingsMs.strokes ?? null,
+      // Each of NOTE's lasso calls, timed (technical-design-pen-up-record.md §11).
+      lassoTimings: read.lasso.snap.timingsMs,
     });
     const lasso = read.lasso;
     const {notePath, page} = lasso;
