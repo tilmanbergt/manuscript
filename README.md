@@ -13,6 +13,26 @@ using it on an important notebook. It writes a backup of the pages before every 
 New to it? Open Manuscript and tap **?**: **Getting started** explains the buttons and the core
 marks and puts a cheat sheet of the marks on a page of your choice.
 
+## First steps
+
+1. Open a note (a copy, to start with) and tap **Manuscript** in the note's toolbar at the top.
+   **Files → Import a text file** puts a `.txt` file into the note as textboxes. Or simply type
+   into a textbox of your own. For more room between the lines, choose the font Andika in
+   **Settings → Layout** first.
+2. **Draw a mark onto the textbox**, for example a line through a word.
+3. Right after it, **write the new words beside the textbox**, not on it.
+4. **Lasso only the new words** - not the textbox, not the mark - and tap **Insertion or
+   Replacement** in the lasso toolbar. A moment later the same small number appears at the words
+   and at the mark: Manuscript connects them. Keep writing meanwhile.
+5. Tap **Manuscript**, check the changes and tap **Apply**.
+
+**Insertion or Replacement is grey?** The lasso holds a textbox too: the button works on
+handwriting only. Lasso again, around your handwriting only.
+
+Marks that need no new words (delete, close up, swap, …) are just drawn; step 5 applies them.
+
+<img src="docs/user/images/marks/replace.png" alt="Replace: strike the word, write the new word beside the textbox, lasso only the new word" width="600">
+
 ### Known limits
 
 - Developed and tested on the Supernote A5 X; the Nomad, Manta and other devices are beta.
@@ -30,7 +50,7 @@ before/after picture in the help; the pictures are also in [docs/user/images/mar
 |  | Mark | What it looks like |
 |---|---|---|
 | <img src="docs/user/images/marks/delete-icon.png" alt="Delete" height="48"> | **Delete** | A line through the words |
-| <img src="docs/user/images/marks/replace-icon.png" alt="Replace" height="48"> | **Replace** · + text | Strike, plus a small circle |
+| <img src="docs/user/images/marks/replace-icon.png" alt="Replace" height="48"> | **Replace** · + text | Strike, then the new words |
 | <img src="docs/user/images/marks/insert-icon.png" alt="Insert" height="48"> | **Insert** · + text | ∧ or V where the words go |
 | <img src="docs/user/images/marks/space-icon.png" alt="Space" height="48"> | **Space** | ∧ or V with a small cross |
 | <img src="docs/user/images/marks/delete-letters-icon.png" alt="Delete letters" height="48"> | **Delete letters** | Strike with two short lines |
@@ -43,9 +63,9 @@ before/after picture in the help; the pictures are also in [docs/user/images/mar
 | <img src="docs/user/images/marks/paragraph-sideways-icon.png" alt="Break between lines" height="48"> | **Break between lines** | < or > beside the text |
 | <img src="docs/user/images/marks/insert-paragraph-icon.png" alt="New paragraph" height="48"> | **New paragraph** · + text | < or > between paragraphs |
 
-**+ text:** Make the mark, then write the new words as the very next thing, anywhere on the page. Lasso them and tap Insertion or Replacement in the lasso toolbar.
+**+ text:** Mark the text, write the new words beside the textbox right after it, lasso only those words and tap Insertion or Replacement.
 
-Grey numbers are placed by Manuscript when you tag text. They pair the text with its mark; you never write them.
+Grey numbers connect new words to their mark; Manuscript puts them there a moment after you tap. You never write them.
 
 For a quick reference on the page, use **Put cheat sheet on this page** in Getting started:
 

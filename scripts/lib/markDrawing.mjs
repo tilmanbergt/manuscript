@@ -15,6 +15,8 @@ const GREY = '#8a8a8a';
 const FRAME = '#bdbdbd';
 /** What Textbox Tools puts on the page itself (the numbers) is drawn in this grey, never black. */
 const TOOL = '#7a7a7a';
+/** Size of the grey labels ("Marked", "After Apply", "lasso only this"). */
+const LABEL = 20;
 
 /**
  * A string's outline drawn glyph by glyph (no shaping): opentype.js's own text shaping gives
@@ -188,7 +190,11 @@ const MARKS = {
     const x0 = xOf(c.lines, {line: m.line, word: m.from, edge: 'start'}) - 5;
     const x1 = xOf(c.lines, {line: m.line, word: m.to, edge: 'end'}) + 6;
     c.anchor = {x: x1, y};
-    return pen(handStroke([[x0, y + 1], [x1, y - 1]], c.rnd, 1.1), c);
+    let svg = pen(handStroke([[x0, y + 1], [x1, y - 1]], c.rnd, 1.1), c);
+    // A plain strike taking tagged text: the plugin's ring right of its end, above its middle
+    // (markSign.ts); drawn a little higher than on the page, so the picture's small text stays clear.
+    if (m.number) svg += ringAt(c, m.number, x1 + RING * 0.6, ringY(L));
+    return svg;
   },
   /** The replace loop: small and round, right after the strike's end at its height. */
   loop(m, c) {
@@ -222,7 +228,8 @@ const MARKS = {
     }
     c.anchor = {x: x + half, y: L.baseline};
     let svg = pen(handStroke(pts, c.rnd, 0.9), c);
-    if (m.number) svg += numberIn(c, m.number, num[0], num[1], 0.62);
+    // The plugin's ring with the number, centred in the caret's opening (markSign.ts).
+    if (m.number) svg += ringAt(c, m.number, num[0], num[1]);
     if (m.circle) {
       // The punctuation circle between the legs (punctMark.ts: its middle in the caret's opening),
       // with the mark written inside it.
@@ -253,7 +260,7 @@ const MARKS = {
     const pts = right ? [[x + w, y - h], [x, y], [x + w, y + h]] : [[x - w, y - h], [x, y], [x - w, y + h]];
     c.anchor = {x, y};
     let svg = pen(handStroke(pts, c.rnd, 0.8), c);
-    if (m.number) svg += numberIn(c, m.number, right ? x + w * 0.7 : x - w * 0.7, y, 0.6);
+    if (m.number) svg += ringAt(c, m.number, right ? x + w * 0.7 : x - w * 0.7, y);
     return svg;
   },
   /** The step mark _|‾ : under the line to the right, up at the gap, on above the next word. */
@@ -290,7 +297,8 @@ const MARKS = {
     const top = L.capTop - 6, bottom = L.baseline + 8;
     c.anchor = {x: x + 30, y: L.baseline};
     let svg = pen(handStroke([[x + 7, top], [x - 7, bottom]], c.rnd, 0.4), c);
-    if (m.number) svg += ringAbove(c, m.number, x + 7, top);
+    // The plugin's ring by the slash's top, just right of it (markSign.ts), a little higher.
+    if (m.number) svg += ringAt(c, m.number, x + 7 + RING * 0.8, ringY(L));
     return svg;
   },
   /** A strike with two verticals at exact character places (from/to: {word, char} or edge). */
@@ -302,7 +310,8 @@ const MARKS = {
     c.anchor = {x: x1 + 20, y};
     let svg = pen(handStroke([[x0 - 2, y + 1], [x1 + 2, y - 1]], c.rnd, 0.6), c);
     svg += [x0, x1].map(x => pen(handStroke([[x + 1, L.capTop - 6], [x - 1, L.baseline + 8]], c.rnd, 0.5), c)).join('');
-    if (m.number) svg += ringAbove(c, m.number, x1, L.capTop - 6);
+    // The plugin's ring by the right line's top, just right of it (markSign.ts), a little higher.
+    if (m.number) svg += ringAt(c, m.number, x1 + RING * 0.8, ringY(L));
     return svg;
   },
   /**
@@ -332,7 +341,11 @@ const MARKS = {
     }
     return pen(handStroke(pts, c.rnd, 0.3), c);
   },
-  /** Tagged handwriting: the words in a handwriting face, with the circled number left of them. */
+  /**
+   * Tagged handwriting: the words in a handwriting face, with the circled number left of them.
+   * `lasso`: the dashed lasso around the words alone (not the textbox, not the mark), with
+   * "lasso only this" beside it unless `lasso` is 'plain'.
+   */
   write(m, c) {
     const x = m.x ?? (c.anchor ? c.anchor.x + 40 : c.textX), y = m.y;
     const hand = c.hand;
@@ -344,7 +357,18 @@ const MARKS = {
       svg += `<circle cx="${fmt(x - r - 10)}" cy="${fmt(y - 12)}" r="${r}" fill="none" stroke="${TOOL}" stroke-width="2"/>`;
       svg += numberIn(c, m.number, x - r - 10, y - 12);
     }
-    c.handRight = Math.max(c.handRight ?? 0, x + w);
+    let right = x + w;
+    if (m.lasso && !c.icon) {
+      const lx0 = x - 12, lx1 = x + w + 12, ly0 = y - HAND_SIZE * 0.8, ly1 = y + HAND_SIZE * 0.32;
+      svg += `<rect x="${fmt(lx0)}" y="${fmt(ly0)}" width="${fmt(lx1 - lx0)}" height="${fmt(ly1 - ly0)}" rx="14" fill="none" stroke="#000" stroke-width="2.2" stroke-dasharray="9 7"/>`;
+      right = lx1;
+      if (m.lasso !== 'plain') {
+        svg += textPaths(c.text, 'lasso only this', lx1 + 16, y - 8, LABEL, GREY);
+        right = lx1 + 16 + advance(c.text, 'lasso only this', LABEL);
+      }
+      c.maxY = Math.max(c.maxY ?? 0, ly1 + 2);
+    }
+    c.handRight = Math.max(c.handRight ?? 0, right);
     return svg;
   },
 };
@@ -359,11 +383,18 @@ function pen(points, c) {
   return `<path d="${smoothPath(points)}" fill="none" stroke="#000" stroke-width="${PEN}" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 
-/** The plugin's grey ring with the number, just above a point (a vertical's or slash's top). */
-function ringAbove(c, n, x, top) {
+/** The radius of the plugin's ring at a mark, in picture pixels. */
+const RING = 15;
+
+/** The height of a ring beside a mark's top: above the line's capitals, so it covers no letter. */
+function ringY(L) {
+  return L.capTop - RING + 1;
+}
+
+/** The plugin's grey ring with the number, centred on a point. */
+function ringAt(c, n, cx, cy) {
   if (c.icon) return '';
-  const r = 15, cy = top - r - 2;
-  return `<circle cx="${fmt(x)}" cy="${fmt(cy)}" r="${r}" fill="none" stroke="${TOOL}" stroke-width="2"/>` + numberIn(c, n, x, cy);
+  return `<circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${RING}" fill="none" stroke="${TOOL}" stroke-width="2"/>` + numberIn(c, n, cx, cy);
 }
 
 /** A number as the plugin places it: small, upright, centred on a point. */
@@ -395,10 +426,11 @@ function groupFrames(texts, laid, textX) {
 }
 
 /** The marked textbox and the pen marks; handwriting rows below it unless `icon`. */
-function drawMarked(spec, fonts, top, textX, icon) {
+function drawMarked(spec, fonts, top, textX, icon, handGap = 58) {
   const c = {lines: layoutLines(fonts.text, spec.before, textX, top, TEXT_SIZE), rnd: random(spec.id), text: fonts.text, hand: fonts.hand, textX, anchor: null, icon};
   const boxBottom = c.lines[c.lines.length - 1].bottom;
-  let handY = boxBottom + 22 + HAND_SIZE * 0.8;
+  // Handwriting goes clearly apart from the textbox and the marks, as it should on the page.
+  let handY = boxBottom + handGap + HAND_SIZE * 0.8;
   let handRows = 0;
   const marks = spec.marks
     .map(m => {
@@ -418,8 +450,6 @@ function drawMarked(spec, fonts, top, textX, icon) {
   const svg = groupFrames(spec.before, c.lines, textX) + c.lines.map(l => textPaths(fonts.text, l.text, textX, l.baseline, TEXT_SIZE)).join('') + marks;
   return {svg, c, bottom};
 }
-
-const LABEL = 20;
 
 /**
  * One picture: `spec` = {id, before: string[], marks: [...], after: string[] (with **bold** for
@@ -491,7 +521,8 @@ export function drawMarkIcon(spec, fonts) {
  */
 export function drawMarkExample(spec, fonts) {
   const textX = 70;
-  const marked = drawMarked(spec, fonts, 40, textX, false);
+  // A smaller gap than in the help pictures, so the cheat sheet's examples stay large.
+  const marked = drawMarked(spec, fonts, 40, textX, false, 40);
   const c = marked.c;
   const right = Math.max(...c.lines.map(l => l.x1), c.handRight ?? 0) + 16;
   const x0 = Math.min(textX - 16, c.minX ?? Infinity) - 8;

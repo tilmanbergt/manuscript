@@ -10,19 +10,19 @@ export const CHEAT_SHEET_EXAMPLES = [
     id: 'cs-replace',
     text: true,
     before: ['replace a wrong word'],
-    marks: [{type: 'strike', from: 2, to: 2}, {type: 'loop'}, {type: 'write', text: 'right'}],
+    marks: [{type: 'strike', from: 2, to: 2}, {type: 'write', text: 'right', lasso: 'plain'}],
   },
   {
     id: 'cs-insert',
     text: true,
     before: ['insert words'],
-    marks: [{type: 'caret', dir: 'up', at: {gap: 1}, size: 34}, {type: 'write', text: 'missing'}],
+    marks: [{type: 'caret', dir: 'up', at: {gap: 1}, size: 34}, {type: 'write', text: 'missing', lasso: 'plain'}],
   },
   {
     id: 'cs-slash',
     text: true,
     before: ['fix a sinqle letter'],
-    marks: [{type: 'slash', word: 2, char: 3}, {type: 'write', text: 'g'}],
+    marks: [{type: 'slash', word: 2, char: 3}, {type: 'write', text: 'g', lasso: 'plain'}],
   },
   {
     id: 'cs-exact',
@@ -39,7 +39,8 @@ export const CHEAT_SHEET_EXAMPLES = [
 ];
 
 export const CHEAT_SHEET_FOOTER = [
-  '+ text: make the mark, then write the new words as the very next thing,',
-  'anywhere on the page, lasso them and tap Insertion or Replacement.',
+  '+ text: write the new words beside the textbox, right after the mark.',
+  'Lasso only the new words (dashed) - not the textbox, not the mark - and',
+  'tap Insertion or Replacement. Manuscript adds the numbers.',
   'Then open Manuscript to review and apply. More marks: ? in Manuscript.',
 ];

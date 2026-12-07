@@ -4,8 +4,9 @@
 //
 // before: the textbox lines as they are on the page ('' between lines = two textboxes).
 // marks:  what the pen adds, in order. Positions name words by index on their line (0 = first):
-//   strike    {line, from, to}                    a line through words from..to
-//   loop      {number}                            the replace loop after the last strike
+//   strike    {line, from, to, number?}           a line through words from..to; number: the ring
+//                                                 the plugin draws when text is tagged to it
+//   loop      {number}                            a hand-drawn loop after the last strike (optional)
 //   verticals {line, from, to}                    the two short lines across a strike (exact bounds)
 //   caret     {dir: 'up'|'down', at, number?, cross?, size?}  ∧ or V; at = {line, gap} (before
 //                                                 word gap) or {line, word, char} (inside a word)
@@ -19,7 +20,9 @@
 //   arc       {line, gap?, piece?: 'end'|'start', dir?: 'down'}  the close-up arc under a gap, or a
 //                                                 piece after a line's last / before its first word
 //   caret ... circle: ',' | '.'                   the punctuation circle between the caret's legs
-//   write     {text, number?}                     tagged handwriting below the textbox
+//   write     {text, number?, lasso?}             tagged handwriting below the textbox; lasso: the
+//                                                 dashed lasso around it alone, labelled
+//                                                 ('plain': without the label)
 // after:  the textbox lines after Apply, **bold** for new text ('' between lines = two textboxes).
 
 export const MARKS = [
@@ -33,9 +36,8 @@ export const MARKS = [
     id: 'replace',
     before: ['the big red car'],
     marks: [
-      {type: 'strike', from: 1, to: 1},
-      {type: 'loop', number: 1},
-      {type: 'write', text: 'huge', number: 1},
+      {type: 'strike', from: 1, to: 1, number: 1},
+      {type: 'write', text: 'huge', number: 1, lasso: true},
     ],
     after: ['the **huge** red car'],
   },
@@ -44,7 +46,7 @@ export const MARKS = [
     before: ['the red car'],
     marks: [
       {type: 'caret', dir: 'up', at: {gap: 1}, number: 1, size: 34},
-      {type: 'write', text: 'shiny', number: 1},
+      {type: 'write', text: 'shiny', number: 1, lasso: true},
     ],
     after: ['the **shiny** red car'],
   },
