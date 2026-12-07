@@ -1,4 +1,5 @@
 import type {Element} from 'sn-plugin-lib';
+import {recognitionInFlight} from './recognitionInFlight';
 import {
   buildRecognizeRect,
   isSupportedEditMarkerElement,
@@ -230,18 +231,20 @@ function width(rect: Rect | null): number {
  * an entry whose badge is on this page belongs here (moved, or found again); a badge no entry takes
  * is a copy. An entry recorded on another page whose tag is here is moved or copied: its recorded
  * page is read first (outside the store's queue) to see whether its badge is still there. The plan
- * is made inside the queue, from the index as it is then. Returns the new index when something
+ * is made inside the queue, from the index as it is then; `readAt`, the time the badges were read,
+ * keeps entries stored after the read from being lost. Returns the new index when something
  * changed.
  */
 export async function syncPenEditsWithPage(
   notePath: string,
   page: number,
   badges: PageBadge[],
+  readAt: string | null = null,
 ) {
   const answers = await answerSyncQuestions(notePath, syncQuestions((await readPenEditIndex()).index, notePath, page, badges));
   let plan: PageSyncPlan = {lost: [], found: [], copied: [], moved: []};
   const next = await changePenEditIndex(current => {
-    plan = planPageSync(current, notePath, page, badges, answers);
+    plan = planPageSync(current, notePath, page, badges, answers, readAt);
     return isEmptyPageSync(plan) ? current : applyPageSync(current, plan, notePath, page, new Date().toISOString());
   });
   if (isEmptyPageSync(plan)) {
@@ -320,6 +323,7 @@ export async function loadPenEditContext(
   notePath: string,
   page: number,
   pageElements: Element[],
+  readAt: string | null = null,
 ): Promise<PenEditContext> {
   const badges = pageBadges(pageElements);
   const idsOnPage = new Set(badges.map(badge => badge.tagId));
@@ -327,7 +331,7 @@ export async function loadPenEditContext(
   const warning: string | null = null;
   try {
     index =
-      (await syncPenEditsWithPage(notePath, page, badges)) ??
+      (await syncPenEditsWithPage(notePath, page, badges, readAt)) ??
       (await readPenEditIndex()).index;
   } catch (error) {
     console.warn('[PenEditReview] index not read', String(error));
@@ -697,7 +701,14 @@ export async function locateMarkOnPage<T extends TextElementData>(
 export async function recognizePenEdit(
   id: string,
   page: number,
+  options: {fromBackground?: boolean} = {},
 ): Promise<PenTextState | null> {
+  // Already being recognised in the background (technical-design-pen-up-record.md §5): wait for
+  // that and show its result instead of recognising twice.
+  const pending = options.fromBackground ? null : recognitionInFlight(id);
+  if (pending) {
+    await pending.catch(() => undefined);
+  }
   const {index} = await readPenEditIndex();
   const entry = index.entries.find(item => item.id === id);
   if (!entry) {

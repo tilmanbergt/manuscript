@@ -16,12 +16,15 @@ export type PageLayout = {
   breakBefore: HeadingLevel[];
   /** Space between two blocks, in page pixels. */
   blockGap: number;
+  /** Space above a heading (a linked file's divider too), in page pixels. */
+  headingGap: number;
 };
 
 export const DEFAULT_PAGE_LAYOUT: PageLayout = {
   margins: {left: 100, top: 100, right: 280, bottom: 625},
   breakBefore: [],
   blockGap: 18,
+  headingGap: 48,
 };
 
 /** The text area of a page; throws when the margins leave none. */

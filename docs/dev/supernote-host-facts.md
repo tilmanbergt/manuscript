@@ -73,6 +73,12 @@ Library: `sn-plugin-lib` 0.2.3.
   picture is never read as one. It works with the plugin view open; the picture lands in the
   middle of the page and the user moves, resizes and erases it like any picture (device, A5 X).
   If inserting fails, the cheat sheet goes to EXPORT instead.
+- **Files bundled with the plugin** (Metro assets such as `assets/fonts/Andika-Regular.ttf`)
+  lie in `raw/` next to the bundle in the plugin folder
+  (`<pluginDir>/raw/assets_fonts_andikaregular.ttf`; the bundle is `<pluginDir>/textboxhelper.bundle`).
+  `Image.resolveAssetSource` answers that as a `file://` address; the file is complete, loads as
+  a font, and `FileUtils.copyFile` copies it into `MyStyle/fonts` (`supernote/bundledAsset.ts`,
+  `storage/fontFiles.ts`).
 - **Folder listing:** a bound folder is listed with `RNFS.readDir` (`storage/folderFiles.ts`);
   whether that works in every folder the file selector offers (Document, the sync folder) is
   checked on the device.
@@ -107,6 +113,43 @@ Library: `sn-plugin-lib` 0.2.3.
   user edits (it comes back with a new number). A number is only valid until the next insert,
   edit or save; nothing stores one.
 
+- **Pen-ups reach the plugin with its card closed** (`event_pen_up`, A5 X): one call per stroke,
+  right after it, with an array of one element: `uuid`, `numInPage`, `pageNum` (0-based), `type`
+  (0), `layerNum`, `recognizeResult` (the stroke's rect, as for elements read from a page),
+  `maxX`, `maxY`, `thickness`, `status`, `stroke`, `angles`, `contoursSrc`
+  (technical-design-ink-timing-probe.md §9).
+- **The plugin's timers stop while its view is closed.** `setTimeout` and `setInterval` didn't
+  fire with the card closed - neither while the user wrote nor in pauses of up to 29 s, with the
+  pen lifted away or resting on the page - and fired a few seconds after the user opened the
+  plugin view (A5 X, technical-design-ink-timing-probe.md §11). Pen-up events and the plugin's
+  own calls to NOTE go on meanwhile. Any wait on a timer (the 0.9 s after the lasso closes, for
+  one) lasts until the view opens again (seen: 41 s, 80 s). With the view closed, drive work by
+  pen-ups and by the chain of NOTE calls only. The plugin's life events mark it: timers stall
+  from "no view" (state 3) until "view shown" (state 2).
+- **What sends a pen-up** (A5 X, technical-design-ink-timing-probe.md §11): every pen and marker
+  stroke; a stroke turned into a shape (type 700, rect all zeros, the shape in `geometry`); the
+  lasso's own trail (type 0, thickness 200, gone again right after). Erasing, undo, redo and
+  moving strokes with the lasso send none; a moved stroke returns with a new id or place and a
+  new number.
+- **A pen-up's elements are accessors**: `stroke.points`, `angles`, `contoursSrc` are SDK
+  `ElementDataAccessor`s; the points read by uuid at once (24-49 ms for 59-357 points), in pen
+  coordinates (`maxX` 20967 × `maxY` 15725, x along the page height: page x = (maxY − y) · width
+  / maxY, page y = x · height / maxX). The element cache and the points by uuid still answer for
+  an erased stroke.
+- **A uuid names a read, not a stroke** (technical-design-ink-timing-probe.md §11): the same
+  stroke has one uuid in its pen-up and others in each read of the page or the lasso. A stroke is
+  known by its number on the page and its place; a lasso move gives it a new number and place.
+- **Some file reads show the note as last written.** `getElementNumList`, `getElementCounts` and
+  `getElement` don't contain strokes written since NOTE last wrote the page (seen: not after
+  30 s); `getElements` for the open page does. Drawing a lasso appears to make NOTE write the
+  page (the look-back by `getElement` finds a mark written just before).
+- **Inserting text boxes is slow.** Two number text boxes took 1.9–2.7 s to insert, two geometry
+  polygons 0.6–1.1 s (A5 X, one `insertPageElements` each). Strokes written during an insert
+  and the save after it are dropped by NOTE's reload.
+- **The plugin's own file calls hold up its calls to NOTE.** While the plugin wrote its index
+  (8 file calls, 1.5–2 s) a `getCurrentPageNum` took up to 1.8 s and the insert ran late; after
+  it, the same call took under 20 ms. Plugin file work belongs outside a tag.
+
 ## 4. Text measurement
 
 - **Textbox fonts** are reported as a file path in `textBox.fontPath`, in one of three places:
@@ -125,6 +168,19 @@ Library: `sn-plugin-lib` 0.2.3.
   (`src/domain/fontPaths.ts`); its `typefaceStatus` says which one loaded. Without a font,
   Android's default typeface lays the text out about 12 % narrower and with a different line
   height than the NOTE app, and every flow that measured that way shows a warning.
+- **Font folders a plugin can list:** `MyStyle/fonts` and `MyStyle/Manuscript/fonts` (`RNFS.readDir`).
+  It can't list Ratta's fonts or the system's: `.data/fonts` answers "not allowed to access
+  sdcard path outside whitelist", `/system/fonts` "not allowed to list system directory" (A5 X,
+  Chauvet 2610091001). A Ratta font's name is only known from a textbox that uses it or from a
+  copy in `MyStyle/Manuscript/fonts`.
+- **A font copied into `MyStyle/fonts` is offered by NOTE's font picker at once** (no reopening,
+  no restart), and a textbox set to it gets `fontPath`
+  `/storage/emulated/0/MyStyle/fonts/<file name>`. NOTE's bold flag (`textBold` 1) on such a
+  font looks good enough for headings (Andika, size 52).
+- **Loading a font file** for a measurement takes 5-60 ms, but sometimes over 1 s for a file just
+  copied or not read for a while (seen for Andika, 0.8 MB, and a 34 KB user font); the native
+  module keeps each loaded typeface for the session. A check over many fonts runs row by row,
+  not in one blocking call.
 - **"System font" is `/system/fonts/DroidSansFallbackFull.ttf`.** A textbox the user sets to the
   system font (or edits) gets this `fontPath` and about 48 px per line at size 36. A textbox
   written without a `fontPath` (older imports) is drawn in a narrower font with tighter lines,
@@ -144,3 +200,27 @@ Library: `sn-plugin-lib` 0.2.3.
 - **Text is drawn inside a margin of the textbox.** NOTE starts a textbox's text about 15–18 px
   right of `textRect.left` (36 px font, A5 X2), and the line width is about 30 px less than the
   rect. Measurements place words from `textLeftX` = left + X offset + width adjustment / 2.
+
+## 5. Unknowns and possible problems
+
+Seen on the device, not yet understood; nothing in the plugin relies on them either way.
+
+- **Strokes not drawn until a refresh.** After a tag (2026-12-06) the tagged handwriting
+  disappeared for a while and came back with a page refresh. Earlier, without a save right
+  before the insert and when rings and numbers went in with two inserts, the new numbers weren't
+  drawn until a refresh. The data was always in the file. Unknown: which call leaves NOTE's screen
+  behind (the insert's reload, the later `modifyPageElements` + save of the stroke tagging), and
+  whether `reloadFile` or a page change would redraw it. Risk: the user takes strokes for lost.
+- **"No lasso action has been performed" (904) after a tap.** The lasso was gone when the
+  plugin read it; the tag ended as "nothing lassoed" after 4.9 s. Unknown: when NOTE drops the
+  lasso after a toolbar tap, and why giving up took that long.
+- **"105: No note-related app is bound."** `modifyPageElements` refused now and then, also for
+  the later stroke tagging (1 of 15 tags). Unknown: which state of NOTE or the plugin causes it;
+  the stroke tagging tries again twice, 5 s apart.
+- **Plugin file writes are slow.** Writing the 90 KB index (4 file calls) took 1.0–1.7 s,
+  one `writeFile` of a small file 25–35 ms. Unknown: which call costs the time (size, the
+  rename, `stat`), and whether file calls and NOTE calls share one queue in the host.
+- **Strokes lost while the lasso is read** never reach the plugin as a pen-up; strokes written
+  during an insert and the save after it are dropped by NOTE's reload but were seen as pen-ups.
+  Unknown: whether the lasso read can be shortened further, and whether a dropped stroke could
+  be put back from its pen-up without surprising the user.

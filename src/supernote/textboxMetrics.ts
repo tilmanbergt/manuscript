@@ -134,6 +134,33 @@ export async function measureDetailedTextLayout(
 }
 
 /**
+ * Measures a sample in exactly this font file, without the fallback copies, so the answer says
+ * whether this one file can be loaded (`typefaceStatus` "loaded") and how tall its lines are.
+ * Null when the native module isn't there or the call fails. Doesn't touch the font warnings.
+ */
+export async function probeFontFile(
+  fontPath: string,
+  fallbackPaths: string[] = [],
+): Promise<NativeTextMeasurement | null> {
+  if (!textboxMetricsModule?.measureTextLayout) {
+    return null;
+  }
+  try {
+    return await textboxMetricsModule.measureTextLayout({
+      text: 'Hg\nHg\nHg\nHg',
+      width: 1000,
+      fontSize: 36,
+      includePad: true,
+      fontPath,
+      fontFallbackPaths: fallbackPaths,
+    });
+  } catch (error) {
+    console.warn('[TextboxMetrics] font probe failed', fontPath, String(error));
+    return null;
+  }
+}
+
+/**
  * Estimate the final textbox height for a specific text content and textbox width.
  * Native measurement is preferred; fallback logic keeps the result usable when native
  * layout is unavailable.

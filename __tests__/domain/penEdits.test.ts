@@ -16,7 +16,8 @@ import {
   isPenEditDecoration,
   isPenEditElement,
   looksLikePenEditNumber,
-  markBadgeRect,
+  handwritingBounds,
+  ringBeside,
   newPenEditId,
   nextPenEditNumber,
   parsePenEditUserData,
@@ -69,12 +70,26 @@ describe('pen edit numbers and icon', () => {
     expect(looksLikePenEditNumber('3.', 20)).toBe(false);
   });
 
+  it('places the sign by the handwriting, not by the lasso\'s rect (number circles §10)', () => {
+    // Device page 5, "not": strokes from x 1222, the lasso's rect from 1175.
+    const strokes = [
+      {left: 1222, top: 95, right: 1246, bottom: 124},
+      {left: 1256, top: 102, right: 1272, bottom: 124},
+      {left: 1284, top: 80, right: 1303, bottom: 121},
+      {left: 0, top: 0, right: 0, bottom: 0},
+    ];
+    const bounds = handwritingBounds(strokes, {left: 1175, top: 70, right: 1320, bottom: 130});
+    expect(bounds).toEqual({left: 1222, top: 80, right: 1303, bottom: 124});
+    expect(snippetBadgeRect(bounds).right).toBe(1214);
+    expect(handwritingBounds([], {left: 1, top: 2, right: 3, bottom: 4})).toEqual({left: 1, top: 2, right: 3, bottom: 4});
+  });
+
   it('puts the snippet badge left of the snippet, centred on its height', () => {
-    expect(snippetBadgeRect({left: 400, top: 770, right: 650, bottom: 860})).toEqual({left: 344, top: 791, right: 392, bottom: 839});
+    expect(snippetBadgeRect({left: 400, top: 770, right: 650, bottom: 860})).toEqual({left: 352, top: 795, right: 392, bottom: 835});
   });
 
   it('puts the badge inside the lasso when there is no room on the left', () => {
-    expect(snippetBadgeRect({left: 30, top: 200, right: 400, bottom: 300})).toEqual({left: 34, top: 204, right: 82, bottom: 252});
+    expect(snippetBadgeRect({left: 30, top: 200, right: 400, bottom: 300})).toEqual({left: 34, top: 204, right: 74, bottom: 244});
     expect(snippetBadgeRect({left: 0, top: 0, right: 20, bottom: 10})).toEqual({left: 4, top: 0, right: 14, bottom: 10});
   });
 
@@ -86,20 +101,15 @@ describe('pen edit numbers and icon', () => {
     }
   });
 
-  it('centres the mark badge over the vertical lines, its bottom on their tops', () => {
-    const verticals = [
-      {left: 463, top: 189, right: 475, bottom: 234},
-      {left: 478, top: 186, right: 492, bottom: 249},
-    ];
-    const strike = {left: 390, top: 208, right: 564, bottom: 219};
-    expect(markBadgeRect(verticals, strike, 1404)).toEqual({left: 453, top: 138, right: 501, bottom: 186});
-    expect(markBadgeRect([], strike, 1404)).toEqual({left: 453, top: 160, right: 501, bottom: 208});
-    expect(markBadgeRect([{left: 1390, top: 100, right: 1400, bottom: 140}], strike, 1404).right).toBe(1404);
+  it('puts a ring beside a mark: centre at the given height, just right of it, mirrored at the page edge', () => {
+    expect(ringBeside({centerY: 200, left: 460, right: 475}, 32, 1404)).toEqual({left: 479, top: 184, right: 511, bottom: 216});
+    expect(ringBeside({centerY: 200, left: 1380, right: 1395}, 32, 1404)).toEqual({left: 1344, top: 184, right: 1376, bottom: 216});
+    expect(ringBeside({centerY: 10, left: 100, right: 110}, 32, 1404).top).toBe(0);
   });
 
   it('centres the digits, allowing for where NOTE draws a textbox\'s text', () => {
-    const badge = {left: 995, top: 111, right: 1043, bottom: 159};
-    expect(badgeNumberRect(badge, 6)).toMatchObject({left: 999, top: 119});
+    const badge = {left: 995, top: 111, right: 1027, bottom: 143};
+    expect(badgeNumberRect(badge, 6)).toMatchObject({left: 997, top: 115});
     expect(badgeNumberRect(badge, 12).left).toBe(991);
   });
 });

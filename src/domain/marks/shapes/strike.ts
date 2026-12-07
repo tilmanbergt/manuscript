@@ -141,7 +141,3 @@ export function nearestLoop<T>(strike: Rect, candidates: T[], rectOf: (item: T) 
   );
 }
 
-/** A point's tiny rect: the user's circle for the number is measured from it like a loop from a strike. */
-export function anchorRect(x: number, y: number): Rect {
-  return {left: x, right: x, top: y, bottom: y};
-}

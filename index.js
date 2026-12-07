@@ -21,7 +21,10 @@ import {
   BUTTON_ID_TOOLBAR_NOTE,
   BUTTON_ID_TOOLBAR_PEN_EDIT,
 } from './src/domain/buttonIds';
+import {applyPenUpRecordSetting} from './src/actions/penUpRecord';
+import {startIndexFlushOnLife} from './src/actions/hostWork';
 import {startNoteTag} from './src/actions/noteTag';
+import {loadSettings} from './src/storage/settingsFile';
 import {presentEarlyNoMark, presentTagOutcome, tagPenEdit} from './src/actions/penEditTag';
 import {initPluginRouting} from './src/supernote/pluginRouting';
 import {installErrorCapture} from './src/utils/errorLog';
@@ -32,6 +35,15 @@ installErrorCapture();
 AppRegistry.registerComponent(appName, () => App);
 
 PluginManager.init();
+
+// The pen-up record and the index writes start with the plugin, so real tags are
+// recorded without the card ever opening (docs/dev/history/technical-design-pen-up-record.md §3).
+loadSettings()
+  .then(() => {
+    applyPenUpRecordSetting();
+    startIndexFlushOnLife();
+  })
+  .catch(error => console.warn('[PenUpRecord] not started', String(error)));
 
 // "Insertion or Replacement" (docs/dev/history/technical-design-pen-edits-2.md §3, §4): one tap, no
 // plugin screen. A failure or a snippet without its mark opens App's small result card; a mark

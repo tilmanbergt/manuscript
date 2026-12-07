@@ -32,7 +32,10 @@ used are kept in `settings.json`; you can remove them on the Import from URL scr
   - `block-status.json` - the Outline's statuses (open, review, final);
   - `manuscript-cheatsheet.png` - the cheat sheet picture, written when you put it on a page;
   - `sources/` - for a note linked to a text file: which file and note belong together, and a copy
-    of the file's text before the plugin first writes to it and before its latest write.
+    of the file's text before the plugin first writes to it and before its latest write;
+  - `tag-steps.jsonl` - the steps of the last lasso actions that write onto a page (tagging,
+    Select mark, Comment or Image), with ids, kinds, positions and times, no text; kept small,
+    switched off in Settings → Diagnostics.
 - **Text files you import or link**, which you choose with the Supernote file selector (it opens
   in INBOX or the folder of your last file). A linked file is written back only when you apply
   changes or tap "Update", and never when it was changed outside the plugin since; the plugin
@@ -44,8 +47,11 @@ used are kept in `settings.json`; you can remove them on the Import from URL scr
   is never overwritten: the new one gets "(Supernote <date> <time>)" in its name.
 - **EXPORT**: DOCX exports, the file of **Write Diagnostic Data** when you write one (below), and
   the cheat sheet picture when it can't be put on the page.
-- **`MyStyle/Manuscript/fonts`** (and `MyStyle/fonts`): only read, to measure text in fonts
-  you copied there.
+- **`MyStyle/Manuscript/fonts`** (and `MyStyle/fonts`): read, to list the fonts for Settings →
+  Layout and to measure text in fonts you copied there.
+- **`MyStyle/fonts/Andika-Regular.ttf`**: written only when you tap **Install** next to Andika in
+  Settings → Layout: the font that comes with the plugin, copied there so NOTE can use it. An
+  existing file of that name is never replaced.
 
 ## Cleaning up
 
@@ -64,9 +70,16 @@ and Android version, the open note's file name (no folders), page count and page
 settings, how the last marks were read (positions, decisions, the length of the text they touch),
 the open note's tagged texts (state, page, number, the length of the recognized text), every
 page's layers and the positions of its tagged elements, the recorded timings and the errors and
-warnings of this session. Your text is in it only when you tick **Include the text of this
+warnings of this session, and the newest lines of the tagging steps (`tag-steps.jsonl`, above).
+Your text is in it only when you tick **Include the text of this
 page**: then the textboxes of the current page, the text previews of the marks, the recognized
 tagged texts and the names of your layers are in it too.
+
+**Calm tagging** (Settings → Diagnostics, on unless switched off) keeps, in memory only, each
+stroke you write with its place and shape - no text, nothing written to files - so a tag can take
+the lassoed strokes and the mark from there instead of reading them again. After a tag it compares
+the strokes written since with the page and counts those NOTE dropped; the tag step log keeps their
+places (coordinates only). Write Diagnostic Data includes counts and times, no shapes.
 
 The session's errors and warnings are kept in memory only (the newest 50) and are gone when the
 plugin is closed. Messages also go to the Android system log (`logcat`) on the device. Nothing is

@@ -28,7 +28,7 @@ describe('parseSettings', () => {
         linkToFile: false,
         structure: {...DEFAULT_PLUGIN_SETTINGS.import.structure, layoutMode: 'paragraphTextboxes' as const},
       },
-      layout: {margins: {left: 80, top: 90, right: 300, bottom: 600}, breakBefore: [1 as const], blockGap: 24},
+      layout: {margins: {left: 80, top: 90, right: 300, bottom: 600}, breakBefore: [1 as const], blockGap: 24, headingGap: 40},
       export: {
         ...DEFAULT_PLUGIN_SETTINGS.export,
         scope: 'wholeNote' as const,
@@ -79,8 +79,37 @@ describe('parseSettings', () => {
         layout: {margins: {left: 60, bottom: 'deep'}, breakBefore: [2, 5]},
       }),
     );
-    expect(parsed.layout).toEqual({margins: {left: 60, top: 100, right: 280, bottom: 625}, breakBefore: [2], blockGap: 18});
+    expect(parsed.layout).toEqual({margins: {left: 60, top: 100, right: 280, bottom: 625}, breakBefore: [2], blockGap: 18, headingGap: 48});
     expect(parsed.import).not.toHaveProperty('marginLeft');
+  });
+
+  it('reads the text font as a path, else the system font', () => {
+    const font = (fontPath: unknown) => parseSettings(JSON.stringify({import: {structure: {fontPath}}})).import.structure.fontPath;
+    expect(font('/storage/emulated/0/MyStyle/fonts/Andika-Regular.ttf')).toBe('/storage/emulated/0/MyStyle/fonts/Andika-Regular.ttf');
+    expect(font('Andika-Regular.ttf')).toBe('/system/fonts/DroidSansFallbackFull.ttf');
+    expect(font(7)).toBe('/system/fonts/DroidSansFallbackFull.ttf');
+    expect(parseSettings('{}').import.structure.fontPath).toBe('/system/fonts/DroidSansFallbackFull.ttf');
+  });
+
+  it('logs tagging steps unless switched off', () => {
+    expect(parseSettings('{}').diagnostics.logTagSteps).toBe(true);
+    expect(parseSettings(JSON.stringify({diagnostics: {logTagSteps: false}})).diagnostics.logTagSteps).toBe(false);
+    expect(parseSettings(JSON.stringify({diagnostics: {logTagSteps: 'no'}})).diagnostics.logTagSteps).toBe(true);
+    expect(parseSettings('{}').diagnostics.tagStepsAtOnce).toBe(false);
+    expect(parseSettings(JSON.stringify({diagnostics: {tagStepsAtOnce: true}})).diagnostics.tagStepsAtOnce).toBe(true);
+    expect(parseSettings(JSON.stringify({diagnostics: {penTimeline: true, timing: {busyProbe: true}}})).diagnostics).toEqual({logTagSteps: true, tagStepsAtOnce: false});
+    expect(parseSettings('{}').experimental).toEqual({penUpRecord: true, markFromRecord: true, backgroundRecognition: true, drawnNumbers: true});
+    expect(parseSettings(JSON.stringify({experimental: {penUpRecord: false, markFromRecord: 'no', insertFirst: false}})).experimental).toEqual({
+      penUpRecord: false,
+      markFromRecord: true,
+      backgroundRecognition: true,
+      drawnNumbers: true,
+    });
+  });
+
+  it('reads the heading gap within limits', () => {
+    expect(parseSettings(JSON.stringify({layout: {headingGap: 60}})).layout.headingGap).toBe(60);
+    expect(parseSettings(JSON.stringify({layout: {headingGap: -5}})).layout.headingGap).toBe(48);
   });
 
   it('forgets a file from the former MyStyle import folder', () => {

@@ -49,6 +49,12 @@ describe('problemReport', () => {
     expect(report.markers.entries[0].payload.textboxes[0].textPreview).toBe('my secret words');
   });
 
+  it('includes calm tagging only when given', () => {
+    expect((buildProblemReport(INPUT) as any).calmTagging).toBeUndefined();
+    const calm = {switches: {penUpRecord: true}};
+    expect((buildProblemReport({...INPUT, calmTagging: calm}) as any).calmTagging).toEqual(calm);
+  });
+
   it('a note that could not be read is null with the reason', () => {
     const report = buildProblemReport({...INPUT, note: null, noteError: 'no note open'}) as any;
     expect(report.note).toBeNull();

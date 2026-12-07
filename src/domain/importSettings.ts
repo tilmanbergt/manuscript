@@ -1,8 +1,11 @@
+import {NOTE_SYSTEM_FONT_PATH} from './fontPaths';
+
 /**
  * Settings of the text import: the chosen file, layout, paragraph separator, the styles of
  * paragraphs and headings, insert mode, whether the import is linked to its file, and their
- * defaults. The styles are also what the Outline's level changes and Clean up layout give a block;
- * the margins are the page layout's (`domain/pageLayout.ts`).
+ * defaults. The styles are also what the Outline's level changes and Clean up layout give a block,
+ * one text font for every level (`styleForLevel`, technical-design-fonts-layout.md §3.2); the
+ * margins are the page layout's (`domain/pageLayout.ts`).
  *
  * A text file can come from any folder on the device (technical-design-source-link.md §3). It is
  * chosen with the Supernote file selector, which opens in the folder of the last file, else INBOX;
@@ -30,6 +33,8 @@ export type TextboxImportStructureSettings = {
   heading1: TextboxImportRoleStyle;
   heading2: TextboxImportRoleStyle;
   heading3: TextboxImportRoleStyle;
+  /** The text font, one for paragraphs, headings and file titles: the path NOTE draws with. */
+  fontPath: string;
 };
 
 export type TextboxImportInsertMode =
@@ -80,6 +85,7 @@ export const DEFAULT_TEXTBOX_IMPORT_SETTINGS: TextboxImportSettings = {
       fontSize: 40,
       bold: true,
     },
+    fontPath: NOTE_SYSTEM_FONT_PATH,
   },
   insertMode: 'auto',
 };
@@ -160,7 +166,30 @@ export function withHeadingsBold(settings: TextboxImportSettings, bold: boolean)
   };
 }
 
-/** The styles reset by "Reset to defaults" in Settings → Layout. */
+/** A block's whole style: its level's size and weight, the text font. */
+export type LevelStyle = TextboxImportRoleStyle & {fontPath: string};
+
+/**
+ * The style of a level, the one place it is looked up (import, Outline, Clean up): `#` to `###`
+ * their heading styles (deeper levels take `###`), 0 the paragraph style; the text font for all.
+ */
+export function styleForLevel(structure: TextboxImportStructureSettings, level: number): LevelStyle {
+  const role =
+    level === 1
+      ? structure.heading1
+      : level === 2
+      ? structure.heading2
+      : level >= 3
+      ? structure.heading3
+      : structure.paragraph;
+  return {fontSize: role.fontSize, bold: role.bold, fontPath: structure.fontPath};
+}
+
+export function withTextFont(settings: TextboxImportSettings, fontPath: string): TextboxImportSettings {
+  return {...settings, structure: {...settings.structure, fontPath}};
+}
+
+/** The styles reset by "Reset to defaults" in Settings → Layout, the text font included. */
 export function withDefaultStyles(settings: TextboxImportSettings): TextboxImportSettings {
   const d = DEFAULT_TEXTBOX_IMPORT_SETTINGS;
   const reset = withParagraphFontSize(settings, d.fontSize);
@@ -172,6 +201,7 @@ export function withDefaultStyles(settings: TextboxImportSettings): TextboxImpor
       heading1: d.structure.heading1,
       heading2: d.structure.heading2,
       heading3: d.structure.heading3,
+      fontPath: d.structure.fontPath,
     },
   };
 }

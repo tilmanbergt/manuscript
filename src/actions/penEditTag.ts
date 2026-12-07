@@ -1,4 +1,7 @@
 import type {Element} from 'sn-plugin-lib';
+import {recognizeInBackground} from './backgroundRecognition';
+import {findMark} from './markFromRecord';
+import {holdHostWork} from './hostWork';
 import {
   activePenEditsOnPage,
   badgeAnchor,
@@ -14,18 +17,17 @@ import {
   type PenEditEntry,
   type PenEditMark,
 } from '../domain/penEditModel';
-import {lookBackNumbers, ownedRects, withoutOwned} from '../domain/penEditPairing';
+import {ownedRects} from '../domain/penEditPairing';
 import type {MarkStroke} from '../domain/marks/markStroke';
-import {readDeclared, readLookBack, readLookBackReplace} from '../domain/marks/pass1';
-import {idsWithRole, rectsWithRole, type Reading} from '../domain/marks/reading';
-import {caretNumberCenter} from '../domain/marks/shapes/caret';
+import {readDeclared} from '../domain/marks/pass1';
+import {idsWithRole, type Reading} from '../domain/marks/reading';
+import {markSign} from '../domain/marks/markSign';
 import {NO_MARK_REASON} from '../domain/marks/reasons';
 import {storedMarkOf} from '../domain/marks/storedMark';
 import {
   BADGE_SIZE_PX,
   badgeNumberRect,
   circlePolygon,
-  markBadgeRect,
   newPenEditId,
   nextPenEditNumber,
   parsePenEditUserData,
@@ -35,8 +37,11 @@ import {
 import {changePenEditIndex, readPenEditIndex} from '../storage/penEditStore';
 import type {LassoSnapshot} from '../supernote/lassoRead';
 import {insertTagElements, setSnippetNumber, tagUserStrokes, type TagBadge, type TagNumber} from '../supernote/penEditElements';
-import {readLookBackWindow, recycleWindow, withLookBackPoints} from '../supernote/penEditPageRead';
+import {recycleWindow} from '../supernote/penEditPageRead';
 import {startTiming} from '../utils/perf';
+import {beginPageWrite} from './pageWrites';
+import {startTagLog} from './tagStepLog';
+import {getSettings} from '../storage/settingsFile';
 import {
   discardSidemarkData,
   readSidemarkLasso,
@@ -144,11 +149,21 @@ export function presentTagOutcome(result: PenEditTagOutcome): boolean {
 
 let running = false;
 
+/** Holds the host queue (pen-up record reads, background recognition) while it runs (technical-design-pen-up-record.md §2). */
+export async function tagPenEdit(options: {onNoMark?: (notice: {id: string}) => void} = {}): Promise<PenEditTagOutcome> {
+  const release = holdHostWork();
+  try {
+    return await tagPenEditHeld(options);
+  } finally {
+    release();
+  }
+}
+
 /**
  * `onNoMark` is called as soon as the search found no mark, before the slow part of the tag
  * (writing onto the page and saving the note): the card can open right away and wait there.
  */
-export async function tagPenEdit(
+async function tagPenEditHeld(
   options: {onNoMark?: (notice: {id: string}) => void} = {},
 ): Promise<PenEditTagOutcome> {
   if (running) {
@@ -165,6 +180,8 @@ export async function tagPenEdit(
     last = now;
   };
   const id = newPenEditId(new Date());
+  // The step log goes to a file before each call to NOTE, so a crash shows where it happened.
+  const log = await startTagLog('tag', id);
   let snap: LassoSnapshot | null = null;
   let windowElements: Map<string, Element> | null = null;
   // Plugin-file work runs while the host works: the index is read during the lasso read, and the
@@ -177,12 +194,23 @@ export async function tagPenEdit(
     return null;
   });
   try {
+    await log('lasso.read');
     const read = await readSidemarkLasso(id, '[PenEdit]');
     snap = read.snap;
     step('lasso');
     if (!read.lasso.ok) {
+      await log('end', {outcome: read.lasso.empty ? 'empty' : 'failed', detail: read.lasso.empty ? null : read.lasso.detail});
       return read.lasso.empty ? {kind: 'empty'} : {kind: 'failed', detail: read.lasso.detail};
     }
+    await log('lasso.done', {
+      page: read.lasso.page,
+      strokes: read.lasso.snap.strokes.length,
+      lassoRect: read.lasso.lassoRect,
+      fromRecord: read.lasso.snap.fromRecord,
+      strokesMs: read.lasso.snap.timingsMs.strokes ?? null,
+      // Each of NOTE's lasso calls, timed (technical-design-pen-up-record.md §11).
+      lassoTimings: read.lasso.snap.timingsMs,
+    });
     const lasso = read.lasso;
     const {notePath, page} = lasso;
     const lassoSnap = lasso.snap;
@@ -198,6 +226,7 @@ export async function tagPenEdit(
       lassoSnap.strokes.length <= MAX_DECLARED_MARK_STROKES &&
       !lassoSnap.strokeElements.some(element => parsePenEditUserData(element.userData) !== null)
     ) {
+      await log('end', {outcome: 'selectMark', waiting: waiting.id});
       return await attachSelectedMark(lassoSnap, waiting, lasso.hiddenAt);
     }
 
@@ -212,15 +241,12 @@ export async function tagPenEdit(
     const lowest = Math.min(...lassoSnap.strokeNums);
     const taken = {strikes: takenStrikeRects(index, notePath, page), carets: takenCaretRects(index, notePath, page)};
     const owned = ownedRects(activePenEditsOnPage(index, notePath, page));
-    // A slash alone never ends the reads early: it may be a leg of a caret read next.
-    const result = await readLookBackWindow(notePath, page, lookBackNumbers(lowest), window =>
-      readLookBackReplace(withoutOwned(window, owned), taken.strikes, {slash: false}) !== null,
-    );
+    await log('lookBack.read', {lowest});
+    // From the pen-up record when that is switched on and can vouch for it, else read from the
+    // page (technical-design-pen-up-record.md §4).
+    const result = await findMark({notePath, page, lowest, pageSize: lassoSnap.pageSize, taken, owned});
     windowElements = result.elements;
-    const window = await withLookBackPoints(withoutOwned(result.window, owned), result.elements, taken);
-    const endPass1 = startTiming('tag.pass1', {page});
-    const reading = readLookBack(window, taken);
-    endPass1({found: reading?.kind ?? null});
+    const {window, reading} = result;
     const lookBack = {read: result.read, ms: Date.now() - last};
     step('lookBack');
     const mark: PenEditMark | null = reading ? storedMarkOf(reading) : null;
@@ -228,6 +254,18 @@ export async function tagPenEdit(
     // Numbers are given at link time and count only the page's linked texts; text without a mark
     // shows "?" (technical-design-mark-dialogue.md §4.1).
     const number = mark ? nextPenEditNumber(linkedNumbersOnPage(index, notePath, page)) : null;
+    const extra = markBadges(reading, number, lassoSnap.pageSize?.width ?? 0);
+    await log('lookBack.done', {
+      source: result.source,
+      ...(result.fallback ? {fallback: result.fallback} : {}),
+      read: result.read,
+      window: window.length,
+      mark: reading ? markKindOf(reading) : null,
+      markStrokes: reading?.strokes.length ?? 0,
+      ownCircle: !!reading?.numberPlace,
+      number,
+      ring: extra.badges.length > 0 ? extra.numbers[0]?.rect ?? null : null,
+    });
     if (!mark && options.onNoMark) {
       try {
         options.onNoMark({id});
@@ -257,12 +295,15 @@ export async function tagPenEdit(
         number,
         mark,
         strokes: strokesToTag,
-        extra: markBadges(reading, number, lassoSnap.pageSize?.width ?? 0),
+        extra,
         storing,
+        log,
+        insertFirst: true,
       },
       step,
     );
     if (!written.ok) {
+      await log('end', {outcome: 'failed', detail: written.detail});
       return {kind: 'failed', detail: written.detail};
     }
     stored = true;
@@ -295,12 +336,16 @@ export async function tagPenEdit(
         totalMs: Date.now() - start,
       }),
     );
+    await log('end', {outcome: !mark || number === null ? 'noMark' : 'tagged', totalMs: Date.now() - start});
+    // Starts once this tag has ended and released the host queue (technical-design-pen-up-record.md §5).
+    recognizeInBackground(id, page);
     if (!mark || number === null) {
       return {kind: 'noMark', id};
     }
     return {kind: 'tagged', tagKind, number};
   } catch (error) {
     console.error('[PenEdit] tag failed', JSON.stringify({id, steps, error: String(error)}));
+    await log('end', {outcome: 'error', error: String(error)});
     return {kind: 'failed', detail: error instanceof Error ? error.message : 'The tag could not be saved.'};
   } finally {
     if (storing && !stored) {
@@ -321,44 +366,17 @@ function markKindOf(reading: Reading): string {
 }
 
 /**
- * The number at a mark: in the circle the user drew for it, inside the loop, between a caret's
- * legs, or in a ring beside a slash. A strike drawn alone (a mark selected with Select mark) gets
- * its ring just right of its end, so nothing lands on the text above or below.
+ * The number at a mark (`markSign`, technical-design-mark-number-circles.md §3.2): in the user's
+ * circle or the strike's loop, else in a ring the plugin draws beside the mark, clear of the text.
  */
 function markBadges(reading: Reading | null, number: number | null, pageWidth: number): {badges: TagBadge[]; numbers: TagNumber[]} {
-  const half = BADGE_SIZE_PX / 2;
   if (!reading) {
     return {badges: [], numbers: []};
   }
-  // A circle the user drew for the number holds it (technical-design-fine-marks.md §2.2).
-  if (reading.numberPlace) {
-    return {badges: [], numbers: [{role: 'marknum', rect: badgeNumberRect(reading.numberPlace, number), text: penEditNumberText(number)}]};
-  }
-  const strike = rectsWithRole(reading, 'mark')[0];
-  if (reading.kind === 'slash') {
-    const box = markBadgeRect([strike], strike, pageWidth);
-    return {
-      badges: [{role: 'markring', points: circlePolygon(box)}],
-      numbers: [{role: 'marknum', rect: badgeNumberRect(box, number), text: penEditNumberText(number)}],
-    };
-  }
-  if (reading.shape.kind === 'caret') {
-    const center = caretNumberCenter(reading.shape.caret);
-    const box = {left: center.x - half, top: center.y - half, right: center.x + half, bottom: center.y + half};
-    return {badges: [], numbers: [{role: 'marknum', rect: badgeNumberRect(box, number), text: penEditNumberText(number)}]};
-  }
-  if (reading.kind === 'replaceLoop') {
-    return {badges: [], numbers: [{role: 'marknum', rect: badgeNumberRect(rectsWithRole(reading, 'modifier')[0], number), text: penEditNumberText(number)}]};
-  }
-  const cy = (strike.top + strike.bottom) / 2;
-  let left = Math.round(strike.right + 6);
-  if (pageWidth > 0) {
-    left = Math.min(left, pageWidth - BADGE_SIZE_PX);
-  }
-  const box = {left, top: Math.round(cy - half), right: left + BADGE_SIZE_PX, bottom: Math.round(cy + half)};
+  const sign = markSign(reading, BADGE_SIZE_PX, pageWidth);
   return {
-    badges: [{role: 'markring', points: circlePolygon(box)}],
-    numbers: [{role: 'marknum', rect: badgeNumberRect(box, number), text: penEditNumberText(number)}],
+    badges: sign.ring ? [{role: 'markring', points: circlePolygon(sign.ring)}] : [],
+    numbers: [{role: 'marknum', rect: badgeNumberRect(sign.numberIn, number), box: sign.numberIn, text: penEditNumberText(number)}],
   };
 }
 
@@ -395,10 +413,12 @@ async function attachSelectedMark(
 ): Promise<PenEditTagOutcome> {
   const endTotal = startTiming('selectMark.total', {page: waiting.page});
   const page = waiting.page;
+  const log = await startTagLog('selectMark', waiting.id, {page, strokes: snap.strokes.length});
   const declared = readDeclared(declaredStrokes(snap));
   const reading = declared.readings.length === 1 ? declared.readings[0] : null;
   const mark = reading ? storedMarkOf(reading) : null;
   if (!reading || !mark) {
+    await log('end', {outcome: 'notClear', readings: declared.readings.length});
     console.log(
       '[PenEdit] select mark',
       JSON.stringify({id: waiting.id, result: 'notClear', strokes: snap.strokes.length, readings: declared.readings.length}),
@@ -414,8 +434,10 @@ async function attachSelectedMark(
   const {index} = await readPenEditIndex();
   const number = waiting.number ?? nextPenEditNumber(linkedNumbersOnPage(index, waiting.notePath, page));
   const before = waiting;
+  await log('index.write', {mark: markKindOf(reading), number});
   await changePenEditIndex(current => linkPenEdit(current, waiting.id, mark, number));
   const setBack = async (detail: string): Promise<PenEditTagOutcome> => {
+    await log('end', {outcome: 'failed', detail});
     await changePenEditIndex(current => updatePenEdit(current, waiting.id, () => before)).catch(error =>
       console.warn('[PenEdit] select mark not set back', String(error)),
     );
@@ -424,56 +446,74 @@ async function attachSelectedMark(
   };
 
   const elementsByUuid = new Map(snap.strokeElements.map(element => [element.uuid, element]));
+  await log('settle');
   await settleAfterLasso(lassoHiddenAt);
-  // A copy's elements carry its original's tag (technical-design-copies-and-insert-here.md §1.2).
-  const tag = tagId(waiting);
-  const anchor = badgeAnchor(waiting);
-  const tagged = await tagUserStrokes(
-    page,
-    tag,
-    reading.strokes
-      .map(strokeId => elementsByUuid.get(strokeId))
-      .filter((element): element is Element => !!element)
-      .map(element => ({element, role: 'mark' as const})),
-  );
-  const renumbered = await setSnippetNumber(waiting.notePath, page, tag, number, anchor);
-  if (!renumbered.changed) {
-    console.warn('[PenEdit] select mark: "?" not changed', JSON.stringify({id: waiting.id, error: renumbered.error}));
-  }
-  const markTags = markBadges(reading, number, snap.pageSize?.width ?? 0);
-  const placed = await insertTagElements({page, id: tag, badges: markTags.badges, numbers: markTags.numbers});
-  if (!placed.placed) {
-    if (renumbered.changed) {
-      await setSnippetNumber(waiting.notePath, page, tag, waiting.number, anchor);
+  // Page reads wait until the mark's tag, number and ring are saved (technical-design-ink-timing-probe.md §3).
+  const endWrite = beginPageWrite('selectMark');
+  try {
+    // A copy's elements carry its original's tag (technical-design-copies-and-insert-here.md §1.2).
+    const tag = tagId(waiting);
+    const anchor = badgeAnchor(waiting);
+    await log('strokes.tag', {mark: reading.strokes.length});
+    const tagged = await tagUserStrokes(
+      page,
+      tag,
+      reading.strokes
+        .map(strokeId => elementsByUuid.get(strokeId))
+        .filter((element): element is Element => !!element)
+        .map(element => ({element, role: 'mark' as const})),
+    );
+    await log('number.set', {tagged: tagged.tagged});
+    const renumbered = await setSnippetNumber(waiting.notePath, page, tag, number, anchor);
+    if (!renumbered.changed) {
+      console.warn('[PenEdit] select mark: "?" not changed', JSON.stringify({id: waiting.id, error: renumbered.error}));
     }
-    return setBack(`Could not put the number on the mark (${placed.error ?? 'unknown error'}). Please try again.`);
-  }
-  if (!tagged.tagged) {
-    await changePenEditIndex(current => updatePenEdit(current, waiting.id, entry => ({...entry, strokesTagged: false})));
-  }
-  const tagKind = kindOfMark(mark);
-  const fromReview = waiting.awaitingMark?.from === 'review';
-  console.log(
-    '[PenEdit] select mark',
-    JSON.stringify({
-      id: waiting.id,
-      result: 'attached',
-      markKind: markKindOf(reading),
+    const markTags = markBadges(reading, number, snap.pageSize?.width ?? 0);
+    const placed = await insertTagElements({
+      page,
+      id: tag,
+      badges: markTags.badges,
+      numbers: markTags.numbers,
+      onStep: log,
+      drawn: getSettings().experimental.drawnNumbers,
+    });
+    await log('placed', {placed: placed.placed, saved: placed.saved, retried: placed.retried, error: placed.error, renumbered: renumbered.changed});
+    if (!placed.placed) {
+      if (renumbered.changed) {
+        await setSnippetNumber(waiting.notePath, page, tag, waiting.number, anchor);
+      }
+      return setBack(`Could not put the number on the mark (${placed.error ?? 'unknown error'}). Please try again.`);
+    }
+    if (!tagged.tagged) {
+      await changePenEditIndex(current => updatePenEdit(current, waiting.id, entry => ({...entry, strokesTagged: false})));
+    }
+    const tagKind = kindOfMark(mark);
+    const fromReview = waiting.awaitingMark?.from === 'review';
+    console.log(
+      '[PenEdit] select mark',
+      JSON.stringify({
+        id: waiting.id,
+        result: 'attached',
+        markKind: markKindOf(reading),
+        number,
+        questionMarkChanged: renumbered.changed,
+        strokes: snap.strokes.length,
+        markStrokes: reading.strokes.length,
+        numberCircle: idsWithRole(reading, 'number').length > 0,
+        strokesTagged: tagged.tagged,
+        fromReview,
+      }),
+    );
+    endTotal({result: 'attached'});
+    await log('end', {outcome: 'attached'});
+    return {
+      kind: 'markAttached',
+      tagKind,
       number,
-      questionMarkChanged: renumbered.changed,
-      strokes: snap.strokes.length,
-      markStrokes: reading.strokes.length,
-      numberCircle: idsWithRole(reading, 'number').length > 0,
-      strokesTagged: tagged.tagged,
       fromReview,
-    }),
-  );
-  endTotal({result: 'attached'});
-  return {
-    kind: 'markAttached',
-    tagKind,
-    number,
-    fromReview,
-    focus: {notePath: waiting.notePath, page, penEditId: waiting.id, number, kind: tagKind},
-  };
+      focus: {notePath: waiting.notePath, page, penEditId: waiting.id, number, kind: tagKind},
+    };
+  } finally {
+    endWrite();
+  }
 }

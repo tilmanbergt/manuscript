@@ -65,11 +65,22 @@ after an import the card starts over (a new key), so everything is read from the
 note without textboxes opens on Files (`actions/noteContent.ts`).
 
 **One page layout** (`domain/pageLayout.ts`): margins (by default room for handwriting on the
-right and at the bottom), heading levels that start a new page, the gap between blocks; kept in
-`settings.layout` and edited in Settings → Layout. The import plans into its `textArea` and breaks
-before every linked file's divider and the chosen headings (`blockPagination.ts` `breakBefore`);
-the Outline's Apply stacks within the same area and breaks the same way (`outlineLayout.ts`
-`LayoutBlock.startsPage`). **Clean up layout** (`domain/cleanupLayout.ts`, `actions/cleanupApply.ts`)
+right and at the bottom), heading levels that start a new page, the space between blocks and the
+larger space above a heading; kept in `settings.layout` and edited in Settings → Layout. **One
+stacking rule** (`domain/blockStacking.ts`, technical-design-fonts-layout.md §3.1) places blocks
+down the pages for the import (`blockPagination.ts`), Clean up layout (`cleanupLayout.ts`
+`layoutCleanup`), the Outline's Apply (`outlineLayout.ts` `layoutRebuild`) and the aside area
+(`layoutAside`): a block that doesn't fit or starts a page (a linked file's divider, a heading of a
+level set to break) goes to the next page, and a heading goes with the block after it rather than
+end a page alone. The import and Clean up give blocks the layout's spaces; the Outline keeps each
+block's own gap, as it moves blocks without re-spacing them. **One style source**
+(`importSettings.ts` `styleForLevel`): a level's size and weight and the one **text font**
+(`structure.fontPath`), for the import, the Outline's level changes and Clean up. The font is
+chosen in Settings → Layout → Font for text (`domain/fontChoices.ts`, `actions/fontChoices.ts`,
+`screens/manuscript/settings/FontSection.tsx`): Andika (bundled as a Metro asset,
+`supernote/bundledAsset.ts`, copied into `MyStyle/fonts` on Install), the user's fonts, the system
+font and the Supernote's own fonts known from a copy or from the note; each is checked once with
+the native measurement, and one the plugin can't load can't be chosen. **Clean up layout** (`domain/cleanupLayout.ts`, `actions/cleanupApply.ts`)
 is a planned Outline change that lays the whole note or one linked file out again: full width, the
 style of each block's kind and level (the import's role styles), blocks too tall for the area cut
 into pieces (tags keep `s`/`i` with `p`), pieces cut before joined first; for one file pages are
@@ -159,9 +170,12 @@ applies the shown page's plans (`useManuscriptReview.applyPage`) or every read p
 `domain/penEdit*.ts`): the "Insertion or Replacement" lasso button tags handwritten new text. The
 mark written just before it (a replace mark or a caret, pass 1's `readLookBack`) decides what it
 is; badges with a number on the page show which text belongs to which mark (a circle the user drew
-at the mark holds the number). Numbers are given at link time and count only the page's linked
-texts; text without a mark shows "?" (`number: null`), and the index entry is written before
-anything is put on the page. A snippet without a mark can be given one later (Select mark, pass 1's
+near the mark right after it holds the number, `marks/shapes/numberCircle.ts`; else the plugin's
+small ring beside the mark, clear of the text, `marks/markSign.ts`). Numbers are given at link time and count only the page's linked
+texts; text without a mark shows "?" (`number: null`), and the index entry is in memory and in
+`pen-edits/pending.json` before anything is put on the page; `storage/penEditStore.ts` keeps the
+index in memory and writes the file a moment later, never while a tag runs. New numbers, "?" and
+"C" are drawn lines (geometry, `domain/digitGlyphs.ts`); older pages keep number textboxes. A snippet without a mark can be given one later (Select mark, pass 1's
 `readDeclared`, which turns its "?" into the next number), or go in as a new paragraph
 where its handwriting starts (Insert right here, `domain/marks/place/here.ts`, offered on the "No
 mark found" card and under To decide). The tagged strokes and a picture are stored in the plugin folder (`pen-edits/`);
@@ -182,7 +196,11 @@ recorded page, which the sync reads first (`syncQuestions`) - copied: a new entr
 `copyOf`. A copy keeps the original's number and text; its recognized text is stored on every
 occurrence, its strokes and picture are the original's (`storageId`). Everything that acts on one
 occurrence's elements (resolving, Apply, Drop, number, sign) takes the elements nearest to its
-badge (`domain/penEditOccurrence.ts`).
+badge (`domain/penEditOccurrence.ts`). Reads and writes of a page are kept apart
+(`domain/pageWriteGate.ts`, `actions/pageWrites.ts`, technical-design-ink-timing-probe.md §3): the
+lasso actions hold the page-write gate from the tag on the strokes to the save, a page read for the
+Manuscript card waits for it, and the sync never marks an entry lost that was created after the
+page was read.
 
 **Comments and images** (`actions/noteTag.ts`, `screens/penEdit/NoteKindCard.tsx`,
 technical-design-comments-images.md): the "Comment or Image" lasso button keeps handwriting as a
@@ -221,14 +239,27 @@ pruned after every backup write. Unlinking a file removes its two text copies; e
 their temporary file after the copy into EXPORT. Settings → Diagnostics → Storage shows the plugin
 folder's size and runs it on demand (Clean up now).
 
-Every stage of a marker preview is also recorded in memory (`utils/editMarkerLog.ts`), and every
+The lasso actions that write onto the page (tagging, Select mark, Comment or Image) keep a
+**tagging step log** (`actions/tagStepLog.ts`, `storage/tagStepLogFile.ts`,
+technical-design-mark-number-circles.md §10): a line per step with its time, kept in memory while
+the tag runs and appended to `tag-steps.jsonl` in the plugin folder once no tag holds the host
+work; with "Write each step at once" each line is on disk before the call to NOTE it names (for a
+crash). On unless switched off in Settings → Diagnostics. **Calm tagging**
+(technical-design-pen-up-record.md, technical-design-drawn-numbers-and-index.md) lives in
+`actions/penUpRecord.ts` (every pen-up with its points, in memory; `domain/penUpRecord.ts`,
+`domain/penCoordinates.ts`), `actions/markFromRecord.ts`, `actions/backgroundRecognition.ts`,
+`actions/deferredStrokeTag.ts` (strokes tagged by place once the pen rests, and the loss counter)
+and `actions/hostWork.ts` (the plugin's own NOTE requests outside a tag, one at a time, held while
+a tag runs); Settings → Diagnostics → Calm tagging shows the loss line and the fallback switches,
+and Write Diagnostic Data has a `calmTagging` section with their counts. Every stage of a marker preview is also recorded in memory (`utils/editMarkerLog.ts`), and every
 `console.error` and `console.warn` goes into a ring of the session's newest 50 (`utils/errorLog.ts`).
 **Write Diagnostic Data** (Manuscript → Settings → Diagnostics, technical-design-release-readiness.md
 §4) writes one JSON file to EXPORT - only when the user taps it: build label, device, the open
 note's name and size, settings, that trace (with the stroke's raw sample points next to the
 points recognition used), the open note's pen-edit entries in every state, every page's layers
 and tagged elements read at that moment (`domain/reportSections.ts`), the page sync's decisions
-(`utils/penEditSyncLog.ts`), the timings and the session's errors, built by
+(`utils/penEditSyncLog.ts`), the newest lines of the tagging step log, the timings and the
+session's errors, built by
 `domain/problemReport.ts`. Its page numbers count from 1 except in the marker trace
 (`pageNumbering`). Without "Include the text of this page" every text preview is replaced
 by its length and every path by its file name. The version line at the top of Diagnostics comes

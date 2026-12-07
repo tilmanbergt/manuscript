@@ -63,6 +63,26 @@ export type PluginSettings = {
   urlImport: UrlImportSettings;
   /** Getting started has been shown once on the first start (technical-design-release-readiness.md §5.2). */
   onboarding: {seen: boolean};
+  /**
+   * Settings → Diagnostics: the tagging step log (technical-design-mark-number-circles.md §10), on
+   * unless switched off; kept in memory during a tag and written after it, or written before each
+   * step when `tagStepsAtOnce` is on (for a crash: slower, off unless switched on).
+   */
+  diagnostics: {logTagSteps: boolean; tagStepsAtOnce: boolean};
+  /**
+   * Settings → Diagnostics → Calm tagging (technical-design-pen-up-record.md,
+   * technical-design-drawn-numbers-and-index.md): fallbacks, on unless switched off.
+   */
+  experimental: ExperimentalSettings;
+};
+
+export type ExperimentalSettings = {
+  /** The pen-up record: fast lasso read, Number first, the loss counter. */
+  penUpRecord: boolean;
+  markFromRecord: boolean;
+  backgroundRecognition: boolean;
+  /** Numbers as drawn lines, not text boxes (technical-design-drawn-numbers-and-index.md §3). */
+  drawnNumbers: boolean;
 };
 
 export const DEFAULT_OUTLINE_SETTINGS: OutlineSettings = {
@@ -84,6 +104,8 @@ export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = {
   outline: DEFAULT_OUTLINE_SETTINGS,
   urlImport: {recentUrls: [], targetFolder: IMPORT_FOLDER},
   onboarding: {seen: false},
+  diagnostics: {logTagSteps: true, tagStepsAtOnce: false},
+  experimental: {penUpRecord: true, markFromRecord: true, backgroundRecognition: true, drawnNumbers: true},
 };
 
 /** Calibration values beyond this are a mistake, not a correction. */
@@ -149,6 +171,10 @@ function parseImport(value: unknown): TextboxImportSettings {
       heading1: roleStyle(structure.heading1, d.structure.heading1),
       heading2: roleStyle(structure.heading2, d.structure.heading2),
       heading3: roleStyle(structure.heading3, d.structure.heading3),
+      fontPath:
+        typeof structure.fontPath === 'string' && structure.fontPath.startsWith('/')
+          ? structure.fontPath
+          : d.structure.fontPath,
     },
     insertMode: oneOf(raw.insertMode, ['auto', 'currentPage', 'afterCurrentPage'] as const, d.insertMode),
   };
@@ -170,6 +196,7 @@ function parseLayout(value: unknown): PageLayout {
       ? HEADING_LEVELS.filter(item => (raw.breakBefore as unknown[]).includes(item))
       : d.breakBefore,
     blockGap: num(raw.blockGap, d.blockGap, 0, MAX_MARGIN),
+    headingGap: num(raw.headingGap, d.headingGap, 0, MAX_MARGIN),
   };
 }
 
@@ -264,6 +291,16 @@ export function parseSettings(json: string | null): PluginSettings {
     outline: parseOutline(raw.outline),
     urlImport: parseUrlImport(raw.urlImport),
     onboarding: {seen: asObject(raw.onboarding).seen === true},
+    diagnostics: {
+      logTagSteps: asObject(raw.diagnostics).logTagSteps !== false,
+      tagStepsAtOnce: asObject(raw.diagnostics).tagStepsAtOnce === true,
+    },
+    experimental: {
+      penUpRecord: asObject(raw.experimental).penUpRecord !== false,
+      markFromRecord: asObject(raw.experimental).markFromRecord !== false,
+      backgroundRecognition: asObject(raw.experimental).backgroundRecognition !== false,
+      drawnNumbers: asObject(raw.experimental).drawnNumbers !== false,
+    },
   };
 }
 

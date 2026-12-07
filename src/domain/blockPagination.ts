@@ -1,5 +1,6 @@
 import type {Rect} from './textboxModel';
 import {rectHeight, rectWidth} from './geometry';
+import {stackBoxes, type StackBox} from './blockStacking';
 import type {TextboxImportBlock} from './importParsing';
 import {
   DEFAULT_TEXTBOX_MIN_HEIGHT,
@@ -34,6 +35,8 @@ export type TextboxBlockPaginationOptions = {
   fontPath?: string;
   minHeight?: number;
   blockGap?: number;
+  /** Space above a heading; the block gap when not given. */
+  headingGap?: number;
   /** Whether a block starts a new page (technical-design-settings-layout-files.md §1). */
   breakBefore?: (block: TextboxImportBlock) => boolean;
   addExplicitEmptyLineHeight?: boolean;
@@ -153,6 +156,13 @@ export async function splitIntoPageFittingPieces(params: {
   return pieces;
 }
 
+/**
+ * The import's blocks on pages (technical-design-fonts-layout.md §3.1): each block measured in its
+ * size, one taller than the area cut into pieces that fit, then all stacked with the shared rule of
+ * `blockStacking.ts` — the layout's gap between blocks, the heading gap above a heading, a block set
+ * to break on a new page, and a heading never alone at a page's end. Only a block's first piece can
+ * be a heading or start a page.
+ */
 export async function paginateTextboxBlocksIntoPages(
   options: TextboxBlockPaginationOptions,
 ): Promise<TextboxBlockPage[]> {
@@ -160,117 +170,72 @@ export async function paginateTextboxBlocksIntoPages(
   const maxWidth = rectWidth(options.maxRect);
   const minHeight = options.minHeight ?? DEFAULT_TEXTBOX_MIN_HEIGHT;
   const blockGap = options.blockGap ?? DEFAULT_BLOCK_GAP;
+  const headingGap = options.headingGap ?? blockGap;
 
   if (maxWidth <= 0 || maxHeight <= 0) {
     throw new Error('Block pagination received an unusable rectangle.');
   }
 
-  const pages: TextboxBlockPage[] = [];
-  let currentPage: TextboxBlockPage = {chunks: []};
-  let cursorTop = options.maxRect.top;
-
-  const startNewPage = () => {
-    if (currentPage.chunks.length > 0) {
-      pages.push(currentPage);
-    }
-
-    currentPage = {chunks: []};
-    cursorTop = options.maxRect.top;
-  };
-
-  const placeChunk = async (params: {
-    text: string;
-    fontSize: number;
-    bold: boolean;
-    block: TextboxImportBlock;
-    piece: number;
-  }) => {
-    const height = Math.min(
-      await heightForText({
-        text: params.text,
-        maxRect: options.maxRect,
-        fontSize: params.fontSize,
-        fontPath: options.fontPath,
-        minHeight,
-        addExplicitEmptyLineHeight: options.addExplicitEmptyLineHeight,
-        measureHeight: options.measureHeight,
-      }),
-      maxHeight,
-    );
-
-    if (
-      currentPage.chunks.length > 0 &&
-      cursorTop + height > options.maxRect.bottom
-    ) {
-      startNewPage();
-    }
-
-    currentPage.chunks.push({
-      text: params.text,
-      rect: rectWithTopAndHeight(options.maxRect, cursorTop, height),
-      fontSize: params.fontSize,
+  const measure = (text: string, fontSize: number) =>
+    heightForText({
+      text,
+      maxRect: options.maxRect,
+      fontSize,
       fontPath: options.fontPath,
-      bold: params.bold,
-      ...(params.block.sourceIndex !== undefined
-        ? {sourceIndex: params.block.sourceIndex, piece: params.piece}
-        : {}),
-      ...(params.block.placeholder ? {placeholder: true} : {}),
-      ...(params.block.sourceFile !== undefined ? {sourceFile: params.block.sourceFile} : {}),
-      ...(params.block.divider ? {divider: true} : {}),
+      minHeight,
+      addExplicitEmptyLineHeight: options.addExplicitEmptyLineHeight,
+      measureHeight: options.measureHeight,
     });
 
-    cursorTop = cursorTop + height + blockGap;
-  };
-
+  const chunks: Array<Omit<TextboxBlockPageChunk, 'rect'> & {height: number}> = [];
+  const boxes: StackBox[] = [];
   for (const block of options.blocks) {
-    if (currentPage.chunks.length > 0 && options.breakBefore?.(block)) {
-      startNewPage();
-    }
-    const blockHeight = await heightForText({
-      text: block.text,
-      maxRect: options.maxRect,
-      fontSize: block.fontSize,
-      fontPath: options.fontPath,
-      minHeight,
-      addExplicitEmptyLineHeight: options.addExplicitEmptyLineHeight,
-      measureHeight: options.measureHeight,
-    });
-
-    if (blockHeight <= maxHeight) {
-      await placeChunk({
-        text: block.text,
-        fontSize: block.fontSize,
-        bold: block.bold,
-        block,
-        piece: 0,
+    const blockHeight = await measure(block.text, block.fontSize);
+    const texts =
+      blockHeight <= maxHeight
+        ? [block.text]
+        : await splitIntoPageFittingPieces({
+            text: block.text,
+            maxRect: options.maxRect,
+            fontSize: block.fontSize,
+            fontPath: options.fontPath,
+            minHeight,
+            addExplicitEmptyLineHeight: options.addExplicitEmptyLineHeight,
+            measureHeight: options.measureHeight,
+          });
+    const heading = block.role !== 'paragraph';
+    for (const [piece, text] of texts.entries()) {
+      const height = Math.min(texts.length === 1 ? blockHeight : await measure(text, block.fontSize), maxHeight);
+      const first = piece === 0;
+      boxes.push({
+        id: String(chunks.length),
+        height,
+        gap: first && heading ? headingGap : blockGap,
+        heading: first && heading,
+        startsPage: first && Boolean(options.breakBefore?.(block)),
       });
-      continue;
-    }
-
-    const pieces = await splitIntoPageFittingPieces({
-      text: block.text,
-      maxRect: options.maxRect,
-      fontSize: block.fontSize,
-      fontPath: options.fontPath,
-      minHeight,
-      addExplicitEmptyLineHeight: options.addExplicitEmptyLineHeight,
-      measureHeight: options.measureHeight,
-    });
-
-    for (const [index, piece] of pieces.entries()) {
-      await placeChunk({
-        text: piece,
+      chunks.push({
+        text,
+        height,
         fontSize: block.fontSize,
+        fontPath: options.fontPath,
         bold: block.bold,
-        block,
-        piece: index,
+        ...(block.sourceIndex !== undefined ? {sourceIndex: block.sourceIndex, piece} : {}),
+        ...(block.placeholder ? {placeholder: true} : {}),
+        ...(block.sourceFile !== undefined ? {sourceFile: block.sourceFile} : {}),
+        ...(block.divider ? {divider: true} : {}),
       });
     }
   }
 
-  if (currentPage.chunks.length > 0) {
-    pages.push(currentPage);
-  }
-
+  const {places} = stackBoxes(boxes, {top: options.maxRect.top, bottom: options.maxRect.bottom}, 0);
+  const pages: TextboxBlockPage[] = [];
+  chunks.forEach(({height, ...chunk}, index) => {
+    const {page, top} = places.get(String(index)) as {page: number; top: number};
+    while (pages.length <= page) {
+      pages.push({chunks: []});
+    }
+    pages[page].chunks.push({...chunk, rect: rectWithTopAndHeight(options.maxRect, top, height)});
+  });
   return pages;
 }

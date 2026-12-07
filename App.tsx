@@ -123,6 +123,7 @@ function App(): React.JSX.Element | null {
     };
   }, []);
 
+
   if (penEditOutcome?.kind === 'chooseNote') {
     return (
       <NoteKindCard

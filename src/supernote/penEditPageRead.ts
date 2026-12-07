@@ -4,6 +4,8 @@ import {boundsOf, type MarkStroke, type Point} from '../domain/marks/markStroke'
 import {lookBackPointsWanted, type TakenMarks} from '../domain/marks/pass1';
 import {LOOK_BACK_WINDOW} from '../domain/penEditPairing';
 import {isPenEditDecoration, parsePenEditUserData} from '../domain/penEditTags';
+import {sameStroke} from '../domain/penCoordinates';
+import type {Rect} from '../domain/textboxModel';
 import {readAccessorRange} from './markerStrokeRead';
 import type {SdkResponse} from './sdkResult';
 import {recycleByUuid} from './sdkElements';
@@ -128,4 +130,85 @@ export async function withLookBackPoints(
       }
     }),
   );
+}
+
+// ---- mark from the pen-up record (technical-design-pen-up-record.md §4) ---------------------
+
+/** The page's element numbers as last written (`getElementNumList`); null when not read. */
+export async function readElementNumbers(notePath: string, page: number): Promise<number[] | null> {
+  try {
+    const response = (await PluginFileAPI.getElementNumList(notePath, page)) as SdkResponse<number[]>;
+    return response?.success && Array.isArray(response.result) ? response.result : null;
+  } catch (error) {
+    console.warn('[PenEditPageRead] number list not read', String(error));
+    return null;
+  }
+}
+
+async function readElementAt(notePath: string, page: number, num: number): Promise<Element | null> {
+  const response = (await PluginFileAPI.getElement(notePath, page, num)) as SdkResponse<Element>;
+  return response?.success && response.result ? response.result : null;
+}
+
+/**
+ * Whether no number can be part of a mark: each is our decoration, a stroke of a tagged text, or
+ * an element the look-back never takes for a mark (a textbox, a picture), so skipped by today's
+ * look-back too; false at the first possible mark stroke or one that can't be read.
+ */
+export async function noMarkCandidates(notePath: string, page: number, numbers: number[]): Promise<boolean> {
+  for (const num of numbers) {
+    let element: Element | null = null;
+    try {
+      element = await readElementAt(notePath, page, num);
+      if (!element) {
+        continue;
+      }
+      if (!isPenEditDecoration(element) && parsePenEditUserData(element.userData) === null && isSupportedEditMarkerElement(element)) {
+        return false;
+      }
+    } catch (error) {
+      console.warn('[PenEditPageRead] gap not read', JSON.stringify({page, num, error: String(error)}));
+      return false;
+    } finally {
+      if (element) {
+        recycleByUuid([element]);
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * The elements behind the chosen mark strokes, read by number and checked: the same place
+ * (`sameStroke`), a pen stroke that belongs to no tagged text. Kept alive for tagging (the caller
+ * recycles them with `recycleWindow`); null, with every read element recycled, when one fails.
+ */
+export async function confirmMarkElements(
+  notePath: string,
+  page: number,
+  strokes: Array<{id: string; num: number; rect: Rect}>,
+): Promise<Map<string, Element> | null> {
+  const elements = new Map<string, Element>();
+  for (const stroke of strokes) {
+    let element: Element | null = null;
+    try {
+      element = await readElementAt(notePath, page, stroke.num);
+      const rect = element ? buildRecognizeRect(element.recognizeResult) : null;
+      if (!element || !rect || !sameStroke(rect, stroke.rect) || isPenEditDecoration(element) || parsePenEditUserData(element.userData) !== null) {
+        recycleWindow(elements);
+        return null;
+      }
+      elements.set(stroke.id, element);
+      element = null;
+    } catch (error) {
+      console.warn('[PenEditPageRead] mark not confirmed', JSON.stringify({page, num: stroke.num, error: String(error)}));
+      recycleWindow(elements);
+      return null;
+    } finally {
+      if (element) {
+        recycleByUuid([element]);
+      }
+    }
+  }
+  return elements;
 }

@@ -6,9 +6,10 @@ import {
   readDeclared,
   readLookBack,
   readLookBackReplace,
+  readSlash,
 } from '../../src/domain/marks/pass1';
 import type {Reading} from '../../src/domain/marks/reading';
-import {NO_MARK_REASON, VERTICALS_NO_TEXT_REASON} from '../../src/domain/marks/reasons';
+import {NO_MARK_REASON} from '../../src/domain/marks/reasons';
 import {storedMarkOf} from '../../src/domain/marks/storedMark';
 import type {Rect} from '../../src/domain/textboxModel';
 import {rectOf} from './build';
@@ -73,10 +74,15 @@ describe('look-back: replace marks', () => {
     expect(readLookBackReplace([strike('k', 7, true), loop('l', 8)], [])).toMatchObject({kind: 'replaceLoop', strokes: ['k', 'l']});
   });
 
-  it('takes no strike with verticals at its ends: they mark an exact delete, which takes no text', () => {
+  it('takes a strike with verticals drawn last as an exact replace mark, else none (number circles §9)', () => {
     const window = [strike('k', 7), vertical('v1', 8, 302), vertical('v2', 9, 516)];
-    expect(readLookBackReplace(window, [])).toBeNull();
-    expect(readLookBack(window, NONE)).toBeNull();
+    const reading = readLookBackReplace(window, []);
+    expect(reading).toMatchObject({kind: 'replaceVerticals', strokes: ['k', 'v1', 'v2'], roles: ['mark', 'modifier', 'modifier']});
+    expect(reading?.numberPlace).toBeUndefined();
+    expect(storedMarkOf(reading as Reading)).toMatchObject({kind: 'replace', bounds: 'exact', modifierRects: [expect.anything(), expect.anything()]});
+    expect(readLookBack(window, NONE)).toMatchObject({kind: 'replaceVerticals'});
+    // Something drawn after them: an exact delete, which takes no text.
+    expect(readLookBackReplace([...window, stroke('x', 10, [[700, 300], [710, 340], [720, 300], [730, 340]])], [])).toBeNull();
     // An earlier device test page (recognize rects alone): verticals inside the strike mark
     // nothing, and without a loop the strike is no replace mark.
     const device = [
@@ -94,6 +100,12 @@ describe('look-back: replace marks', () => {
     expect(storedMarkOf(reading as Reading)).toMatchObject({kind: 'replace', bounds: 'exact', modifierRects: [expect.anything(), expect.anything()], numberRect: expect.anything()});
   });
 
+  it('takes the circle written right after a strike with verticals wherever it is near (number circles §3.3)', () => {
+    // Below the right vertical, which the loop rule doesn't cover.
+    const reading = readLookBack([strike('k', 7), vertical('v1', 8, 302), vertical('v2', 9, 516), ring('c', 10, 517, 550)], NONE);
+    expect(reading).toMatchObject({kind: 'replaceVerticals', strokes: ['k', 'v1', 'v2', 'c']});
+  });
+
   it('takes the newest mark and skips strikes already paired', () => {
     const older = [fromRect('old', 2, {left: 300, top: 300, right: 520, bottom: 302}), fromRect('ol', 3, {left: 530, top: 280, right: 560, bottom: 310})];
     const newer = [strike('new', 5), loop('nl', 6)];
@@ -102,9 +114,13 @@ describe('look-back: replace marks', () => {
     expect(readLookBackReplace(newer, [newer[0].rect])).toBeNull();
   });
 
-  it('ignores a plain delete stroke and handwriting', () => {
-    const word = stroke('w', 6, [[300, 480], [310, 520], [320, 480], [330, 520]], {rectOnly: true});
+  it('takes a plain strike drawn last, and no strike with handwriting after it (number circles §9)', () => {
+    expect(readLookBackReplace([strike('k', 7)], [])).toMatchObject({kind: 'strike', strokes: ['k']});
+    // A letter written right after the strike, below it, its points read: not closed, so no number circle.
+    const word = stroke('w', 8, [[400, 522], [410, 562], [420, 522], [430, 562]]);
     expect(readLookBackReplace([strike('k', 7), word], [])).toBeNull();
+    // The user's circle right after it holds the number.
+    expect(readLookBackReplace([strike('k', 7), ring('c', 8, 545, 470)], [])).toMatchObject({kind: 'replaceLoop', strokes: ['k', 'c']});
   });
 
   it('pairs a strike with its loop, wherever it was written', () => {
@@ -129,11 +145,33 @@ describe('look-back: slash and the number circle', () => {
     expect(readLookBackReplace([slash], [], {slash: false})).toBeNull();
   });
 
+  it('takes the user\'s circle written right after the slash wherever it is near (number circles §3.3)', () => {
+    for (const [name, cx, cy] of [
+      ['beside its middle', 270, 102],
+      ['left of it', 216, 102],
+      ['below it', 243, 140],
+    ] as Array<[string, number, number]>) {
+      const reading = readLookBackReplace([slash, ring('c', 13, cx, cy)], []);
+      expect({name, reading}).toMatchObject({name, reading: {kind: 'slash', strokes: ['s', 'c'], roles: ['mark', 'number']}});
+      expect(readSlash(slash, [slash, ring('c', 13, cx, cy)])?.numberPlace).toBeTruthy();
+    }
+  });
+
+  it('takes no circle that is far off or not written right after the slash', () => {
+    // 60 px away: no number circle, and the slash isn't the newest stroke: no mark.
+    expect(readLookBackReplace([slash, ring('c', 13, 320, 102)], [])).toBeNull();
+    // Another stroke in between.
+    const between = stroke('x', 13, [[600, 300], [640, 300]]);
+    expect(readLookBackReplace([slash, between, ring('c', 14, 270, 102)], [])).toBeNull();
+    // In the review: the slash is read, without a number circle.
+    expect(readSlash(slash, [slash, between, ring('c', 14, 270, 102)])).toMatchObject({kind: 'slash', strokes: ['s']});
+  });
+
   it('reads a slash from 30°, and nothing flatter or curved', () => {
     // 43°: a slash (a wide rect, which the rect-only test refused).
     expect(readLookBackReplace([stroke('w', 12, [[240, 116], [270, 88]])], [])).toMatchObject({kind: 'slash'});
-    // 18°: a strike's slope.
-    expect(readLookBackReplace([stroke('w', 12, [[240, 110], [270, 100]])], [])).toBeNull();
+    // 18°: a strike's slope - drawn last, a strike.
+    expect(readLookBackReplace([stroke('w', 12, [[240, 110], [270, 100]])], [])).toMatchObject({kind: 'strike'});
     // A hook of handwriting.
     expect(readLookBackReplace([stroke('w', 12, [[240, 88], [270, 116], [240, 116]])], [])).toBeNull();
     // Without points (not read): no slash.
@@ -223,13 +261,13 @@ describe('Select mark', () => {
     });
   });
 
-  it('refuses a strike with a line across each end: an exact delete takes no text', () => {
+  it('takes a strike with a line across each end as an exact replace mark (number circles §9)', () => {
     const group = readDeclared([
       stroke('s', 1, [[300, 500], [420, 502], [520, 501]]),
       stroke('a', 2, [[302, 480], [304, 522]]),
       stroke('b', 3, [[516, 480], [518, 522]]),
     ]);
-    expect(group).toMatchObject({readings: [], reason: VERTICALS_NO_TEXT_REASON});
+    expect(group.readings[0]).toMatchObject({kind: 'replaceVerticals', strokes: ['s', 'a', 'b']});
   });
 
   it('takes a strike with a line across each end and a circle as an exact replace mark', () => {

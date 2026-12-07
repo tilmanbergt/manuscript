@@ -249,6 +249,7 @@ describe('importing several files', () => {
     heading1: {fontSize: 60, bold: true},
     heading2: {fontSize: 48, bold: true},
     heading3: {fontSize: 40, bold: true},
+    fontPath: '/system/fonts/DroidSansFallbackFull.ttf',
   };
 
   it('starts each file with its divider in the # style', () => {

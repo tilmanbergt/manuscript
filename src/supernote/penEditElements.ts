@@ -3,7 +3,8 @@ import {NOTE_SYSTEM_FONT_PATH} from '../domain/fontPaths';
 import {
   badgeNumberRect,
   boundsOfPoints,
-  PEN_EDIT_NUMBER_FONT_SIZE,
+  numberFontSize,
+  SNIPPET_NUMBER_FONT_SIZE,
   penEditNumberText,
   penEditUserData,
   parsePenEditUserData,
@@ -12,8 +13,11 @@ import {
   type PenEditRole,
 } from '../domain/penEditTags';
 import {occurrenceItems} from '../domain/penEditOccurrence';
+import {canDrawText, glyphPolygons, MARK_GLYPH_MAX_PX, SNIPPET_GLYPH_MAX_PX} from '../domain/digitGlyphs';
 import {readPageElements, recycleElements} from './noteElements';
-import {ELEMENT_TYPE_GEO, MAIN_LAYER, TEXT_TYPE_NORMAL, type Point, type Rect} from '../domain/textboxModel';
+import {ELEMENT_TYPE_GEO, ELEMENT_TYPE_STROKE, MAIN_LAYER, TEXT_TYPE_NORMAL, type Point, type Rect} from '../domain/textboxModel';
+import {buildRecognizeRect} from '../domain/markerStrokes';
+import {matchByPlace, missingStrokes, type RecordEntry} from '../domain/penUpRecord';
 import {sdkErrorText, type SdkResponse} from './sdkResult';
 import {recycleByUuid} from './sdkElements';
 
@@ -30,14 +34,26 @@ const BUSY_ERROR = '105';
 const RETRY_DELAY_MS = 500;
 
 /** A small textbox in a sign: a number, "?" (text without a mark) or "C" (a comment). */
-export type TagNumber = {role: Extract<PenEditRole, 'marknum' | 'snippetnum'>; rect: Rect; text: string};
-export type TagBadge = {role: Extract<PenEditRole, 'snippet' | 'markring'>; points: Point[]};
+/** `rect`: the textbox's place; `box`: the ring (or bubble) drawn digits are centred in. */
+export type TagNumber = {role: Extract<PenEditRole, 'marknum' | 'snippetnum'>; rect: Rect; box: Rect; text: string};
+/** A polygon of the sign: a ring, bubble or frame, or one line of a drawn number. */
+export type TagBadge = {role: Extract<PenEditRole, 'snippet' | 'markring' | 'snippetnum' | 'marknum'>; points: Point[]};
 
 export type TagElementsRequest = {
   page: number;
   id: string;
   badges: TagBadge[];
   numbers: TagNumber[];
+  /** The tagging step log (technical-design-mark-number-circles.md §10): awaited before each call to NOTE. */
+  onStep?: (step: string, data?: Record<string, unknown>) => Promise<void>;
+  /**
+   * Save the note right before the insert (technical-design-ink-timing-probe.md §12): what was
+   * written up to then can't be dropped by NOTE's reload after the insert, and NOTE draws the new
+   * signs (without it, it sometimes didn't until a refresh).
+   */
+  saveFirst?: boolean;
+  /** Numbers as drawn lines (geometry) instead of text boxes (technical-design-drawn-numbers-and-index.md §3). */
+  drawn?: boolean;
 };
 
 export type TagElementsResult = {
@@ -100,7 +116,7 @@ async function buildElements(request: TagElementsRequest): Promise<Element[]> {
     element.layerNum = MAIN_LAYER;
     element.userData = penEditUserData(request.id, number.role);
     const textBox = element.textBox ?? new TextBox();
-    textBox.fontSize = PEN_EDIT_NUMBER_FONT_SIZE;
+    textBox.fontSize = numberFontSize(number.role);
     textBox.fontPath = NOTE_SYSTEM_FONT_PATH;
     textBox.textContentFull = number.text;
     textBox.textRect = number.rect;
@@ -141,15 +157,43 @@ async function saveCurrentNote(): Promise<boolean> {
 }
 
 /** Puts the badges and the numbers onto `page` of the open note, then saves it. */
-export async function insertTagElements(request: TagElementsRequest): Promise<TagElementsResult> {
+/**
+ * With `drawn`, the numbers become polygons of their glyphs (one per line, the number's role), put
+ * in among the sign's polygons; text no glyph exists for stays a textbox.
+ */
+export function withDrawnNumbers(request: TagElementsRequest): TagElementsRequest {
+  if (!request.drawn) {
+    return request;
+  }
+  const drawable = request.numbers.filter(number => canDrawText(number.text));
+  const lines: TagBadge[] = drawable.flatMap(number =>
+    glyphPolygons(number.text, number.box, number.role === 'snippetnum' ? SNIPPET_GLYPH_MAX_PX : MARK_GLYPH_MAX_PX).map(points => ({role: number.role, points})),
+  );
+  return {...request, badges: [...request.badges, ...lines], numbers: request.numbers.filter(number => !drawable.includes(number))};
+}
+
+export async function insertTagElements(asked: TagElementsRequest): Promise<TagElementsResult> {
+  const request = withDrawnNumbers(asked);
   let retried = false;
   let error: string | null = null;
   const insertStart = Date.now();
   lastCreateMs = 0;
+  const onStep = request.onStep ?? (async () => undefined);
   try {
+    if (request.saveFirst) {
+      await onStep('presave');
+      const presaveStart = Date.now();
+      const presaved = await saveCurrentNote();
+      await onStep('presaved', {saved: presaved, ms: Date.now() - presaveStart});
+    }
+    await onStep('insert', {
+      rings: request.badges.map(badge => ({role: badge.role, points: badge.points.length})),
+      numbers: request.numbers.map(number => ({role: number.role, rect: number.rect, text: number.text})),
+    });
     error = await insertOnce(request);
     if (error && error.includes(BUSY_ERROR)) {
       retried = true;
+      await onStep('insert.retry', {error});
       await sleep(RETRY_DELAY_MS);
       error = await insertOnce(request);
     }
@@ -158,6 +202,11 @@ export async function insertTagElements(request: TagElementsRequest): Promise<Ta
   }
   const placed = error === null;
   const insertMs = Date.now() - insertStart;
+  if (placed) {
+    await onStep('save', {insertMs, createMs: lastCreateMs, retried});
+  } else {
+    await onStep('insert.failed', {error, insertMs});
+  }
   const saveStart = Date.now();
   const saved = placed ? await saveCurrentNote() : false;
   const saveMs = Date.now() - saveStart;
@@ -240,15 +289,19 @@ export async function setSnippetNumber(
   try {
     elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
     const own = occurrenceOf(elements, id, anchor);
-    const numberBox = own.find(element => parsePenEditUserData(element.userData)?.role === 'snippetnum');
+    const numberParts = own.filter(element => parsePenEditUserData(element.userData)?.role === 'snippetnum');
+    const numberBox = numberParts.find(element => element.textBox);
+    const badge = own.find(element => parsePenEditUserData(element.userData)?.role === 'snippet');
+    const badgeRect = boundsOfPoints(badge?.geometry?.points ?? []);
+    if (!numberBox?.textBox && numberParts.length > 0 && badgeRect) {
+      return await redrawNumber(page, id, numberParts, badgeRect, number);
+    }
     if (!numberBox?.textBox) {
       return {changed: false, error: 'the text\'s "?" is not on the page'};
     }
-    const badge = own.find(element => parsePenEditUserData(element.userData)?.role === 'snippet');
-    const badgeRect = boundsOfPoints(badge?.geometry?.points ?? []);
     numberBox.textBox.textContentFull = penEditNumberText(number);
     if (badgeRect) {
-      numberBox.textBox.textRect = badgeNumberRect(badgeRect, number);
+      numberBox.textBox.textRect = badgeNumberRect(badgeRect, number, numberBox.textBox.fontSize ?? SNIPPET_NUMBER_FONT_SIZE);
     }
     const response = (await PluginCommAPI.modifyPageElements([numberBox], page, null)) as SdkResponse<number[]>;
     const error = response?.success ? null : 'modifyPageElements: ' + sdkErrorText(response, 'failed');
@@ -258,6 +311,28 @@ export async function setSnippetNumber(
   } finally {
     await recycleElements(elements);
   }
+}
+
+/**
+ * A drawn number changes (technical-design-drawn-numbers-and-index.md §3.3): its lines are deleted,
+ * the new number's lines inserted in the ring (deleting first: inserting renumbers the page), and
+ * the note saved. If the new lines can't be inserted, the ring is left without a number and the
+ * error returned (an insert that fails here fails before NOTE changes the page).
+ */
+async function redrawNumber(page: number, id: string, lines: Element[], ring: Rect, number: number | null): Promise<{changed: boolean; error: string | null}> {
+  const deleted = (await PluginCommAPI.deletePageElements(lines.map(element => element.numInPage), page, null)) as SdkResponse<boolean>;
+  if (!deleted?.success) {
+    return {changed: false, error: 'deletePageElements: ' + sdkErrorText(deleted, 'failed')};
+  }
+  const rect = badgeNumberRect(ring, number, SNIPPET_NUMBER_FONT_SIZE);
+  const placed = await insertTagElements({
+    page,
+    id,
+    badges: [],
+    numbers: [{role: 'snippetnum', rect, box: ring, text: penEditNumberText(number)}],
+    drawn: true,
+  });
+  return {changed: placed.placed, error: placed.error};
 }
 
 /**
@@ -273,6 +348,7 @@ export async function replaceSnippetSign(
   page: number,
   id: string,
   change: {from: PenEditKind; to: PenEditKind; fallback: Rect; anchor?: Rect | null},
+  drawn = false,
 ): Promise<{changed: boolean; error: string | null}> {
   let elements: Element[] = [];
   try {
@@ -289,7 +365,8 @@ export async function replaceSnippetSign(
         page,
         id,
         badges: [{role: 'snippet', points: sign.points}],
-        numbers: sign.text !== null && sign.textRect ? [{role: 'snippetnum', rect: sign.textRect, text: sign.text}] : [],
+        numbers: sign.text !== null && sign.textRect && sign.textIn ? [{role: 'snippetnum', rect: sign.textRect, box: sign.textIn, text: sign.text}] : [],
+        drawn,
       };
     };
     if (own.length > 0) {
@@ -356,5 +433,53 @@ export async function removeSidemarkTags(
     return {done: false, error: caught instanceof Error ? caught.message : String(caught)};
   } finally {
     await recycleElements(elements);
+  }
+}
+
+/** What tagging the strokes later did (technical-design-pen-up-record.md §9). */
+export type LaterTagResult = {
+  wanted: number;
+  matched: number;
+  tagged: boolean;
+  saved: boolean;
+  error: string | null;
+  ms: number;
+  /** Of the `noted` strokes, those not on the page (the loss counter); null when the page wasn't read. */
+  missing: Rect[] | null;
+};
+
+/**
+ * Tags a text's strokes after its signs are on the page: reads the page, finds the lasso's and
+ * the mark's strokes by place (the elements read at the tap are no longer valid once the page was
+ * renumbered), tags them and saves. Never throws.
+ */
+export async function tagStrokesByPlace(
+  notePath: string,
+  page: number,
+  id: string,
+  wanted: Array<{rect: Rect; role: Extract<PenEditRole, 'stroke' | 'mark'>}>,
+  noted: RecordEntry[] = [],
+): Promise<LaterTagResult> {
+  const start = Date.now();
+  let elements: Element[] = [];
+  try {
+    elements = await readPageElements(notePath, page, 'The page could not be read.');
+    const allStrokes = elements
+      .filter(element => element.type === ELEMENT_TYPE_STROKE)
+      .map(element => ({element, rect: buildRecognizeRect(element.recognizeResult), tagId: parsePenEditUserData(element.userData)?.id ?? null}));
+    const missing = missingStrokes(noted, allStrokes.flatMap(stroke => (stroke.rect ? [stroke.rect] : [])));
+    const strokes = allStrokes.filter(stroke => stroke.element.layerNum === MAIN_LAYER);
+    const found = matchByPlace(strokes, wanted, id);
+    if (found.length === 0) {
+      return {wanted: wanted.length, matched: 0, tagged: false, saved: false, error: 'no stroke found in its place', ms: Date.now() - start, missing};
+    }
+    const tagged = await tagUserStrokes(page, id, found.map(item => ({element: item.stroke.element, role: item.role})));
+    const saved = tagged.tagged ? await saveCurrentNote() : false;
+    return {wanted: wanted.length, matched: found.length, tagged: tagged.tagged, saved, error: tagged.error, ms: Date.now() - start, missing};
+  } catch (caught) {
+    const error = caught instanceof Error ? caught.message : String(caught);
+    return {wanted: wanted.length, matched: 0, tagged: false, saved: false, error, ms: Date.now() - start, missing: null};
+  } finally {
+    recycleByUuid(elements);
   }
 }

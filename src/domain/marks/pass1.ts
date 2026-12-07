@@ -1,5 +1,5 @@
 import {isTakenStrike} from '../penEditMatching';
-import {NO_MARK_REASON, VERTICALS_NO_TEXT_REASON} from './reasons';
+import {NO_MARK_REASON} from './reasons';
 import {BARE_STEP_REASON} from '../paragraphMarks';
 import type {Rect} from '../textboxModel';
 import {unionRect, type MarkStroke, type Point} from './markStroke';
@@ -15,12 +15,11 @@ import {
 } from './shapes/caret';
 import {analyzeArc} from './shapes/closeUp';
 import {findCaretCircle, inCaretOpening, readCircle, type CaretCircle, type PlainStroke} from './shapes/punct';
+import {isNumberCircleRect, numberCircleAfter} from './shapes/numberCircle';
 import {analyzeSlash, isSlashCandidateRect, type SlashShape} from './shapes/slash';
 import {findCrossAtCaret, type ShortStroke} from './shapes/space';
 import {
-  anchorRect,
   endVerticals,
-  isReplaceLoopRect,
   isReplaceVertical,
   isShortStrikeRect,
   isStrikeLike,
@@ -115,15 +114,22 @@ export function verticalsReading(strike: MarkStroke, verticals: MarkStroke[]): R
   );
 }
 
-/** A strike with a vertical at each end and a circle: exactly between them, replaced by the tagged text; the circle holds the number. */
-export function replaceVerticalsReading(strike: MarkStroke, verticals: MarkStroke[], circle: MarkStroke): Reading {
+/**
+ * A strike with a vertical at each end that takes tagged text: exactly between them, replaced by
+ * it; the user's circle, when there is one, holds the number.
+ */
+export function replaceVerticalsReading(strike: MarkStroke, verticals: MarkStroke[], circle: MarkStroke | null): Reading {
   const y = center(strike.rect).y;
   return makeReading(
     'replaceVerticals',
-    [{stroke: strike, role: 'mark'}, ...verticals.map(stroke => ({stroke, role: 'modifier' as const})), {stroke: circle, role: 'number'}],
+    [
+      {stroke: strike, role: 'mark'},
+      ...verticals.map(stroke => ({stroke, role: 'modifier' as const})),
+      ...(circle ? [{stroke: circle, role: 'number' as const}] : []),
+    ],
     verticals.map(vertical => ({x: center(vertical.rect).x, y, snap: 'char' as const})),
     strokeShape(strike),
-    {numberPlace: {...circle.rect}},
+    circle ? {numberPlace: {...circle.rect}} : {},
   );
 }
 
@@ -304,15 +310,10 @@ export function readArc(stroke: MarkStroke): Reading | null {
   return arc ? arcReading(stroke, arc) : null;
 }
 
-/** The user's own circle for the number at a point (a slash's top, a right vertical's top). */
-function numberCircleAt(x: number, y: number, candidates: MarkStroke[]): MarkStroke | null {
-  return candidates.find(other => !other.straightLine && isReplaceLoopRect(anchorRect(x, y), other.rect)) ?? null;
-}
-
 /**
  * A slash: a stroke whose points read as one, which is no leg of a two-stroke caret and crosses no
  * strike (a vertical across a strike is that strike's), with the user's own circle for the number
- * at its top when there is one among the free strokes.
+ * when the next free stroke is one, near it (`numberCircleAfter`).
  */
 export function readSlash(stroke: MarkStroke, free: MarkStroke[], caretLegs: Set<MarkStroke> = new Set()): Reading | null {
   if (caretLegs.has(stroke) || stroke.straightLine || !stroke.points) {
@@ -326,8 +327,7 @@ export function readSlash(stroke: MarkStroke, free: MarkStroke[], caretLegs: Set
   if (!slash || free.some(other => other !== stroke && atStrike(other))) {
     return null;
   }
-  const topX = (slash.rect.left + slash.rect.right) / 2;
-  return slashReading(stroke, slash, numberCircleAt(topX, slash.rect.top, free.filter(other => other !== stroke)));
+  return slashReading(stroke, slash, numberCircleAfter([stroke], free));
 }
 
 function intersectsRect(a: Rect, b: Rect): boolean {
@@ -345,17 +345,13 @@ export function verticalsFor(strike: MarkStroke, candidates: MarkStroke[]): Mark
 
 /**
  * The circle that makes a strike with verticals a replace mark (technical-design-mark-dialogue.md
- * §13.4): a loop after the strike or above it, or a circle at the right vertical's top; null when
+ * §13.4): a loop after the strike or above it, or the user's number circle written right after the
+ * mark's strokes, near them (technical-design-mark-number-circles.md §3.3); null when
  * there is none.
  */
 export function circleForVerticals(strike: MarkStroke, verticals: MarkStroke[], candidates: MarkStroke[]): MarkStroke | null {
   const others = candidates.filter(other => !verticals.includes(other));
-  const right = verticals[verticals.length - 1];
-  const top = right ? anchorRect((right.rect.left + right.rect.right) / 2, right.rect.top) : null;
-  return (
-    loopFor(strike, others) ??
-    (top ? others.find(other => other.id !== strike.id && !other.straightLine && isReplaceLoopRect(top, other.rect)) ?? null : null)
-  );
+  return loopFor(strike, others) ?? numberCircleAfter([strike, ...verticals], candidates);
 }
 
 /** A strike among the candidates: long and flat, or short with a vertical at each end (one letter). */
@@ -467,8 +463,8 @@ export function readMarks(strokes: MarkStroke[]): Pass1Group[] {
  * Select mark (technical-design-pen-edits-2.md §4.2): the strokes the user lassoed as one mark.
  * A caret first, as its shape is the more specific (one stroke, or two in writing order meeting
  * at the tip; a step with its second upright); else the widest strike: with a vertical at each
- * end and a circle an exact replace mark, with the verticals alone an exact delete that takes no
- * text; with its loop a replace mark; alone it counts too (the user said it is a mark). With no strike, a slash, with its own circle for the number when
+ * end an exact replace mark (with the user's circle for the number when there is one); with its
+ * loop a replace mark; alone it counts too (the user said it is a mark). With no strike, a slash, with its own circle for the number when
  * lassoed along. Strokes that belong to no mark stay out of it.
  */
 export function readDeclared(strokes: MarkStroke[]): Pass1Group {
@@ -497,10 +493,7 @@ export function readDeclared(strokes: MarkStroke[]): Pass1Group {
   if (strike) {
     const verticals = verticalsFor(strike, ordered);
     if (verticals.length === 2) {
-      const circle = circleForVerticals(strike, verticals, ordered);
-      return circle
-        ? group(replaceVerticalsReading(strike, verticals, circle))
-        : {strokes: ordered.map(stroke => stroke.id), readings: [], reason: VERTICALS_NO_TEXT_REASON};
+      return group(replaceVerticalsReading(strike, verticals, circleForVerticals(strike, verticals, ordered)));
     }
     const loop = loopFor(strike, ordered);
     return group(loop ? loopReading(strike, loop) : strikeReading(strike));
@@ -508,8 +501,7 @@ export function readDeclared(strokes: MarkStroke[]): Pass1Group {
   for (const stroke of ordered) {
     const slash = stroke.straightLine || !stroke.points ? null : analyzeSlash(stroke.points);
     if (slash) {
-      const topX = (slash.rect.left + slash.rect.right) / 2;
-      return group(slashReading(stroke, slash, numberCircleAt(topX, slash.rect.top, ordered.filter(other => other !== stroke))));
+      return group(slashReading(stroke, slash, numberCircleAfter([stroke], ordered)));
     }
   }
   return {strokes: ordered.map(stroke => stroke.id), readings: [], reason: NO_MARK_REASON};
@@ -526,8 +518,10 @@ const newestFirst = (window: MarkStroke[]) => [...window].sort((a, b) => b.numIn
 
 /**
  * The newest replace mark in the window: a strike (long flat stroke or straight line) with a loop
- * after it, or with a vertical at each end and a circle (exactly between them); a strike with
- * verticals and no circle is an exact delete and is skipped. With `slash`, a slash
+ * after it, or with a vertical at each end and a circle (exactly between them). A strike drawn
+ * last — plain, or with its verticals — is one too (technical-design-mark-number-circles.md §9):
+ * the plugin draws its ring, or the user's circle written right after it holds the number; a
+ * strike with something drawn after it stays a delete. With `slash`, a slash
  * through one letter written last (or right before its own circle for the number); a window whose
  * strike has a vertical across it holds an unfinished mark, whose vertical is no slash.
  */
@@ -539,16 +533,26 @@ export function readLookBackReplace(window: MarkStroke[], taken: Rect[], options
     }
     const verticals = verticalsFor(strike, ordered);
     if (verticals.length === 2) {
-      // Without a circle the verticals are an exact delete, which takes no text.
       const circle = circleForVerticals(strike, verticals, ordered);
       if (circle) {
         return replaceVerticalsReading(strike, verticals, circle);
+      }
+      // Without a circle only when drawn last: else the verticals are an exact delete.
+      if (Math.max(strike.numInPage, ...verticals.map(stroke => stroke.numInPage)) === ordered[0].numInPage) {
+        return replaceVerticalsReading(strike, verticals, null);
       }
       continue;
     }
     const loop = loopFor(strike, ordered);
     if (loop) {
       return loopReading(strike, loop);
+    }
+    if (strike === ordered[0]) {
+      return strikeReading(strike);
+    }
+    const circle = numberCircleAfter([strike], ordered);
+    if (circle && circle === ordered[0]) {
+      return loopReading(strike, circle);
     }
   }
   if (!options.slash) {
@@ -571,12 +575,7 @@ export function readLookBackReplace(window: MarkStroke[], taken: Rect[], options
     if (!slash) {
       continue;
     }
-    const topX = (slash.rect.left + slash.rect.right) / 2;
-    const circle = numberCircleAt(
-      topX,
-      slash.rect.top,
-      ordered.filter(other => other !== candidate && other.numInPage > candidate.numInPage),
-    );
+    const circle = numberCircleAfter([candidate], ordered);
     if (candidate === newest || circle === newest) {
       return slashReading(candidate, slash, circle);
     }
@@ -665,6 +664,10 @@ export function lookBackPointsWanted(window: MarkStroke[], taken: TakenMarks): S
     .slice(0, 2)
     .filter(stroke => !stroke.straightLine && isSlashCandidateRect(stroke.rect))
     .forEach(stroke => wanted.add(stroke.id));
+  // A circle-sized newest stroke may be a mark's number circle: read, so a letter isn't taken.
+  if (ordered[0] && !ordered[0].straightLine && isNumberCircleRect(ordered[0].rect)) {
+    wanted.add(ordered[0].id);
+  }
   return wanted;
 }
 

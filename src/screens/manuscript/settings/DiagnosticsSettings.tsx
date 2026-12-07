@@ -1,12 +1,17 @@
-/** Settings → Diagnostics: the version, Write Diagnostic Data, the timings (Speed) and the plugin's files (Storage). */
+/**
+ * Settings → Diagnostics: the version, Write Diagnostic Data, calm tagging's fallbacks and loss line,
+ * the timings (Speed) and the plugin's files (Storage).
+ */
 import React, {useCallback, useEffect, useState} from 'react';
 import {pluginStorage, runHousekeeping} from '../../../actions/housekeeping';
 import {currentVersionLine, writeProblemReport} from '../../../actions/problemReport';
 import {housekeepingResultText, storageSummaryText} from '../../../domain/housekeeping';
 import {fileNameOf, userMessage} from '../../../domain/userMessage';
+import {getSettings, updateSettings} from '../../../storage/settingsFile';
 import Checkbox from '../../../ui/Checkbox';
 import PillButton from '../../../ui/PillButton';
 import type {ManuscriptReview} from '../useManuscriptReview';
+import CalmTaggingSection from './CalmTaggingSection';
 import {Hint, Row, Section} from './SettingsParts';
 
 export default function DiagnosticsSettings({review}: {review: ManuscriptReview}): React.JSX.Element {
@@ -16,6 +21,7 @@ export default function DiagnosticsSettings({review}: {review: ManuscriptReview}
   return (
     <>
       <ReportSection busy={busy} />
+      <CalmTaggingSection />
       <Section title="Speed">
         <Hint>
           Records how long reading pages, recognizing and applying take; Write Diagnostic Data includes them. No text is in
@@ -34,6 +40,16 @@ export default function DiagnosticsSettings({review}: {review: ManuscriptReview}
 /** Write Diagnostic Data (technical-design-release-readiness.md §4): one file in EXPORT for a bug report. */
 function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
   const [includeText, setIncludeText] = useState(false);
+  const [logSteps, setLogSteps] = useState(() => getSettings().diagnostics.logTagSteps);
+  const changeLogSteps = useCallback((on: boolean) => {
+    setLogSteps(on);
+    updateSettings(current => ({...current, diagnostics: {...current.diagnostics, logTagSteps: on}}));
+  }, []);
+  const [atOnce, setAtOnce] = useState(() => getSettings().diagnostics.tagStepsAtOnce);
+  const changeAtOnce = useCallback((on: boolean) => {
+    setAtOnce(on);
+    updateSettings(current => ({...current, diagnostics: {...current.diagnostics, tagStepsAtOnce: on}}));
+  }, []);
   const [writing, setWriting] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const report = useCallback(() => {
@@ -55,6 +71,13 @@ function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
         layers of every page, timings and errors. Your text only if ticked.
       </Hint>
       <Checkbox label="Include the text of this page" checked={includeText} onChange={setIncludeText} disabled={writing} />
+      <Checkbox label="Log tagging steps" checked={logSteps} onChange={changeLogSteps} disabled={writing} />
+      <Checkbox
+        label="Write each step at once (kept across a crash, slower)"
+        checked={atOnce}
+        onChange={changeAtOnce}
+        disabled={writing || !logSteps}
+      />
       <Row>
         <PillButton size="small" label={writing ? 'Writing…' : 'Write Diagnostic Data'} disabled={busy || writing} onPress={report} />
       </Row>

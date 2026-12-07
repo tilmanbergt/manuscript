@@ -265,3 +265,24 @@ describe('housekeeping keeps an original folder while a copy uses it', () => {
     expect([...penEditFoldersInUse(index(entry('b', 1), entry('a-c1', 2, {copyOf: 'a'})))].sort()).toEqual(['a', 'a-c1', 'b']);
   });
 });
+
+describe('page sync with a page read older than the entry', () => {
+  // The Manuscript card read the page while a tag was being written: the read has no badge yet,
+  // but the entry was stored before the sync's plan (diagnostic 2026-12-03, edit #10).
+  const READ_AT = '2026-12-03T13:38:10.000Z';
+
+  it('never marks an entry lost that was created after the page was read', () => {
+    const start = index(entry('new', 4, {createdAt: '2026-12-03T13:38:13.776Z'}));
+    expect(planPageSync(start, NOTE, 4, [], {}, READ_AT).lost).toEqual([]);
+  });
+
+  it('still marks an older entry without its badge lost', () => {
+    const start = index(entry('old', 4, {createdAt: '2026-12-03T13:30:00.000Z'}));
+    expect(planPageSync(start, NOTE, 4, [], {}, READ_AT).lost).toEqual(['old']);
+  });
+
+  it('marks it lost without a read time, as before', () => {
+    const start = index(entry('new', 4, {createdAt: '2026-12-03T13:38:13.776Z'}));
+    expect(planPageSync(start, NOTE, 4, []).lost).toEqual(['new']);
+  });
+});

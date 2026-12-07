@@ -1,4 +1,5 @@
 import type {NoteKind} from '../domain/penEditTags';
+import {holdHostWork} from './hostWork';
 import {newPenEditId} from '../domain/penEditTags';
 import type {LassoSnapshot} from '../supernote/lassoRead';
 import {
@@ -11,6 +12,7 @@ import {
   type SidemarkStoring,
 } from './sidemarkWrite';
 import type {PenEditTagOutcome} from './penEditTag';
+import {startTagLog} from './tagStepLog';
 
 /**
  * The "Comment or Image" lasso button (technical-design-comments-images.md §3.1): the lassoed
@@ -40,11 +42,21 @@ async function forgetPending(): Promise<void> {
   }
 }
 
+/** Holds the host queue while it runs (technical-design-pen-up-record.md §2). */
+export async function startNoteTag(): Promise<PenEditTagOutcome> {
+  const release = holdHostWork();
+  try {
+    return await startNoteTagHeld();
+  } finally {
+    release();
+  }
+}
+
 /**
  * Reads the lasso for a comment or image. `chooseNote` means the card is to open and wait for the
  * choice; anything else is the outcome to show.
  */
-export async function startNoteTag(): Promise<PenEditTagOutcome> {
+async function startNoteTagHeld(): Promise<PenEditTagOutcome> {
   if (running) {
     console.warn('[NoteTag] tag already running - press ignored');
     return {kind: 'busy'};
@@ -54,16 +66,20 @@ export async function startNoteTag(): Promise<PenEditTagOutcome> {
   await forgetPending();
   const id = newPenEditId(new Date());
   let snap: LassoSnapshot | null = null;
+  const log = await startTagLog('note', id);
   try {
+    await log('lasso.read');
     const read = await readSidemarkLasso(id, '[NoteTag]');
     snap = read.snap;
     if (!read.lasso.ok) {
+      await log('end', {outcome: read.lasso.empty ? 'empty' : 'failed'});
       recycleLasso(snap);
       return read.lasso.empty
         ? {kind: 'failed', detail: 'Lasso handwriting to keep it as a comment or an image.'}
         : {kind: 'failed', detail: read.lasso.detail};
     }
     pending = {id, lasso: read.lasso, storing: storeSidemarkData(id, read.lasso.snap)};
+    await log('end', {outcome: 'chooseNote', page: read.lasso.page, strokes: read.lasso.snap.strokes.length});
     console.log('[NoteTag] waiting for the choice', JSON.stringify({id, page: read.lasso.page, strokes: read.lasso.snap.strokes.length}));
     return {kind: 'chooseNote'};
   } catch (error) {
@@ -75,11 +91,21 @@ export async function startNoteTag(): Promise<PenEditTagOutcome> {
   }
 }
 
+/** Holds the host queue while it runs (technical-design-pen-up-record.md §2). */
+export async function chooseNoteKind(kind: NoteKind): Promise<PenEditTagOutcome | null> {
+  const release = holdHostWork();
+  try {
+    return await chooseNoteKindHeld(kind);
+  } finally {
+    release();
+  }
+}
+
 /**
  * The card's choice: the entry with its kind, the tag on the strokes, the sign, save. Returns
  * null when it is on the page, else the outcome that says why not.
  */
-export async function chooseNoteKind(kind: NoteKind): Promise<PenEditTagOutcome | null> {
+async function chooseNoteKindHeld(kind: NoteKind): Promise<PenEditTagOutcome | null> {
   const current = pending;
   if (!current || running) {
     return {kind: 'failed', detail: 'The lassoed handwriting is no longer known. Please lasso it again.'};
@@ -88,6 +114,7 @@ export async function chooseNoteKind(kind: NoteKind): Promise<PenEditTagOutcome 
   pending = null;
   let written = false;
   const start = Date.now();
+  const log = await startTagLog('note', current.id, {kind, page: current.lasso.page, strokes: current.lasso.snap.strokes.length});
   try {
     const result = await writeSidemark({
       id: current.id,
@@ -99,10 +126,13 @@ export async function chooseNoteKind(kind: NoteKind): Promise<PenEditTagOutcome 
       strokes: current.lasso.snap.strokeElements.map(element => ({element, role: 'stroke' as const})),
       extra: {badges: [], numbers: []},
       storing: current.storing,
+      log,
     });
     if (!result.ok) {
+      await log('end', {outcome: 'failed', detail: result.detail});
       return {kind: 'failed', detail: result.detail};
     }
+    await log('end', {outcome: 'written'});
     written = true;
     console.log(
       '[NoteTag] tag',

@@ -486,6 +486,7 @@ describe('linked import', () => {
     heading1: {fontSize: 60, bold: true},
     heading2: {fontSize: 48, bold: true},
     heading3: {fontSize: 40, bold: true},
+    fontPath: '/system/fonts/DroidSansFallbackFull.ttf',
   };
 
   it('places one block per textbox with its source index, headings always recognized', () => {

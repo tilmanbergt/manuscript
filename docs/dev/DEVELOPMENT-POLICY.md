@@ -83,7 +83,9 @@ The architecture as built is described in `design-overview.md`. These rules are 
   EXPORT when that folder can't be written; it never overwrites a file
   (`technical-design-import-from-url.md`).
   It reads font files from `/system/fonts`, `MyStyle/fonts` and
-  `MyStyle/Manuscript/fonts`. A new place needs a line in the README and in
+  `MyStyle/Manuscript/fonts`, and lists the last two. It writes `MyStyle/fonts/Andika-Regular.ttf`
+  only on the user's Install in Settings → Layout, and never over an existing file
+  (`technical-design-fonts-layout.md` §3.4). A new place needs a line in the README and in
   `supernote-host-facts.md` if the host restricts it.
 - **Host calls are checked.** Every `sn-plugin-lib` call's result is checked for success; a
   failure becomes an error with a message the user can understand.

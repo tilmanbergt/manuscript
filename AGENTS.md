@@ -18,7 +18,8 @@ repeat them: it says what a code review looks for.
   that says nothing was changed.
 - **Device paths use `/` only and stay in allowed places.** Flag a path joined with `\`, and a
   write outside the plugin folder (`PluginManager.getPluginDirPath()`), the app's document
-  folder (`RNFS.DocumentDirectoryPath`) or the EXPORT folder (`FileUtils.getExportPath()`).
+  folder (`RNFS.DocumentDirectoryPath`), the EXPORT folder (`FileUtils.getExportPath()`) or the
+  places DEVELOPMENT-POLICY §3 names (linked files, downloads, Andika's copy in `MyStyle/fonts`).
   Instead: build paths with a helper like `src/domain/backupPaths.ts`.
 - **The pluginID never changes.** Flag any change to `pluginID` or `pluginKey` in
   `PluginConfig.json`.

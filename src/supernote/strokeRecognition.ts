@@ -66,7 +66,8 @@ async function fillAccessor<T>(accessor: Accessor<T>, values: T[]): Promise<bool
   return true;
 }
 
-async function buildStrokes(strokes: StoredStroke[], page: number): Promise<Element[]> {
+/** Stored strokes as new, unsaved stroke elements of `page` (the caller inserts or recycles them). */
+export async function buildStrokes(strokes: StoredStroke[], page: number): Promise<Element[]> {
   const built: Element[] = [];
   try {
     for (const stored of strokes) {

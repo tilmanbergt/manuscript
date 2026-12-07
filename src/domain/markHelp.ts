@@ -44,7 +44,7 @@ export const MARK_HELP: MarkHelpEntry[] = [
     name: 'Replace',
     glance: 'Strike, plus a small circle',
     needsText: true,
-    draw: 'Strike the words, then a small circle at the end of the line or just above it. Then, as the very next thing, write the new words anywhere on the page and tag them.',
+    draw: 'Strike the words (a small circle after the strike for the number is optional). Then, as the very next thing, write the new words anywhere on the page and tag them.',
     keep: [
       'Write the new words as the very next thing after the mark: the text pairs with the mark drawn just before it.',
       'No mark found? The card offers Select mark or Insert right here.',
@@ -80,7 +80,7 @@ export const MARK_HELP: MarkHelpEntry[] = [
     draw: 'Strike the letters and draw a short line across each end of the strike, exactly where the deletion starts and ends. Nothing to write: exactly what is between the lines goes.',
     keep: [
       'The short lines mark exact places, from one letter to several words, even inside a word; a strike alone takes whole words.',
-      'To replace exactly that part, add a small circle after the strike and tag the new text: the number goes into the circle.',
+      'To replace exactly that part, tag the new text right after the short lines (a small circle near them, drawn right after, holds the number if you like).',
     ],
   },
   {
@@ -91,7 +91,7 @@ export const MARK_HELP: MarkHelpEntry[] = [
     draw: 'A short slash through the letter: on its own it deletes the letter; with tagged text written as the very next thing after it, the text replaces it.',
     keep: [
       'One letter (or punctuation mark) per slash; a slash through a space is ignored.',
-      'Draw a small circle just above it if you want the number there.',
+      'Want the number somewhere else? Draw a small circle near it right after the slash; the number goes into it.',
     ],
   },
   {
@@ -237,7 +237,7 @@ export const GETTING_STARTED: StartBlock[] = [
   },
   {
     title: 'First things to do',
-    text: 'Import a text: Manuscript → Files → Import a text file. Put the cheat sheet of the marks on a page to keep it at hand. Then mark something and open Manuscript.',
+    text: 'Import a text: Manuscript → Files → Import a text file. For more room between the lines, choose the font Andika in Settings → Layout first. Put the cheat sheet of the marks on a page to keep it at hand. Then mark something and open Manuscript.',
     cheatSheet: true,
   },
   {

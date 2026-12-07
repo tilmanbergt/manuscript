@@ -115,11 +115,25 @@ without textboxes opens there.
 - Split imported text into paragraph-based textboxes
 - Link the import to its file: one textbox per heading, paragraph or list; frontmatter, code, tables, callouts and other blocks are kept exactly as they are and shown as framed placeholders
 - Every linked file starts on a new page; headings can too (Settings → Layout)
+- One font for text, chosen in Settings → Layout: Andika (recommended, installed on request), your own fonts or the system font; space between paragraphs and before headings, and a heading never ends a page on its own
 - See the planned pages drawn to scale before importing; the preview updates by itself
 - See which textboxes of the page, the note or a page range will be exported, as a list that updates by itself
 - Export recognized textbox content into a DOCX file
 
 ## Fonts
+
+**Font for text** (Settings → Layout): the import, the Outline's level changes and Clean up
+layout set paragraphs, headings and file titles in one font you choose. The list shows Andika,
+your fonts in `MyStyle/fonts`, the system font and the Supernote's own fonts that the plugin knows
+of (those with a copy in `MyStyle/Manuscript/fonts`, and those your note uses). A font the plugin
+can't read is greyed, with what helps.
+
+**Andika** is recommended: its lines stand further apart than the system font's (about 1.3×), so
+there is room for marks between them. It comes with the plugin; **Install** copies it into
+`MyStyle/fonts` (nothing is written before you tap it, and an existing file is never replaced)
+and chooses it. NOTE's own font picker offers it at once. Andika is © SIL Global, under the SIL
+Open Font License 1.1 (`assets/fonts/OFL.txt`, also in the plugin package); it is shipped
+unchanged.
 
 Edit markers, Split, Join and Import measure text in the textbox's font, so they know where each
 word sits. The system font and fonts you installed yourself (in `MyStyle/fonts`) work as they are.
@@ -157,9 +171,10 @@ Developed and tested on the Supernote A5 X; other devices are beta.
 
 ## Support
 
-Something wrong? Right after it happens, open Manuscript → Settings → Diagnostics → **Report a
-problem**. It saves one file to EXPORT with the version, device, settings, how the last marks were
-read and the errors of this session - your text only if you tick it. Attach it to a bug report.
+Something wrong? Right after it happens, open Manuscript → Settings → Diagnostics → **Write
+Diagnostic Data**. It saves one file to EXPORT with the version, device, settings, how the last
+marks were read, the steps of the last tagging actions (kept even when NOTE crashed) and the
+errors of this session - your text only if you tick it. Attach it to a bug report.
 
 - Bugs, ideas and questions: [GitHub Issues](https://github.com/tilmanbergt/manuscript/issues)
   (the forms ask for what helps).

@@ -38,8 +38,10 @@ header, nothing from the device. No connection stays open, nothing is polled, no
 - No clipboard (an ESLint rule refuses it).
 - No upload. **Write Diagnostic Data** saves one local JSON file to EXPORT; the user decides
   whether to attach it to a bug report. The page's text is in it only when ticked.
-- Nothing runs while Manuscript is closed. While it is open, it checks the note's pages in the
-  background (reading only) and cleans its own folder.
+- Nothing runs while Manuscript is closed, except the lasso buttons' own work and, only when the
+  user switches on Settings → Ink test → "Record pen timeline", a pen-up listener that records
+  times and stroke positions in memory (no text, no file). While it is open, it checks the note's
+  pages in the background (reading only) and cleans its own folder.
 - No folder outside the ones the Supernote grants plugins and the plugin's own folder.
 
 Details for users: [PRIVACY.md](../PRIVACY.md).
