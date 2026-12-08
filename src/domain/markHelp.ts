@@ -215,6 +215,10 @@ export const REVIEW_HELP: HelpBlock[] = [
     text: 'In the Outline, Set aside moves a paragraph or a section to the end of the note, under the heading “Set aside”: it stays in the note and is never written to a file or exported. Show › Set aside lists it, under your own headings typed there; Move back puts it into the text again. Everything below “Set aside” is aside, also what you move there with the lasso.',
   },
   {
+    title: 'Headings',
+    text: 'In the Outline a heading is a textbox starting with #, ## or ###, one made a heading there, or one under a NOTE title; without #s it has the default level (Settings → Outline). Level ¶ makes it a paragraph again. A NOTE title you made yourself becomes Manuscript’s when an Apply in the Outline or Clean up changes its page: the text stays as it is, Manuscript keeps the title from then on, and the file gets the heading with its #s.',
+  },
+  {
     title: 'Wrong words picked?',
     text: 'If the status line says a font can’t be read, the marks on those textboxes are ignored: copy the font file (same file name) to MyStyle/Manuscript/fonts and open Manuscript again. Settings has the calibration and, under Diagnostics, Write Diagnostic Data: one file for a bug report.',
   },
