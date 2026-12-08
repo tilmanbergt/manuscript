@@ -1,4 +1,4 @@
-import {formatBlockTag, newBlockId, parseBlockTag} from '../../src/domain/blockTag';
+import {formatBlockTag, newBlockId, parseBlockTag, pieceTag, withHeadingMark} from '../../src/domain/blockTag';
 import type {ScannedTextBox} from '../../src/domain/exportClassification';
 import {chipLabel, combinePages, readPages, unreadPages, type PageReview} from '../../src/domain/manuscriptPages';
 import {createEmptyPreview} from '../../src/domain/markerText';
@@ -71,6 +71,28 @@ describe('block tag', () => {
     expect(parseBlockTag('gtdpara:mark:1')).toBeNull();
     expect(parseBlockTag(null)).toBeNull();
     expect(newBlockId(new Date(0), () => 0)).toBe('b-00000');
+    expect(parseBlockTag(formatBlockTag({v: 1, id: 'b-m', d: 1}))).toEqual({v: 1, id: 'b-m', d: 1});
+    expect(parseBlockTag('tbt:b:{"v":1,"id":"b-m","d":2}')).toEqual({v: 1, id: 'b-m'});
+  });
+
+  it('sets and clears the default-heading mark, tagging an untagged textbox only to mark it', () => {
+    const now = new Date(0);
+    const tagged = formatBlockTag({v: 1, id: 'b-1', s: 's1', i: 2});
+    expect(parseBlockTag(withHeadingMark(tagged, true, now))).toEqual({v: 1, id: 'b-1', s: 's1', i: 2, d: 1});
+    expect(parseBlockTag(withHeadingMark(withHeadingMark(tagged, true, now), false, now))).toEqual(parseBlockTag(tagged));
+    expect(parseBlockTag(withHeadingMark(null, true, now))).toMatchObject({v: 1, d: 1});
+    expect(withHeadingMark(null, false, now)).toBeNull();
+    expect(withHeadingMark('another plugin', false, now)).toBe('another plugin');
+  });
+
+  it('gives a cut block\'s first piece its tag and the others their own, without the mark', () => {
+    const now = new Date(0);
+    const linked = formatBlockTag({v: 1, id: 'b-1', s: 's1', i: 2, p: 0, d: 1});
+    expect(parseBlockTag(pieceTag(linked, 0, now))).toEqual({v: 1, id: 'b-1', s: 's1', i: 2, d: 1});
+    expect(parseBlockTag(pieceTag(linked, 1, now))).toMatchObject({s: 's1', i: 2, p: 1});
+    expect(parseBlockTag(pieceTag(linked, 1, now))).not.toHaveProperty('d');
+    const own = formatBlockTag({v: 1, id: 'b-2', d: 1});
+    expect([pieceTag(own, 0, now), pieceTag(own, 1, now)]).toEqual([own, null]);
   });
 });
 

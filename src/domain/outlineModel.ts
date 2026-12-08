@@ -1,5 +1,5 @@
-import {parseBlockTag, type BlockTag} from './blockTag';
-import {headingLevelOf, type HeadingLevel} from './headingText';
+import {parseBlockTag} from './blockTag';
+import {DEFAULT_HEADING_CONTEXT, headingLevel, type HeadingContext} from './headingRule';
 import {asideStart, isAsideDivider} from './noteRegions';
 import type {Rect} from './textboxModel';
 import type {ScannedTextBox} from './exportClassification';
@@ -11,11 +11,8 @@ import type {NoteCount} from './notes/outlineNotes';
  * block in reading order, with its status (kept in the plugin, by block tag) and the edits still
  * pending on it (from the pages the Review has read).
  *
- * What a block is (technical-design-outline-sections.md §1.2), first match wins: a linked file's
- * divider (its tag) starts the file's section; a text starting with `#`s is a heading of that
- * level; a heading of a note linked before the `#`s stayed on the page counts by its file's record;
- * a textbox under a NOTE title is a heading of the default level; everything else is a paragraph.
- * The textbox's look never decides.
+ * What a block is: a linked file's divider (its tag) starts the file's section; whether any other
+ * textbox is a heading, and of which level, is the heading rule's (`headingRule.ts`).
  *
  * The aside area (technical-design-aside-area.md): its divider is a block of its own kind that
  * starts a section like a file; every block from it on is `aside`, by position (`noteRegions.ts`).
@@ -71,15 +68,10 @@ export type OutlineFilter = 'all' | 'edits' | 'notFinal' | 'aside';
 
 export const OUTLINE_FILTERS: OutlineFilter[] = ['all', 'edits', 'notFinal', 'aside'];
 
-/** How blocks are told apart beyond their text (technical-design-outline-sections.md §1.2). */
-export type OutlineOptions = {
-  /** The level of a textbox under a NOTE title without `#`s. */
-  defaultLevel: HeadingLevel;
-  /** A heading's level from its linked file's record, for notes linked before the `#`s stayed. */
-  recordLevel?: (tag: BlockTag) => number | null;
-};
+/** How blocks are told apart beyond their text: the heading rule's context (`headingRule.ts`). */
+export type OutlineOptions = HeadingContext;
 
-export const DEFAULT_OUTLINE_OPTIONS: OutlineOptions = {defaultLevel: 1};
+export const DEFAULT_OUTLINE_OPTIONS: OutlineOptions = DEFAULT_HEADING_CONTEXT;
 
 /** About one line of a row: the text is cut at a word near this many characters. */
 const LINE_CHARS = 64;
@@ -139,7 +131,7 @@ export function buildOutline(
     const aside = index >= asideFrom;
     const divider = isAsideDivider(tag);
     const fileSource = tag?.k === 'f' && tag.s && !aside ? tag.s : null;
-    const level = fileSource || divider ? 0 : headingLevel(item, tag, options);
+    const level = fileSource || divider ? 0 : headingLevel({text: item.text, tag, underTitle: item.underTitle}, options);
     return {
       key: tagId ?? place,
       tagId,
@@ -160,18 +152,6 @@ export function buildOutline(
       pendingEdits: pages[item.page]?.state === 'read' ? pending.get(place) ?? 0 : null,
     };
   });
-}
-
-function headingLevel(item: ScannedTextBox, tag: BlockTag | null, options: OutlineOptions): number {
-  const own = headingLevelOf(item.text);
-  if (own) {
-    return own;
-  }
-  const recorded = tag && options.recordLevel ? options.recordLevel(tag) : null;
-  if (recorded) {
-    return Math.min(3, Math.max(1, recorded));
-  }
-  return item.underTitle ? options.defaultLevel : 0;
 }
 
 /** How deep a block starts a section: a file and the aside divider 0, a heading its level; a paragraph none. */

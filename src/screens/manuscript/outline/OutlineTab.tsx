@@ -8,6 +8,7 @@
  * shows only the aside area (technical-design-aside-area.md §5), with a short explanation while it
  * is empty.
  */
+import {takeoverNote} from '../../../domain/noteTitlesPlan';
 import React, {useEffect} from 'react';
 import {StyleSheet, Text, View, useWindowDimensions} from 'react-native';
 import {NOTHING_SET_ASIDE} from '../../../domain/helpTexts';
@@ -174,7 +175,7 @@ export default function OutlineTab({outline, disabled, onReviewPage, onGoToPage}
         <View style={styles.planned}>
           <Text style={styles.plannedText} numberOfLines={2}>
             <Text style={styles.bold}>Planned: </Text>
-            {plannedSummary(blocks, plan, planned ?? plannedOrder(blocks, plan))}
+            {plannedSummary(blocks, plan, planned ?? plannedOrder(blocks, plan, outline.headingContext))}
             {outline.checking ? ' · checking the pages…' : checkNote(outline)}
             {notesNote(blocks, marks)}
           </Text>
@@ -225,7 +226,10 @@ function checkNote(outline: Outline): string {
     const last = first + check.pageCount - 1;
     return ` · ${last > first ? `pages ${first + 1}–${last + 1}` : `page ${first + 1}`} laid out${check.note ? ` · ${check.note}` : ''}`;
   }
-  return check.pages.length > 0 ? ` · ${check.pages.length === 1 ? 'page' : 'pages'} ${check.pages.map(page => page + 1).join(', ')} changed` : '';
+  const takeover = takeoverNote(check.takeover);
+  return check.pages.length > 0
+    ? ` · ${check.pages.length === 1 ? 'page' : 'pages'} ${check.pages.map(page => page + 1).join(', ')} changed${takeover ? ` · ${takeover}` : ''}`
+    : '';
 }
 
 const styles = StyleSheet.create({

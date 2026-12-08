@@ -1,9 +1,9 @@
 import {PluginFileAPI} from 'sn-plugin-lib';
+import {parseBlockTag} from '../domain/blockTag';
 import {
   buildStyleSignature,
   classifyTextRole,
   compareByReadingOrder,
-  rectContainsPoint,
   type ExportScope,
   type ScanSummary,
   type ScannedTextBox,
@@ -12,7 +12,9 @@ import {
 import type {ExportClassificationConfig} from '../domain/exportConfig';
 import {isPenEditNumberElement} from '../domain/textboxEditPlan';
 import type {PageElementData, Rect} from '../domain/textboxModel';
-import {headingLevelOf} from '../domain/headingText';
+import {headingLevel} from '../domain/headingRule';
+import {covers, titleRect} from '../domain/noteTitlesPlan';
+import {getSettings} from '../storage/settingsFile';
 import {assertApiSuccess, tryApiResult} from '../supernote/sdkResult';
 import {timed} from '../utils/perf';
 
@@ -118,23 +120,20 @@ async function resolvePagesToScan(params: ScanParams): Promise<number[]> {
 export async function scanTextBoxes(params: ScanParams): Promise<ScanSummary> {
   const pages = await resolvePagesToScan(params);
   const items: ScannedTextBox[] = [];
-  const useTitleRectHeadings = params.config.treatTitleTextBoxesAsHeadings;
+  const headings = {defaultLevel: getSettings().outline.defaultHeadingLevel};
 
   for (const page of pages) {
-    let titles: RawTitle[] = [];
-    if (useTitleRectHeadings) {
-      const titleResult = tryApiResult<RawTitle[]>(
-        await timed('scan.titles', () => PluginFileAPI.getTitles(params.notePath, [page]), {page}),
-      );
-
-      if (titleResult === null) {
-        console.log(
-          '[DocxExport] titleAreas:unavailable',
-          JSON.stringify({page: page + 1}),
-        );
-      } else {
-        titles = titleResult;
-      }
+    let titles: Rect[] = [];
+    const titleResult = tryApiResult<RawTitle[]>(
+      await timed('scan.titles', () => PluginFileAPI.getTitles(params.notePath, [page]), {page}),
+    );
+    if (titleResult === null) {
+      console.log('[TextboxScan] titleAreas:unavailable', JSON.stringify({page: page + 1}));
+    } else {
+      titles = titleResult
+        .map(title => ({X: Number(title.X ?? 0), Y: Number(title.Y ?? 0), width: Number(title.width ?? 0), height: Number(title.height ?? 0)}))
+        .filter(title => title.width > 0 && title.height > 0)
+        .map(titleRect);
     }
 
     const elements =
@@ -159,52 +158,19 @@ export async function scanTextBoxes(params: ScanParams): Promise<ScanSummary> {
       const italic = (rawTextBox?.textItalics ?? 0) === 1;
       const border = Number(rawTextBox?.textFrameStyle ?? 0) !== 0;
       const rect = rawTextBox?.textRect ?? null;
-      const center = rect
-        ? {
-            x: (rect.left + rect.right) / 2,
-            y: (rect.top + rect.bottom) / 2,
-          }
-        : null;
-      const isInsideTitleRect =
-        center !== null &&
-        titles.some(title => {
-          const width = Number(title.width ?? 0);
-          const height = Number(title.height ?? 0);
-          if (width <= 0 || height <= 0) {
-            return false;
-          }
-
-          return rectContainsPoint(
-            {
-              left: Number(title.X ?? 0),
-              top: Number(title.Y ?? 0),
-              right: Number(title.X ?? 0) + width,
-              bottom: Number(title.Y ?? 0) + height,
-            },
-            center,
-          );
-        });
-
-      const ownLevel = headingLevelOf(text);
+      // The same "covers" as our titles use (`noteTitlesPlan.ts`).
+      const underTitle = rect !== null && titles.some(title => covers(title, rect));
+      const userData = typeof element.userData === 'string' ? element.userData : null;
+      // Whether it is a heading is the heading rule's; the style rules sort the rest.
+      const level = headingLevel({text, tag: parseBlockTag(userData), underTitle}, headings);
       items.push({
         page,
         numInPage: Number(element.numInPage ?? -1),
-        userData: typeof element.userData === 'string' ? element.userData : null,
+        userData,
         text,
-        // `#`s at the start make a heading, whatever its style (technical-design-outline-sections.md §5).
-        role:
-          ownLevel > 0
-            ? 'heading'
-            : classifyTextRole({
-                fontSize,
-                bold,
-                italic,
-                border,
-                isInsideTitleRect,
-                config: params.config,
-              }),
-        headingLevel: ownLevel,
-        underTitle: isInsideTitleRect,
+        role: level > 0 ? 'heading' : classifyTextRole({fontSize, bold, italic, border, config: params.config}),
+        headingLevel: level,
+        underTitle,
         styleSignature: buildStyleSignature({fontSize, bold, italic, border}),
         fontSize,
         bold,

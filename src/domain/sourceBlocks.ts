@@ -11,7 +11,7 @@
  * The parser works on the original text and its own line endings (`\n` or `\r\n`), so every span
  * indexes the file as read. Everything outside the frontmatter and the spans is whitespace.
  */
-import {headingTitleOf} from './headingText';
+import {headingLevelOf, headingTitleOf} from './headingText';
 import {LIST_ITEM} from './textWhitespace';
 
 export type SourceBlockRole = 'heading' | 'paragraph' | 'list' | 'protected';
@@ -292,6 +292,14 @@ export function protectedSummaryText(summary: SourceSummary): string {
 }
 
 /** The first few words of a block, to name it in a message. */
+/**
+ * A heading's level from a record made before headings kept their `#`s on the page (its text has
+ * none): the heading rule's `recordLevel`. Null for every other block.
+ */
+export function legacyHeadingLevel(block: SourceBlock | undefined): number | null {
+  return block?.role === 'heading' && headingLevelOf(block.text) === 0 ? block.level : null;
+}
+
 export function blockName(block: SourceBlock, words = 5): string {
   if (block.role === 'protected') {
     return block.text.replace(/^⟦/, '').replace(/ · kept as is⟧$/, '');

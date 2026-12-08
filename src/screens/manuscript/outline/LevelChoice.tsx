@@ -6,6 +6,7 @@
  */
 import React, {useMemo} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
+import type {HeadingContext} from '../../../domain/headingRule';
 import type {HeadingLevel} from '../../../domain/headingText';
 import type {OutlineBlock} from '../../../domain/outlineModel';
 import {plannedOrder, sectionOf, type PlannedChange} from '../../../domain/outlinePlan';
@@ -14,6 +15,7 @@ import {COLORS, FONT, RADII, SPACING} from '../../../ui/theme';
 interface Props {
   order: OutlineBlock[];
   plan: PlannedChange[];
+  context: HeadingContext;
   headingKey: string;
   level: 0 | HeadingLevel;
   onChoose: (withSubheadings: boolean) => void;
@@ -21,8 +23,14 @@ interface Props {
 
 const PREVIEW_LINES = 4;
 
-function preview(order: OutlineBlock[], plan: PlannedChange[], change: PlannedChange, keys: string[]): string[] {
-  const after = plannedOrder(order, [...plan, change]).order;
+function preview(
+  order: OutlineBlock[],
+  plan: PlannedChange[],
+  context: HeadingContext,
+  change: PlannedChange,
+  keys: string[],
+): string[] {
+  const after = plannedOrder(order, [...plan, change], context).order;
   const lines = after
     .filter(block => keys.includes(block.key) && block.kind === 'heading')
     .map(block => `${'    '.repeat(Math.max(0, (block.level ?? 1) - 1))}${block.firstLine}`);
@@ -32,15 +40,15 @@ function preview(order: OutlineBlock[], plan: PlannedChange[], change: PlannedCh
     .slice(0, PREVIEW_LINES);
 }
 
-export default function LevelChoice({order, plan, headingKey, level, onChoose}: Props): React.JSX.Element {
+export default function LevelChoice({order, plan, context, headingKey, level, onChoose}: Props): React.JSX.Element {
   const keys = useMemo(() => sectionOf(order, headingKey), [headingKey, order]);
   const along = useMemo(
-    () => preview(order, plan, {kind: 'level', key: headingKey, level, withSubheadings: true}, keys),
-    [headingKey, keys, level, order, plan],
+    () => preview(order, plan, context, {kind: 'level', key: headingKey, level, withSubheadings: true}, keys),
+    [context, headingKey, keys, level, order, plan],
   );
   const alone = useMemo(
-    () => preview(order, plan, {kind: 'level', key: headingKey, level, withSubheadings: false}, keys),
-    [headingKey, keys, level, order, plan],
+    () => preview(order, plan, context, {kind: 'level', key: headingKey, level, withSubheadings: false}, keys),
+    [context, headingKey, keys, level, order, plan],
   );
   return (
     <View style={styles.row}>

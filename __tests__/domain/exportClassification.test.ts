@@ -13,18 +13,13 @@ import {DEFAULT_EXPORT_CLASSIFICATION_CONFIG as CONFIG} from '../../src/domain/e
 const style = {bold: false, italic: false, border: false};
 
 describe('export classification', () => {
-  it('classifies by font size and italics with the default rules', () => {
-    const role = (fontSize: number, italic = false, isInsideTitleRect = false) =>
-      classifyTextRole({...style, fontSize, italic, isInsideTitleRect, config: CONFIG});
-    expect(role(48)).toBe('heading');
+  it('sorts what is not a heading by font size and italics with the default rules', () => {
+    const role = (fontSize: number, italic = false) => classifyTextRole({...style, fontSize, italic, config: CONFIG});
+    expect(role(48)).toBe('paragraph');
     expect(role(36)).toBe('paragraph');
     expect(role(36, true)).toBe('comment');
     expect(role(20)).toBe('meta');
     expect(role(10)).toBe('unknown');
-    expect(role(36, false, true)).toBe('heading');
-    expect(classifyTextRole({...style, fontSize: 36, isInsideTitleRect: true, config: {...CONFIG, treatTitleTextBoxesAsHeadings: false}})).toBe(
-      'paragraph',
-    );
   });
 
   it('describes a style in one line', () => {

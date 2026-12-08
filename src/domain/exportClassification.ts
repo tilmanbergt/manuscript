@@ -4,9 +4,10 @@ import {splitAtAside} from './noteRegions';
 import type {Rect} from './textboxModel';
 
 /**
- * Classifying scanned textboxes for the DOCX export: their role (title, heading, body, …) by the
- * rules in `exportConfig.ts`, style signatures, reading order, and what the export includes. The
- * aside area (technical-design-aside-area.md §4) is never exported.
+ * Classifying scanned textboxes for the DOCX export: headings by the heading rule
+ * (`headingRule.ts`, as in the Outline), every other textbox's role (paragraph, comment, meta) by
+ * the style rules in `exportConfig.ts`; style signatures, reading order, and what the export
+ * includes. The aside area (technical-design-aside-area.md §4) is never exported.
  */
 
 export type ExportScope = 'currentPage' | 'wholeNote' | 'pageRange';
@@ -27,9 +28,9 @@ export type ScannedTextBox = {
   italic: boolean;
   border: boolean;
   rect: Rect | null;
-  /** Whether a NOTE title covers the textbox (its middle): such a textbox is a heading. */
+  /** Whether a NOTE title covers the textbox (`covers` in `noteTitlesPlan.ts`). */
   underTitle?: boolean;
-  /** A heading's level from its `#`s; 0 when its text has none (a heading by style or title). */
+  /** Its level by the heading rule (`headingRule.ts`, without linked records); 0 for a paragraph. */
   headingLevel?: number;
   /** The textbox's font path, for the Font section's note fonts (technical-design-fonts-layout.md §3.3). */
   fontPath?: string | null;
@@ -78,35 +79,18 @@ function ruleMatches(
   );
 }
 
-export function rectContainsPoint(
-  rect: {left: number; top: number; right: number; bottom: number},
-  point: {x: number; y: number},
-): boolean {
-  return (
-    point.x >= rect.left &&
-    point.x <= rect.right &&
-    point.y >= rect.top &&
-    point.y <= rect.bottom
-  );
-}
-
+/**
+ * The role of a textbox that is not a heading (headings are the heading rule's, `headingRule.ts`):
+ * the first class whose style rules it matches.
+ */
 export function classifyTextRole(params: {
   fontSize: number;
   bold: boolean;
   italic: boolean;
   border: boolean;
-  isInsideTitleRect: boolean;
   config: ExportClassificationConfig;
 }): TextRole {
-  const {fontSize, bold, italic, border, isInsideTitleRect, config} = params;
-
-  if (config.treatTitleTextBoxesAsHeadings && isInsideTitleRect) {
-    return 'heading';
-  }
-
-  if (ruleMatches(config.heading, {fontSize, bold, italic, border})) {
-    return 'heading';
-  }
+  const {fontSize, bold, italic, border, config} = params;
 
   if (ruleMatches(config.paragraph, {fontSize, bold, italic, border})) {
     return 'paragraph';

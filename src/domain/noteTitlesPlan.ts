@@ -2,7 +2,7 @@
  * The NOTE titles the plugin keeps over textboxes, so they show in the note's table of contents
  * (technical-design-linked-files.md §1.5, technical-design-outline-sections.md §4): every linked
  * file's divider and the aside divider (technical-design-aside-area.md §3.3) get exactly one title
- * of ours, and so does every heading whose level (from its `#`s) is one of the titled levels.
+ * of ours, and so does every heading (by the heading rule) whose level is one of the titled levels.
  * Titles of ours carry the block tag `k: 't'` — with the file's source id over a file's divider,
  * with `a` over the aside divider, with the level over a heading. What a page should get is planned here
  * from its elements; `actions/titleSync.ts` carries it out after an import, an Outline apply or on
@@ -15,10 +15,13 @@
  * no longer covers it and is replaced. A heading whose level changed gets a new title too (the
  * style follows the level). Pure.
  */
-import {parseBlockTag} from './blockTag';
+import {parseBlockTag, withHeadingMark} from './blockTag';
 import {isAsideDivider} from './noteRegions';
 import {intersectionRect, rectHeight, rectWidth} from './geometry';
-import {headingLevelOf} from './headingText';
+import {headingLevel} from './headingRule';
+import {headingLevelOf, type HeadingLevel} from './headingText';
+import {plural} from './plural';
+import {isNormalTextElement} from './textboxEditPlan';
 import {ELEMENT_TYPE_TITLE, type PageElementData, type Rect} from './textboxModel';
 
 /** A textbox that needs a title: a file's divider (its source id, level 0), the aside divider or a heading. */
@@ -49,8 +52,11 @@ export function isOwnTitle(element: Pick<PageElementData, 'type' | 'userData'>):
   return element.type === ELEMENT_TYPE_TITLE && parseBlockTag(element.userData)?.k === 't';
 }
 
-/** `titleLevels`: the heading levels that get a title (none: file titles only). */
-export function planTitles(elements: PageElementData[], titleLevels: number[] = []): TitlePlan {
+/**
+ * `titleLevels`: the heading levels that get a title (none: file titles only); `defaultLevel`: the
+ * level of a heading without `#`s (the heading rule, `headingRule.ts`).
+ */
+export function planTitles(elements: PageElementData[], titleLevels: number[] = [], defaultLevel: HeadingLevel = 1): TitlePlan {
   const titles = elements.flatMap(element => {
     if (element.type !== ELEMENT_TYPE_TITLE || !element.title) {
       return [];
@@ -80,7 +86,8 @@ export function planTitles(elements: PageElementData[], titleLevels: number[] = 
     if (isAsideDivider(tag)) {
       return [{numInPage: element.numInPage, rect, sourceId: null, level: 0, aside: true}];
     }
-    const level = headingLevelOf(element.textBox.textContentFull ?? '');
+    // Being under a title doesn't count here: a title is what this plans.
+    const level = headingLevel({text: element.textBox.textContentFull ?? '', tag}, {defaultLevel});
     const foreign = titles.some(title => !title.own && covers(title.rect, rect));
     return level > 0 && titleLevels.includes(level) && !foreign
       ? [{numInPage: element.numInPage, rect, sourceId: null, level, aside: false}]
@@ -108,4 +115,46 @@ export function planTitles(elements: PageElementData[], titleLevels: number[] = 
     insert,
     remove: titles.filter(item => item.own && !kept.has(item.numInPage)).map(item => item.numInPage),
   };
+}
+
+/** What taking over the NOTE titles of a page means (technical-design-note-title-takeover.md §4). */
+export type TakeoverPlan = {
+  /** The titles not ours that cover a textbox: they go (element numbers). */
+  titles: number[];
+  /** Each covered textbox's new `userData`: marked as a heading of the default level unless its `#`s decide. */
+  textboxes: Map<number, string | null>;
+};
+
+/**
+ * Takes over the NOTE titles made by the user or another plugin that cover a textbox on the page:
+ * they go, our titles follow (`planTitles`, by the heading rule), and the textbox keeps being a
+ * heading through the mark in its tag (a text with `#`s needs none). Titles over handwriting or
+ * over nothing stay. Pure.
+ */
+export function planTakeover(elements: PageElementData[], now: Date): TakeoverPlan {
+  const textboxes = elements.filter(isNormalTextElement);
+  const titles: number[] = [];
+  const marked = new Map<number, string | null>();
+  for (const element of elements) {
+    if (element.type !== ELEMENT_TYPE_TITLE || !element.title || isOwnTitle(element)) {
+      continue;
+    }
+    const titleArea = titleRect(element.title);
+    const covered = textboxes.filter(textbox => covers(titleArea, textbox.textBox.textRect));
+    if (covered.length === 0) {
+      continue;
+    }
+    titles.push(element.numInPage);
+    for (const textbox of covered) {
+      const text = textbox.textBox.textContentFull ?? '';
+      const userData = typeof textbox.userData === 'string' ? textbox.userData : null;
+      marked.set(textbox.numInPage, headingLevelOf(text) > 0 ? userData : withHeadingMark(userData, true, now));
+    }
+  }
+  return {titles, textboxes: marked};
+}
+
+/** The line for NOTE titles of others taken over, or null for none: the check and the result say it alike. */
+export function takeoverNote(count: number): string | null {
+  return count > 0 ? `${plural(count, 'NOTE title')} taken over as headings` : null;
 }

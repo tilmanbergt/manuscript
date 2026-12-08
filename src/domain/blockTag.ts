@@ -33,6 +33,11 @@ export type BlockTag = {
   /** A title of ours over a heading: the heading's level (1–3). */
   h?: number;
   /**
+   * On a textbox: a heading at the default level without `#`s in its text
+   * (technical-design-note-title-takeover.md §3, `headingRule.ts`). Never on a piece after the first.
+   */
+  d?: 1;
+  /**
    * On a title of ours: it is the aside divider's title. On a textbox: set aside by an older
    * version, before the aside divider existed; such textboxes still mark where the aside area
    * starts in a note without divider (`noteRegions.ts`). Not written on textboxes any more.
@@ -73,6 +78,9 @@ export function parseBlockTag(userData: unknown): BlockTag | null {
     if (Number.isInteger(value.h)) {
       tag.h = value.h as number;
     }
+    if (value.d === 1) {
+      tag.d = 1;
+    }
     return tag;
   } catch {
     return null;
@@ -108,4 +116,45 @@ export function asideDividerTag(now: Date): BlockTag {
 /** The tag of the NOTE title element of ours over the aside divider. */
 export function asideTitleTag(now: Date): BlockTag {
   return {v: 1, id: newBlockId(now), k: 't', a: 1};
+}
+
+/**
+ * A textbox's `userData` with the default-heading mark set or cleared. A textbox without a tag of
+ * ours gets one when it is marked (its own `userData` is not ours to keep, as for a status); one
+ * without a tag that isn't marked stays as it is.
+ */
+export function withHeadingMark(userData: string | null, marked: boolean, now: Date): string | null {
+  const tag = parseBlockTag(userData);
+  if (!tag) {
+    return marked ? formatBlockTag({v: 1, id: newBlockId(now), d: 1}) : userData;
+  }
+  const next: BlockTag = {...tag};
+  if (marked) {
+    next.d = 1;
+  } else {
+    delete next.d;
+  }
+  return formatBlockTag(next);
+}
+
+/**
+ * The tag of piece `index` of a block cut by Clean up: the first keeps the block's tag (without a
+ * piece number), the others get their own id and no default-heading mark (only a block's first
+ * piece can be a heading). Untagged and not linked: only the first piece keeps it.
+ */
+export function pieceTag(userData: string | null, index: number, now: Date): string | null {
+  const tag = parseBlockTag(userData);
+  if (!tag) {
+    return index === 0 ? userData : null;
+  }
+  const rest: BlockTag = {...tag};
+  delete rest.p;
+  if (index === 0) {
+    return formatBlockTag(rest);
+  }
+  if (!tag.s || tag.i === undefined) {
+    return null;
+  }
+  delete rest.d;
+  return formatBlockTag({...rest, id: newBlockId(now), p: index});
 }

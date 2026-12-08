@@ -1,6 +1,6 @@
 import type {Element, TextBox} from 'sn-plugin-lib';
 import {createOutlineBackupPayload} from '../domain/backupPayload';
-import {formatBlockTag, newBlockId, parseBlockTag, type BlockTag} from '../domain/blockTag';
+import {pieceTag} from '../domain/blockTag';
 import {
   blocksInScope,
   cleanupRange,
@@ -19,7 +19,7 @@ import {startsPage, textArea} from '../domain/pageLayout';
 import {isPenEditDecoration} from '../domain/penEditTags';
 import {plural} from '../domain/plural';
 import {isNormalTextElement} from '../domain/textboxEditPlan';
-import {isOwnTitle} from '../domain/noteTitlesPlan';
+import {planTakeover, takeoverNote} from '../domain/noteTitlesPlan';
 import {ELEMENT_TYPE_TITLE, type PageElementData, type Rect, type TextboxData} from '../domain/textboxModel';
 import {writeBackupFile} from '../storage/backupFile';
 import {getSettings} from '../storage/settingsFile';
@@ -43,7 +43,7 @@ import {
 } from '../supernote/noteTextInsertion';
 import {measureTextboxHeight} from '../supernote/textboxMetrics';
 import type {RebuildBlocker, ReviewPages} from './outlineApply';
-import {syncTitles} from './titleSync';
+import {syncTitles, takeOverTitles, unwrittenMarked} from './titleSync';
 import {ASIDE_DIVIDER_KEY, asideDividerBlock, asideDividerInsert} from './asideArea';
 
 /**
@@ -97,16 +97,13 @@ function styleOf(block: OutlineBlock): LevelStyle | null {
   return styleForLevel(getSettings().import.structure, block.kind === 'file' ? 1 : block.level ?? 0);
 }
 
-/** What is on a page besides the scope's textboxes: handwriting, other textboxes, others' titles. */
+/** What is on a page besides the scope's textboxes: handwriting, other textboxes. */
 function pageContents(elements: Element[], scoped: Set<number>) {
   const loose = elements.some(
     element => !isNormalTextElement(element) && !isPenEditDecoration(element) && element.type !== ELEMENT_TYPE_TITLE,
   );
   const otherText = elements.some(element => isNormalTextElement(element) && !scoped.has(element.numInPage));
-  const userTitle = elements.some(
-    element => element.type === ELEMENT_TYPE_TITLE && !isOwnTitle(element as unknown as PageElementData),
-  );
-  return {loose, otherText, userTitle};
+  return {loose, otherText};
 }
 
 export async function checkCleanup(
@@ -140,7 +137,7 @@ export async function checkCleanup(
   if (scope.kind === 'file' && !fileStartsPage(blocks, scope.sourceId)) {
     blockers.push({
       page: range.first,
-      kind: 'title',
+      kind: 'plan',
       reason: 'the file shares its first page with the file before: clean up the whole note once first',
     });
   }
@@ -167,6 +164,7 @@ export async function checkCleanup(
   }
   const handwriting: number[] = [];
   const keep = new Set<number>();
+  let takeover = 0;
   for (const page of pages) {
     if (review.unread.includes(page)) {
       blockers.push({page, kind: 'unread', reason: 'not read in the Review yet: read it first, so no edits are lost'});
@@ -178,6 +176,7 @@ export async function checkCleanup(
     }
     const elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
     try {
+      takeover += planTakeover(elements as unknown as PageElementData[], new Date()).titles.length;
       if (!rangePages.includes(page)) {
         continue;
       }
@@ -187,9 +186,6 @@ export async function checkCleanup(
       }
       if (contents.loose || contents.otherText) {
         keep.add(page);
-      }
-      if (contents.userTitle) {
-        blockers.push({page, kind: 'title', reason: 'a heading made with NOTE’s title can’t be moved yet'});
       }
     } finally {
       await recycleElements(elements);
@@ -240,6 +236,7 @@ export async function checkCleanup(
     handwriting.length > 0
       ? `handwriting on ${handwriting.length === 1 ? 'page' : 'pages'} ${handwriting.map(page => page + 1).join(', ')} stays in place`
       : null,
+    takeoverNote(takeover),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -256,23 +253,6 @@ export async function checkCleanup(
     area,
     note,
   };
-}
-
-/** The tag of piece `index` of a block: the first keeps the block's tag (without a piece), the others get their own id. */
-function pieceTag(userData: string | null, index: number, now: Date): string | null {
-  const tag = parseBlockTag(userData);
-  if (!tag) {
-    return index === 0 ? userData : null;
-  }
-  const rest: BlockTag = {...tag};
-  delete rest.p;
-  if (index === 0) {
-    return formatBlockTag(rest);
-  }
-  if (!tag.s || tag.i === undefined) {
-    return null;
-  }
-  return formatBlockTag({...rest, id: newBlockId(now), p: index});
 }
 
 function styled(element: TextElement, style: LevelStyle | null) {
@@ -319,11 +299,16 @@ export async function applyCleanup(
       elementOf.set(block.key, element);
     }
 
+    // NOTE titles of others become ours: the covered textboxes carry the mark from here on.
+    const now = new Date();
+    const takeover = takeOverTitles(read, now);
+
     onProgress('Writing the backup…');
     const {backupPath} = await writeBackupFile(
       createOutlineBackupPayload(
         notePath,
         check.pages.map(page => ({page, textboxes: (read.get(page) ?? []).filter(isNormalTextElement)})),
+        takeover.backup,
       ),
     );
 
@@ -335,7 +320,6 @@ export async function applyCleanup(
     }
 
     // Per page: new places and styles first, then removals; new textboxes last.
-    const now = new Date();
     const modified = new Map<number, Element[]>();
     const gone = new Map<number, number[]>();
     const inserts = new Map<number, StyledTextboxInsert[]>();
@@ -417,8 +401,11 @@ export async function applyCleanup(
 
     for (const page of check.pages) {
       onProgress(`Changing page ${page + 1}…`);
-      await modifyPageElements(notePath, page, modified.get(page) ?? []);
-      await deletePageElements(notePath, page, gone.get(page) ?? []);
+      const changes = modified.get(page) ?? [];
+      const removals = gone.get(page) ?? [];
+      const written = new Set([...changes.map(element => element.numInPage), ...removals]);
+      await modifyPageElements(notePath, page, [...changes, ...unwrittenMarked(takeover, page, written)]);
+      await deletePageElements(notePath, page, [...removals, ...(takeover.pages.get(page)?.titles ?? [])]);
     }
     for (const [page, items] of [...inserts].sort((a, b) => a[0] - b[0])) {
       onProgress(`Writing page ${page + 1}…`);

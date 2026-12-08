@@ -1,8 +1,8 @@
 /**
- * Settings → Export: the classification rules of Export DOCX — whether textboxes in title areas
- * are headings, and per class the size range and whether bold, italic and a border are required
- * (Any / Yes / No). Every valid change is saved; a class whose min size is above its max size is
- * named and the last valid rules stay in use.
+ * Settings → Export: the style rules of Export DOCX for textboxes that are not headings — per
+ * class the size range and whether bold, italic and a border are required (Any / Yes / No).
+ * Headings are found as in the Outline (`headingRule.ts`). Every valid change is saved; a class
+ * whose min size is above its max size is named and the last valid rules stay in use.
  */
 import React, {useState} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
@@ -14,18 +14,16 @@ import {
 } from '../../../domain/exportConfig';
 import {exportRulesProblem} from '../../../domain/exportRulesCheck';
 import {getSettings, updateSettings} from '../../../storage/settingsFile';
-import Checkbox from '../../../ui/Checkbox';
 import NumberField from '../../../ui/NumberField';
 import PillButton from '../../../ui/PillButton';
 import Segmented from '../../../ui/Segmented';
 import {COLORS, FONT, SPACING} from '../../../ui/theme';
 import {Hint, Row, Section} from './SettingsParts';
 
-type ClassKey = 'heading' | 'paragraph' | 'comment' | 'meta';
+type ClassKey = 'paragraph' | 'comment' | 'meta';
 type StyleKey = 'bold' | 'italic' | 'border';
 
 const CLASSES: Array<{key: ClassKey; label: string}> = [
-  {key: 'heading', label: 'Heading'},
   {key: 'paragraph', label: 'Paragraph'},
   {key: 'comment', label: 'Comment'},
   {key: 'meta', label: 'Meta'},
@@ -57,12 +55,10 @@ export default function ExportSettings(): React.JSX.Element {
   return (
     <Section title="Classification rules of Export DOCX">
       {problem ? <Text style={styles.error}>{problem} The last valid rules are still used.</Text> : null}
-      <Checkbox
-        label="Textboxes in Supernote title areas are headings"
-        checked={rules.treatTitleTextBoxesAsHeadings}
-        onChange={value => change({...rules, treatTitleTextBoxesAsHeadings: value})}
-      />
-      <Hint>Every other textbox gets the first class whose rules it matches. Any matches with and without the style.</Hint>
+      <Hint>
+        Headings are found as in the Outline: # at the start, a heading made in the Outline, or a NOTE title over the
+        textbox. Every other textbox gets the first class whose rules it matches. Any matches with and without the style.
+      </Hint>
       {CLASSES.map(({key, label}) => (
         <View key={key} style={styles.row}>
           <Text style={styles.className}>{label}</Text>

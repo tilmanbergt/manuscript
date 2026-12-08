@@ -75,7 +75,7 @@ export type LinkedNote = {
 };
 
 export function sourceItems(scanned: ScannedTextBox[]): SourceItem[] {
-  return scanned.map(item => ({page: item.page, text: item.text, tag: parseBlockTag(item.userData)}));
+  return scanned.map(item => ({page: item.page, text: item.text, tag: parseBlockTag(item.userData), underTitle: item.underTitle}));
 }
 
 /** The note's textboxes in reading order: from the cache, or scanned (`fresh` always scans). */
@@ -161,7 +161,13 @@ async function linkedFiles(
   const files: LinkedFile[] = [];
   for (const record of records) {
     const segment = segments.bySource.get(record.sourceId) ?? [];
-    const options: CrossingOptions = {accept, elsewhere: held.get(record.sourceId), lookup, aside: aside.get(record.sourceId)};
+    const options: CrossingOptions = {
+      accept,
+      elsewhere: held.get(record.sourceId),
+      lookup,
+      aside: aside.get(record.sourceId),
+      defaultLevel: getSettings().outline.defaultHeadingLevel,
+    };
     files.push(await linkedFile(record, segment, hasDivider.get(record.sourceId) ?? false, options));
   }
   return files;

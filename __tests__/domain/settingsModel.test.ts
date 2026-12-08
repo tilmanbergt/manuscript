@@ -35,7 +35,7 @@ describe('parseSettings', () => {
         includeComments: true,
         rules: {
           ...DEFAULT_PLUGIN_SETTINGS.export.rules,
-          heading: {...DEFAULT_PLUGIN_SETTINGS.export.rules.heading, bold: 'yes' as const},
+          comment: {...DEFAULT_PLUGIN_SETTINGS.export.rules.comment, bold: 'yes' as const},
         },
       },
       markers: {calibration: {offsetX: -10, offsetY: 0, widthAdjustment: 24}},
@@ -49,6 +49,17 @@ describe('parseSettings', () => {
     );
     expect(settings.outline).toEqual({defaultHeadingLevel: 2, titleLevels: [1, 3], titleStyles: {1: 4, 2: 3, 3: 2}});
     expect(parseSettings(null).outline).toEqual({defaultHeadingLevel: 1, titleLevels: [1, 2], titleStyles: {1: 1, 2: 3, 3: 2}});
+  });
+
+  it('rules stored with a heading rule: paragraphs and comments reach as far as it did', () => {
+    const old = {
+      heading: {minFontSize: 41, maxFontSize: 120},
+      paragraph: {minFontSize: 30, maxFontSize: 40},
+      comment: {minFontSize: 30, maxFontSize: 40, italic: 'yes'},
+    };
+    const rules = parseSettings(JSON.stringify({export: {rules: old}})).export.rules;
+    expect(rules).not.toHaveProperty('heading');
+    expect([rules.paragraph.maxFontSize, rules.comment.maxFontSize, rules.meta.maxFontSize]).toEqual([120, 120, 29]);
   });
 
   it('replaces only the invalid fields', () => {
@@ -128,7 +139,7 @@ describe('export rules check', () => {
 
   it('accepts the defaults and names a class with min above max', () => {
     expect(exportRulesProblem(rules)).toBeNull();
-    expect(exportRulesProblem({...rules, comment: {...rules.comment, minFontSize: 50}})).toBe(
+    expect(exportRulesProblem({...rules, comment: {...rules.comment, minFontSize: 250}})).toBe(
       'Comment: the min size is above the max size.',
     );
   });
