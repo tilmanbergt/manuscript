@@ -44,6 +44,7 @@ import {useManuscriptReview} from './useManuscriptReview';
 import {useOutline, type Outline} from './outline/useOutline';
 import {useLinkedFiles, type LinkedFiles} from './useLinkedFiles';
 import ReviewNavBar from './review/ReviewNavBar';
+import {headingTitleOf} from '../../domain/headingText';
 import {useReviewNav} from './review/useReviewNav';
 
 type Tab = 'review' | 'outline' | 'files';
@@ -156,6 +157,8 @@ function ManuscriptCard({
     setView('settings');
   }, []);
   const [reviewBlocked, setReviewBlocked] = useState(false);
+  // A paragraph the Review's "In the Outline ›" asks the Outline to show.
+  const [outlineFocus, setOutlineFocus] = useState<{page: number; numInPage: number; seq: number} | null>(null);
   const [jumpError, setJumpError] = useState<string | null>(null);
   // Go to a page: NOTE shows it, and the card closes so it can be seen.
   const goToPage = useCallback(
@@ -256,6 +259,14 @@ function ManuscriptCard({
   const reviewPage = (page: number) => {
     nav.showPage(page);
     setTab('review');
+  };
+  const showOnPage = (page: number, numInPage: number) => {
+    nav.showParagraph(page, numInPage);
+    setTab('review');
+  };
+  const showInOutline = (page: number, numInPage: number) => {
+    setOutlineFocus(previous => ({page, numInPage, seq: (previous?.seq ?? 0) + 1}));
+    setTab('outline');
   };
   // The page the Review shows: Apply applies its edits (technical-design-mark-dialogue.md §5.6).
   const shownPage = nav.page;
@@ -392,12 +403,16 @@ function ManuscriptCard({
           onBlockedChange={onBlockedChange}
           nav={nav}
           onGoToPage={goToPage}
+          onShowInOutline={showInOutline}
+          outlineTitle={(page, numInPage) => outlineTitleOf(outline, page, numInPage)}
         />
       ) : (
         <OutlineTab
           outline={outline}
           disabled={busy || loading}
           onReviewPage={reviewPage}
+          onShowOnPage={showOnPage}
+          focus={outlineFocus}
           onGoToPage={goToPage}
         />
       )}
@@ -594,3 +609,21 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.sm,
   },
 });
+
+/**
+ * The heading a paragraph belongs to, for the Review's link into the Outline: "§ <heading>" when
+ * the Outline has read the note, else null (no scan just for the label).
+ */
+function outlineTitleOf(outline: Outline, page: number, numInPage: number): string | null {
+  const blocks = outline.blocks;
+  if (!blocks) {
+    return null;
+  }
+  const at = blocks.findIndex(block => block.page === page && block.numInPage === numInPage);
+  for (let index = at; index >= 0; index -= 1) {
+    if (blocks[index].kind === 'heading' || blocks[index].kind === 'file') {
+      return headingTitleOf(blocks[index].text).split('\n')[0].trim() || null;
+    }
+  }
+  return null;
+}

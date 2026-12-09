@@ -54,6 +54,8 @@ const ROW_CHROME = 2 * ROW_BORDER + 2 * SPACING.sm + 2 * LINE_HEIGHT.small + SPA
 const ROW_SIDES = 32 + 96 + 2 * SPACING.md + 2 * (SPACING.sm + ROW_BORDER);
 /** Average character width of the row text as a share of its size; generous, as changes are bold. */
 const ROW_CHAR_WIDTH_SHARE = 0.6;
+/** The longest heading name the top line's link into the Outline shows. */
+const OUTLINE_NAME_MAX = 24;
 
 type PendingDrop = {title: string; page: number; items: DropItem[]; withHandwriting: boolean; forAttention: boolean};
 
@@ -68,9 +70,22 @@ interface Props {
   onBlockedChange: (blocked: boolean) => void;
   /** Close the card and show a page of the note in NOTE. */
   onGoToPage: (page: number) => void;
+  /** The Outline with this paragraph in its panel. */
+  onShowInOutline: (page: number, numInPage: number) => void;
+  /** The heading a paragraph belongs to, when the Outline has read the note. */
+  outlineTitle: (page: number, numInPage: number) => string | null;
 }
 
-export default function ReviewTab({review, nav, onClose, focusPenEditId, onBlockedChange, onGoToPage}: Props): React.JSX.Element {
+export default function ReviewTab({
+  review,
+  nav,
+  onClose,
+  focusPenEditId,
+  onBlockedChange,
+  onGoToPage,
+  onShowInOutline,
+  outlineTitle,
+}: Props): React.JSX.Element {
   const {note, pages, view, loading, busy, applied} = review;
   const [editing, setEditing] = useState(false);
   const [pendingDrop, setPendingDrop] = useState<PendingDrop | null>(null);
@@ -226,6 +241,17 @@ export default function ReviewTab({review, nav, onClose, focusPenEditId, onBlock
     nav.readingFor !== null
       ? `Reading page ${nav.readingFor + 1}…`
       : `Page ${page + 1} of ${Math.max(1, pageCount)}${viewReview?.state === 'read' ? ` · ${pageCounts}` : ''}`;
+  // "§ <heading> ›" into the Outline: the selected change's paragraph in the List, the page's first
+  // paragraph in the page view.
+  const outlineAt =
+    nav.mode === 'list' && selected && selected.page === page
+      ? selected.operation.targetTextboxNumInPage
+      : viewReview?.state === 'read'
+      ? viewReview.preview.pageText?.textboxes[0]?.numInPage ?? null
+      : null;
+  const fullName = outlineAt !== null ? outlineTitle(page, outlineAt) : null;
+  // Short enough for the top line.
+  const outlineName = fullName && fullName.length > OUTLINE_NAME_MAX ? `${fullName.slice(0, OUTLINE_NAME_MAX - 1)}…` : fullName;
   const bar = (
     <ReviewModeBar
       mode={nav.mode}
@@ -240,6 +266,11 @@ export default function ReviewTab({review, nav, onClose, focusPenEditId, onBlock
       } : null}
       onReadAll={unread.length > 0 ? {label: `Read ${plural(unread.length, 'page')}`, onPress: () => readPages(unread)} : null}
       onOpenInNote={pageCount > 0 ? () => onGoToPage(page) : null}
+      onOutline={
+        outlineAt !== null
+          ? {label: outlineName ? `§ ${outlineName} ›` : 'In the Outline ›', onPress: () => onShowInOutline(page, outlineAt)}
+          : null
+      }
       disabled={busy || loading}
     />
   );

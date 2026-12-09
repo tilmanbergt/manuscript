@@ -1,7 +1,8 @@
 /**
  * The Outline's bottom panel (technical-design-outline-sections.md §3, §3.1, §7.1): whatever was
  * tapped last — an entry of the Contents (a file, a heading, Start, Not in a file, Set aside) or a
- * paragraph. Top to bottom: an info line with Go to page ›, one line with Level (and Status for a
+ * paragraph. Top to bottom: an info line with Show on page › (the Review) and Open page n in the
+ * note › (NOTE), one line with Level (and Status for a
  * paragraph), the text, and the action bar. Moves, levels and removals are planned, not done;
  * anything with edits waiting offers its review instead. Which actions a block gets, in the text
  * or in the aside area, comes from `domain/outlineActions.ts`.
@@ -29,6 +30,8 @@ interface Props {
   view: OutlineView;
   disabled: boolean;
   onReviewPage: (page: number) => void;
+  /** The Review on this paragraph's page, the paragraph's first change current. */
+  onShowOnPage: (page: number, numInPage: number) => void;
   onGoToPage: (page: number) => void;
 }
 
@@ -54,7 +57,7 @@ const PSEUDO_HINT: Record<string, string> = {
 const ASIDE_HINT =
   'Everything below this heading stays in the note and is never written to a file or exported. Sort it under your own headings typed on the page; Move back puts a paragraph into the text again.';
 
-export default function DetailsPanel({outline, view, disabled, onReviewPage, onGoToPage}: Props): React.JSX.Element {
+export default function DetailsPanel({outline, view, disabled, onReviewPage, onShowOnPage, onGoToPage}: Props): React.JSX.Element {
   const {subject, shown, order, moveContents} = view;
   const [levelAsk, setLevelAsk] = useState<{key: string; level: 0 | HeadingLevel} | null>(null);
   useEffect(() => setLevelAsk(null), [subject?.key]);
@@ -96,6 +99,7 @@ export default function DetailsPanel({outline, view, disabled, onReviewPage, onG
           text={`Set aside · ${pagesOf(section)} · ${plural(entry.own.length, 'paragraph')}${entry.children.length ? `, ${plural(entry.children.length, 'heading')}` : ''} · in no file`}
           page={block.page}
           onGoToPage={onGoToPage}
+          onShowOnPage={() => onShowOnPage(block.page, block.numInPage)}
           disabled={busy}
         />
         <View style={styles.body}>
@@ -112,7 +116,8 @@ export default function DetailsPanel({outline, view, disabled, onReviewPage, onG
     const move = (target: string | null) => target !== null && outline.move(block.key, target);
     return (
       <View style={styles.panel}>
-        <InfoLine text={`File · ${pagesOf(section)} · ${plural(entry.own.length, 'paragraph')} before its first heading`} page={block.page} onGoToPage={onGoToPage} disabled={busy} />
+        <InfoLine text={`File · ${pagesOf(section)} · ${plural(entry.own.length, 'paragraph')} before its first heading`} page={block.page} onGoToPage={onGoToPage}
+          onShowOnPage={() => onShowOnPage(block.page, block.numInPage)} disabled={busy} />
         <View style={styles.body}>
           <Text style={styles.title}>{entry.title}</Text>
           <Text style={styles.hint}>A file moves with all its text; its title and index.txt follow.</Text>
@@ -149,6 +154,7 @@ export default function DetailsPanel({outline, view, disabled, onReviewPage, onG
           text={`Heading · ${pagesOf(section)} · ${plural(entry.own.length, 'paragraph')}${subheadings ? `, ${plural(subheadings, 'subheading')}` : ''}${edits ? ` · ${plural(edits, 'edit')} waiting` : ''}`}
           page={block.page}
           onGoToPage={onGoToPage}
+          onShowOnPage={() => onShowOnPage(block.page, block.numInPage)}
           disabled={busy}
         />
         <View style={styles.choices}>
@@ -222,6 +228,7 @@ export default function DetailsPanel({outline, view, disabled, onReviewPage, onG
         }${notesInfo(block)}`}
         page={block.page}
         onGoToPage={onGoToPage}
+          onShowOnPage={() => onShowOnPage(block.page, block.numInPage)}
         disabled={busy}
       />
       <View style={[styles.choices, styles.choicesRow]}>
@@ -320,11 +327,13 @@ function InfoLine({
   text,
   page,
   onGoToPage,
+  onShowOnPage,
   disabled,
 }: {
   text: string;
   page: number;
   onGoToPage: (page: number) => void;
+  onShowOnPage: () => void;
   disabled: boolean;
 }): React.JSX.Element {
   return (
@@ -332,7 +341,8 @@ function InfoLine({
       <Text style={[styles.info, styles.flex]} numberOfLines={1}>
         {text}
       </Text>
-      <TextLink label={`Go to page ${page + 1} ${GLYPH.next}`} onPress={() => onGoToPage(page)} disabled={disabled} />
+      <TextLink label={`Show on page ${GLYPH.next}`} onPress={onShowOnPage} disabled={disabled} />
+      <TextLink label={`Open page ${page + 1} in the note ${GLYPH.next}`} onPress={() => onGoToPage(page)} disabled={disabled} />
     </View>
   );
 }

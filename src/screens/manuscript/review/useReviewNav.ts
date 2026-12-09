@@ -33,6 +33,8 @@ export type ReviewNav = {
   setList: (list: ReviewList) => void;
   select: (list: ReviewList, key: string) => void;
   showPage: (page: number) => void;
+  /** A paragraph's page (from the Outline), its first change current once the page is read. */
+  showParagraph: (page: number, numInPage: number) => void;
   turnPage: (direction: 1 | -1) => void;
   stepChange: (direction: 1 | -1) => void;
   canStep: (direction: 1 | -1) => boolean;
@@ -51,6 +53,7 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
   const [noteKey, setNoteKey] = useState<string | null>(null);
   const [fromTap, setFromTap] = useState(false);
   const [pending, setPending] = useState<{direction: 1 | -1; page: number} | null>(null);
+  const [target, setTarget] = useState<{page: number; numInPage: number} | null>(null);
 
   // The note opens on its current page once it is known.
   const currentPage = note?.currentPage;
@@ -191,6 +194,30 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
     requestEinkRefresh();
   }, [items, makeCurrent, pending, pendingState, read, unread]);
 
+  const showParagraph = useCallback(
+    (at: number, numInPage: number) => {
+      setFromTap(false);
+      setTarget({page: at, numInPage});
+      showPage(at);
+    },
+    [showPage],
+  );
+  // The paragraph's first change becomes current once its page is read.
+  const targetReview = target ? pages[target.page] : undefined;
+  useEffect(() => {
+    if (!target || targetReview?.state !== 'read') {
+      return;
+    }
+    setTarget(null);
+    const uuid = targetReview.preview.pageText?.textboxes.find(item => item.numInPage === target.numInPage)?.uuid;
+    const first = view.entries
+      .filter(entry => entry.page === target.page && entry.operation.targetTextboxUuid === uuid)
+      .map(entry => items.find(item => item.list === 'change' && item.key === entry.key))
+      .filter((item): item is NavItem => !!item)
+      .sort((a, b) => a.y - b.y)[0];
+    makeCurrent(first ?? firstItemOfPage(items, target.page));
+  }, [items, makeCurrent, target, targetReview, view.entries]);
+
   const canStep = useCallback(
     (direction: 1 | -1) => nextItem(items, current, page, direction, unread) !== null,
     [current, items, page, unread],
@@ -256,6 +283,7 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
     setList: setListState,
     select,
     showPage,
+    showParagraph,
     turnPage,
     stepChange: step,
     canStep,

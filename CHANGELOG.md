@@ -7,6 +7,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 ### Added
 
 - The Review's Page view: switch List · Page at the top of the Review to read the page as it will be after Apply, the changes quietly marked (new text bold, swapped words italic, where text goes underlined, "✎ being read" for handwriting not read yet, "?" for what is still to decide, the note signs in the margin). Tap a change to open it in the List; "‹ Page" goes back. The Review opens in the mode last used.
+- Links between the Outline and the Review: "Show on page ›" in the Outline's panel opens the Review on that paragraph (its first change current); "§ <heading> ›" in the Review's top line opens the Outline on that paragraph. The Outline's "Go to page n ›" is now "Open page n in the note ›".
 
 ### Changed
 
