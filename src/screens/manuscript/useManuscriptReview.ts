@@ -438,8 +438,13 @@ export function useManuscriptReview(): ManuscriptReview {
   const afterWriteOf = useCallback(
     async (written: number[], current: number, keepStatus: boolean) => {
       await stop();
-      const info = await readNoteInfo();
-      if (info.pageCount !== noteRef.current?.pageCount || info.notePath !== noteRef.current?.notePath) {
+      // The note was written already: if its info can't be read, the written pages are still read
+      // again (a page that fails shows as failed), so no plan from before the write stays to apply.
+      const info = await readNoteInfo().catch(error => {
+        console.warn('[Manuscript] note info not read after a write', String(error));
+        return null;
+      });
+      if (info && (info.pageCount !== noteRef.current?.pageCount || info.notePath !== noteRef.current?.notePath)) {
         setLoading(true);
         setAnalyses({});
         resetOptions();
