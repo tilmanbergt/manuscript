@@ -73,7 +73,10 @@ On a note with linked files, Import adds the file: always linked, on a new page 
 "Whole folder" binds the chosen file's folder to the note: under "Files and order" choose its files and whether the folder is ordered. An ordered folder keeps the note's order of the files in its index.txt (index.md in Obsidian, a list of [[links]] the plugin writes); a folder with an index.txt is ordered by it. New files of the folder are added later from Manuscript → Files. A note is bound to one folder; it can't get files from elsewhere.
 
 ## Where it goes
-Into the current page when its writing area is empty, otherwise onto new pages after it. The preview shows the first pages to scale. Font sizes, margins and which headings start a new page are set under Layout › (Settings → Layout); the default margins leave room for handwriting on the right and at the bottom.`;
+Into the current page when its writing area is empty, otherwise onto new pages after it. The preview shows the first pages to scale. The font, sizes, margins, the space between paragraphs and before headings, and which headings start a new page are set under Layout › (Settings → Layout); the default margins leave room for handwriting on the right and at the bottom. A heading never ends a page on its own: it moves to the next page with its paragraph.
+
+## Font
+The text is set in Font for text (Settings → Layout). Andika is recommended: its lines stand further apart, which leaves room for marks. Marks work only on fonts Manuscript can read: Andika, the system font and fonts in MyStyle/fonts. The Supernote's own fonts need a copy in MyStyle/Manuscript/fonts.`;
 
 export const URL_IMPORT_HELP = `## What it does
 Downloads one text or Markdown file from an address and saves it as a new .txt file. Then Import opens on that file with its preview; your note changes only when you tap Import there.
@@ -105,7 +108,7 @@ export type EmptyText = {title: string; text: string};
 
 export const NO_MARKS: EmptyText = {
   title: 'No edit marks on this page.',
-  text: 'Delete: draw a line through the words. Replace: add a small loop at its end, then write the new words as the very next thing, anywhere on the page; lasso them and tap Insertion or Replacement. ? shows every mark.',
+  text: 'Delete: draw a line through the words. Replace: the same line, then write the new words beside the textbox as the very next thing; lasso only them (not the textbox) and tap Insertion or Replacement. ? shows every mark.',
 };
 
 /** The Outline's Set aside view with nothing set aside (technical-design-aside-area.md §5.3). */

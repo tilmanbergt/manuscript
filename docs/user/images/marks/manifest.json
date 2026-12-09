@@ -1,6 +1,6 @@
 {
   "delete": {
-    "hash": "303c8fac8b771fd3",
+    "hash": "5e25a33ffe4fc520",
     "width": 960,
     "height": 336,
     "bytes": 6247,
@@ -11,21 +11,21 @@
     }
   },
   "replace": {
-    "hash": "00cf1934962faba5",
+    "hash": "932d856b1c54d4cf",
     "width": 960,
-    "height": 425,
-    "bytes": 9936,
+    "height": 461,
+    "bytes": 11152,
     "icon": {
       "width": 212,
-      "height": 80,
-      "bytes": 1734
+      "height": 64,
+      "bytes": 1446
     }
   },
   "insert": {
-    "hash": "417806efbb9d42c2",
+    "hash": "fe0835ecc5644d25",
     "width": 960,
-    "height": 425,
-    "bytes": 9545,
+    "height": 461,
+    "bytes": 11172,
     "icon": {
       "width": 167,
       "height": 80,
@@ -33,7 +33,7 @@
     }
   },
   "space": {
-    "hash": "9f236dc33b3ce617",
+    "hash": "8c5b0cc6ee06b7b3",
     "width": 960,
     "height": 374,
     "bytes": 7267,
@@ -44,7 +44,7 @@
     }
   },
   "delete-letters": {
-    "hash": "af8603179b4b6100",
+    "hash": "a0db1f560274a8d0",
     "width": 960,
     "height": 336,
     "bytes": 5698,
@@ -55,10 +55,10 @@
     }
   },
   "slash": {
-    "hash": "61136df75bac6b88",
+    "hash": "7203589906a8f5fe",
     "width": 960,
-    "height": 425,
-    "bytes": 9671,
+    "height": 461,
+    "bytes": 9766,
     "icon": {
       "width": 211,
       "height": 64,
@@ -66,7 +66,7 @@
     }
   },
   "punctuation": {
-    "hash": "06e489ce94bc9b3d",
+    "hash": "bd0e3cc9dcf14a4c",
     "width": 960,
     "height": 390,
     "bytes": 7111,
@@ -77,7 +77,7 @@
     }
   },
   "close-up": {
-    "hash": "ec251b7fe14d8e0e",
+    "hash": "3e7d8d9957c75635",
     "width": 960,
     "height": 342,
     "bytes": 6715,
@@ -88,7 +88,7 @@
     }
   },
   "close-up-wrap": {
-    "hash": "d57eccd282b213e7",
+    "hash": "d08d2dc3fb14141b",
     "width": 960,
     "height": 394,
     "bytes": 8529,
@@ -99,7 +99,7 @@
     }
   },
   "swap": {
-    "hash": "7afb991ae59a0c76",
+    "hash": "d9f773acdc269241",
     "width": 960,
     "height": 336,
     "bytes": 6339,
@@ -110,7 +110,7 @@
     }
   },
   "paragraph-step": {
-    "hash": "e6ec7e972711eb38",
+    "hash": "12cb106c61b1382e",
     "width": 960,
     "height": 441,
     "bytes": 9991,
@@ -121,7 +121,7 @@
     }
   },
   "paragraph-sideways": {
-    "hash": "1be8bc0f479ea2cc",
+    "hash": "1ebf77299a56a985",
     "width": 960,
     "height": 705,
     "bytes": 18574,
@@ -132,10 +132,10 @@
     }
   },
   "insert-paragraph": {
-    "hash": "6529bd85338d2681",
+    "hash": "34bdf29474c463bf",
     "width": 960,
-    "height": 742,
-    "bytes": 17296,
+    "height": 778,
+    "bytes": 17770,
     "icon": {
       "width": 321,
       "height": 143,

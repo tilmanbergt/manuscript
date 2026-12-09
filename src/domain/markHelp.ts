@@ -37,16 +37,18 @@ export const MARK_HELP: MarkHelpEntry[] = [
     keep: [
       'One line of text per stroke: draw another for the next line.',
       'A comma right after a struck word stays unless your line reaches it.',
+      'Tag new words written right after the strike, and it becomes a replacement.',
     ],
   },
   {
     id: 'replace',
     name: 'Replace',
-    glance: 'Strike, plus a small circle',
+    glance: 'Strike, then the new words',
     needsText: true,
-    draw: 'Strike the words (a small circle after the strike for the number is optional). Then, as the very next thing, write the new words anywhere on the page and tag them.',
+    draw: 'Strike the words. Then, as the very next thing, write the new words beside the textbox and tag them. Manuscript draws a small ring with the number by the strike.',
     keep: [
-      'Write the new words as the very next thing after the mark: the text pairs with the mark drawn just before it.',
+      'Lasso only the new words: not the textbox, not the strike.',
+      'A loop or small circle of your own after the strike works too; the number goes into it.',
       'No mark found? The card offers Select mark or Insert right here.',
     ],
   },
@@ -55,7 +57,7 @@ export const MARK_HELP: MarkHelpEntry[] = [
     name: 'Insert',
     glance: '∧ or V where the words go',
     needsText: true,
-    draw: 'A ∧ or V on the line, its tip between two words or inside a word, big enough for the number between its legs (or draw an empty circle there for it). Then, as the very next thing, write the new text anywhere on the page and tag it.',
+    draw: 'A ∧ or V on the line, its tip between two words or inside a word. Then, as the very next thing, write the new text beside the textbox and tag it. Manuscript puts the number in a ring between the legs.',
     keep: [
       'In a gap it adds words, with spaces; between letters it adds letters, without.',
       '"Check place" means the tip was between two lines: look where the text went.',
@@ -80,7 +82,7 @@ export const MARK_HELP: MarkHelpEntry[] = [
     draw: 'Strike the letters and draw a short line across each end of the strike, exactly where the deletion starts and ends. Nothing to write: exactly what is between the lines goes.',
     keep: [
       'The short lines mark exact places, from one letter to several words, even inside a word; a strike alone takes whole words.',
-      'To replace exactly that part, tag the new text right after the short lines (a small circle near them, drawn right after, holds the number if you like).',
+      'To replace exactly that part, tag new words written right after the short lines; Manuscript draws the ring with the number.',
     ],
   },
   {
@@ -162,15 +164,15 @@ export const MARK_HELP: MarkHelpEntry[] = [
     name: 'New paragraph',
     glance: '< or > between paragraphs',
     needsText: true,
-    draw: 'A < or > in the space between two paragraphs. Then, as the very next thing, write the new paragraph anywhere on the page and tag it.',
+    draw: 'A < or > in the space between two paragraphs. Then, as the very next thing, write the new paragraph beside the text and tag it.',
     keep: ['The text becomes a textbox of its own; paragraphs below move down to make room.'],
   },
 ];
 
 /** The keys under the overview. */
 export const MARK_HELP_KEYS = {
-  text: 'Make the mark, then write the new words as the very next thing, anywhere on the page. Lasso them and tap Insertion or Replacement in the lasso toolbar.',
-  numbers: 'Grey numbers are placed by Manuscript when you tag text. They pair the text with its mark; you never write them.',
+  text: 'Mark the text, write the new words beside the textbox right after it, lasso only those words and tap Insertion or Replacement.',
+  numbers: 'Grey numbers connect new words to their mark; Manuscript puts them there a moment after you tap. You never write them.',
 };
 
 export const REVIEW_HELP: HelpBlock[] = [
@@ -184,7 +186,7 @@ export const REVIEW_HELP: HelpBlock[] = [
   },
   {
     title: 'Tagged text',
-    text: 'It is recognized while you read; until then a grey placeholder stands in. On the right, tap the recognized text to correct it with the Supernote keyboard’s handwriting input, then Done. The handwriting is shown below it.',
+    text: 'Manuscript reads tagged handwriting in the background right after you tag it, so its text is usually there when the review opens; until then a grey placeholder stands in. On the right, tap the recognized text to correct it with the Supernote keyboard’s handwriting input, then Done. The handwriting is shown below it.',
   },
   {
     title: 'To decide',
@@ -219,8 +221,12 @@ export const REVIEW_HELP: HelpBlock[] = [
     text: 'In the Outline a heading is a textbox starting with #, ## or ###, one made a heading there, or one under a NOTE title; without #s it has the default level (Settings → Outline). Level ¶ makes it a paragraph again. A NOTE title you made yourself becomes Manuscript’s when an Apply in the Outline or Clean up changes its page: the text stays as it is, Manuscript keeps the title from then on, and the file gets the heading with its #s.',
   },
   {
-    title: 'Wrong words picked?',
-    text: 'If the status line says a font can’t be read, the marks on those textboxes are ignored: copy the font file (same file name) to MyStyle/Manuscript/fonts and open Manuscript again. Settings has the calibration and, under Diagnostics, Write Diagnostic Data: one file for a bug report.',
+    title: 'Fonts',
+    text: 'Manuscript finds the words under a mark by measuring the text in its textbox’s font, so it needs to read the font’s file. It can for Andika, the system font and your fonts in MyStyle/fonts. The fonts that come with the Supernote, such as 851tegakizatsu, sit in a folder plugins can’t read: marks on text in them would hit the wrong words, so they are ignored and listed under To decide, and the status line names the font. Copy the font file to MyStyle/Manuscript/fonts under the font’s name, or choose a readable font in Settings → Layout → Font for text. Andika (Install there) leaves more room between the lines for marks.',
+  },
+  {
+    title: 'Something wrong?',
+    text: 'Settings has the calibration and, under Diagnostics, Write Diagnostic Data: one file for a bug report.',
   },
 ];
 
@@ -232,7 +238,7 @@ export const GETTING_STARTED: StartBlock[] = [
   },
   {
     title: 'The buttons',
-    text: 'Manuscript (note toolbar): the card - Review lists the marks of the pages and applies them, Outline shows headings and paragraphs to move, Files imports, links and exports, Settings. Insertion or Replacement (lasso toolbar): lasso the new words you wrote as the very next thing after a mark, anywhere on the page, to make them its new text. Comment or Image (lasso toolbar): keep handwriting beside the text as a comment or an image. Textbox Tools (lasso toolbar, with textboxes selected): split, join, clean up.',
+    text: 'Manuscript (note toolbar): the card - Review lists the marks of the pages and applies them, Outline shows headings and paragraphs to move, Files imports, links and exports, Settings. Insertion or Replacement (lasso toolbar, handwriting only): makes the new words you wrote beside the textbox right after a mark that mark’s new text. Comment or Image (lasso toolbar): keep handwriting beside the text as a comment or an image. Textbox Tools (lasso toolbar, with textboxes selected): split, join, clean up.',
   },
   {
     title: 'The core marks',
@@ -240,8 +246,19 @@ export const GETTING_STARTED: StartBlock[] = [
     marks: ['delete', 'replace', 'insert'],
   },
   {
-    title: 'First things to do',
-    text: 'Import a text: Manuscript → Files → Import a text file. For more room between the lines, choose the font Andika in Settings → Layout first. Put the cheat sheet of the marks on a page to keep it at hand. Then mark something and open Manuscript.',
+    title: 'First steps',
+    text: [
+      '1. Get text into the note: Manuscript → Files → Import a text file, or type into a textbox. For more room between the lines, choose the font Andika in Settings → Layout first.',
+      '2. Draw a mark onto the textbox, for example a line through a word.',
+      '3. Right after it, write the new words beside the textbox, not on it.',
+      '4. Lasso only the new words - not the textbox, not the mark - and tap Insertion or Replacement. A moment later the same number appears at the words and at the mark: that connects them.',
+      '5. Open Manuscript, check the changes and tap Apply.',
+      'Insertion or Replacement grey? The lasso holds a textbox too: lasso again, around your handwriting only.',
+    ].join('\n'),
+  },
+  {
+    title: 'Keep the marks at hand',
+    text: 'Put the cheat sheet of the marks on a page; move it with the lasso or erase it like any picture.',
     cheatSheet: true,
   },
   {

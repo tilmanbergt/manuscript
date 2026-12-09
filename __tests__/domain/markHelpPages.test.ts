@@ -16,7 +16,7 @@ const KEYS = [MARK_HELP_KEYS.text, MARK_HELP_KEYS.numbers];
 const PICTURES = Object.fromEntries(
   MARK_HELP.map((entry, index) => [
     entry.id,
-    {width: 480, height: [168, 212, 212, 183, 212, 212, 195, 171, 197, 168, 220, 352, 371][index]},
+    {width: 480, height: [168, 231, 231, 187, 168, 231, 195, 171, 197, 168, 221, 353, 389][index]},
   ]),
 );
 
@@ -101,8 +101,8 @@ describe('markHelpPages', () => {
     expect(overviews.length).toBeGreaterThan(1);
     expect(overviews[1]).toMatchObject({first: false});
     const insertParagraph = pages.flatMap(p => (p.kind === 'marks' ? p.entries : [])).find(e => e.id === 'insert-paragraph')!;
-    expect(insertParagraph.picture.height).toBeLessThan(371);
-    expect(insertParagraph.picture.width / insertParagraph.picture.height).toBeCloseTo(480 / 371, 1);
+    expect(insertParagraph.picture.height).toBeLessThan(389);
+    expect(insertParagraph.picture.width / insertParagraph.picture.height).toBeCloseTo(480 / 389, 1);
   });
 
   it('pageOfMark finds the page with the picture, -1 for none', () => {
