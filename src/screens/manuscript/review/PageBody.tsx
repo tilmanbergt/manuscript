@@ -74,7 +74,16 @@ export default function PageBody({
     return <Centered onLayout={onLayout} text={`Reading page ${page + 1}…`} />;
   }
   if (paragraphs.length === 0) {
-    return <Centered onLayout={onLayout} text="No text on this page." />;
+    // A page without text can still hold something to decide (tagged text waiting for a place,
+    // a comment without a paragraph): listed under the hint, opened in the panel as anywhere else.
+    if (data.toDecide.length === 0) {
+      return <Centered onLayout={onLayout} text="No text on this page." />;
+    }
+    return (
+      <View style={styles.body} onLayout={onLayout}>
+        {room ? <EmptyPage data={data} room={room} current={current} onOpen={onOpen} renderPanel={renderPanel} /> : null}
+      </View>
+    );
   }
   return (
     <View style={styles.body} onLayout={onLayout}>
@@ -100,6 +109,39 @@ function Centered({text, onLayout}: {text: string; onLayout: (event: LayoutChang
   return (
     <View style={[styles.body, styles.centered]} onLayout={onLayout}>
       <Text style={styles.hint}>{text}</Text>
+    </View>
+  );
+}
+
+/** A page without text: the hint, every To decide item as a row under it, and the panel. */
+function EmptyPage({
+  data,
+  room,
+  current,
+  onOpen,
+  renderPanel,
+}: {
+  data: NonNullable<ReturnType<typeof pageViewInputOf>>;
+  room: {width: number; height: number};
+  current: Props['current'];
+  onOpen: (hit: Hit) => void;
+  renderPanel: Props['renderPanel'];
+}): React.JSX.Element {
+  const frame = useMemo(() => flowFrame(room), [room]);
+  const decide = useMemo(() => pageDecide(data.toDecide, {allRows: true}), [data.toDecide]);
+  const hintBottom = FRAME.textTop + EMPTY_HINT;
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <Text style={[styles.hint, styles.abs, {left: FRAME.textLeft, top: FRAME.textTop, width: frame.panelX - FRAME.textLeft}]}>No text on this page.</Text>
+      <DecideBlock
+        decide={decide}
+        top={hintBottom + SPACING_BLOCK}
+        width={frame.panelX - FRAME.textLeft}
+        columnX={frame.columnX}
+        current={current?.kind === 'decide' ? current.id : null}
+        onOpen={key => onOpen({kind: 'decide', key})}
+      />
+      {renderPanel ? renderPanel({...frame, textBottom: hintBottom}) : null}
     </View>
   );
 }
@@ -325,6 +367,8 @@ function DrawnPage({
 }
 
 const SPACING_BLOCK = 12;
+/** The hint's height on a page without text. */
+const EMPTY_HINT = 32;
 /**
  * Under the text: what waits for a decision, name and why on the left, its sign right in the
  * column. A tap opens the item; the last row of a long list stands for the rest as well.

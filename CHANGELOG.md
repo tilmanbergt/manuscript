@@ -29,6 +29,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Fixed
 
+- A page without text that has something to decide (tagged text without a place, a comment without a paragraph) lists it under "No text on this page." and opens it in the panel; before, the page was a dead end. The rows under the text are in the order of the page, as the panel's ‹ › go through them.
 - Adjustments to a mark without tagged text (Adjust: start and end, capitals, punctuation) are kept when the card is closed and opened again or a page is read again, as long as the plugin stays loaded.
 - Saving the note now stops an apply when NOTE reports that the save failed.
 - Measuring a textbox's height no longer writes the start of its text to the device log.
