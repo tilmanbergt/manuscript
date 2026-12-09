@@ -1,7 +1,7 @@
 import {asideDividerTag, asideTitleTag, dividerTag, formatBlockTag, headingTitleTag, parseBlockTag, titleTag, type BlockTag} from '../../src/domain/blockTag';
 import {heldElsewhere, segmentByFile} from '../../src/domain/fileSegments';
 import {fileState, isWritable} from '../../src/domain/fileState';
-import {covers, isOwnTitle, planTitles} from '../../src/domain/noteTitlesPlan';
+import {covers, isOwnTitle, planTakeover, planTitles, takeoverNote} from '../../src/domain/noteTitlesPlan';
 import {fingerprint} from '../../src/domain/fingerprint';
 import {sourceImportBlocks} from '../../src/domain/importParsing';
 import {
@@ -214,6 +214,32 @@ describe('file titles', () => {
     const wrong = planTitles([textbox(1, top, asideDividerTag(NOW), 'Set aside'), title(2, top, formatBlockTag(headingTitleTag(1, NOW)))], [1]);
     expect(wrong.remove).toEqual([2]);
     expect(wrong.insert.map(want => want.aside)).toEqual([true]);
+  });
+
+  it('titles a heading without #s by its mark, at the default level', () => {
+    const plan = planTitles([textbox(1, top, {v: 1, id: 'b-1', d: 1}, 'Methods')], [2], 2);
+    expect(plan.insert.map(want => [want.numInPage, want.level])).toEqual([[1, 2]]);
+    expect(planTitles([textbox(1, top, {v: 1, id: 'b-1', d: 1}, 'Methods')], [1], 2).insert).toEqual([]);
+  });
+
+  it('takes over titles of others over textboxes: they go, the textboxes are marked unless #s decide', () => {
+    const second: Rect = {left: 100, top: 300, right: 900, bottom: 360};
+    const plan = planTakeover(
+      [
+        textbox(1, top, null, 'Methods'),
+        title(2, top, null),
+        textbox(3, second, null, '## Results'),
+        title(4, second, null),
+        title(5, lower, null),
+        title(6, top, formatBlockTag(headingTitleTag(1, NOW))),
+      ],
+      NOW,
+    );
+    expect(plan.titles).toEqual([2, 4]);
+    expect([...plan.textboxes.keys()]).toEqual([1, 3]);
+    expect(parseBlockTag(plan.textboxes.get(1))).toMatchObject({v: 1, d: 1});
+    expect(plan.textboxes.get(3)).toBeNull();
+    expect([takeoverNote(2), takeoverNote(0)]).toEqual(['2 NOTE titles taken over as headings', null]);
   });
 
   it('counts a title as covering when it overlaps half of the smaller rectangle', () => {

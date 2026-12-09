@@ -166,6 +166,7 @@ export default function DetailsPanel({outline, view, disabled, onReviewPage, onG
             <LevelChoice
               order={order}
               plan={outline.plan}
+              context={outline.headingContext}
               headingKey={block.key}
               level={levelAsk.level}
               onChoose={withSubheadings => {

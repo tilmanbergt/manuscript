@@ -34,7 +34,9 @@ import {
   type PlannedChange,
   type PlannedOrder,
 } from '../../../domain/outlinePlan';
-import {headingLevelOf, type HeadingLevel} from '../../../domain/headingText';
+import type {HeadingLevel} from '../../../domain/headingText';
+import type {HeadingContext} from '../../../domain/headingRule';
+import {legacyHeadingLevel} from '../../../domain/sourceBlocks';
 import type {SourceRecord} from '../../../domain/sourceRecord';
 import {fileNameOf, userMessage} from '../../../domain/userMessage';
 import {readBlockStatuses} from '../../../storage/blockStatusStore';
@@ -48,6 +50,8 @@ import type {PenEditEntry} from '../../../domain/penEditModel';
 
 export interface Outline {
   blocks: OutlineBlock[] | null;
+  /** How headings are told apart (`headingRule.ts`), for previews of planned levels. */
+  headingContext: HeadingContext;
   loading: boolean;
   busy: boolean;
   status: FrameStatus | null;
@@ -160,25 +164,27 @@ export function useOutline(
       });
   }, [loading, notePath, pageCount]);
 
+  // The heading rule's context: the default level, and records made before headings kept their #s.
+  const headingContext = useMemo<HeadingContext>(() => {
+    const bySource = new Map(records.map(record => [record.sourceId, record]));
+    return {
+      defaultLevel: getSettings().outline.defaultHeadingLevel,
+      recordLevel: tag =>
+        legacyHeadingLevel(tag.s && Number.isInteger(tag.i) ? bySource.get(tag.s)?.blocks[tag.i as number] : undefined),
+    };
+  }, [records]);
+
   const blocks = useMemo(() => {
     if (!items) {
       return null;
     }
-    const bySource = new Map(records.map(record => [record.sourceId, record]));
-    const built = buildOutline(items, statuses, pages, {
-      defaultLevel: getSettings().outline.defaultHeadingLevel,
-      // Records made before headings kept their #s hold a heading's text without them.
-      recordLevel: tag => {
-        const block = tag.s && Number.isInteger(tag.i) ? bySource.get(tag.s)?.blocks[tag.i as number] : undefined;
-        return block?.role === 'heading' && headingLevelOf(block.text) === 0 ? block.level : null;
-      },
-    });
+    const built = buildOutline(items, statuses, pages, headingContext);
     const counts = noteCounts(built, noteEntries);
     return counts.size === 0 ? built : built.map(block => (counts.has(block.key) ? {...block, notes: counts.get(block.key)} : block));
-  }, [items, noteEntries, pages, records, statuses]);
+  }, [headingContext, items, noteEntries, pages, statuses]);
   const planned = useMemo(
-    () => (blocks && plan.length > 0 ? plannedOrder(blocks, plan) : null),
-    [blocks, plan],
+    () => (blocks && plan.length > 0 ? plannedOrder(blocks, plan, headingContext) : null),
+    [blocks, headingContext, plan],
   );
 
   // The Review's knowledge of the pages: edits waiting on each, and pages not read yet.
@@ -325,6 +331,7 @@ export function useOutline(
 
   return {
     blocks,
+    headingContext,
     loading,
     busy,
     status,

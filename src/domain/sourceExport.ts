@@ -24,8 +24,9 @@
  *   the move (`CrossingOptions`); then it is written here and is missing in its own file.
  */
 import type {BlockTag} from './blockTag';
-import {headingLevelOf} from './headingText';
-import {blockName, type SourceBlock} from './sourceBlocks';
+import {fileHeadingText, headingLevel} from './headingRule';
+import type {HeadingLevel} from './headingText';
+import {blockName, legacyHeadingLevel, type SourceBlock} from './sourceBlocks';
 import type {SourceRecord} from './sourceRecord';
 import {joinPieces, restoreWhitespace, sameWords} from './textWhitespace';
 
@@ -34,6 +35,8 @@ export type SourceItem = {
   page: number;
   text: string;
   tag: BlockTag | null;
+  /** A NOTE title covers it: a heading by the heading rule (`headingRule.ts`). */
+  underTitle?: boolean;
 };
 
 export type SourceCounts = {
@@ -89,6 +92,8 @@ export type CrossingOptions = {
   lookup?: Map<string, RecordPart>;
   /** This file's blocks in the aside area: left out, counted as set aside, not missing. */
   aside?: Set<number>;
+  /** The level of a heading without `#`s (Settings → Outline); 1 when not given. */
+  defaultLevel?: HeadingLevel;
 };
 
 type Entry = {
@@ -115,12 +120,16 @@ function ownTag(item: SourceItem, sourceId: string): BlockTag | null {
 }
 
 /**
- * An edited block's text for the file. Records made before headings kept their `#`s on the page
- * hold a heading's text without them: such a heading, edited without `#`s, gets its level back.
+ * A changed or new textbox's text for the file: a heading without `#`s on the page (the heading
+ * rule: marked, under a title, or by a record made before headings kept their `#`s) gets its
+ * level's `#`s in the file.
  */
-function serialize(block: SourceBlock, text: string): string {
-  const legacyHeading = block.role === 'heading' && headingLevelOf(block.text) === 0;
-  return legacyHeading && headingLevelOf(text) === 0 ? `${'#'.repeat(Math.max(1, block.level))} ${text}` : text;
+function serialize(item: SourceItem, block: SourceBlock | undefined, text: string, defaultLevel: HeadingLevel): string {
+  const level = headingLevel(
+    {text, tag: item.tag, underTitle: item.underTitle},
+    {defaultLevel, recordLevel: () => legacyHeadingLevel(block)},
+  );
+  return fileHeadingText(text, level);
 }
 
 function linkCounts(text: string): number[] {
@@ -156,6 +165,7 @@ export function regenerateSource(
   options: CrossingOptions = {},
 ): SourceRegeneration {
   const {blocks, original, sourceId} = record;
+  const defaultLevel = options.defaultLevel ?? 1;
   const counts: SourceCounts = {
     unchanged: 0,
     edited: 0,
@@ -190,7 +200,7 @@ export function regenerateSource(
         crossings.push({from: tag.s as string, id: tag.id, name: block ? blockName(block) : firstWords(item.text)});
         continue;
       }
-      const text = movedText(item, tag, from, block);
+      const text = movedText(item, tag, from, block, defaultLevel);
       if (text) {
         entries.push({index: null, original: false, text});
         counts.movedIn++;
@@ -203,7 +213,7 @@ export function regenerateSource(
     if (!tag || !block) {
       const text = item.text.replace(/\r\n?/g, '\n').trim();
       if (text) {
-        entries.push({index: null, original: false, text});
+        entries.push({index: null, original: false, text: serialize(item, undefined, text, defaultLevel)});
         counts.added++;
       }
       continue;
@@ -239,7 +249,7 @@ export function regenerateSource(
     if (!text) {
       continue;
     }
-    entries.push({index: block.index, original: false, text: serialize(block, text)});
+    entries.push({index: block.index, original: false, text: serialize(item, block, text, defaultLevel)});
     counts.edited++;
     const warning = block.role === 'list' ? listWarning(block, text) : null;
     const link = linkWarning(block, text);
@@ -302,6 +312,7 @@ function movedText(
   tag: BlockTag,
   from: RecordPart | undefined,
   block: SourceBlock | undefined,
+  defaultLevel: HeadingLevel,
 ): string {
   if (from && block && (tag.k === 'x' || block.role === 'protected')) {
     return from.original.slice(block.start, block.end);
@@ -310,7 +321,7 @@ function movedText(
     return '';
   }
   const text = item.text.replace(/\r\n?/g, '\n').trim();
-  return text && block ? serialize(block, normalizeForCompare(text)) : text;
+  return text ? serialize(item, block, normalizeForCompare(text), defaultLevel) : text;
 }
 
 function firstWords(text: string): string {

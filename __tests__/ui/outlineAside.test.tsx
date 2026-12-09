@@ -35,6 +35,7 @@ function fakeOutline(lines: Array<string | [string, string]>): Outline {
   );
   return {
     blocks,
+    headingContext: {defaultLevel: 1},
     loading: false,
     busy: false,
     status: null,

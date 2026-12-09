@@ -127,11 +127,11 @@ describe('Settings → Export', () => {
       tree = renderer.create(<ExportSettings />);
     });
     const inputs = tree.root.findAll(node => node.type === TextInput && node.props.accessibilityLabel === 'Min size');
-    act(() => inputs[3].props.onChangeText('999'));
+    act(() => inputs[2].props.onChangeText('999'));
     expect(mockStored.export.rules).toEqual(DEFAULT_PLUGIN_SETTINGS.export.rules);
     expect(JSON.stringify(tree.toJSON())).toContain('The last valid rules are still used.');
-    act(() => inputs[3].props.onChangeText('0'));
-    act(() => inputs[1].props.onChangeText('20'));
+    act(() => inputs[2].props.onChangeText('0'));
+    act(() => inputs[0].props.onChangeText('20'));
     expect(mockStored.export.rules.paragraph.minFontSize).toBe(20);
   });
 });

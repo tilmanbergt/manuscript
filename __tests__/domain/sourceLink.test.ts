@@ -199,6 +199,17 @@ describe('regenerating the file', () => {
     expect(regenerateSource(legacy, items).text).toContain('\n## Method\n');
   });
 
+  it('writes a heading without #s on the page (marked, or under a NOTE title) with its level\'s #s', () => {
+    const r = record('# One\n\nText one.\n');
+    const [heading, text] = imported(r);
+    const items: SourceItem[] = [
+      {...heading, text: 'One', tag: {...(heading.tag as BlockTag), d: 1}},
+      text,
+      {page: 0, text: 'Typed under a title', tag: null, underTitle: true},
+    ];
+    expect(regenerateSource(r, items, {defaultLevel: 2}).text).toBe('## One\n\nText one.\n\n## Typed under a title\n');
+  });
+
   it('writes a split tail as new text after its shortened head', () => {
     const r = record('One. Two.\n\nNext.\n');
     const items: SourceItem[] = [

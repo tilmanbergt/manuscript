@@ -1,5 +1,7 @@
 import type {Element, TextBox} from 'sn-plugin-lib';
-import {withHeadingLevel} from '../domain/headingText';
+import {withHeadingMark} from '../domain/blockTag';
+import {relevel} from '../domain/headingRule';
+import type {HeadingLevel} from '../domain/headingText';
 import {styleForLevel, type LevelStyle} from '../domain/importSettings';
 import {createOutlineBackupPayload} from '../domain/backupPayload';
 import {
@@ -16,12 +18,12 @@ import {isPenEditDecoration} from '../domain/penEditTags';
 import {startsPage, textArea} from '../domain/pageLayout';
 import {plural} from '../domain/plural';
 import {isNormalTextElement} from '../domain/textboxEditPlan';
-import {isOwnTitle} from '../domain/noteTitlesPlan';
+import {planTakeover, takeoverNote} from '../domain/noteTitlesPlan';
 import {ELEMENT_TYPE_TITLE, type PageElementData, type Rect, type TextboxData} from '../domain/textboxModel';
 import {writeBackupFile} from '../storage/backupFile';
 import {getSettings} from '../storage/settingsFile';
 import {estimateTextboxHeight} from '../supernote/textboxMetrics';
-import {syncTitles} from './titleSync';
+import {syncTitles, takeOverTitles, unwrittenMarked} from './titleSync';
 import {ASIDE_DIVIDER_KEY, asideDividerBlock, asideDividerInsert} from './asideArea';
 import {
   deletePageElements,
@@ -65,7 +67,7 @@ export type ReviewPages = {
 export type RebuildBlocker = {
   page: number;
   reason: string;
-  kind: 'edits' | 'unread' | 'handwriting' | 'title' | 'plan';
+  kind: 'edits' | 'unread' | 'handwriting' | 'plan';
 };
 
 export type RebuildCheck = {
@@ -79,10 +81,12 @@ export type RebuildCheck = {
   pages: number[];
   frame: PageFrame;
   blockers: RebuildBlocker[];
+  /** NOTE titles of others the apply takes over (technical-design-note-title-takeover.md §4). */
+  takeover: number;
 };
 
-/** A heading's new level on the page: its text, the style of its level, its size there. */
-export type LevelEdit = {text: string; style: LevelStyle; rect: Rect};
+/** A level change: the new text, the default-heading mark (`relevel`), the level's style and the new rect. */
+export type LevelEdit = {text: string; marked: boolean; style: LevelStyle; rect: Rect};
 
 /** Below this, a new height is the same height (measuring isn't exact to the pixel). */
 const GROWN_PX = 4;
@@ -94,16 +98,18 @@ const GROWN_PX = 4;
 async function levelEdits(blocks: OutlineBlock[], planned: PlannedOrder): Promise<Map<string, LevelEdit>> {
   const edits = new Map<string, LevelEdit>();
   const staying = new Set(planned.order.map(block => block.key));
-  const structure = getSettings().import.structure;
+  const settings = getSettings();
+  const structure = settings.import.structure;
+  const context = {defaultLevel: settings.outline.defaultHeadingLevel};
   for (const block of blocks) {
     const change = planned.levels.get(block.key);
     if (!change || !staying.has(block.key)) {
       continue;
     }
-    const text = withHeadingLevel(block.text, change.to as 0 | 1 | 2 | 3);
+    const {text, marked} = relevel(block.text, change.to as 0 | HeadingLevel, context);
     const style = styleForLevel(structure, change.to);
     const height = await estimateTextboxHeight(text, block.rect.right - block.rect.left, style.fontSize, style.fontPath);
-    edits.set(block.key, {text, style, rect: {...block.rect, bottom: block.rect.top + Math.ceil(height)}});
+    edits.set(block.key, {text, marked, style, rect: {...block.rect, bottom: block.rect.top + Math.ceil(height)}});
   }
   return edits;
 }
@@ -171,6 +177,7 @@ export async function checkRebuild(
   aside.delete(ASIDE_DIVIDER_KEY);
 
   const blockers: RebuildBlocker[] = [];
+  let takeover = 0;
   if (legacy && layout?.dividerPage == null && (layout || planned.aside.length > 0)) {
     const first = blocks.find(block => block.aside);
     blockers.push({
@@ -197,16 +204,17 @@ export async function checkRebuild(
         reason: `${plural(pending, 'edit')} waiting: apply or drop them first`,
       });
     }
-    if (!rebuilt.has(page)) {
-      // Only headings change here, in place: nothing on the page moves.
-      continue;
-    }
     const elements = await readPageElements(
       notePath,
       page,
       `Could not read page ${page + 1}.`,
     );
     try {
+      takeover += planTakeover(elements as unknown as PageElementData[], new Date()).titles.length;
+      if (!rebuilt.has(page)) {
+        // Only headings change here, in place: nothing on the page moves.
+        continue;
+      }
       const loose = elements.filter(
         element =>
           !isNormalTextElement(element) &&
@@ -221,20 +229,11 @@ export async function checkRebuild(
             'handwriting outside textboxes would stay where it is while the text moves: lasso it into a textbox, move it off the page, or erase it',
         });
       }
-      // Our titles (over linked files' names and headings) are put back after the rebuild
-      // (`syncTitles`); other titles can't be moved yet.
-      if (elements.some(element => element.type === ELEMENT_TYPE_TITLE && !isOwnTitle(element as unknown as PageElementData))) {
-        blockers.push({
-          page,
-          kind: 'title',
-          reason: 'a heading made with NOTE’s title can’t be moved yet',
-        });
-      }
     } finally {
       await recycleElements(elements);
     }
   }
-  return {layout, levels, aside, divider, pages, frame, blockers};
+  return {layout, levels, aside, divider, pages, frame, blockers, takeover};
 }
 
 /**
@@ -312,6 +311,10 @@ export async function applyOutlinePlan(
       elementOf.set(block.key, element);
     }
 
+    // NOTE titles of others become ours: the covered textboxes carry the mark from here on.
+    const now = new Date();
+    const takeover = takeOverTitles(read, now);
+
     onProgress('Writing the backup…');
     const {backupPath} = await writeBackupFile(
       createOutlineBackupPayload(
@@ -320,6 +323,7 @@ export async function applyOutlinePlan(
           page,
           textboxes: (read.get(page) ?? []).filter(isNormalTextElement),
         })),
+        takeover.backup,
       ),
     );
 
@@ -360,6 +364,7 @@ export async function applyOutlinePlan(
         const element = withLevel(
           elementOf.get(block.key) as TextElement,
           removed.has(block.key) ? undefined : check.levels.get(block.key),
+          now,
         );
         const place = placements.get(block.key);
         if (!removed.has(block.key) && (!place || place.page === at(page))) {
@@ -374,6 +379,9 @@ export async function applyOutlinePlan(
           inserts.set(place.page, [...(inserts.get(place.page) ?? []), insertOf(element, place)]);
         }
       }
+      const written = new Set([...moved.map(element => element.numInPage), ...gone]);
+      moved.push(...unwrittenMarked(takeover, page, written));
+      gone.push(...(takeover.pages.get(page)?.titles ?? []));
       await modifyPageElements(notePath, at(page), moved);
       await deletePageElements(notePath, at(page), gone);
     }
@@ -396,6 +404,7 @@ export async function applyOutlinePlan(
       planned.aside.length > 0 ? `${planned.aside.length} set aside` : null,
       planned.deleted.length > 0 ? `${planned.deleted.length} deleted` : null,
       check.divider ? '“Set aside” started' : null,
+      takeoverNote(takeover.backup.length),
     ].filter(Boolean);
     return {
       message: `${counts.join(', ')} on ${plural(check.pages.length, 'page')}.`,
@@ -408,13 +417,14 @@ export async function applyOutlinePlan(
   }
 }
 
-/** The textbox with its heading's new level: text, size, weight and height; as it was without one. */
-function withLevel(element: TextElement, edit: LevelEdit | undefined): TextElement {
+/** The textbox with its heading's new level: text, mark, size, weight and height; as it was without one. */
+function withLevel(element: TextElement, edit: LevelEdit | undefined, now: Date): TextElement {
   if (!edit) {
     return element;
   }
   return {
     ...element,
+    userData: withHeadingMark(typeof element.userData === 'string' ? element.userData : null, edit.marked, now) ?? element.userData,
     textBox: {
       ...element.textBox,
       textContentFull: edit.text,

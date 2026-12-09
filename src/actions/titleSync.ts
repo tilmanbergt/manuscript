@@ -1,6 +1,8 @@
 import {asideTitleTag, formatBlockTag, headingTitleTag, titleTag} from '../domain/blockTag';
 import type {HeadingLevel} from '../domain/headingText';
-import {planTitles, type TitleWanted} from '../domain/noteTitlesPlan';
+import type {Element} from 'sn-plugin-lib';
+import type {BackupTitle} from '../domain/backupPayload';
+import {planTakeover, planTitles, titleRect, type TitleWanted} from '../domain/noteTitlesPlan';
 import type {PageElementData} from '../domain/textboxModel';
 import {getSettings} from '../storage/settingsFile';
 import {plural} from '../domain/plural';
@@ -27,7 +29,7 @@ export async function syncTitles(
   pages: number[],
 ): Promise<{added: number; removed: number}> {
   const settings = getSettings();
-  const {titleLevels, titleStyles} = settings.outline;
+  const {titleLevels, titleStyles, defaultHeadingLevel} = settings.outline;
   // The aside divider's title looks like a file's (technical-design-aside-area.md §3.3).
   const styleOf = (want: TitleWanted) =>
     want.sourceId !== null || want.aside ? settings.import.fileTitleStyle : titleStyles[want.level as HeadingLevel] ?? 1;
@@ -36,12 +38,12 @@ export async function syncTitles(
   let added = 0;
   let removed = 0;
   for (const page of [...new Set(pages)].sort((a, b) => a - b)) {
-    let plan = await planPage(notePath, page, titleLevels);
+    let plan = await planPage(notePath, page, titleLevels, defaultHeadingLevel);
     if (plan.remove.length > 0) {
       await deletePageElements(notePath, page, plan.remove);
       removed += plan.remove.length;
       // Deleting renumbers the page: read the textboxes' numbers again before covering them.
-      plan = await planPage(notePath, page, titleLevels);
+      plan = await planPage(notePath, page, titleLevels, defaultHeadingLevel);
     }
     if (plan.insert.length > 0) {
       const now = new Date();
@@ -64,10 +66,10 @@ export async function syncTitles(
   return {added, removed};
 }
 
-async function planPage(notePath: string, page: number, titleLevels: number[]) {
+async function planPage(notePath: string, page: number, titleLevels: number[], defaultLevel: HeadingLevel) {
   const elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
   try {
-    return planTitles(elements as unknown as PageElementData[], titleLevels);
+    return planTitles(elements as unknown as PageElementData[], titleLevels, defaultLevel);
   } finally {
     await recycleElements(elements);
   }
@@ -87,4 +89,45 @@ export async function restoreTitles(notePath: string, pageCount: number): Promis
   return added + removed > 0
     ? `${plural(added, 'title')} added${removed ? `, ${removed} removed` : ''}.`
     : 'Every file and heading has its title.';
+}
+
+/** Per page: the titles of others that go, and the textboxes they covered, now marked. */
+export type Takeover = {
+  pages: Map<number, {titles: number[]; marked: Element[]}>;
+  /** The titles as they were, for the backup. */
+  backup: BackupTitle[];
+};
+
+/**
+ * Takes over the NOTE titles of others on the pages an Outline apply or a Clean up rewrites
+ * (technical-design-note-title-takeover.md §4): the covered textboxes get their new `userData` in
+ * `read` itself, so every write that follows (moved, restyled, cut into pieces) carries the mark;
+ * the caller deletes the titles with its other removals and writes the marked textboxes it
+ * doesn't write anyway; `syncTitles` then puts our titles over them.
+ */
+export function takeOverTitles(read: Map<number, Element[]>, now: Date): Takeover {
+  const pages = new Map<number, {titles: number[]; marked: Element[]}>();
+  const backup: BackupTitle[] = [];
+  for (const [page, elements] of read) {
+    const plan = planTakeover(elements as unknown as PageElementData[], now);
+    if (plan.titles.length === 0) {
+      continue;
+    }
+    const marked = elements.filter(element => plan.textboxes.has(element.numInPage));
+    for (const element of marked) {
+      element.userData = plan.textboxes.get(element.numInPage) ?? element.userData;
+    }
+    for (const element of elements) {
+      if (plan.titles.includes(element.numInPage) && element.title) {
+        backup.push({page, rect: titleRect(element.title), style: element.title.style});
+      }
+    }
+    pages.set(page, {titles: plan.titles, marked});
+  }
+  return {pages, backup};
+}
+
+/** The textboxes a takeover marked that the caller doesn't write anyway (`written`: their numbers). */
+export function unwrittenMarked(takeover: Takeover, page: number, written: Set<number>): Element[] {
+  return (takeover.pages.get(page)?.marked ?? []).filter(element => !written.has(element.numInPage));
 }

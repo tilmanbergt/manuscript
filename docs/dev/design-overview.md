@@ -57,7 +57,7 @@ check fail if the SDK types drift away from them.
 it opens one screen per button, keyed by the press,
 so a screen opened again starts fresh. The button listener subscribes once and calls the latest
 router through a ref. Screens are built on `ui/ScreenFrame.tsx` and own their state in a hook next
-to them: `screens/manuscript/` (the Manuscript card: `ReviewTab` with its page strip, its tabs New text, Marks and To decide (`domain/reviewLists.ts`) and side bar `ChangeSide`, the Outline in `outline/`, the Files tab in `files/` and Settings in `settings/`; the page states are `domain/manuscriptPages.ts`; the outline is `domain/outlineModel.ts` (what a block is: a file's divider, a heading by its `#`s — `domain/headingText.ts` — or a paragraph; statuses in `storage/blockStatusStore.ts`, block tags `domain/blockTag.ts`), what its panes show `domain/outlineContents.ts` (the Contents, each entry's own paragraphs, the filter, the moves offered), planned moves, levels, set-asides and deletes `domain/outlinePlan.ts`, their new places `domain/outlineLayout.ts`, and `actions/outlineApply.ts` checks and writes them; the tab (`outline/OutlineTab.tsx`) renders `outline/useOutline.ts` (data and plan) through `outline/useOutlineView.ts` (filter or Set aside view, open entry, panel subject, Move to and Move back) in `ContentsColumn`, `ParagraphList` and `DetailsPanel` (its actions from `domain/outlineActions.ts`), with the shared light controls `ui/TextChoices.tsx`, `ui/ActionBar.tsx`, `ui/TextLink.tsx`, `ui/EmptyState.tsx` and the symbols in `ui/glyphs.ts`; what was read is kept in memory by `actions/manuscriptCache.ts` with a page fingerprint, `domain/pageFingerprint.ts` - per note the page numbers and a pool of readings by fingerprint, which survives inserted, deleted and moved pages (a reading is reused only when the page sync changes nothing and its pen edits are the page's entries; one from another page number takes the new one, `relocatePreview`), and the pages the plugin created (import, Outline apply, Clean up), shown as done until checked; a page with no tagged text and either no textbox or no stroke is quiet (`domain/quietPage.ts`) and shows as done from its elements alone; `usePageChecks.ts` checks the cached pages again and probes every other page in the background (a probe never runs the analysis, so a page that needs it stays "?"); timings are `utils/perf.ts`, summarized in the report of `actions/problemReport.ts`), `screens/tools/` (the lasso screen),
+to them: `screens/manuscript/` (the Manuscript card: `ReviewTab` with its page strip, its tabs New text, Marks and To decide (`domain/reviewLists.ts`) and side bar `ChangeSide`, the Outline in `outline/`, the Files tab in `files/` and Settings in `settings/`; the page states are `domain/manuscriptPages.ts`; the outline is `domain/outlineModel.ts` (what a block is: a file's divider, a heading by the heading rule — `domain/headingRule.ts` — or a paragraph; statuses in `storage/blockStatusStore.ts`, block tags `domain/blockTag.ts`), what its panes show `domain/outlineContents.ts` (the Contents, each entry's own paragraphs, the filter, the moves offered), planned moves, levels, set-asides and deletes `domain/outlinePlan.ts`, their new places `domain/outlineLayout.ts`, and `actions/outlineApply.ts` checks and writes them; the tab (`outline/OutlineTab.tsx`) renders `outline/useOutline.ts` (data and plan) through `outline/useOutlineView.ts` (filter or Set aside view, open entry, panel subject, Move to and Move back) in `ContentsColumn`, `ParagraphList` and `DetailsPanel` (its actions from `domain/outlineActions.ts`), with the shared light controls `ui/TextChoices.tsx`, `ui/ActionBar.tsx`, `ui/TextLink.tsx`, `ui/EmptyState.tsx` and the symbols in `ui/glyphs.ts`; what was read is kept in memory by `actions/manuscriptCache.ts` with a page fingerprint, `domain/pageFingerprint.ts` - per note the page numbers and a pool of readings by fingerprint, which survives inserted, deleted and moved pages (a reading is reused only when the page sync changes nothing and its pen edits are the page's entries; one from another page number takes the new one, `relocatePreview`), and the pages the plugin created (import, Outline apply, Clean up), shown as done until checked; a page with no tagged text and either no textbox or no stroke is quiet (`domain/quietPage.ts`) and shows as done from its elements alone; `usePageChecks.ts` checks the cached pages again and probes every other page in the background (a probe never runs the analysis, so a page that needs it stays "?"); timings are `utils/perf.ts`, summarized in the report of `actions/problemReport.ts`), `screens/tools/` (the lasso screen),
 `screens/import/` (Import with the page drawing) and `screens/export/` (Export), both opened as
 sub-screens from the Manuscript card's Files tab. Every sub-screen (Settings, Import, Export) is
 local state of its screen, whose hooks stay mounted underneath, so going back keeps the preview;
@@ -304,7 +304,8 @@ linked files gets more only linked and after its last page ("Add a file to this 
 `actions/titleSync.ts` `syncTitles` puts our NOTE titles right on given pages — over every
 divider and every heading of the levels set in Settings → Outline (`domain/noteTitlesPlan.ts` plans
 it, tag `k:'t'` with the file or the level; `supernote/noteTitles.ts` writes them) — after an
-import, an Outline apply and on Restore titles; titles the user made are never touched. Manuscript reads the note's files with their states
+import, an Outline apply and on Restore titles; titles the user made are left alone there (an
+Outline apply and Clean up take them over first, see "One heading rule" below). Manuscript reads the note's files with their states
 (`actions/linkedFiles.ts`, `domain/fileState.ts`: in sync, changed here, changed in Obsidian, …,
 through the Outline's scan and cache) in the background (`screens/manuscript/useLinkedFiles.ts`)
 and writes every file that changed here after an Apply ("Also update") or from "Update": a fresh
@@ -340,17 +341,29 @@ the Files tab on a new page after the text's last page, before the aside area (`
 with its whole file (`outlinePlan.ts` `sectionOf` ranks a divider above `#`, `##`, `###`) and is
 never set aside or deleted alone.
 
-**Headings keep their `#`s.** On the page the text decides a heading's level: the import writes
-`## Methods` into the textbox, the write-back writes an edited block's text as it is, and the DOCX
-export takes Heading 1–3 from the `#`s (`domain/headingText.ts`). Records made before keep a
-heading's level when its textbox has no `#`s (`sourceExport.ts`, legacy branch; the Outline reads
-it through `buildOutline`'s `recordLevel`).
+**One heading rule** (`domain/headingRule.ts`, technical-design-note-title-takeover.md): the
+Outline, our titles (`planTitles`), the write-back (`sourceExport.ts`), the scan and the DOCX export
+all ask it whether a textbox is a heading and of which level; the look never decides. First match:
+`#`s in the text (`domain/headingText.ts`; the import writes `## Methods` into the textbox); the
+block tag's default-heading mark `d` (default level, no `#`s); a record made before headings kept
+their `#`s (`sourceBlocks.ts` `legacyHeadingLevel`); a NOTE title over it (`covers`, default
+level). `relevel` changes a level: ¶ drops `#`s and mark, a text with `#`s keeps the `#` form, one
+without gets the mark for the default level and `#`s for others. The write-back gives a heading
+without `#`s its level's `#`s in the file (`fileHeadingText`).
+
+**NOTE titles of others are taken over** by an Outline apply and by Clean up on every page they
+rewrite: `noteTitlesPlan.ts` `planTakeover` lists the titles over textboxes (titles over
+handwriting or nothing stay) and the covered textboxes' marked tags; `actions/titleSync.ts`
+`takeOverTitles` puts the marks into the elements read, so every write after carries them, and
+the caller deletes the titles with its other removals; `syncTitles` then puts ours on. The
+removed titles go into the backup (`OutlineBackupPayload.titles`).
 
 ### DOCX export (`actions/textboxScan.ts`, `storage/docxExport.ts`)
 
 Reads the note context, scans the textboxes of the current page, the whole note or a page range,
-classifies them (heading, paragraph, comment, meta) by configurable rules
-(`domain/exportConfig.ts`, `domain/exportClassification.ts`; the aside area is left out), and writes a DOCX file (library
+finds headings by the heading rule and sorts the rest (paragraph, comment, meta) by configurable
+style rules (`domain/exportConfig.ts`, `domain/exportClassification.ts`; the aside area is left
+out), and writes a DOCX file (library
 `docx`) to the EXPORT folder through a temporary file. The Export screen scans by itself on open
 and 500 ms after the scope, page range or rules change.
 

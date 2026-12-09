@@ -49,6 +49,9 @@ export type EditMarkerBackupPayload = {
   penEdits?: {entries: unknown[]; strokes: unknown[]};
 };
 
+/** A NOTE title taken over (technical-design-note-title-takeover.md §4.3): where it was and how it looked. */
+export type BackupTitle = {page: number; rect: Rect; style: number};
+
 /** Backup of applying the Outline's planned changes: every textbox of the pages rebuilt. */
 export type OutlineBackupPayload = {
   action: 'outline';
@@ -56,6 +59,8 @@ export type OutlineBackupPayload = {
   notePath: string;
   pages: number[];
   texts: BackupText[];
+  /** The NOTE titles of others that the change takes over (they are deleted). */
+  titles?: BackupTitle[];
 };
 
 export type BackupPayload = TextboxBackupPayload | EditMarkerBackupPayload | OutlineBackupPayload;
@@ -83,6 +88,7 @@ function backupText(element: TextElementData, page?: number): BackupText {
 export function createOutlineBackupPayload(
   notePath: string,
   pages: Array<{page: number; textboxes: TextElementData[]}>,
+  titles: BackupTitle[] = [],
 ): OutlineBackupPayload {
   return {
     action: 'outline',
@@ -90,6 +96,7 @@ export function createOutlineBackupPayload(
     notePath,
     pages: pages.map(item => item.page),
     texts: pages.flatMap(item => item.textboxes.map(textbox => backupText(textbox, item.page))),
+    ...(titles.length > 0 ? {titles} : {}),
   };
 }
 

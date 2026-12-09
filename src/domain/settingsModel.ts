@@ -225,14 +225,29 @@ function parseExport(value: unknown): ExportSettings {
   return {
     scope: oneOf(raw.scope, ['currentPage', 'wholeNote', 'pageRange'] as const, d.scope),
     includeComments: bool(raw.includeComments, d.includeComments),
-    rules: {
-      heading: rule(rules.heading, d.rules.heading),
-      paragraph: rule(rules.paragraph, d.rules.paragraph),
-      comment: rule(rules.comment, d.rules.comment),
-      meta: rule(rules.meta, d.rules.meta),
-      treatTitleTextBoxesAsHeadings: bool(rules.treatTitleTextBoxesAsHeadings, d.rules.treatTitleTextBoxesAsHeadings),
-    },
+    rules: withoutHeadingRule(
+      {
+        paragraph: rule(rules.paragraph, d.rules.paragraph),
+        comment: rule(rules.comment, d.rules.comment),
+        meta: rule(rules.meta, d.rules.meta),
+      },
+      rules.heading,
+    ),
   };
+}
+
+/**
+ * Rules stored when the export still found headings by size: large text then was a heading, now
+ * it is a paragraph or a comment (headings are the heading rule's). Those two reach up to where
+ * the old heading rule did, so no large text drops out of the export.
+ */
+function withoutHeadingRule(rules: ExportClassificationConfig, oldHeading: unknown): ExportClassificationConfig {
+  const heading = asObject(oldHeading);
+  if (!Number.isFinite(heading.maxFontSize)) {
+    return rules;
+  }
+  const reach = (own: RoleRuleConfig) => ({...own, maxFontSize: Math.max(own.maxFontSize, Math.min(1000, heading.maxFontSize as number))});
+  return {...rules, paragraph: reach(rules.paragraph), comment: reach(rules.comment)};
 }
 
 function parseCalibration(value: unknown): TextboxMeasurementCalibration {

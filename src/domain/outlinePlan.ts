@@ -1,5 +1,6 @@
 import type {CleanupScope} from './cleanupLayout';
-import {withHeadingLevel, type HeadingLevel} from './headingText';
+import {DEFAULT_HEADING_CONTEXT, relevel, type HeadingContext} from './headingRule';
+import type {HeadingLevel} from './headingText';
 import {firstLineOf, lastLineOf, rank, type OutlineBlock} from './outlineModel';
 import {plural} from './plural';
 
@@ -98,9 +99,9 @@ export function canChangeLevel(block: OutlineBlock): boolean {
   return block.kind === 'heading' || block.kind === 'paragraph';
 }
 
-/** A block with a new level: its `#`s rewritten, kind and lines to match. */
-function relevelled(block: OutlineBlock, level: number): OutlineBlock {
-  const text = withHeadingLevel(block.text, level as 0 | HeadingLevel);
+/** A block with a new level: its text by the heading rule (`relevel`), kind and lines to match. */
+function relevelled(block: OutlineBlock, level: number, context: HeadingContext): OutlineBlock {
+  const {text} = relevel(block.text, level as 0 | HeadingLevel, context);
   return {
     ...block,
     text,
@@ -117,6 +118,7 @@ const clampLevel = (level: number) => Math.min(3, Math.max(1, level));
 function applyLevels(
   blocks: OutlineBlock[],
   plan: PlannedChange[],
+  context: HeadingContext,
 ): {order: OutlineBlock[]; levels: Map<string, {from: number; to: number}>} {
   let order = [...blocks];
   const original = new Map(blocks.map(block => [block.key, block.level ?? 0]));
@@ -137,10 +139,10 @@ function applyLevels(
         : new Set<string>();
     order = order.map(block => {
       if (block.key === change.key) {
-        return relevelled(block, change.level);
+        return relevelled(block, change.level, context);
       }
       if (subheadings.has(block.key) && block.kind === 'heading') {
-        return relevelled(block, clampLevel((block.level ?? 1) + delta));
+        return relevelled(block, clampLevel((block.level ?? 1) + delta), context);
       }
       return block;
     });
@@ -159,8 +161,9 @@ function applyLevels(
 export function plannedOrder(
   blocks: OutlineBlock[],
   plan: PlannedChange[],
+  context: HeadingContext = DEFAULT_HEADING_CONTEXT,
 ): PlannedOrder {
-  const levelled = applyLevels(blocks, plan);
+  const levelled = applyLevels(blocks, plan, context);
   let order = levelled.order;
   const byKey = new Map(order.map(block => [block.key, block]));
   const aside: OutlineBlock[] = [];
