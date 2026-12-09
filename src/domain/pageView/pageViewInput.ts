@@ -10,7 +10,9 @@ import {marginSignOf, type MarginSign} from './marginSigns';
 import type {NewParagraphResult, PageViewInput} from './pageViewModel';
 
 export type PageViewData = PageViewInput & {
-  toDecide: Array<{key: string; rect: EditMarkerPreview['toDecide'][number]['rect']}>;
+  toDecide: Array<
+    Pick<EditMarkerPreview['toDecide'][number], 'key' | 'rect' | 'kind' | 'summary' | 'reason' | 'number'>
+  >;
   notes: Array<{key: string; kind: 'comment' | 'image'; paragraphUuid: string | null; rect: {left: number; top: number; right: number; bottom: number}}>;
   /** Each change's margin sign (technical-design-page-review.md §17). */
   signs: Record<string, MarginSign>;
@@ -49,7 +51,7 @@ export function pageViewInputOf(preview: EditMarkerPreview): PageViewData | null
     signs: Object.fromEntries(preview.operations.map(operation => [operation.id, marginSignOf(operation)])),
     pendingReading,
     joins: preview.joins ?? [],
-    toDecide: preview.toDecide.map(item => ({key: item.key, rect: item.rect})),
+    toDecide: preview.toDecide.map(item => ({key: item.key, rect: item.rect, kind: item.kind, summary: item.summary, reason: item.reason, number: item.number})),
     notes: (preview.base?.notes ?? []).map(row => ({
       key: row.id,
       kind: row.kind === 'image' ? 'image' : 'comment',

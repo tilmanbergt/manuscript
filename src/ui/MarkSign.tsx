@@ -14,9 +14,11 @@ interface Props {
   sign: MarginSign;
   size: number;
   filled: boolean;
+  /** A place the review is unsure of: the circle is dashed. */
+  dashed?: boolean;
 }
 
-export default function MarkSign({sign, size, filled}: Props): React.JSX.Element {
+export default function MarkSign({sign, size, filled, dashed = false}: Props): React.JSX.Element {
   const ink = filled ? COLORS.background : COLORS.text;
   const drawing = useMemo(() => (sign.type === 'shape' ? pieces(sign.shape, size / SIGN_UNITS) : null), [sign, size]);
   if (sign.type === 'number') {
@@ -26,6 +28,7 @@ export default function MarkSign({sign, size, filled}: Props): React.JSX.Element
           styles.circle,
           {width: size, height: size, borderRadius: size / 2, lineHeight: size - 3},
           filled ? styles.filled : null,
+          dashed ? styles.dashed : null,
           {color: ink},
         ]}>
         {sign.label}
@@ -74,6 +77,9 @@ function pieces(shape: Parameters<typeof signStrokes>[0], scale: number) {
 }
 
 const styles = StyleSheet.create({
+  dashed: {
+    borderStyle: 'dashed',
+  },
   circle: {
     borderWidth: 1.5,
     borderColor: COLORS.text,

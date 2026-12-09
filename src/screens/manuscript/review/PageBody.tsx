@@ -15,6 +15,7 @@ import {getEditMarkerCalibration} from '../../../actions/markerCalibration';
 import {measurePageView, notePageSize, type MeasuredParagraph} from '../../../actions/pageViewMeasure';
 import type {EditMarkerPreview} from '../../../domain/markerTypes';
 import {columnSigns, FRAME, lineHit, pageFrame, type ColumnSign, type FrameLine, type PageFrame} from '../../../domain/pageView/pageFrame';
+import {pageDecide, type PageDecide} from '../../../domain/pageView/pageDecide';
 import {hitTest, type Hit, type PlacedSign} from '../../../domain/pageView/pageViewHits';
 import {pageViewInputOf} from '../../../domain/pageView/pageViewInput';
 import {lineChanges, scaleLine, toLines, type ViewLine} from '../../../domain/pageView/pageViewLines';
@@ -28,6 +29,9 @@ import {requestEinkRefresh} from '../../../utils/screenRefresh';
 import {startTiming} from '../../../utils/perf';
 
 const MIN_FONT = 6;
+/** The To decide block under the text: its heading and each row, in dp. */
+const DECIDE_HEAD = 40;
+const DECIDE_ROW = 44;
 /** Half the side of a sign's tap square, in dp (requirements §2.4: ~44 dp). */
 const TOLERANCE = {sign: 22, line: 0, gap: 0};
 
@@ -122,6 +126,7 @@ type Layout = {
   /** Every drawn line on the screen with its changes (for taps on a line). */
   frameLines: FrameLine[];
   signs: ColumnSign[];
+  decide: PageDecide;
 };
 
 function layoutOf(
@@ -139,7 +144,9 @@ function layoutOf(
     top: Math.min(...paragraphs.map(topOf)),
     bottom: Math.max(...paragraphs.map(paragraph => topOf(paragraph) + (heights.get(paragraph.id) ?? 0))),
   };
-  const frame = pageFrame(bounds, room);
+  const decide = pageDecide(data.toDecide);
+  const shownRows = decide.rows.length;
+  const frame = pageFrame(bounds, room, shownRows > 0 ? DECIDE_HEAD + shownRows * DECIDE_ROW : 0);
   const {scale} = frame;
   const lines = new Map<string, ViewLine[]>();
   const origins = new Map<string, {x: number; y: number; height: number}>();
@@ -173,12 +180,13 @@ function layoutOf(
       frameLines.push({top: origin.y + line.top, bottom: origin.y + line.bottom, opIds});
     });
   });
-  const others = placeMarginSigns(paragraphs, placed, heights, data.toDecide, data.notes).map(sign => ({
+  const inline = data.toDecide.filter(item => decide.inline.includes(item.key));
+  const others = placeMarginSigns(paragraphs, placed, heights, inline, data.notes).map(sign => ({
     kind: sign.kind,
     key: sign.key,
     y: frame.offsetY + sign.y * scale,
   }));
-  return {frame, lines, origins, underlines, frameLines, signs: columnSigns(frameLines, others, frame.columnX)};
+  return {frame, lines, origins, underlines, frameLines, signs: columnSigns(frameLines, others, frame.columnX), decide};
 }
 
 function DrawnPage({
@@ -257,7 +265,7 @@ function DrawnPage({
               ) : sign.kind === 'more' ? (
                 <MarkSign sign={{type: 'number', label: `+${sign.opIds?.length ?? 0}`}} size={FRAME.sign} filled={filled(sign)} />
               ) : sign.kind === 'decide' ? (
-                <MarkSign sign={{type: 'number', label: '?'}} size={FRAME.sign} filled={filled(sign)} />
+                <MarkSign sign={{type: 'number', label: '?'}} size={FRAME.sign} filled={filled(sign)} dashed />
               ) : (
                 <View style={[styles.noteSign, filled(sign) ? styles.signCurrent : null]}>
                   <NoteSign kind={sign.kind} />
@@ -267,7 +275,64 @@ function DrawnPage({
           ))}
         </View>
       </Pressable>
+      {layout.decide.rows.length > 0 ? (
+        <DecideBlock
+          decide={layout.decide}
+          top={layout.frame.textBottom + SPACING_BLOCK}
+          width={layout.frame.panelX - FRAME.textLeft}
+          columnX={layout.frame.columnX}
+          current={current?.kind === 'decide' ? current.id : null}
+          onOpen={key => onOpen({kind: 'decide', key})}
+        />
+      ) : null}
       {renderPanel ? renderPanel(layout.frame) : null}
+    </View>
+  );
+}
+
+const SPACING_BLOCK = 12;
+
+/**
+ * Under the text: what waits for a decision, name and why on the left, its sign right in the
+ * column. A tap opens the item; the last row of a long list stands for the rest as well.
+ */
+function DecideBlock({
+  decide,
+  top,
+  width,
+  columnX,
+  current,
+  onOpen,
+}: {
+  decide: PageDecide;
+  top: number;
+  width: number;
+  columnX: number;
+  current: string | null;
+  onOpen: (key: string) => void;
+}): React.JSX.Element {
+  return (
+    <View style={[styles.decide, {top, left: FRAME.textLeft, right: 0}]}>
+      <Text style={[styles.decideHead, {width}]}>To decide on this page · not applied with Apply page</Text>
+      {decide.rows.map((row, index) => {
+        const last = index === decide.rows.length - 1 && decide.more > 0;
+        return (
+          <Pressable
+            key={row.key}
+            accessibilityRole="button"
+            accessibilityLabel={`To decide: ${row.text}`}
+            onPress={() => onOpen(row.key)}
+            style={styles.decideRow}>
+            <Text style={[styles.decideText, {width: width - SPACING_BLOCK}]} numberOfLines={1}>
+              {row.text}
+              <Text style={styles.decideReason}>{` · ${last ? `and ${decide.more} more` : row.reason}`}</Text>
+            </Text>
+            <View style={[styles.abs, {left: columnX - FRAME.textLeft - FRAME.sign / 2}]}>
+              <MarkSign sign={{type: 'number', label: row.sign}} size={FRAME.sign} filled={current === row.key} />
+            </View>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -364,6 +429,28 @@ const styles = StyleSheet.create({
   },
   underline: {
     textDecorationLine: 'underline',
+  },
+  decide: {
+    position: 'absolute',
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  decideHead: {
+    height: DECIDE_HEAD,
+    lineHeight: DECIDE_HEAD,
+    fontSize: FONT.small,
+    color: COLORS.muted,
+  },
+  decideRow: {
+    height: DECIDE_ROW,
+    justifyContent: 'center',
+  },
+  decideText: {
+    fontSize: FONT.small,
+    color: COLORS.text,
+  },
+  decideReason: {
+    color: COLORS.muted,
   },
   noteSign: {
     transform: [{scale: 0.75}],

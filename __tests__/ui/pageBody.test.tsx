@@ -185,6 +185,25 @@ describe('PageBody', () => {
     expect(underlined).toEqual(['red', 'car']);
   });
 
+  it('lists what waits for a decision under the text; an unsure place stays beside its line', async () => {
+    const decide = {
+      ...preview,
+      toDecide: [
+        {key: 'q', kind: 'noMark', summary: 'Text 6', reason: 'No mark found.', number: 6, rect: {left: 100, top: 300, right: 200, bottom: 340}},
+        {key: 'u', kind: 'placeOpen', summary: 'Insertion 2', reason: 'Two places.', number: 2, rect: {left: 100, top: 100, right: 200, bottom: 140}},
+      ],
+    } as unknown as EditMarkerPreview;
+    const {tree, onOpen} = await draw({preview: decide});
+    const shown = texts(tree.root);
+    expect(shown).toContain('To decide on this page · not applied with Apply page');
+    expect(shown).toContain('6?');
+    expect(shown.some(text => text.startsWith('Text 6'))).toBe(true);
+    expect(shown.some(text => text.startsWith('Insertion 2'))).toBe(false);
+    const row = tree.root.findAll(node => node.props.accessibilityLabel === 'To decide: Text 6' && typeof node.props.onPress === 'function')[0];
+    act(() => row.props.onPress());
+    expect(onOpen).toHaveBeenCalledWith({kind: 'decide', key: 'q'});
+  });
+
   it('says a page is being read while it has no reading', async () => {
     const {tree} = await draw({preview: null, page: 3});
     expect(texts(tree.root)).toContain('Reading page 4…');
