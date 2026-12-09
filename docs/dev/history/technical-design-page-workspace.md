@@ -189,7 +189,7 @@ type Subject =
    check: a short smoke test.
 3. **Feature branch `feature/page-workspace`** with the stages of §10, device stop after each
    marked stage. Merge `--no-ff` only when all stages passed.
-4. **Beta**, then release as its own version (§13 O3: proposal 0.5.0).
+4. **Beta**, then release as **0.5.0** "Work on the page" (§12).
 
 Independent and not blocking: #35 (logger, 0.4.0), #36, #40, #42. C2 of the consolidation is not
 needed (the page view reads `ParagraphResult`, as §9 of the page-review design says).
@@ -275,12 +275,12 @@ pointer to this design. This design gets an As built section at the end.
 ## 12. Decided
 
 All points of §1 (Tilman, 2026-12-09, canvas sticky "Agreed", C9–C23, D1, E1–E5).
+Release (Tilman): both issues are 0.5.0 "Work on the page"; the Obsidian round trip moves to
+0.6.0, marks and tagging to 0.7.0.
 
 ## 13. Open points for Tilman
 
 - **O1** Unsure exact place: applied as shown with Apply page (G3)? Proposal: yes.
 - **O2** Outline filters (With edits, Not final) go without replacement; the contents rows show
   status and edits instead (G5)? Proposal: yes.
-- **O3** Release: both issues in one milestone. Proposal: 0.5.0 becomes "Work on the page", the
-  Obsidian round trip moves to 0.6.0, marks and tagging to 0.7.0.
 - **O4** Settings tab "Outline" renamed "Structure"? Proposal: yes.
