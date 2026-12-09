@@ -5,7 +5,7 @@
 > change that adds or changes a flow. The detailed steps behind each flow are in `RELEASING.md`.
 
 **The idea:** the claude.ai project prepares the work (requirements, design), a cloud session
-implements it on its own branch and pushes, GitHub checks and builds every push, Tilman tests the
+commits to the release branch (one per release or larger feature) and pushes, GitHub checks and builds every push, Tilman tests the
 build on the Supernote and merges. Releases are made from Tilman's computer with
 `scripts/release.ps1`.
 
@@ -14,7 +14,7 @@ build on the Supernote and merges. Releases are made from Tilman's computer with
 | Tab on GitHub | What you find there |
 |---|---|
 | **Code** | the files; the branch menu (top left) to switch or create a branch; `.` opens the browser editor |
-| **Pull requests** | one per branch that should go into `main`: its commits, its changes ("Files changed"), its CI result and the merge button |
+| **Pull requests** | one per release (or hotfix) branch that should go into `main`: its commits, its changes ("Files changed"), its CI result and the merge button |
 | **Actions** | every run of every workflow; **beta** is listed on the left, started by hand |
 | **Releases** (right column on Code) | releases and betas (pre-releases), each with its `.snplg` |
 | **Issues** | all open work: bug reports, feature topics with their phase, technical debt, device tests (labels in `DEVELOPMENT-POLICY.md` §5); anyone can suggest one with the forms |
@@ -25,9 +25,11 @@ build on the Supernote and merges. Releases are made from Tilman's computer with
 ### ... start a new feature or fix
 
 1. Prepare in the claude.ai project: requirements, design.
-2. Start a cloud session. It creates its own branch (`feature/<name>` or `fix/<issue>-<name>`) and
-   pushes to it.
-3. Without a cloud session: **Code** → branch menu → type the name → "Create branch … from main".
+2. Start a cloud session. It commits to the open release branch (`release/<version>`; for 0.5.0
+   `feature/page-workspace`) and pushes there. No new branch, no new pull request. A small doc
+   change goes straight onto `main`; only an urgent fix to a released `main` gets a
+   `hotfix/<issue>-<name>` branch.
+3. A new release branch: **Code** → branch menu → type `release/<version>` → "Create branch … from main".
 
 ### ... see what the newest push of a branch contains and test it
 

@@ -32,8 +32,11 @@ Short version:
 - `npm run check` (build info, script tests, type check, ESLint, Jest) passes with zero errors
   and zero warnings after every step. CI runs it again on every push and builds the `.snplg`;
   that build (or `./buildPlugin.ps1`) is what gets device-tested.
-- `main` is always releasable; larger work on `feature/<name>`, merged with `--no-ff` (a merge
-  commit, never squash). A cloud session pushes its own feature branch. Releases only via
+- `main` is always releasable. One branch per release or larger feature (`release/<version>`;
+  0.5.0 is `feature/page-workspace`): every session commits directly there, no own branch, no
+  own PR; pull/rebase before each push. One PR per release branch, merged with `--no-ff` (a
+  merge commit, never squash). Small doc/chore changes go straight to `main`; urgent fixes on a
+  `hotfix/` branch (`DEVELOPMENT-POLICY.md` §1.6, `RELEASING.md` §2). Releases only via
   `scripts/release.ps1` from `main`, betas via Actions → beta (`docs/dev/RELEASING.md`,
   `docs/dev/GITHUB-GUIDE.md`).
 - Device test steps live in the issue (section "Device test"); every commit with an effect on the

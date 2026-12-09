@@ -24,19 +24,27 @@ to look up CI and to publish; without it, it asks and prints the manual steps.
 - **`main` is always releasable.** Everything on `main` builds, passes `npm run check` and has
   been tried on the device. Releases are only made from `main` (`release.ps1` refuses anything
   else).
-- **Small changes** - a bug fix, a doc change, a one-session change - are committed directly on
-  `main`.
-- **Features and anything risky or spanning several sessions** get a branch
-  `feature/<short-name>` (or `fix/<issue-number>-<short-name>`). A cloud session creates its own
-  branch and pushes to it; CI checks and builds every push (§4).
-- No long-lived branches besides `main`. Merge or delete a branch within days.
+- **One branch per release or larger feature**: `release/<version>` (e.g. `release/0.6.0`),
+  started from `main`. Every session that works on that release commits and pushes directly to
+  it; there are no per-change branches and no per-change pull requests. Every commit names its
+  issue (`Fixes #12`, `Refs #12`). CI checks and builds every push (§4).
+- **Several sessions on one branch**: before every push, `git pull --rebase` (or fetch and merge)
+  the branch, run `npm run check` again, then push. A rejected push is never forced.
+- **One pull request per release branch** into `main`. It collects CI, the code review and
+  Tilman's merge once the release is device-tested.
+- **Small changes** - a doc change, a chore, a one-commit fix that needs no device test - are
+  committed directly on `main`.
+- **Urgent fixes** to a released `main` while a release branch is open get a short
+  `hotfix/<issue-number>-<short-name>` branch with its own pull request; after its merge,
+  `main` is merged into the open release branch.
+- The 0.5.0 work branch is `feature/page-workspace` (pull request #78); it is not renamed.
 
 Start a branch locally:
 
 ```powershell
 git switch main
 git pull
-git switch -c feature/<short-name>
+git switch -c release/<version>
 ```
 
 Finish it once the Definition of Done (`DEVELOPMENT-POLICY.md` §7) is met: on GitHub with the
@@ -45,10 +53,10 @@ pull request's **Merge pull request** → **Create a merge commit** (`GITHUB-GUI
 ```powershell
 git switch main
 git pull
-git merge --no-ff feature/<short-name> -m "Merge feature/<short-name>: <what it adds>"
+git merge --no-ff release/<version> -m "Merge release/<version>: <what it adds>"
 git push                                      # CI on main checks and builds it: that is the gate
-git branch -d feature/<short-name>
-git push origin --delete feature/<short-name> # only if the branch was pushed
+git branch -d release/<version>
+git push origin --delete release/<version>
 ```
 
 Never squash or rebase a branch into `main`: that loses the "Device test:" blocks of its commits.

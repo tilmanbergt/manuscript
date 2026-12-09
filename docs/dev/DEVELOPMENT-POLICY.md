@@ -34,6 +34,13 @@ or code comment) and why. Silent exceptions are not allowed.
    chores (typos, doc touch-ups, dependency bumps) and release steps need no issue. Every commit
    and pull request of issue work names its issue (`Fixes #12` when it finishes it, `Refs #12`
    otherwise).
+6. **Few branches, few pull requests.** `main` is always releasable. Work goes into one branch
+   per release or larger feature (`release/<version>`, e.g. `release/0.6.0`); every session working
+   on it commits directly there, without its own branch or pull request. That branch gets one pull
+   request into `main`, which carries CI, the code review and Tilman's merge (`--no-ff`). Small
+   changes (a doc change, a one-commit fix that needs no device test) go straight onto `main`; an
+   urgent fix to a released `main` gets its own `hotfix/<issue>-<name>` branch. The rules are in
+   `RELEASING.md` §2. The 0.5.0 work branch is `feature/page-workspace` (pull request #78).
 
 ## 2. Product principles
 
@@ -219,8 +226,8 @@ The release steps themselves are in `RELEASING.md` §5 (`scripts/release.ps1`). 
 
 ## 9. Step-by-step guide after every change
 
-Merges, installs and releases run on Tilman's side. A cloud session commits and pushes its own
-feature branch; CI then checks and builds every push (`RELEASING.md` §4). At the end of every
+Merges, installs and releases run on Tilman's side. A cloud session commits and pushes to the release
+branch it works on (§1.6), or to `main` for a small change; CI then checks and builds every push (`RELEASING.md` §4). At the end of every
 change, build or release, Claude gives a short, numbered, copy-paste-ready guide (PowerShell,
 repository root): where we are (branch, what was verified, what still needs the device), where
 the build is (the CI run's artifact, or a local `./buildPlugin.ps1`) and what to test, whether
