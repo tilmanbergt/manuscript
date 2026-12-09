@@ -4,6 +4,7 @@
  * openings until cleared, and written to a file only when the user asks (Write Diagnostic Data in Settings → Diagnostics).
  * When the limit is reached, further entries are counted but not kept. Pure.
  */
+import {boundedLog} from './boundedLog';
 
 export type PerfEntry = {
   /** Milliseconds since the log was last cleared. */
@@ -31,24 +32,16 @@ export type PerfLog = {
 };
 
 export function createPerfLog(maxEntries: number, now: () => number = Date.now): PerfLog {
-  let entries: PerfEntry[] = [];
-  let dropped = 0;
+  const log = boundedLog<PerfEntry>(maxEntries, 'first');
   let started = now();
   return {
     clear() {
-      entries = [];
-      dropped = 0;
+      log.clear();
       started = now();
     },
-    add(entry) {
-      if (entries.length >= maxEntries) {
-        dropped += 1;
-        return;
-      }
-      entries.push({atMs: now() - started, ...entry});
-    },
-    entries: () => [...entries],
-    droppedCount: () => dropped,
+    add: entry => log.add({atMs: now() - started, ...entry}),
+    entries: log.entries,
+    droppedCount: log.droppedCount,
   };
 }
 

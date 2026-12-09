@@ -1,3 +1,5 @@
+import {boundedLog} from './boundedLog';
+
 /**
  * A bounded in-memory record of diagnostic log entries for one run of a feature (for example one
  * edit-marker preview). The entries are written to a file only when the user asks for it, so a
@@ -26,29 +28,16 @@ export type DiagnosticLog = {
 };
 
 export function createDiagnosticLog(maxEntries: number, now: () => number = Date.now): DiagnosticLog {
-  let entries: DiagnosticEntry[] = [];
-  let droppedCount = 0;
+  const log = boundedLog<DiagnosticEntry>(maxEntries, 'first');
   let startedAt = now();
-
   return {
     clear() {
-      entries = [];
-      droppedCount = 0;
+      log.clear();
       startedAt = now();
     },
     add(stage, payload) {
-      if (entries.length >= maxEntries) {
-        droppedCount += 1;
-        return;
-      }
-      entries.push(
-        payload === undefined
-          ? {atMs: now() - startedAt, stage}
-          : {atMs: now() - startedAt, stage, payload},
-      );
+      log.add(payload === undefined ? {atMs: now() - startedAt, stage} : {atMs: now() - startedAt, stage, payload});
     },
-    snapshot() {
-      return {entries: [...entries], droppedCount};
-    },
+    snapshot: () => ({entries: log.entries(), droppedCount: log.droppedCount()}),
   };
 }
