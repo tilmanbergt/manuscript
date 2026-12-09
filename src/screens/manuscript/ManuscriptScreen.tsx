@@ -202,10 +202,12 @@ function ManuscriptCard({
   // And a level change or a clean up moves textboxes: the Review checks its pages again (pages
   // they didn't touch keep their analysis).
   const refreshReview = useRef(review.recheck);
+  const shownPageRef = useRef(nav.page);
+  shownPageRef.current = nav.page;
   refreshReview.current = review.recheck;
   useEffect(() => {
     if (outline.applied) {
-      refreshReview.current();
+      refreshReview.current(shownPageRef.current);
       sourceAfterApply.current.refind();
     }
   }, [outline.applied]);

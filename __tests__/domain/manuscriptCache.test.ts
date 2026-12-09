@@ -11,7 +11,7 @@ import {
   rememberPage,
 } from '../../src/actions/manuscriptCache';
 import type {ScannedTextBox} from '../../src/domain/exportClassification';
-import {checkOrder, listChanged, openingQueue, relocatePreview} from '../../src/domain/manuscriptPages';
+import {afterWrite, checkOrder, listChanged, openingQueue, relocatePreview} from '../../src/domain/manuscriptPages';
 import {assembleMarkerPreview} from '../../src/domain/markerAssembly';
 import type {MarkerPreviewBase} from '../../src/domain/markerTypes';
 import type {EditMarkerPreview} from '../../src/domain/markerTypes';
@@ -247,5 +247,27 @@ describe('a reading moved to another page number (review-speed §4.2)', () => {
     expect(relocatePreview(empty, 7)).toBe(empty);
     const withNotes = assembleMarkerPreview({...base, notes: [{id: 'c'} as never]}, {});
     expect(relocatePreview(withNotes, 4)).toBeNull();
+  });
+});
+
+describe('afterWrite (technical-design-page-workspace-fixes.md F5)', () => {
+  it('reads the written page at once and only checks the other pages read, nearest first', () => {
+    expect(afterWrite([0, 1, 2, 5, 9], [2], 2)).toEqual({
+      foreground: [2],
+      checks: [
+        {page: 1, mode: 'check'},
+        {page: 0, mode: 'check'},
+        {page: 5, mode: 'check'},
+        {page: 9, mode: 'check'},
+      ],
+    });
+  });
+
+  it('reads every written page after Apply All Edits and checks the rest', () => {
+    expect(afterWrite([0, 3, 4, 7], [3, 7], 3)).toEqual({foreground: [3, 7], checks: [{page: 4, mode: 'check'}, {page: 0, mode: 'check'}]});
+  });
+
+  it('reads a written page not read before', () => {
+    expect(afterWrite([1], [4], 4)).toEqual({foreground: [4], checks: [{page: 1, mode: 'check'}]});
   });
 });
