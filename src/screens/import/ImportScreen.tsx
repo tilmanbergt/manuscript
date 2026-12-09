@@ -3,16 +3,17 @@
  * from the Manuscript card's Files tab (technical-design-settings-layout-files.md §4).
  * Left: the file (Supernote file selector, any folder, .txt) and how the text is structured.
  * Right: the planned pages drawn to scale, updated by itself after every change. Font sizes and
- * margins are the page layout's, set in the Manuscript card's Settings → Layout. In the Paragraph boxes layout the import can be linked to
- * its file (technical-design-source-link.md §3): then blank lines separate the blocks and headings
- * are always recognized, and the header says what the file holds that is kept as is.
+ * margins are the page layout's, set in the Manuscript card's Settings → Layout. Every import
+ * makes one textbox per heading, paragraph or list of the file, with headings recognized; it can
+ * be linked to its file (technical-design-source-link.md §3), and then the header says what the
+ * file holds that is kept as is.
  */
 import {fileName, folderOf, shownFolder} from '../../domain/devicePath';
 import React, {useEffect, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {GLYPH} from '../../ui/glyphs';
 import {IMPORT_HELP} from '../../domain/helpTexts';
-import {isLinkedImport, type TextboxImportSettings} from '../../domain/importSettings';
+import type {TextboxImportSettings} from '../../domain/importSettings';
 import {marginsSummary} from '../../domain/pageLayout';
 import {plural} from '../../domain/plural';
 import {protectedSummaryText} from '../../domain/sourceBlocks';
@@ -20,7 +21,7 @@ import Checkbox from '../../ui/Checkbox';
 import PageHeader from '../../ui/PageHeader';
 import PillButton from '../../ui/PillButton';
 import ScreenFrame from '../../ui/ScreenFrame';
-import Segmented from '../../ui/Segmented';
+import TextChoices from '../../ui/TextChoices';
 import {COLORS, FONT, SPACING} from '../../ui/theme';
 import {requestEinkRefresh} from '../../utils/screenRefresh';
 import FolderSetupScreen from './FolderSetupScreen';
@@ -73,8 +74,6 @@ export default function ImportScreen({onClose, onBack, wholeFolder = false, onOp
     flow.change({...settings, structure: {...settings.structure, ...next}});
   const adding = preview?.addingTo ?? null;
   const whole = flow.wholeFolder && !adding;
-  const linked = isLinkedImport(settings) || !!adding || whole;
-  const headings = linked || settings.structure.detectMarkdownHeadings;
   const filePath = settings.filePath;
   const chosenName = filePath ? fileName(filePath) : '';
   const folder = filePath ? shownFolder(folderOf(filePath)) : '';
@@ -130,8 +129,9 @@ export default function ImportScreen({onClose, onBack, wholeFolder = false, onOp
           )}
 
           {!adding && (
-            <Segmented
-              options={[
+            <TextChoices
+              accessibilityLabel="Import"
+              choices={[
                 {key: 'file', label: 'This file'},
                 {key: 'folder', label: 'Whole folder'},
               ]}
@@ -159,26 +159,12 @@ export default function ImportScreen({onClose, onBack, wholeFolder = false, onOp
             </Pressable>
           )}
 
-          {whole ? null : adding ? (
+          {adding ? (
             <Text style={styles.path}>
               This note has {plural(adding.fileCount, 'linked file')}: the file is added linked, with its name as a
               title, after the last page.
             </Text>
-          ) : (
-            <>
-              <Text style={styles.label}>Layout</Text>
-              <Segmented
-                options={[
-                  {key: 'continuous', label: 'Continuous text'},
-                  {key: 'paragraphTextboxes', label: 'Paragraph boxes'},
-                ]}
-                value={settings.structure.layoutMode}
-                onChange={layoutMode => setStructure({layoutMode})}
-              />
-            </>
-          )}
-
-          {!adding && !whole && settings.structure.layoutMode === 'paragraphTextboxes' && (
+          ) : whole ? null : (
             <Checkbox
               label="Link to file (write changes back)"
               checked={settings.linkToFile}
@@ -186,13 +172,14 @@ export default function ImportScreen({onClose, onBack, wholeFolder = false, onOp
             />
           )}
 
-          {!linked && (
+          {!adding && (
             <>
-              <Text style={styles.label}>Paragraphs are separated by</Text>
-              <Segmented
-                options={[
-                  {key: 'blankLine', label: 'Blank lines'},
-                  {key: 'line', label: 'Every line'},
+              <Text style={styles.label}>Paragraphs</Text>
+              <TextChoices
+                accessibilityLabel="Paragraphs"
+                choices={[
+                  {key: 'blankLine', label: 'Blank line between'},
+                  {key: 'line', label: 'Each line'},
                 ]}
                 value={settings.structure.paragraphSeparator}
                 onChange={paragraphSeparator => setStructure({paragraphSeparator})}
@@ -201,15 +188,7 @@ export default function ImportScreen({onClose, onBack, wholeFolder = false, onOp
           )}
 
           <Text style={styles.label}>Headings</Text>
-          {linked ? (
-            <Text style={styles.path}>#, ##, ### and deeper are recognized.</Text>
-          ) : (
-            <Checkbox
-              label="Recognize #, ##, ###"
-              checked={headings}
-              onChange={detectMarkdownHeadings => setStructure({detectMarkdownHeadings})}
-            />
-          )}
+          <Text style={styles.path}>#, ##, ### and deeper are recognized.</Text>
           <Pressable accessibilityRole="button" disabled={busy} onPress={onOpenLayout} style={styles.link}>
             <View style={styles.linkText}>
               <Text style={styles.linkTitle}>Layout</Text>
@@ -285,7 +264,7 @@ function downloadedLine(file: Downloaded): string {
 
 /** "Text 36 · # 52 · Margins 100 · 100 · 280 · 625" */
 function layoutSummary(settings: TextboxImportSettings): string {
-  return `Text ${settings.fontSize} · # ${settings.structure.heading1.fontSize} · ${marginsSummary(getSettings().layout)}`;
+  return `Text ${settings.structure.paragraph.fontSize} · # ${settings.structure.heading1.fontSize} · ${marginsSummary(getSettings().layout)}`;
 }
 
 const styles = StyleSheet.create({

@@ -1,3 +1,4 @@
+import {actionRefusal} from '../../src/domain/textboxActionKinds';
 import {createBackupPayload} from '../../src/domain/backupPayload';
 import {
   buildActionPreview,
@@ -77,6 +78,17 @@ describe('action preview', () => {
     expect(preview.reasons.clean).toBeUndefined();
     expect(preview.reasons.unwrap).toBeUndefined();
     expect(preview.afterBlocksByAction.splitParagraphs).toEqual(['Two  spaces.', 'New paragraph.']);
+  });
+
+  it('refuses clean when no text would be left', () => {
+    const preview = buildActionPreview([textbox('a', '   ', rect(0, 0, 500, 100))]);
+    expect(preview.reasons.clean).toBe('no text would be left');
+  });
+
+  it('words a refused toolbar action as the lasso screen gives the reason', () => {
+    const preview = buildActionPreview([textbox('a', 'One sentence only.', rect(0, 0, 500, 100))]);
+    expect(actionRefusal('split', preview.reasons.split as string)).toBe("Can't Split Sentences: only one sentence.");
+    expect(actionRefusal('join', preview.reasons.join as string)).toBe("Can't Join Text Boxes: needs 2 or more textboxes.");
   });
 
   it('offers join for textboxes in one column, in reading order', () => {

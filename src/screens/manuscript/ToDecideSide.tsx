@@ -87,7 +87,7 @@ export default function ToDecideSide({
     <View style={styles.side}>
       <View>
         <Text style={styles.title}>
-          {item.kind === 'noMark' ? `${item.summary}: no mark` : item.kind === 'noParagraph' ? `${item.summary} without a paragraph` : item.summary}
+          {item.kind === 'noMark' ? `${item.summary} without a mark` : item.kind === 'noParagraph' ? `${item.summary} without a paragraph` : item.summary}
         </Text>
         <Text style={styles.meta}>{where}</Text>
       </View>

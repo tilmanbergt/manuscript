@@ -2,7 +2,6 @@ import {fileName} from '../domain/devicePath';
 import {paginateTextboxBlocksIntoPages, type TextboxBlockPage} from '../domain/blockPagination';
 import {appendFontWarning} from '../domain/fontPaths';
 import {
-  parseTextboxImportBlocks,
   sourceImportBlocks,
   summarizeTextboxImportBlocks,
   type TextboxImportBlock,
@@ -13,28 +12,25 @@ import {
   buildPreviewText,
   countCreatedPages,
   countPlannedTextboxes,
-  emptyBlockSummaryForContinuousMode,
   getRecommendedInsertMode,
   normalizeImportedText,
   pageHasContentInImportArea,
   resolveEffectiveInsertMode,
-  wrapContinuousChunks,
   type PlannedTextboxPage,
   type TextboxImportPlan,
 } from '../domain/importPlan';
 import {
   isLinkedImport,
   resolveTextboxImportPath,
+  sourceLinesOf,
   type TextboxImportInsertMode,
-  type TextboxImportLayoutMode,
   type TextboxImportParagraphSeparator,
   type TextboxImportSettings,
 } from '../domain/importSettings';
-import {addSummaries, parseSourceBlocks, type SourceSummary} from '../domain/sourceBlocks';
+import {addSummaries, parseSourceBlocks, type SourceLines, type SourceSummary} from '../domain/sourceBlocks';
 import type {NoteLinks} from '../domain/noteLinks';
 import {dividerText} from '../domain/sourceRecord';
 import {countWords} from '../domain/textSplitting';
-import {paginateTextIntoTextboxPages} from '../domain/textPagination';
 import {readUtf8TextFile} from '../storage/importFile';
 import {readNoteLinks} from '../storage/sourceStore';
 import {getCurrentNoteContext, readNoteInfo, readNotePageCount, type CurrentNoteContext} from '../supernote/noteElements';
@@ -58,8 +54,9 @@ import {getFontWarning, measureTextboxHeight, resetFontWarnings} from '../supern
 
 /**
  * The text import behind "Import Text File": read the file, plan the textboxes and pages for the
- * current note, show the preview, and insert them. The planning is in `src/domain/importPlan.ts`
- * and the pagination in `src/domain/*Pagination.ts`.
+ * current note, show the preview, and insert them. Every import reads the file with
+ * `parseSourceBlocks` and makes one textbox per block (`sourceImportBlocks`); the planning is in
+ * `src/domain/importPlan.ts` and the pagination in `src/domain/blockPagination.ts`.
  *
  * A linked import (technical-design-source-link.md §3) places one textbox per block of the file
  * (`domain/sourceBlocks.ts`), tags each with its block and writes the file's record before the
@@ -101,7 +98,6 @@ export type TextboxImportPreview = {
   h2Count: number;
   h3Count: number;
   blockCount: number;
-  layoutMode: TextboxImportLayoutMode;
   paragraphSeparator: TextboxImportParagraphSeparator;
   expectedTextboxCount: number;
   expectedCreatedPageCount: number;
@@ -129,11 +125,9 @@ const PREVIEW_PAGE_LIMIT = 3;
 const BLANK_TEMPLATE_NAME = 'style_white';
 
 async function buildImportPlan(params: {
-  text: string;
   settings: TextboxImportSettings;
   context: CurrentNoteContext;
-  /** A linked import's blocks, used instead of parsing the text again. */
-  linkedBlocks?: TextboxImportBlock[];
+  blocks: TextboxImportBlock[];
 }): Promise<TextboxImportPlan> {
   const layout = getSettings().layout;
   const maxRect = textArea(params.context.pageSize, layout);
@@ -149,55 +143,22 @@ async function buildImportPlan(params: {
     recommendedInsertMode,
   });
 
-  let pages: PlannedTextboxPage[];
-  let blockSummary: TextboxImportBlockSummary;
-
-  if (params.settings.structure.layoutMode === 'paragraphTextboxes') {
-    const blocks =
-      params.linkedBlocks ??
-      parseTextboxImportBlocks({
-        text: params.text,
-        structure: params.settings.structure,
-      });
-
-    if (blocks.length === 0) {
-      throw new Error('No import blocks were planned.');
-    }
-
-    blockSummary = summarizeTextboxImportBlocks(blocks);
-
-    const blockPages: TextboxBlockPage[] = await paginateTextboxBlocksIntoPages({
-      blocks,
-      maxRect,
-      fontPath: params.settings.structure.fontPath,
-      blockGap: layout.blockGap,
-      headingGap: layout.headingGap,
-      breakBefore: block => blockStartsPage(block, layout),
-      addExplicitEmptyLineHeight: false,
-      measureHeight: measureTextboxHeight,
-    });
-
-    pages = blockPages.map(page => ({
-      chunks: page.chunks,
-    }));
-  } else {
-    const chunks = await paginateTextIntoTextboxPages({
-      text: params.text,
-      maxRect,
-      fontSize: params.settings.fontSize,
-      fontPath: params.settings.structure.fontPath,
-      addExplicitEmptyLineHeight: false,
-      measureHeight: measureTextboxHeight,
-    });
-
-    pages = wrapContinuousChunks({
-      chunks,
-      fontSize: params.settings.fontSize,
-      fontPath: params.settings.structure.fontPath,
-    });
-
-    blockSummary = emptyBlockSummaryForContinuousMode(params.text);
+  const {blocks} = params;
+  if (blocks.length === 0) {
+    throw new Error('No import blocks were planned.');
   }
+  const blockSummary: TextboxImportBlockSummary = summarizeTextboxImportBlocks(blocks);
+  const blockPages: TextboxBlockPage[] = await paginateTextboxBlocksIntoPages({
+    blocks,
+    maxRect,
+    fontPath: params.settings.structure.fontPath,
+    blockGap: layout.blockGap,
+    headingGap: layout.headingGap,
+    breakBefore: block => blockStartsPage(block, layout),
+    addExplicitEmptyLineHeight: false,
+    measureHeight: measureTextboxHeight,
+  });
+  const pages: PlannedTextboxPage[] = blockPages.map(page => ({chunks: page.chunks}));
 
   if (pages.length === 0 || countPlannedTextboxes(pages) === 0) {
     throw new Error('No import pages were planned.');
@@ -225,11 +186,12 @@ function blockStartsPage(block: TextboxImportBlock, layout: PageLayout): boolean
 }
 
 type ImportText = {
-  /** Cleaned up for the counts, the preview text and an unlinked import. */
+  /** Cleaned up, for the counts and the preview text. */
   text: string;
   /** A linked import's files with their blocks; empty for an unlinked import. */
   files: ImportFile[];
-  linkedBlocks?: TextboxImportBlock[];
+  /** The textboxes, one per block of the files. */
+  blocks: TextboxImportBlock[];
 };
 
 /**
@@ -293,12 +255,16 @@ function effectiveSettings(settings: TextboxImportSettings, target: ImportTarget
   if (!target.linked) {
     return settings;
   }
-  const linked = {
-    ...settings,
-    linkToFile: true,
-    structure: {...settings.structure, layoutMode: 'paragraphTextboxes' as const},
-  };
+  const linked = {...settings, linkToFile: true};
   return target.lastPage === null ? linked : {...linked, insertMode: 'afterCurrentPage'};
+}
+
+/**
+ * Where paragraphs end in the files read: a note bound to a folder keeps the folder's choice for
+ * the files added later; otherwise the import's "Paragraphs" choice.
+ */
+function readerLines(settings: TextboxImportSettings, target: ImportTarget): SourceLines {
+  return target.links?.folder?.lines ?? sourceLinesOf(settings.structure);
 }
 
 /** The note context with the last page as the current one, when adding to a linked note. */
@@ -309,10 +275,11 @@ function targetContext(context: CurrentNoteContext, target: ImportTarget): Curre
 async function readImportText(
   settings: TextboxImportSettings,
   paths: string[],
-  linked: boolean,
+  target: ImportTarget,
 ): Promise<ImportText> {
-  const files: ImportFile[] = [];
+  const read: ImportFile[] = [];
   const texts: string[] = [];
+  const lines = readerLines(settings, target);
   for (const path of paths) {
     const raw = await readUtf8TextFile(path);
     const text = normalizeImportedText(raw);
@@ -320,21 +287,21 @@ async function readImportText(
       throw new Error(`${fileName(path)} is empty.`);
     }
     texts.push(text);
-    if (linked) {
-      const parsed = parseSourceBlocks(raw);
-      if (parsed.blocks.length === 0) {
-        throw new Error(`${fileName(path)} has no text outside its frontmatter.`);
-      }
-      files.push({path, raw, parsed});
+    const parsed = parseSourceBlocks(raw, {lines});
+    if (parsed.blocks.length === 0) {
+      throw new Error(`${fileName(path)} has no text outside its frontmatter.`);
     }
+    read.push({path, raw, parsed});
   }
-  if (!linked) {
-    return {text: texts.join('\n\n'), files};
+  const text = texts.join('\n\n');
+  if (!target.linked) {
+    const blocks = read.flatMap(file => sourceImportBlocks(file.parsed.blocks, settings.structure, undefined, {original: file.raw}));
+    return {text, files: [], blocks};
   }
-  const linkedBlocks = files.flatMap((file, index) =>
+  const blocks = read.flatMap((file, index) =>
     sourceImportBlocks(file.parsed.blocks, settings.structure, {index, divider: dividerText(file.path)}),
   );
-  return {text: texts.join('\n\n'), files, linkedBlocks};
+  return {text, files: read, blocks};
 }
 
 export async function getTextboxImportPreview(
@@ -350,12 +317,11 @@ export async function getTextboxImportPreview(
     const target = await importTarget(request, noteContext.notePath);
     const settings = effectiveSettings(chosen, target);
     const context = targetContext(noteContext, target);
-    const {text, files, linkedBlocks} = await readImportText(settings, paths, target.linked);
+    const {text, files, blocks} = await readImportText(settings, paths, target);
     const plan = await buildImportPlan({
-      text,
       settings,
       context,
-      linkedBlocks,
+      blocks,
     });
 
     return {
@@ -369,7 +335,6 @@ export async function getTextboxImportPreview(
       h2Count: plan.blockSummary.h2Count,
       h3Count: plan.blockSummary.h3Count,
       blockCount: plan.blockSummary.blockCount,
-      layoutMode: settings.structure.layoutMode,
       paragraphSeparator: settings.structure.paragraphSeparator,
       expectedTextboxCount: plan.expectedTextboxCount,
       expectedCreatedPageCount: plan.expectedCreatedPageCount,
@@ -435,14 +400,13 @@ async function runTextboxImport(
     await checkNotLinkedYet(target.links, paths);
 
     options?.onProgress?.({message: paths.length > 1 ? `Reading ${paths.length} files...` : 'Reading import file...'});
-    const {text, files, linkedBlocks} = await readImportText(settings, paths, target.linked);
+    const {text, files, blocks} = await readImportText(settings, paths, target);
 
     options?.onProgress?.({message: 'Planning import pages...'});
     const plan = await buildImportPlan({
-      text,
       settings,
       context,
-      linkedBlocks,
+      blocks,
     });
 
     // The records go first: an import that stops halfway still leaves a usable link.

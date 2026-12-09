@@ -53,7 +53,7 @@
   "toDecide": [
     {
       "kind": "unclear",
-      "summary": "Strike with a loop",
+      "summary": "Replace",
       "reason": "Replace mark without new text: write the new words right after it, lasso them and tap Insertion or Replacement. (A strike with two short verticals and no text deletes exactly what is between them.)",
       "strokes": [
         15,

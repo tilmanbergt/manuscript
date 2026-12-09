@@ -14,7 +14,7 @@ import {plural} from '../../domain/plural';
 import Checkbox from '../../ui/Checkbox';
 import PagedSection from '../../ui/PagedSection';
 import ScreenFrame, {type FrameStatus} from '../../ui/ScreenFrame';
-import Segmented from '../../ui/Segmented';
+import TextChoices from '../../ui/TextChoices';
 import {COLORS, FONT, LINE_HEIGHT, SPACING} from '../../ui/theme';
 import type {FolderSetup} from './useTextImport';
 
@@ -61,8 +61,9 @@ export default function FolderSetupScreen({folder, setup, onChange, status, onBa
             </Text>
           ) : (
             <>
-              <Segmented
-                options={[
+              <TextChoices
+                accessibilityLabel="Order"
+                choices={[
                   {key: 'unordered', label: 'Unordered (a collection)'},
                   {key: 'ordered', label: 'Ordered (chapters, steps)'},
                 ]}
@@ -75,8 +76,9 @@ export default function FolderSetupScreen({folder, setup, onChange, status, onBa
                   : 'Files by name; their order on the note is not written anywhere.'}
               </Text>
               {setup.ordered && (
-                <Segmented
-                  options={[
+                <TextChoices
+                  accessibilityLabel="Start order"
+                  choices={[
                     {key: 'name', label: 'Start by name'},
                     {key: 'date', label: 'Start by date'},
                   ]}

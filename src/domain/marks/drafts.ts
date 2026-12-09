@@ -4,6 +4,7 @@ import {trailingDash} from '../paragraphJoin';
 import {breakCommaTie} from '../punctText';
 import {spaceSnippet} from '../spaceMark';
 import {swapSummary} from '../swapText';
+import {JOIN_NAME, MARK_NAME} from './markNames';
 import type {PageMark, StrokeRef} from './pass2';
 import {closeUpSnippet, punctuationAtGap} from './place/closeUp';
 import {bracketSnippet} from './place/exact';
@@ -57,7 +58,7 @@ export function draftOf(mark: PageMark): OperationDraft {
           targetTextboxUuid: mark.view.uuid,
           targetTextboxNumInPage: mark.view.numInPage,
           lineIndex: 0,
-          summary: 'Paragraph break',
+          summary: MARK_NAME.step,
           detail: `Textbox ${mark.view.numInPage} · ${mark.direction === 'step' ? 'at a word gap' : 'between two lines'}`,
           words: [],
           textStart: mark.offset,
@@ -74,7 +75,7 @@ export function draftOf(mark: PageMark): OperationDraft {
           targetTextboxUuid: mark.view.uuid,
           targetTextboxNumInPage: mark.view.numInPage,
           lineIndex: 0,
-          summary: 'Insert punctuation',
+          summary: MARK_NAME.punct,
           detail: `Textbox ${mark.view.numInPage}`,
           words: [],
           textStart: mark.offset,
@@ -92,7 +93,7 @@ export function draftOf(mark: PageMark): OperationDraft {
           targetTextboxUuid: mark.view.uuid,
           targetTextboxNumInPage: mark.view.numInPage,
           lineIndex: 0,
-          summary: `Space · ${snippet}`,
+          summary: `${MARK_NAME.space} · ${snippet}`,
           detail: `Textbox ${mark.view.numInPage} · ${snippet}`,
           words: [],
           textStart: mark.offset,
@@ -112,7 +113,7 @@ export function draftOf(mark: PageMark): OperationDraft {
           targetTextboxUuid: mark.view.uuid,
           targetTextboxNumInPage: mark.view.numInPage,
           lineIndex: mark.lineIndex,
-          summary: `Swap · ${swapSummary(a, b)}`,
+          summary: `${MARK_NAME.swap} · ${swapSummary(a, b)}`,
           detail: `Textbox ${mark.view.numInPage} · line ${mark.lineIndex + 1}`,
           words: [a, b],
           textStart: a0,
@@ -130,11 +131,17 @@ export function draftOf(mark: PageMark): OperationDraft {
           targetTextboxUuid: mark.view.uuid,
           targetTextboxNumInPage: mark.view.numInPage,
           lineIndex: 0,
-          summary: `Close up · ${closeUpSnippet(text, mark.start, mark.end)}`,
+          summary: `${mark.wrap ? JOIN_NAME : MARK_NAME.closeUp} · ${closeUpSnippet(text, mark.start, mark.end)}`,
           detail: `Textbox ${mark.view.numInPage} · ${mark.where}`,
           words: [],
           textStart: mark.start,
-          closeUp: {gapStart: mark.start, gapEnd: mark.end, punct: punctuationAtGap(text, mark.start, mark.end), removePunct: false},
+          closeUp: {
+            gapStart: mark.start,
+            gapEnd: mark.end,
+            punct: punctuationAtGap(text, mark.start, mark.end),
+            removePunct: false,
+            ...(mark.wrap ? {wrap: true} : {}),
+          },
         },
       };
     }
@@ -148,7 +155,7 @@ export function draftOf(mark: PageMark): OperationDraft {
           targetTextboxUuid: mark.upper.uuid,
           targetTextboxNumInPage: mark.upper.numInPage,
           lineIndex: mark.lineIndex,
-          summary: `Join · "…${upperText.trimEnd().slice(-16)}" + "${lowerText.trimStart().slice(0, 16)}…"`,
+          summary: `${JOIN_NAME} · "…${upperText.trimEnd().slice(-16)}" + "${lowerText.trimStart().slice(0, 16)}…"`,
           detail: `Textboxes ${mark.upper.numInPage} + ${mark.lower.numInPage}`,
           words: [],
           textStart: upperText.length,
@@ -170,6 +177,7 @@ export function draftOf(mark: PageMark): OperationDraft {
           detail: `Textbox ${mark.view.numInPage}, line ${mark.lineIndex + 1} - 1 letter`,
           words: [shown],
           textStart: mark.offset,
+          letter: true,
           ...(mark.uncertain ? {uncertain: mark.uncertain} : {}),
           ...(mark.owner ? {penEditId: mark.owner.id, penEditNumber: mark.owner.number} : {}),
         },

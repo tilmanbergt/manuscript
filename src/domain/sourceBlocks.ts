@@ -10,6 +10,10 @@
  *
  * The parser works on the original text and its own line endings (`\n` or `\r\n`), so every span
  * indexes the file as read. Everything outside the frontmatter and the spans is whitespace.
+ *
+ * Paragraphs end at a blank line (`lines: 'blank'`), or each non-empty line is one (`lines: 'each'`,
+ * for files that don't put blank lines between paragraphs). Headings, lists and protected blocks
+ * are found first and keep their whole extent either way, so a table never falls apart into rows.
  */
 import {headingLevelOf, headingTitleOf} from './headingText';
 import {LIST_ITEM} from './textWhitespace';
@@ -42,8 +46,12 @@ export type SourceSummary = {
   frontmatter: boolean;
 };
 
+/** Where a paragraph ends: at a blank line, or at every line. */
+export type SourceLines = 'blank' | 'each';
+
 export type ParsedSource = {
   eol: '\n' | '\r\n';
+  lines: SourceLines;
   /** End of the frontmatter (after its closing `---`), 0 when there is none. */
   frontmatterEnd: number;
   blocks: SourceBlock[];
@@ -206,7 +214,8 @@ export function protectedLabel(kind: ProtectedKind, blockLines: string[]): strin
   return `⟦${name} · kept as is⟧`;
 }
 
-export function parseSourceBlocks(original: string): ParsedSource {
+export function parseSourceBlocks(original: string, options: {lines?: SourceLines} = {}): ParsedSource {
+  const mode: SourceLines = options.lines ?? 'blank';
   const eol: '\n' | '\r\n' = /\r\n/.test(original) ? '\r\n' : '\n';
   const lines = splitLines(original);
   const front = frontmatterEnd(lines);
@@ -239,13 +248,18 @@ export function parseSourceBlocks(original: string): ParsedSource {
           blockLines.map(line => line.text),
         ),
       });
+    } else if (LIST_ITEM.test(blockLines[0].text)) {
+      blocks.push({...base, role: 'list', level: 0, text: plainLines(blockLines)});
+    } else if (mode === 'each') {
+      for (const line of blockLines) {
+        blocks.push({index: blocks.length, start: line.start, end: line.end, role: 'paragraph', level: 0, text: line.text});
+      }
     } else {
-      const role = LIST_ITEM.test(blockLines[0].text) ? 'list' : 'paragraph';
-      blocks.push({...base, role, level: 0, text: plainLines(blockLines)});
+      blocks.push({...base, role: 'paragraph', level: 0, text: plainLines(blockLines)});
     }
     index = extent.last + 1;
   }
-  return {eol, frontmatterEnd: front.end, blocks, summary: summarize(blocks, front.end > 0)};
+  return {eol, lines: mode, frontmatterEnd: front.end, blocks, summary: summarize(blocks, front.end > 0)};
 }
 
 function summarize(blocks: SourceBlock[], frontmatter: boolean): SourceSummary {

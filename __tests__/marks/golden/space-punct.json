@@ -3,7 +3,7 @@
   "changes": [
     {
       "kind": "space",
-      "summary": "Space · he big|red ca",
+      "summary": "Add space · he big|red ca",
       "detail": "Textbox 1 · he big|red ca",
       "textbox": 1,
       "line": 0,
@@ -41,7 +41,7 @@
   "toDecide": [
     {
       "kind": "unclear",
-      "summary": "Strokes over the text",
+      "summary": "Unclear strokes",
       "reason": "The marker does not land clearly inside exactly one main-layer textbox.",
       "strokes": [
         8

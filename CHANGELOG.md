@@ -4,9 +4,23 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ## [Unreleased]
 
+### Changed
+
+- A lasso action that can't run says why in the same words as the lasso screen, e.g. "Can't Split Sentences: only one sentence.", and does exactly what that screen previews.
+
+- An import always makes one textbox per heading, paragraph or list, with headings recognized; frontmatter stays out of the note. Without "Link to file", tables and code come in as ordinary text.
+- "Paragraphs: Blank line between · Each line" now applies to linked files too: a linked file read line by line keeps one paragraph per line when changes are written back.
+- Lighter choices on the Import, Export, folder setup and Files screens and in the export rules: text with the chosen option underlined, as in the Outline, instead of boxed buttons.
+- One name per mark in the help, To decide and the Review: "Delete exactly", "Add space", "Join", "Paragraph break at a word", "Paragraph break between lines"; To decide calls a mark by that name (e.g. "One letter" instead of "Slash") and strokes that read as no mark "Unclear strokes"; the Review labels a slash "Delete letter" or "Replace letter", two arcs across a line end "Join lines".
+
+### Removed
+
+- The "Continuous text" import layout and the "Recognize #, ##, ###" switch.
+
 ### Fixed
 
 - Saving the note now stops an apply when NOTE reports that the save failed.
+- Split Paragraphs reported "Joined … textboxes" instead of how many textboxes it made.
 
 ## [0.3.0] - 2026-12-09
 

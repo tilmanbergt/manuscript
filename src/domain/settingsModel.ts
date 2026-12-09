@@ -158,15 +158,12 @@ function parseImport(value: unknown): TextboxImportSettings {
     filePath,
     linkToFile: bool(raw.linkToFile, d.linkToFile),
     fileTitleStyle: [1, 2, 3, 4].includes(raw.fileTitleStyle as number) ? (raw.fileTitleStyle as number) : d.fileTitleStyle,
-    fontSize: num(raw.fontSize, d.fontSize, MIN_FONT_SIZE, MAX_FONT_SIZE),
     structure: {
-      layoutMode: oneOf(structure.layoutMode, ['continuous', 'paragraphTextboxes'] as const, d.structure.layoutMode),
       paragraphSeparator: oneOf(
         structure.paragraphSeparator,
         ['blankLine', 'line'] as const,
         d.structure.paragraphSeparator,
       ),
-      detectMarkdownHeadings: bool(structure.detectMarkdownHeadings, d.structure.detectMarkdownHeadings),
       paragraph: roleStyle(structure.paragraph, d.structure.paragraph),
       heading1: roleStyle(structure.heading1, d.structure.heading1),
       heading2: roleStyle(structure.heading2, d.structure.heading2),

@@ -12,7 +12,7 @@ import {FILE_STATE_GLYPH, FILE_STATE_LABEL} from '../../../domain/fileState';
 import {plural} from '../../../domain/plural';
 import {sourceFileName, sourceFolder} from '../../../domain/sourceRecord';
 import PillButton from '../../../ui/PillButton';
-import Segmented from '../../../ui/Segmented';
+import TextChoices from '../../../ui/TextChoices';
 import PagedSection from '../../../ui/PagedSection';
 import {COLORS, FONT, LINE_HEIGHT, SPACING} from '../../../ui/theme';
 import type {LinkedFiles} from '../useLinkedFiles';
@@ -87,13 +87,14 @@ function FolderPart({source}: {source: LinkedFiles}): React.JSX.Element | null {
     <View style={styles.file}>
       <View style={styles.buttons}>
         <Text style={styles.line}>Folder {state.name}</Text>
-        <Segmented
-          options={[
+        <TextChoices
+          accessibilityLabel="Order"
+          choices={[
             {key: 'ordered', label: 'Ordered'},
             {key: 'unordered', label: 'Unordered'},
           ]}
           value={folder.ordered ? 'ordered' : 'unordered'}
-          onChange={value => value !== (folder.ordered ? 'ordered' : 'unordered') && source.setOrdered(value === 'ordered')}
+          onChange={value => source.setOrdered(value === 'ordered')}
         />
       </View>
       {state.problem && <Text style={styles.hint}>⚠ {state.problem}</Text>}

@@ -9,6 +9,7 @@ import React from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import type {DecideEntry} from '../../domain/manuscriptPages';
 import type {PenTextState} from '../../domain/markerTypes';
+import {NO_MARK_NAME} from '../../domain/marks/markNames';
 import {penEditNumberText} from '../../domain/penEditTags';
 import EmptyState from '../../ui/EmptyState';
 import NoteSign from '../../ui/NoteSign';
@@ -18,7 +19,7 @@ import {COLORS, FONT, LINE_HEIGHT, RADII, SPACING} from '../../ui/theme';
 /** A row: border, padding, the kind line, two lines of words, the meta line. */
 const ROW_HEIGHT = 2 * 2 + 2 * SPACING.sm + LINE_HEIGHT.small * 2 + LINE_HEIGHT.medium * 2;
 
-const KIND_LABELS = {placeOpen: 'Place open', noMark: 'No mark', unclear: 'Unclear mark', noParagraph: 'No paragraph'} as const;
+const KIND_LABELS = {placeOpen: 'Place open', noMark: NO_MARK_NAME, unclear: 'Unclear mark', noParagraph: 'No paragraph'} as const;
 
 /** What a row says under its kind: the words, the text written, or what it may be. */
 export function decideText(entry: DecideEntry, penStates: Record<string, PenTextState>): string {

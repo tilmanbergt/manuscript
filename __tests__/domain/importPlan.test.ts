@@ -6,7 +6,6 @@ import {
   normalizeImportedText,
   pageHasContentInImportArea,
   resolveEffectiveInsertMode,
-  wrapContinuousChunks,
 } from '../../src/domain/importPlan';
 import type {PageElementData, Rect} from '../../src/domain/textboxModel';
 
@@ -57,13 +56,7 @@ describe('import plan', () => {
   });
 
   it('numbers the pages and marks where a new page starts', () => {
-    const pages = wrapContinuousChunks({
-      chunks: [
-        {text: 'one', rect: rect(0, 0, 10, 10)},
-        {text: 'two', rect: rect(0, 0, 10, 10)},
-      ],
-      fontSize: 36,
-    });
+    const pages = ['one', 'two'].map(text => ({chunks: [{text, rect: rect(0, 0, 10, 10), fontSize: 36}]}));
     const onCurrent = buildInsertPages({pages, currentPage: 4, effectiveInsertMode: 'currentPage'});
     expect(onCurrent.map(item => [item.pageNumber, item.text, item.createPage])).toEqual([
       [4, 'one', false],

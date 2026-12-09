@@ -4,7 +4,8 @@ import {boundsOfFlatLists, boundsOfPoints, unionRects} from '../geometry';
 import {intersects, pathLength, type MarkStroke} from './markStroke';
 import type {PlaceAt} from './place';
 import type {Refusal, StrokeRef} from './pass2';
-import type {MarkKind, Reading} from './reading';
+import {MARK_NAME, UNCLEAR_NAME} from './markNames';
+import type {Reading} from './reading';
 import {STROKES_NO_MARK} from './reasons';
 import type {TextboxView} from './textboxView';
 import type {DecideOption} from './decide';
@@ -65,24 +66,9 @@ export type ToDecideItem = {
   options?: DecideOption[];
 };
 
-const KIND_NAMES: Record<MarkKind, string> = {
-  strike: 'Strike',
-  strikeVerticals: 'Strike with two lines',
-  replaceVerticals: 'Strike with two lines and a circle',
-  replaceLoop: 'Strike with a loop',
-  slash: 'Slash',
-  caret: 'Caret',
-  step: 'Paragraph mark',
-  sideways: 'Paragraph mark',
-  space: 'Space mark',
-  swap: 'Swap',
-  closeUp: 'Close-up arc',
-  punct: 'Punctuation',
-};
-
 /** What an unclear item may be, for its row: the first reading's name, else plain strokes. */
 export function unclearSummary(readings: Reading[]): string {
-  return readings[0] ? KIND_NAMES[readings[0].kind] : 'Strokes over the text';
+  return readings[0] ? MARK_NAME[readings[0].kind] : UNCLEAR_NAME;
 }
 
 /** The largest prime below 2^32: the hash stays a whole number well within a double's range. */

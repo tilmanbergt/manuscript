@@ -103,6 +103,7 @@ export async function linkImport(params: {
     importedAt: now.toISOString(),
     original: file.raw,
     eol: file.parsed.eol,
+    ...(file.parsed.lines === 'each' ? {lines: 'each' as const} : {}),
     frontmatterEnd: file.parsed.frontmatterEnd,
     blocks: file.parsed.blocks,
     removedProtected: [],
@@ -140,7 +141,7 @@ export async function linkImport(params: {
   const links = withSources(
     params.links ??
       (folder
-        ? newNoteLinks(params.notePath, 'folder', newLinkedFolder(folder.path, folder.ordered, folder.skipped))
+        ? newNoteLinks(params.notePath, 'folder', newLinkedFolder(folder.path, folder.ordered, folder.skipped, params.files[0]?.parsed.lines))
         : newNoteLinks(params.notePath, 'files')),
     records.map(record => record.sourceId),
   );

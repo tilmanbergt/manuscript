@@ -49,22 +49,21 @@ A backup of the textboxes is written first; the status line names it.`;
 export const IMPORT_HELP = `## The file
 A plain UTF-8 .txt file from any folder, for example INBOX. Choose › opens the Supernote file selector in the folder the note sits in. Windows and Unix line endings both work.
 
-## Layout
-Continuous text: the text flows through textboxes that fill each page from top to bottom.
-Paragraph textboxes: each paragraph starts as its own textbox; several can share a page, and a very long paragraph continues in another textbox.
+## Textboxes
+Every import makes one textbox per heading, paragraph or list of the file; several share a page, and a very long paragraph continues in another textbox. Frontmatter (between --- lines at the top) stays out of the note.
 
 ## Paragraphs
-Blank lines: paragraphs are separated by an empty line.
-Every line: each non-empty line becomes its own paragraph.
+Blank line between: a paragraph ends at an empty line; lines in between stay one paragraph with their line breaks.
+Each line: every non-empty line is its own paragraph, for files without empty lines between paragraphs. Headings, lists, tables and code stay whole either way. The preview's header counts the paragraphs: "1 paragraph" for a long file means the other choice fits.
 
 ## Headings
-With "Recognize #, ##, ###", a line starting with "# ", "## " or "### " becomes a heading in its own size (Layout ›, the Manuscript card's Settings → Layout). Example:
+A line starting with "# ", "## ", "### " or deeper becomes a heading in its own size (Layout ›, the Manuscript card's Settings → Layout). Example:
 # My Topic
 This is the first paragraph.
 ## A section
 
 ## Link to file
-In the Paragraph boxes layout, "Link to file" places one textbox per heading, paragraph or list of the file and remembers where each came from, so changes can be written back to the file. Blank lines separate the blocks, and headings of every level are recognized. Frontmatter stays out of the note and is kept. Code, formulas, tables, quotes and callouts, HTML, comments, embeds and horizontal lines are kept exactly as they are: a framed placeholder stands for each, which can be moved but isn't edited. Links and formatting stay as text. The file starts with its name as a NOTE title, so it shows in the note's table of contents.
+"Link to file" remembers where each textbox came from, so changes can be written back to the file, which keeps its own style of paragraphs. Frontmatter is kept. Code, formulas, tables, quotes and callouts, HTML, comments, embeds and horizontal lines are kept exactly as they are: a framed placeholder stands for each, which can be moved but isn't edited. Without the link they come in as ordinary text. Links and formatting stay as text. A linked file starts with its name as a NOTE title, so it shows in the note's table of contents.
 
 ## Adding a file
 On a note with linked files, Import adds the file: always linked, on a new page after the last one, with its title. Everything below a file's title up to the next title belongs to that file.

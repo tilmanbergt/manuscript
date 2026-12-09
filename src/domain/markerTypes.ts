@@ -58,6 +58,8 @@ export type CloseUpInfo = {
   punct: {from: number; to: number; text: string};
   /** The user's choice in the review. */
   removePunct: boolean;
+  /** Two arcs across a line wrap: the line's end joined to the next line's start. */
+  wrap?: boolean;
 };
 
 /**
@@ -132,6 +134,8 @@ export type RecognizedEditOperation = {
   punct?: PunctInfo;
   /** Set for a join of two paragraphs. */
   join?: JoinInfo;
+  /** Set for a slash: the change is one letter. */
+  letter?: boolean;
 };
 
 /**
@@ -140,7 +144,7 @@ export type RecognizedEditOperation = {
  */
 export type ChangeHunk = {
   operationId: string;
-  /** "Delete", "Replace 2", "Insert 3", "Swap", "Paragraph break", "Space", "New paragraph 4". */
+  /** Its name from `changeLabel`: "Delete", "Replace 2", "Insert 3", "Add space", "New paragraph 4". */
   label: string;
   /** The textbox's text before the change, from its start (the list shows its last words). */
   before: string;

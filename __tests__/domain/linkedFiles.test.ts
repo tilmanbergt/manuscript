@@ -268,9 +268,7 @@ describe('tags and links of a note', () => {
 
 describe('importing several files', () => {
   const structure = {
-    layoutMode: 'paragraphTextboxes' as const,
     paragraphSeparator: 'line' as const,
-    detectMarkdownHeadings: false,
     paragraph: {fontSize: 36, bold: false},
     heading1: {fontSize: 60, bold: true},
     heading2: {fontSize: 48, bold: true},

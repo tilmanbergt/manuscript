@@ -16,6 +16,11 @@ export type SourceRecord = {
   /** The file text at import. */
   original: string;
   eol: '\n' | '\r\n';
+  /**
+   * Where paragraphs end in the file (`parseSourceBlocks`): absent, at blank lines; `each`, at
+   * every line. A new or moved block is written after one line break then, not a blank line.
+   */
+  lines?: 'each';
   frontmatterEnd: number;
   blocks: SourceBlock[];
   /** Protected blocks the user confirmed to remove from the file. */
@@ -99,6 +104,7 @@ export function parseSourceRecord(text: string): SourceRecord | null {
       importedAt: typeof raw.importedAt === 'string' ? raw.importedAt : '',
       original: raw.original,
       eol: raw.eol === '\r\n' ? '\r\n' : '\n',
+      ...(raw.lines === 'each' ? {lines: 'each' as const} : {}),
       frontmatterEnd: Number.isInteger(raw.frontmatterEnd) ? (raw.frontmatterEnd as number) : 0,
       blocks: raw.blocks,
       removedProtected: Array.isArray(raw.removedProtected)

@@ -1,8 +1,4 @@
-import {
-  styleForLevel,
-  type TextboxImportParagraphSeparator,
-  type TextboxImportStructureSettings,
-} from './importSettings';
+import {styleForLevel, type TextboxImportStructureSettings} from './importSettings';
 import type {SourceBlock} from './sourceBlocks';
 
 export type TextboxImportBlockRole =
@@ -34,92 +30,6 @@ export type TextboxImportBlockSummary = {
   h2Count: number;
   h3Count: number;
 };
-
-const MARKDOWN_HEADING_PATTERN = /^(#{1,3})\s+(.+?)\s*$/;
-
-function normalizeLineEndings(text: string): string {
-  return text.replace(/\r\n?/g, '\n');
-}
-
-function splitImportParagraphs(
-  text: string,
-  separator: TextboxImportParagraphSeparator,
-): string[] {
-  const normalized = normalizeLineEndings(text);
-
-  if (separator === 'line') {
-    return normalized
-      .split('\n')
-      .map(line => line.trim())
-      .filter(Boolean);
-  }
-
-  return normalized
-    .split(/\n\s*\n+/)
-    .map(paragraph => paragraph.trim())
-    .filter(Boolean);
-}
-
-function parseHeading(text: string): null | {
-  level: 1 | 2 | 3;
-  text: string;
-} {
-  const match = text.match(MARKDOWN_HEADING_PATTERN);
-
-  if (!match) {
-    return null;
-  }
-
-  const level = match[1].length;
-
-  if (level !== 1 && level !== 2 && level !== 3) {
-    return null;
-  }
-
-  const headingText = match[2].trim();
-
-  if (!headingText) {
-    return null;
-  }
-
-  return {
-    level,
-    text: headingText,
-  };
-}
-
-export function parseTextboxImportBlocks(params: {
-  text: string;
-  structure: TextboxImportStructureSettings;
-}): TextboxImportBlock[] {
-  return splitImportParagraphs(
-    params.text,
-    params.structure.paragraphSeparator,
-  ).map(blockText => {
-    if (params.structure.detectMarkdownHeadings) {
-      const heading = parseHeading(blockText);
-
-      if (heading) {
-        const style = styleForLevel(params.structure, heading.level);
-
-        return {
-          role: `heading${heading.level}` as TextboxImportBlockRole,
-          // The #s stay: the text decides a heading's level (technical-design-outline-sections.md §5).
-          text: `${'#'.repeat(heading.level)} ${heading.text}`,
-          fontSize: style.fontSize,
-          bold: style.bold,
-        };
-      }
-    }
-
-    return {
-      role: 'paragraph',
-      text: blockText,
-      fontSize: styleForLevel(params.structure, 0).fontSize,
-      bold: styleForLevel(params.structure, 0).bold,
-    };
-  });
-}
 
 export function summarizeTextboxImportBlocks(
   blocks: TextboxImportBlock[],
@@ -154,16 +64,22 @@ export function summarizeTextboxImportBlocks(
 }
 
 /**
- * The blocks of a linked import (technical-design-source-link.md §3): one per block of the file,
- * headings always recognized (levels 4–6 take the `###` style), lists and paragraphs in the
- * paragraph style, protected blocks as their placeholder label in the paragraph size. With a
- * `divider` name, a divider block in the `#` style comes first (technical-design-linked-files.md
- * §1.2); `sourceFile` says which file of the import the blocks belong to.
+ * The textboxes of an import, one per block of the file (`parseSourceBlocks`): headings always
+ * recognized (levels 4–6 take the `###` style), lists and paragraphs in the paragraph style.
+ *
+ * Linked (technical-design-source-link.md §3): each textbox knows its block; a protected block
+ * becomes its placeholder label in the paragraph size. With a `divider` name, a divider block in
+ * the `#` style comes first (technical-design-linked-files.md §1.2); `sourceFile` says which file
+ * of the import the blocks belong to.
+ *
+ * Plain (`plain`: the file's text, for an import that isn't linked): no block numbers and no
+ * placeholders; a protected block comes in as an ordinary paragraph with its text as in the file.
  */
 export function sourceImportBlocks(
   blocks: SourceBlock[],
   structure: TextboxImportStructureSettings,
   file?: {index: number; divider: string},
+  plain?: {original: string},
 ): TextboxImportBlock[] {
   const of = file ? {sourceFile: file.index} : {};
   const divider: TextboxImportBlock[] = file
@@ -178,6 +94,18 @@ export function sourceImportBlocks(
         },
       ]
     : [];
+  const paragraph = styleForLevel(structure, 0);
+  if (plain) {
+    return blocks.map((block): TextboxImportBlock => {
+      if (block.role === 'heading') {
+        const level = Math.min(3, Math.max(1, block.level)) as 1 | 2 | 3;
+        const style = styleForLevel(structure, level);
+        return {role: `heading${level}` as TextboxImportBlockRole, text: block.text, fontSize: style.fontSize, bold: style.bold};
+      }
+      const text = block.role === 'protected' ? plainText(plain.original.slice(block.start, block.end)) : plainText(block.text);
+      return {role: 'paragraph', text, fontSize: paragraph.fontSize, bold: paragraph.bold};
+    });
+  }
   return [
     ...divider,
     ...blocks.map((block): TextboxImportBlock => {
@@ -204,4 +132,9 @@ export function sourceImportBlocks(
       };
     }),
   ];
+}
+
+/** A block's text for a textbox that isn't linked: `\n` line ends, no spaces at line ends. */
+function plainText(text: string): string {
+  return text.replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '');
 }
