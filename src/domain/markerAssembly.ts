@@ -10,6 +10,7 @@ import type {
   EdgeView,
   InsertionPlan,
   MarkerPreviewBase,
+  NewParagraphDraft,
   PenOperationStatus,
   PenTextState,
   RecognizedEditOperation,
@@ -18,6 +19,7 @@ import type {
   TextMutationRange,
 } from './markerTypes';
 import {cloneRect} from './geometry';
+import {DEFAULT_FONT_SIZE} from './textboxModel';
 import {caretInsertionText} from './penEditCaret';
 import {edgeContext, insertModeAt, shiftSpans, shiftSwapZones, type EdgeShift} from './edgeShift';
 import {
@@ -574,6 +576,7 @@ export function assembleMarkerPreview(
     }
   }
   const joinHunks = new Map<string, ChangeHunk>();
+  const joinsDone: NonNullable<EditMarkerPreview['joins']> = [];
   if (joinDrafts.length > 0) {
     const order = new Map(base.textboxes.map((textbox, index) => [textbox.uuid, index]));
     const owner = new Map<string, string>();
@@ -614,6 +617,7 @@ export function assembleMarkerPreview(
       nextTexts.set(upper, joinParagraphTexts(upperText, lowerText, removeHyphen));
       nextTexts.set(info.belowUuid, '');
       owner.set(info.belowUuid, upper);
+      joinsDone.push({opId: operation.id, upperUuid: upper, lowerUuid: info.belowUuid, removeHyphen});
       const assembled: RecognizedEditOperation = {...operation, join: {...info, removeHyphen}};
       operations.push(assembled);
       readyOperations.push(assembled);
@@ -650,6 +654,7 @@ export function assembleMarkerPreview(
 
   const insertions: InsertionPlan[] = [];
   const newParagraphs = new Map<string, {order: number; segments: ChangeHunk['segments']}>();
+  const newParagraphDrafts: NewParagraphDraft[] = [];
   for (const insertion of base.insertions) {
     const state = penStates[insertion.penEditId];
     const status = penOperationStatus(state);
@@ -685,6 +690,18 @@ export function assembleMarkerPreview(
     newParagraphs.set(operation.id, {
       order: newParagraphOrder(base, insertion),
       segments: [{text: shown, style: text ? 'inserted' : 'muted'}],
+    });
+    newParagraphDrafts.push({
+      opId: operation.id,
+      segments: [{text: shown, style: text ? 'inserted' : 'muted'}],
+      aboveNumInPage: insertion.aboveNumInPage,
+      belowNumInPage: insertion.belowNumInPage,
+      left: insertion.left,
+      width: insertion.width,
+      fontSize: insertion.style.fontSize || DEFAULT_FONT_SIZE,
+      fontPath: insertion.style.fontPath || null,
+      bold: (insertion.style.textBold ?? 0) !== 0,
+      ...(insertion.here === 'newBox' && insertion.belowRect ? {top: insertion.belowRect.top} : {}),
     });
     if (status === 'ready') {
       readyOperations.push(operation);
@@ -773,6 +790,8 @@ export function assembleMarkerPreview(
     operations,
     toDecide,
     results,
+    newParagraphs: newParagraphDrafts,
+    joins: joinsDone,
     canApply: !!applyPlan,
     applyPlan,
     base,

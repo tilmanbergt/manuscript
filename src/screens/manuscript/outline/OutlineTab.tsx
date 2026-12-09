@@ -9,7 +9,7 @@
  * is empty.
  */
 import {takeoverNote} from '../../../domain/noteTitlesPlan';
-import React, {useEffect} from 'react';
+import React, {useEffect, useRef} from 'react';
 import {StyleSheet, Text, View, useWindowDimensions} from 'react-native';
 import {NOTHING_SET_ASIDE} from '../../../domain/helpTexts';
 import {
@@ -51,11 +51,15 @@ interface Props {
   disabled: boolean;
   /** Switches to the Review, showing this page. */
   onReviewPage: (page: number) => void;
+  /** Switches to the Review on this paragraph's page, its first change current. */
+  onShowOnPage: (page: number, numInPage: number) => void;
+  /** A paragraph to show (from the Review's "In the Outline ›"): its entry opened, it selected. */
+  focus: {page: number; numInPage: number; seq: number} | null;
   /** Close the card and show a page of the note in NOTE. */
   onGoToPage: (page: number) => void;
 }
 
-export default function OutlineTab({outline, disabled, onReviewPage, onGoToPage}: Props): React.JSX.Element {
+export default function OutlineTab({outline, disabled, onReviewPage, onShowOnPage, focus, onGoToPage}: Props): React.JSX.Element {
   const {blocks, loading, load, planned, plan} = outline;
   const view = useOutlineView(outline);
   const {width} = useWindowDimensions();
@@ -67,6 +71,20 @@ export default function OutlineTab({outline, disabled, onReviewPage, onGoToPage}
   }, [blocks, load]);
 
   const {contents, open, moving, moveContents, order} = view;
+  // The Review's "In the Outline ›": the paragraph's entry opened, the paragraph in the panel.
+  const {showInText} = view;
+  const shownFocus = useRef<number | null>(null);
+  useEffect(() => {
+    if (!focus || !blocks || !contents || shownFocus.current === focus.seq) {
+      return;
+    }
+    const block = blocks.find(item => item.page === focus.page && item.numInPage === focus.numInPage);
+    const entryKey = block ? contents.ownerOf.get(block.key) : undefined;
+    shownFocus.current = focus.seq;
+    if (block && entryKey) {
+      showInText(entryKey, block.key);
+    }
+  }, [blocks, contents, focus, showInText]);
   const marks = planned?.marks ?? new Map<string, ChangeMark>();
   const movingBlock = moving ? view.shown.get(moving) ?? null : null;
   const moveTarget = movingBlock
@@ -188,6 +206,7 @@ export default function OutlineTab({outline, disabled, onReviewPage, onGoToPage}
           view={view}
           disabled={disabled || !!moving}
           onReviewPage={onReviewPage}
+          onShowOnPage={onShowOnPage}
           onGoToPage={onGoToPage}
         />
       </View>

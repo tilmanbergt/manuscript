@@ -4,8 +4,14 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ## [Unreleased]
 
+### Added
+
+- The Review's Page view: switch List · Page at the top of the Review to read the page as it will be after Apply, the changes quietly marked (new text bold, swapped words italic, "✎ being read" for handwriting not read yet; one sign per change left of its line: the number of its tagged text as on the note, or a small picture of its mark, three at most and "+n"; the words on both sides of removed text or an added space underlined; a change over several lines signed once, at its first line; "?" for what is still to decide and the note signs in the right margin). Tap a sign to open that change in the List; "‹ Page" goes back. The Review opens in the mode last used.
+- Links between the Outline and the Review: "Show on page ›" in the Outline's panel opens the Review on that paragraph (its first change current); "Outline ›" in the Review's top line opens the Outline on that paragraph. The Outline's "Go to page n ›" is now "Open page n in the note ›".
+
 ### Changed
 
+- The Review shows one page at a time in both modes: ‹ 3 / 12 › and ‹ Edits › in the footer move through the note (the page arrows turn every page and show where you are, ‹ Edits › goes to the previous or next page with changes or To decide items, reading unread pages on the way); the page strip is gone, "Read n ›", "Outline ›" and "Note ›" are short links in the Review's top line. The Review is calmer: the title line gives the rough count for the note (pages, edits, to decide), the Review tab and the top line no longer repeat counts, and the status line stays empty while there is nothing to say ("All files are up to date" is on the Files tab). The page's button is "Apply page 3"; "All pages" is now "Apply All Edits"; after applying a page, the button goes to the next page with edits.
 - A lasso action that can't run says why in the same words as the lasso screen, e.g. "Can't Split Sentences: only one sentence.", and does exactly what that screen previews.
 - An import always makes one textbox per heading, paragraph or list, with headings recognized; frontmatter stays out of the note. Without "Link to file", tables and code come in as ordinary text.
 - "Paragraphs: Blank line between · Each line" now applies to linked files too: a linked file read line by line keeps one paragraph per line when changes are written back.
@@ -19,6 +25,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 ### Fixed
 
 - Saving the note now stops an apply when NOTE reports that the save failed.
+- Measuring a textbox's height no longer writes the start of its text to the device log.
 - Split Paragraphs reported "Joined … textboxes" instead of how many textboxes it made.
 
 ## [0.3.0] - 2026-12-09

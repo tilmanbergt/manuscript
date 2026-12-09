@@ -76,7 +76,7 @@ function measure(tree: renderer.ReactTestRenderer) {
 function render(outline: Outline) {
   let tree!: renderer.ReactTestRenderer;
   act(() => {
-    tree = renderer.create(<OutlineTab outline={outline} disabled={false} onReviewPage={jest.fn()} onGoToPage={jest.fn()} />);
+    tree = renderer.create(<OutlineTab outline={outline} disabled={false} onReviewPage={jest.fn()} onShowOnPage={jest.fn()} focus={null} onGoToPage={jest.fn()} />);
   });
   measure(tree);
   return tree;

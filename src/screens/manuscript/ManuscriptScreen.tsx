@@ -43,6 +43,8 @@ import ReviewTab, {reviewContext} from './ReviewTab';
 import {useManuscriptReview} from './useManuscriptReview';
 import {useOutline, type Outline} from './outline/useOutline';
 import {useLinkedFiles, type LinkedFiles} from './useLinkedFiles';
+import ReviewNavBar from './review/ReviewNavBar';
+import {useReviewNav} from './review/useReviewNav';
 
 type Tab = 'review' | 'outline' | 'files';
 
@@ -88,6 +90,7 @@ function ManuscriptCard({
   onImported,
 }: CardProps): React.JSX.Element {
   const review = useManuscriptReview();
+  const nav = useReviewNav(review);
   const source = useLinkedFiles(review.note, !review.loading);
   const records = useMemo(
     () => source.note?.files.map(file => file.record) ?? [],
@@ -153,9 +156,8 @@ function ManuscriptCard({
     setView('settings');
   }, []);
   const [reviewBlocked, setReviewBlocked] = useState(false);
-  const [showPage, setShowPage] = useState<number | null>(null);
-  // The page the Review shows: Apply applies its edits (technical-design-mark-dialogue.md §5.6).
-  const [shownPage, setShownPage] = useState<number | null>(null);
+  // A paragraph the Review's "Outline ›" asks the Outline to show.
+  const [outlineFocus, setOutlineFocus] = useState<{page: number; numInPage: number; seq: number} | null>(null);
   const [jumpError, setJumpError] = useState<string | null>(null);
   // Go to a page: NOTE shows it, and the card closes so it can be seen.
   const goToPage = useCallback(
@@ -254,14 +256,29 @@ function ManuscriptCard({
 
   const {view: changes, loading, busy, applied} = review;
   const reviewPage = (page: number) => {
-    setShowPage(page);
+    nav.showPage(page);
     setTab('review');
   };
+  const showOnPage = (page: number, numInPage: number) => {
+    nav.showParagraph(page, numInPage);
+    setTab('review');
+  };
+  const showInOutline = (page: number, numInPage: number) => {
+    setOutlineFocus(previous => ({page, numInPage, seq: (previous?.seq ?? 0) + 1}));
+    setTab('outline');
+  };
+  // The page the Review shows: Apply applies its edits (technical-design-mark-dialogue.md §5.6).
+  const shownPage = nav.page;
   const files = filesLabel(source);
   const toWrite = source.toWrite;
   // Apply per page by default; all pages as a quieter second action when others have edits too.
-  const pagePlan = shownPage !== null ? changes.plans.find(plan => plan.page === shownPage) ?? null : null;
-  const otherPages = pagePlan !== null && changes.plans.some(plan => plan.page !== pagePlan.page);
+  const pagePlan = changes.plans.find(plan => plan.page === shownPage) ?? null;
+  const otherPages = changes.plans.some(plan => plan.page !== shownPage);
+  // Nothing ready on the page shown: the next page that has (after it, else the first).
+  const nextPlanPage =
+    pagePlan === null && changes.plans.length > 0
+      ? (changes.plans.find(plan => plan.page > shownPage) ?? changes.plans[0]).page
+      : null;
   const primary: FramePrimary =
     tab === 'files'
       ? filesPrimary(source, onClose)
@@ -279,11 +296,17 @@ function ManuscriptCard({
         }
       : pagePlan
       ? {
-          label: `Apply ${plural(pagePlan.operations.length, 'edit')} on page ${pagePlan.page + 1}`,
+          label: `Apply page ${pagePlan.page + 1}`,
           onPress: () => review.applyPage(pagePlan.page),
           disabled: loading || reviewBlocked || source.busy,
           busy,
           busyLabel: 'Applying…',
+        }
+      : nextPlanPage !== null
+      ? {
+          label: `Next page with edits: ${nextPlanPage + 1} ›`,
+          onPress: () => nav.turnTo(nextPlanPage),
+          disabled: loading || reviewBlocked,
         }
       : {
           label:
@@ -298,7 +321,8 @@ function ManuscriptCard({
   const allPages =
     tab === 'review' && !applied && otherPages ? (
       <TextLink
-        label={`All pages · ${plural(changes.readyCount, 'edit')}`}
+        label="Apply All Edits"
+        accessibilityLabel={`Apply all ${plural(changes.readyCount, 'edit')}`}
         onPress={review.apply}
         disabled={loading || reviewBlocked || source.busy || busy}
       />
@@ -336,7 +360,7 @@ function ManuscriptCard({
     : tab === 'outline'
     ? outline.status ?? review.status
     : tab === 'files'
-    ? source.status ?? (notice ? {text: notice} : null)
+    ? source.status ?? (notice ? {text: notice} : null) ?? upToDate(source, loading)
     : reviewStatus(review.status, source, focusNote, changes.readyCount, loading);
 
   return (
@@ -356,12 +380,13 @@ function ManuscriptCard({
       status={status}
       primary={primary}
       accessory={accessory}
+      footerStart={tab === 'review' && !applied ? <ReviewNavBar nav={nav} disabled={loading || busy || reviewBlocked} /> : undefined}
       screenKey={`manuscript-${tab}`}>
       <WriteQuestion source={source} />
       <View style={styles.tabs}>
         <CountTabs<Tab>
           tabs={[
-            {key: 'review', label: 'Review', count: changes.entries.length},
+            {key: 'review', label: 'Review'},
             {key: 'outline', label: 'Outline', count: outline.blocks?.length},
             {key: 'files', label: 'Files', count: source.note?.files.length || undefined},
           ]}
@@ -386,15 +411,17 @@ function ManuscriptCard({
           onClose={onClose}
           focusPenEditId={focusPenEditId}
           onBlockedChange={onBlockedChange}
-          showPage={showPage}
+          nav={nav}
           onGoToPage={goToPage}
-          onPageShown={setShownPage}
+          onShowInOutline={showInOutline}
         />
       ) : (
         <OutlineTab
           outline={outline}
           disabled={busy || loading}
           onReviewPage={reviewPage}
+          onShowOnPage={showOnPage}
+          focus={outlineFocus}
           onGoToPage={goToPage}
         />
       )}
@@ -434,7 +461,7 @@ function updateLabel(toWrite: LinkedFile[]): string {
 
 /**
  * The Review's status line: the review's own (an apply, an error) with the files' after it, or the
- * files' alone; with nothing else to say, whether the files are up to date.
+ * files' alone; with nothing else to say, a hint that needs the Files tab, else nothing (§19).
  */
 function reviewStatus(
   own: FrameStatus | null,
@@ -469,6 +496,14 @@ function reviewStatus(
   const held = filesHeldBack(source.note);
   if (held.length > 0) {
     return {text: `${plural(held.length, 'file')} changed here but can't be written (${FILE_STATE_LABEL[held[0].state].toLowerCase()}): see Files.`};
+  }
+  return null;
+}
+
+/** The Files tab's line when nothing else is said: whether the files are up to date. */
+function upToDate(source: LinkedFiles, loading: boolean): FrameStatus | null {
+  if (!source.note || loading || source.note.files.length === 0 || source.toWrite.length > 0 || source.indexStale) {
+    return null;
   }
   return {text: source.note.files.length === 1 ? `${filesLabel(source)} is up to date.` : 'All files are up to date.'};
 }

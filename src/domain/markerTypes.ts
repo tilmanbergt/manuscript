@@ -173,6 +173,46 @@ export type EditMarkerPreview = {
   pendingCount: number;
   /** Each changed textbox as it will read (by uuid) and how many changes make it so. */
   results: Record<string, ParagraphResult & {changes: number}>;
+  /** The paragraphs insertions between paragraphs create, with their place (the page view). */
+  newParagraphs?: NewParagraphDraft[];
+  /** The ready joins, in the order they apply: the lower paragraph's text goes into the upper one. */
+  joins?: Array<{opId: string; upperUuid: string; lowerUuid: string; removeHyphen: boolean}>;
+  /**
+   * Every textbox of the page, in reading order (the page view,
+   * technical-design-page-review.md §14); set by the page reading, kept when the preview is
+   * assembled again.
+   */
+  pageText?: PageText;
+};
+
+export type PageText = {textboxes: PageTextbox[]};
+
+/** One textbox of a page as the Review's page view draws it. */
+export type PageTextbox = {
+  uuid: string;
+  numInPage: number;
+  text: string;
+  rect: Rect;
+  fontSize: number;
+  fontPath: string | null;
+  bold: boolean;
+  heading: boolean;
+  region: 'text' | 'aside';
+};
+
+/** A new paragraph an insertion creates, where it goes and how it looks. */
+export type NewParagraphDraft = {
+  opId: string;
+  segments: TextSegment[];
+  aboveNumInPage: number | null;
+  belowNumInPage: number | null;
+  left: number;
+  width: number;
+  fontSize: number;
+  fontPath: string | null;
+  bold: boolean;
+  /** "Insert right here" as a new textbox: its top, where the handwriting is. */
+  top?: number;
 };
 
 /** A pen edit's text as the review knows it. */

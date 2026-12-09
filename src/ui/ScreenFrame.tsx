@@ -67,6 +67,8 @@ interface Props {
   primary?: FramePrimary;
   /** Shown right before the primary button. */
   accessory?: React.ReactNode;
+  /** Shown at the footer's start, before the status (the Review's ‹ Page › ‹ Edits ›). */
+  footerStart?: React.ReactNode;
   screenKey?: string;
   children: React.ReactNode;
 }
@@ -81,6 +83,7 @@ export default function ScreenFrame({
   status,
   primary,
   accessory,
+  footerStart,
   screenKey,
   children,
 }: Props): React.JSX.Element {
@@ -155,6 +158,7 @@ export default function ScreenFrame({
         )}
       </View>
       <View style={styles.footer}>
+        {footerStart}
         <Text
           style={[styles.status, status?.kind === 'error' && styles.statusError]}
           numberOfLines={2}

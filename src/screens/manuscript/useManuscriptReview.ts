@@ -291,15 +291,18 @@ export function useManuscriptReview(): ManuscriptReview {
       });
       assembled[page] = {
         state: 'read',
-        preview: assembleMarkerPreview(
-          extra.length > 0
-            ? {...base, drafts: [...base.drafts, ...extra], toDecide: base.toDecide.filter(item => made[item.key] === undefined)}
-            : base,
-          penStates,
-          review.preview.fontWarning,
-          plainShifts,
-          swapOptions,
-        ),
+        preview: {
+          ...assembleMarkerPreview(
+            extra.length > 0
+              ? {...base, drafts: [...base.drafts, ...extra], toDecide: base.toDecide.filter(item => made[item.key] === undefined)}
+              : base,
+            penStates,
+            review.preview.fontWarning,
+            plainShifts,
+            swapOptions,
+          ),
+          pageText: review.preview.pageText,
+        },
       };
     }
     return assembled;

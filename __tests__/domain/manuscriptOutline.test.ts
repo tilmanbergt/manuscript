@@ -1,6 +1,6 @@
 import {formatBlockTag, newBlockId, parseBlockTag, pieceTag, withHeadingMark} from '../../src/domain/blockTag';
 import type {ScannedTextBox} from '../../src/domain/exportClassification';
-import {chipLabel, combinePages, readPages, unreadPages, type PageReview} from '../../src/domain/manuscriptPages';
+import {combinePages, readPages, unreadPages, type PageReview} from '../../src/domain/manuscriptPages';
 import {createEmptyPreview} from '../../src/domain/markerText';
 import type {EditMarkerPreview, RecognizedEditOperation} from '../../src/domain/markerTypes';
 import {
@@ -51,12 +51,7 @@ describe('manuscript pages', () => {
     expect(view.pendingCount).toBe(1);
   });
 
-  it('labels page chips and knows what is left to read', () => {
-    expect(chipLabel(0, pages[0])).toBe('p.1 · 1');
-    expect(chipLabel(1, pages[1])).toBe('p.2 …');
-    expect(chipLabel(3, pages[3])).toBe('p.4 !');
-    expect(chipLabel(4, undefined)).toBe('p.5 ?');
-    expect(chipLabel(5, {state: 'read', preview: preview([])})).toBe('p.6 ✓');
+  it('knows what is left to read', () => {
     expect(unreadPages(5, pages)).toEqual([3, 4]);
     expect(readPages(pages)).toEqual([0, 2]);
   });

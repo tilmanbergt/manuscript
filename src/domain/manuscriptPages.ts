@@ -7,7 +7,6 @@ import type {
 import type {ToDecideItem} from './marks/toDecide';
 import {assembleMarkerPreview} from './markerAssembly';
 import type {NoteRow} from './notes/noteRows';
-import {plural} from './plural';
 
 /**
  * The Manuscript card across the whole note (technical-design-manuscript.md §4.2): which pages are
@@ -89,27 +88,6 @@ export function combinePages(pages: Record<number, PageReview>): ManuscriptView 
   return view;
 }
 
-/**
- * A page chip: "p.3 ✓" nothing to do, "p.3 · 4" changes, "p.3 ?" not read, "p.3 …" reading; its
- * comments and images after them ("p.3 · 4 · 2 notes", "p.3 · 1 note").
- */
-export function chipLabel(page: number, review: PageReview | undefined): string {
-  const name = `p.${page + 1}`;
-  if (!review || review.state === 'unread') {
-    return `${name} ?`;
-  }
-  if (review.state === 'reading') {
-    return `${name} …`;
-  }
-  if (review.state === 'failed') {
-    return `${name} !`;
-  }
-  const count = review.preview.hunks.length + review.preview.toDecide.length;
-  const notes = review.preview.base?.notes?.length ?? 0;
-  const notesPart = notes > 0 ? ` · ${plural(notes, 'note')}` : '';
-  return count === 0 ? (notes > 0 ? `${name}${notesPart}` : `${name} ✓`) : `${name} · ${count}${notesPart}`;
-}
-
 /** Pages not read yet (or whose read failed), in order. */
 export function unreadPages(pageCount: number, pages: Record<number, PageReview>): number[] {
   return Array.from({length: pageCount}, (_, page) => page).filter(page => {
@@ -152,7 +130,7 @@ export function relocatePreview(preview: EditMarkerPreview, page: number): EditM
     return null;
   }
   const moved = {...base, page, ...(base.paragraphs ? {paragraphs: base.paragraphs.map(item => ({...item, page}))} : {})};
-  return assembleMarkerPreview(moved, base.penStates, preview.fontWarning);
+  return {...assembleMarkerPreview(moved, base.penStates, preview.fontWarning), pageText: preview.pageText};
 }
 
 /** A page for the card's background queue: checked again (shown from the cache) or probed (not read). */
