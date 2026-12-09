@@ -116,7 +116,7 @@ For a quick reference on the page, use **Put cheat sheet on this page** in Getti
 - The NOTE toolbar button "Manuscript" reads every edit mark on the current page
 - Every change in reading order, the changed text in full with a few words around it; the selected change on the right with its text, its edges and Drop
 - To decide, next to the changes: a numbered mark whose place stayed open (‹ › and Here), tagged text with a "?" (Select mark, Insert right here), strokes on the text that read as no clear mark (read as one of the marks offered, Ignore, Remove)
-- The whole note: a page strip with each page's count of changes; tap a page, or read them all
+- Two ways to review: the List of changes, or the Page view, the page as it will read after Apply with the changes marked (tap one to open it); ‹ Page › and ‹ Change › move through the whole note, unread pages are read on the way
 - Apply every ready change of the pages read after the preview; one backup of those pages is written first
 - Outline: the note's linked files and headings on the left, the open heading's paragraphs on the right, details below; change a heading's level (with or without its subheadings), move paragraphs within a heading or to another one, move files, set aside or delete a section; statuses (open, review, final) and a filter for edits waiting or not final; headings of chosen levels get a NOTE title for the table of contents; headings you made with NOTE's own title tool are taken over when the Outline or Clean up changes their page
 - A note imported linked to its text file: Apply also updates the file, and "Update <file>" writes changes made directly in the textboxes; untouched text is written back exactly, a file changed outside is never overwritten (Save as copy instead)

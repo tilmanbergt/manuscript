@@ -70,3 +70,30 @@ export function nextPageWithChanges(items: NavItem[], page: number): number | nu
   const pages = items.filter(item => item.list === 'change' && item.page > page).map(item => item.page);
   return pages.length > 0 ? Math.min(...pages) : null;
 }
+
+/** A change as the navigation needs it: its paragraph and where in its text it starts. */
+export type NavChange = {key: string; page: number; textboxUuid: string; textStart: number};
+
+/**
+ * The items of the read pages with their place on the page (page pixels): a change by its
+ * paragraph's place and how far into the paragraph it starts, a new paragraph below the one it
+ * follows; a To decide item and a note by their own rect.
+ */
+export function navItemsOf(
+  changes: NavChange[],
+  toDecide: Array<{key: string; page: number; rect: {top: number} | null}>,
+  notes: Array<{key: string; page: number; rect: {top: number}}>,
+  paragraphOf: (page: number, uuid: string) => {top: number; bottom: number; length: number} | null,
+): NavItem[] {
+  const items: NavItem[] = [];
+  changes.forEach((change, index) => {
+    const paragraph = paragraphOf(change.page, change.textboxUuid);
+    const y = paragraph
+      ? paragraph.top + (paragraph.length > 0 ? Math.min(1, change.textStart / paragraph.length) : 0) * (paragraph.bottom - paragraph.top)
+      : index;
+    items.push({list: 'change', key: change.key, page: change.page, y});
+  });
+  toDecide.forEach(item => items.push({list: 'decide', key: item.key, page: item.page, y: item.rect?.top ?? Number.MAX_SAFE_INTEGER}));
+  notes.forEach(note => items.push({list: 'note', key: note.key, page: note.page, y: note.rect.top}));
+  return items;
+}

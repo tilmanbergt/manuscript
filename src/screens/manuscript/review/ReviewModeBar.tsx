@@ -1,13 +1,12 @@
 /**
- * The Review's header line for both modes (technical-design-page-review.md §2.1, §3): on the left
- * "‹ Page" back to the page view when the List was opened by a tap, then what the line says (the
- * page and its counts in the page view, the List's own header otherwise), page turns in the page
- * view, and on the right the quiet switch List · Page.
+ * The Review's header line for both modes (technical-design-page-review.md §2.1, §3, §6): on the
+ * left "‹ Page" back to the page view when the List was opened by a tap, then the page and its
+ * counts, then the links "Read n pages" (while pages are unread) and "Open in the note ›", and on
+ * the right the quiet switch List · Page.
  */
 import React from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 import type {ReviewMode} from '../../../domain/settingsModel';
-import PillButton from '../../../ui/PillButton';
 import TextChoices from '../../../ui/TextChoices';
 import TextLink from '../../../ui/TextLink';
 import {COLORS, FONT, SPACING} from '../../../ui/theme';
@@ -18,10 +17,10 @@ interface Props {
   text: string;
   /** Set in the List opened by a tap on the page: back to that page. */
   onBackToPage?: (() => void) | null;
-  /** Page turns, in the page view. */
-  onPage?: ((direction: 1 | -1) => void) | null;
-  canPrevious?: boolean;
-  canNext?: boolean;
+  /** "Read n pages" while pages are unread. */
+  onReadAll?: {label: string; onPress: () => void} | null;
+  /** Closes the card and opens the page in NOTE. */
+  onOpenInNote?: (() => void) | null;
   disabled?: boolean;
 }
 
@@ -30,24 +29,19 @@ export default function ReviewModeBar({
   onMode,
   text,
   onBackToPage,
-  onPage,
-  canPrevious = false,
-  canNext = false,
+  onReadAll,
+  onOpenInNote,
   disabled = false,
 }: Props): React.JSX.Element {
   return (
     <View style={styles.row}>
       {onBackToPage ? <TextLink label="‹ Page" onPress={onBackToPage} disabled={disabled} /> : null}
-      {onPage ? (
-        <PillButton size="small" label="‹" accessibilityLabel="Previous page" onPress={() => onPage(-1)} disabled={disabled || !canPrevious} />
-      ) : null}
       <Text style={styles.text} numberOfLines={1}>
         {text}
       </Text>
-      {onPage ? (
-        <PillButton size="small" label="›" accessibilityLabel="Next page" onPress={() => onPage(1)} disabled={disabled || !canNext} />
-      ) : null}
       <View style={styles.spacer} />
+      {onReadAll ? <TextLink label={onReadAll.label} onPress={onReadAll.onPress} disabled={disabled} /> : null}
+      {onOpenInNote ? <TextLink label="Open in the note ›" onPress={onOpenInNote} disabled={disabled} /> : null}
       <TextChoices<ReviewMode>
         size="small"
         accessibilityLabel="Review mode"

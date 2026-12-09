@@ -43,6 +43,8 @@ import ReviewTab, {reviewContext} from './ReviewTab';
 import {useManuscriptReview} from './useManuscriptReview';
 import {useOutline, type Outline} from './outline/useOutline';
 import {useLinkedFiles, type LinkedFiles} from './useLinkedFiles';
+import ReviewNavBar from './review/ReviewNavBar';
+import {useReviewNav} from './review/useReviewNav';
 
 type Tab = 'review' | 'outline' | 'files';
 
@@ -88,6 +90,7 @@ function ManuscriptCard({
   onImported,
 }: CardProps): React.JSX.Element {
   const review = useManuscriptReview();
+  const nav = useReviewNav(review);
   const source = useLinkedFiles(review.note, !review.loading);
   const records = useMemo(
     () => source.note?.files.map(file => file.record) ?? [],
@@ -153,9 +156,6 @@ function ManuscriptCard({
     setView('settings');
   }, []);
   const [reviewBlocked, setReviewBlocked] = useState(false);
-  const [showPage, setShowPage] = useState<number | null>(null);
-  // The page the Review shows: Apply applies its edits (technical-design-mark-dialogue.md §5.6).
-  const [shownPage, setShownPage] = useState<number | null>(null);
   const [jumpError, setJumpError] = useState<string | null>(null);
   // Go to a page: NOTE shows it, and the card closes so it can be seen.
   const goToPage = useCallback(
@@ -254,13 +254,15 @@ function ManuscriptCard({
 
   const {view: changes, loading, busy, applied} = review;
   const reviewPage = (page: number) => {
-    setShowPage(page);
+    nav.showPage(page);
     setTab('review');
   };
+  // The page the Review shows: Apply applies its edits (technical-design-mark-dialogue.md §5.6).
+  const shownPage = nav.page;
   const files = filesLabel(source);
   const toWrite = source.toWrite;
   // Apply per page by default; all pages as a quieter second action when others have edits too.
-  const pagePlan = shownPage !== null ? changes.plans.find(plan => plan.page === shownPage) ?? null : null;
+  const pagePlan = changes.plans.find(plan => plan.page === shownPage) ?? null;
   const otherPages = pagePlan !== null && changes.plans.some(plan => plan.page !== pagePlan.page);
   const primary: FramePrimary =
     tab === 'files'
@@ -298,7 +300,8 @@ function ManuscriptCard({
   const allPages =
     tab === 'review' && !applied && otherPages ? (
       <TextLink
-        label={`All pages · ${plural(changes.readyCount, 'edit')}`}
+        label="Apply All Edits"
+        accessibilityLabel={`Apply all ${plural(changes.readyCount, 'edit')}`}
         onPress={review.apply}
         disabled={loading || reviewBlocked || source.busy || busy}
       />
@@ -356,6 +359,7 @@ function ManuscriptCard({
       status={status}
       primary={primary}
       accessory={accessory}
+      footerStart={tab === 'review' && !applied ? <ReviewNavBar nav={nav} disabled={loading || busy || reviewBlocked} /> : undefined}
       screenKey={`manuscript-${tab}`}>
       <WriteQuestion source={source} />
       <View style={styles.tabs}>
@@ -386,9 +390,8 @@ function ManuscriptCard({
           onClose={onClose}
           focusPenEditId={focusPenEditId}
           onBlockedChange={onBlockedChange}
-          showPage={showPage}
+          nav={nav}
           onGoToPage={goToPage}
-          onPageShown={setShownPage}
         />
       ) : (
         <OutlineTab
