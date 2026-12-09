@@ -81,8 +81,8 @@ fails when they are older than the script. `index.js` registers the toolbar icon
 | `src/actions/` | The flows behind the buttons: `textboxEdits.ts` (split, join, clean, remove line breaks), `markerPageAnalysis.ts`, `markerApply.ts`, `markerCalibration.ts`, `markerMeasure.ts` and `editMarkerDrop.ts` (handwritten edit markers; what the marks are and where they act is `src/domain/marks/`), `penEditTag.ts`, `noteTag.ts`, `sidemarkWrite.ts` and `penEditReview.ts` (tagged handwritten text, comments and images), `textImport.ts` (text file into textboxes), `textboxScan.ts` (scan for the DOCX export). |
 | `src/domain/` | Pure logic, tested with Jest: text splitting, edit plans, marker strokes and text changes, the two passes of the edit marks (`marks/`: what the strokes are, where they act), geometry, hit testing, pagination, import parsing and planning, export classification, backup payloads, button ids and action labels, the domain types (`textboxModel.ts`). |
 | `src/supernote/` | Device access: SDK calls (`noteElements.ts` for the open note, its pages, saving and the lasso; `noteTextInsertion.ts`, `noteTitles.ts`, `markerStrokeRead.ts`, `sdkResult.ts` with `SdkResponse`, `sdkErrorText` and `saveSucceeded`, `sdkElements.ts` for giving elements back), native text measurement (`textboxMetrics.ts`), button routing, permissions, the one download of Import from URL (`httpFetch.ts`). If a host call fails, start here. |
-| `src/storage/` | Files: backups, JSON into EXPORT, the import text file, DOCX. |
-| `src/utils/` | The edit-marker diagnostics trace. |
+| `src/storage/` | Files: backups, `settings.json`, the pen-edit index and tag step log, block statuses, ignored marks, linked-file records and source files, folder listings, fonts, housekeeping, the cheat sheet, the plugin folder's paths (`pluginFiles.ts`), JSON and other files into EXPORT (`exportFile.ts`), the import text file, DOCX. |
+| `src/utils/` | Diagnostics: the edit-marker trace, the session error ring (`errorLog.ts`), timings (`perf.ts`), the pen-edit sync log and the screen refresh helper. |
 | `src/screens/` | The views and dialogs of the plugin window. |
 | `src/ui/` | Shared building blocks of the screens: `ScreenFrame`, buttons, tabs, paging (`PagedSection`, `PagedText`), the help (`HelpOverlay`, `MarkHelp`), `theme.ts`; `generated/` holds the bundled help pictures (not committed). |
 | `__tests__/domain/`, `__tests__/ui/`, `__tests__/supernote/` | Jest tests, one file per domain module or group; `ui/` for the help screen and its pictures; `supernote/` for the SDK answer checks that need no device. |
@@ -114,5 +114,5 @@ workflows, the issue forms and the pull request template.
 requirements, design, as built) and device test records. They are written once and not updated
 afterwards; if one disagrees with a living document, the living document is right.
 
-Open work - ideas, bugs, technical debt - is not kept in the repository but in the internal
-backlog (the claude.ai project document `claude/next-improvements.md`).
+Open work - features, bugs, technical debt, device tests - is not kept in these documents but in
+GitHub issues, labelled as `DEVELOPMENT-POLICY.md` §5 says.

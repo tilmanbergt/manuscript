@@ -21,9 +21,8 @@ Short version:
   Native or SDK imports and gets Jest tests in `__tests__/domain/`.
 - Comments say what and why, never when: no dates, no change history. New files stay ≤ 1,000
   lines.
-- Living docs (`docs/dev/README.md` lists them) describe the current state only; open work goes
-  to the internal backlog, the claude.ai project document `claude/next-improvements.md`, never
-  into repo docs.
+- Living docs (`docs/dev/README.md` lists them) describe the current state only; open work
+  (features, bugs, technical debt, device tests) is a GitHub issue, never text in repo docs.
 - User-visible change = a line under `## [Unreleased]` in `CHANGELOG.md`, in the same change.
 - `npm run check` (build info, script tests, type check, ESLint, Jest) passes with zero errors
   and zero warnings after every step. CI runs it again on every push and builds the `.snplg`;

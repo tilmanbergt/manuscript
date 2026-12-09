@@ -17,7 +17,7 @@ build on the Supernote and merges. Releases are made from Tilman's computer with
 | **Pull requests** | one per branch that should go into `main`: its commits, its changes ("Files changed"), its CI result and the merge button |
 | **Actions** | every run of every workflow; **beta** is listed on the left, started by hand |
 | **Releases** (right column on Code) | releases and betas (pre-releases), each with its `.snplg` |
-| **Issues** | bug reports, ideas and questions (forms) |
+| **Issues** | all open work: bug reports, feature topics with their phase, technical debt, device tests (labels in `DEVELOPMENT-POLICY.md` §5); anyone can suggest one with the forms |
 | **Security** | private vulnerability reports (`SECURITY.md`) |
 
 ## I want to ...
