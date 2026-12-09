@@ -4,6 +4,8 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
 ### Added
 
 - **Calmer, faster tagging.** After "Insertion or Replacement" the number is on the page about 2–2.5 s after the tap (before about 5 s), and less of what you write meanwhile is lost. The plugin notes each stroke when you lift the pen (in memory, no text) and takes the lassoed strokes and the mark from there; the number and its ring go on the page first, and your handwriting is tagged a moment later, once the pen has rested, never while you write. New numbers, "?" and "C" are drawn as thin lines inside their ring instead of text boxes; numbers already on pages stay as they are. The handwriting is recognised in the background right after the tag, so the review shows the text when it opens. The list of tagged texts is written to the plugin folder after a tag, not during it. Settings → Diagnostics → Calm tagging counts the strokes NOTE dropped while a tag ran ("1 stroke lost in 1 of 3 checked tags") and has a switch for each part in case a NOTE version misbehaves with it.

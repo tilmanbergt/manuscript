@@ -5,7 +5,7 @@
     "desc":  "Work on a typed text by pen: mark edits by hand, review, apply; import and export. Optional: Import from URL downloads one address when you tap Download.",
     "name":  "Manuscript",
     "versionCode":  "3",
-    "versionName":  "0.2.2",
+    "versionName":  "0.3.0",
     "jsMainPath":  "index",
   "uses-permissions": [
     "plugin.permission.FILE:READ",
