@@ -6,6 +6,9 @@
 > release. Like every living document (§5) it states the rules as they apply now; change it in the
 > same change that shows a rule is wrong or missing (§10).
 
+How good the work must be - agreement before building, reuse, maintainability, robustness,
+tests - is in `QUALITY-STANDARDS.md`; every design and change goes through its checklist.
+
 If a change can't follow a rule here, say so explicitly in the change (commit message, design doc
 or code comment) and why. Silent exceptions are not allowed.
 
@@ -15,7 +18,7 @@ or code comment) and why. Silent exceptions are not allowed.
    - Requirements are clarified in conversation first: questions, edge cases, decisions.
    - Then a technical design in `docs/dev/history/technical-design-<topic>.md`: requirements as
      decided, current state, design, files, test plan (what Jest covers, what the device test
-     covers), open points.
+     covers), quality (`QUALITY-STANDARDS.md` §9), open points.
    - Implementation starts only after the design is approved. The design doc gets an
      **"As built"** section when it's done.
 2. **Bugs: exact failure, then root cause, then fix.** Pin down the exact failure (steps, device,
@@ -182,6 +185,7 @@ A change is not done while the docs describe the old behavior.
 
 - [ ] The work has its GitHub issue (unless it is a small chore), and commits name it - §1
 - [ ] Requirements/design agreed (features) or root cause found (bugs) - §1
+- [ ] Meets the quality standards (`QUALITY-STANDARDS.md` §9) - every design has its "Quality" section
 - [ ] Fits the product principles - §2
 - [ ] Architecture rules kept - §3
 - [ ] UI and logging rules kept - §4
