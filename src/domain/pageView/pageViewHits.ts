@@ -20,7 +20,8 @@ export type PlacedLine = {
   drawn?: {left: number; width: number};
 };
 
-export type PlacedSign = {kind: 'decide' | 'comment' | 'image'; key: string; x: number; y: number};
+/** A margin target: a change's marker (key = its op id), a To decide "?" or a note sign. */
+export type PlacedSign = {kind: 'change' | 'decide' | 'comment' | 'image'; key: string; x: number; y: number};
 
 export type HitTolerance = {
   /** Half the side of a margin sign's tap square. */
@@ -72,11 +73,16 @@ export function hitTest(
   point: {x: number; y: number},
   tolerance: HitTolerance,
 ): Hit | null {
-  const sign = signs.find(
-    item => Math.abs(item.x - point.x) <= tolerance.sign && Math.abs(item.y - point.y) <= tolerance.sign,
-  );
+  // The nearest sign within reach: markers of one line sit close together.
+  const sign = signs
+    .filter(item => Math.abs(item.x - point.x) <= tolerance.sign && Math.abs(item.y - point.y) <= tolerance.sign)
+    .sort((a, b) => Math.hypot(a.x - point.x, a.y - point.y) - Math.hypot(b.x - point.x, b.y - point.y))[0];
   if (sign) {
-    return sign.kind === 'decide' ? {kind: 'decide', key: sign.key} : {kind: 'note', key: sign.key};
+    return sign.kind === 'change'
+      ? {kind: 'change', opId: sign.key}
+      : sign.kind === 'decide'
+      ? {kind: 'decide', key: sign.key}
+      : {kind: 'note', key: sign.key};
   }
   const hasChanges = (placed: PlacedLine) => placed.line.spans.length > 0 || placed.line.gaps.length > 0;
   const top = (placed: PlacedLine) => placed.originY + placed.line.top;

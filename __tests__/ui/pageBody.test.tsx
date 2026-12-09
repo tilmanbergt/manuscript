@@ -1,6 +1,6 @@
 // Renders the Review's page view (src/screens/manuscript/review/PageBody.tsx) with a measured
-// page: the lines are drawn with the change in bold, a tap on it opens it, plain text opens
-// nothing, and a page not read yet says so.
+// page: the lines are drawn with the change in bold, its margin marker opens it, the text itself
+// opens nothing, and a page not read yet says so.
 import React from 'react';
 import {Pressable, Text} from 'react-native';
 import renderer, {act, type ReactTestInstance} from 'react-test-renderer';
@@ -57,7 +57,7 @@ function texts(root: ReactTestInstance): string[] {
   return root.findAllByType(Text).map(node =>
     ([] as unknown[])
       .concat(node.props.children)
-      .map(child => (typeof child === 'string' ? child : ''))
+      .map(child => (typeof child === 'string' || typeof child === 'number' ? String(child) : ''))
       .join(''),
   );
 }
@@ -70,7 +70,7 @@ async function draw(props: Partial<React.ComponentProps<typeof PageBody>> = {}) 
   });
   await act(async () => {
     const body = tree.root.findAll(node => typeof node.props.onLayout === 'function' && node.props.style)[0];
-    body.props.onLayout({nativeEvent: {layout: {x: 0, y: 0, width: 572, height: 800}}});
+    body.props.onLayout({nativeEvent: {layout: {x: 0, y: 0, width: 612, height: 800}}});
   });
   return {tree, onOpen};
 }
@@ -83,16 +83,31 @@ describe('PageBody', () => {
     expect(JSON.stringify(bold.props.style)).toContain('700');
   });
 
-  it('opens a change tapped, and nothing for plain text', async () => {
+  it('marks the line in the margin; its marker opens the change, the text itself nothing', async () => {
     const {tree, onOpen} = await draw();
     const page = tree.root.findByType(Pressable);
-    // Scale 0.5 (500 dp for 1000 px), the page box 36 dp from the left, the paragraph at 50 dp:
-    // "slow" is at 40–80 px in it, 20–40 dp.
-    act(() => page.props.onPress({nativeEvent: {locationX: 36 + 50 + 30, locationY: 60}}));
+    // Scale 0.5 (500 dp for 1000 px, 72 dp left and 40 dp right margin), the paragraph's line at
+    // 50–70 dp: its one change's marker sits left of the page box at its middle.
+    act(() => page.props.onPress({nativeEvent: {locationX: 72 - 18, locationY: 60}}));
     expect(onOpen).toHaveBeenCalledWith({kind: 'change', opId: 'op1'});
     onOpen.mockClear();
-    act(() => page.props.onPress({nativeEvent: {locationX: 36 + 50 + 57, locationY: 60}}));
+    act(() => page.props.onPress({nativeEvent: {locationX: 72 + 50 + 30, locationY: 60}}));
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('numbers several changes on one line; each circle opens its change', async () => {
+    const two = {
+      ...preview,
+      results: {a: {segments: [{text: 'A', style: 'inserted', op: 'x'}, {text: ' quick '}, {text: 'B', style: 'inserted', op: 'y'}], at: {x: 0, y: 8}, changes: 2}},
+    } as unknown as EditMarkerPreview;
+    const {tree, onOpen} = await draw({preview: two});
+    expect(texts(tree.root)).toEqual(expect.arrayContaining(['1', '2']));
+    const page = tree.root.findByType(Pressable);
+    // Circles of 22 dp right to left from the bar at -10: "2" at -27, "1" at -49.
+    act(() => page.props.onPress({nativeEvent: {locationX: 72 - 49, locationY: 60}}));
+    expect(onOpen).toHaveBeenLastCalledWith({kind: 'change', opId: 'x'});
+    act(() => page.props.onPress({nativeEvent: {locationX: 72 - 27, locationY: 60}}));
+    expect(onOpen).toHaveBeenLastCalledWith({kind: 'change', opId: 'y'});
   });
 
   it('says a page is being read while it has no reading', async () => {

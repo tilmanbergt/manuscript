@@ -1,20 +1,21 @@
 /**
- * The Review's page view (technical-design-page-review.md §5.2, §5.3): the page as it will read
- * after Apply, drawn by the plugin. Each paragraph is measured in NOTE's own text layout and each
- * measured line drawn as its own one-line `Text` at its measured place, so line breaks are NOTE's
- * and a tap is mapped exactly to a line. New text bold, swapped words italic, the place of removed
- * text underlined, handwriting not read yet as a grey placeholder; a thin bar beside each changed
- * paragraph, "?" for To decide items in the left margin, note signs in the right one; the current
- * change framed. A tap on a change (or sign) calls `onOpen`; plain text does nothing.
+ * The Review's page view (technical-design-page-review.md §5.2, §5.3, §16): the page as it will
+ * read after Apply, drawn by the plugin. Each paragraph is measured in NOTE's own text layout and
+ * each measured line drawn as its own one-line `Text` at its measured place, so line breaks are
+ * NOTE's. New text bold, swapped words italic, handwriting not read yet as a grey placeholder.
+ * Nothing is drawn over the text: a line with changes gets a short bar in the left margin, and
+ * with two or more changes a numbered circle per change beside it (left to right as on the line);
+ * the current change's marker is filled. "?" for To decide items and the note signs sit in the
+ * right margin. Only the margin is tapped: a marker opens its change, a sign its item.
  */
 import React, {useEffect, useMemo, useState} from 'react';
 import {Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent} from 'react-native';
 import {getEditMarkerCalibration} from '../../../actions/markerCalibration';
 import {measurePageView, notePageSize, type MeasuredParagraph} from '../../../actions/pageViewMeasure';
 import type {EditMarkerPreview} from '../../../domain/markerTypes';
-import {drawnX, hitTest, type Hit, type PlacedLine, type PlacedSign} from '../../../domain/pageView/pageViewHits';
+import {hitTest, type Hit, type PlacedSign} from '../../../domain/pageView/pageViewHits';
 import {pageViewInputOf} from '../../../domain/pageView/pageViewInput';
-import {scaleLine, toLines, type ViewLine} from '../../../domain/pageView/pageViewLines';
+import {lineChanges, scaleLine, toLines, type ViewLine} from '../../../domain/pageView/pageViewLines';
 import {buildPageView, placeMarginSigns, placePageView, viewText, type ViewParagraph} from '../../../domain/pageView/pageViewModel';
 import {getSettings} from '../../../storage/settingsFile';
 import NoteSign from '../../../ui/NoteSign';
@@ -23,10 +24,14 @@ import {requestEinkRefresh} from '../../../utils/screenRefresh';
 import {startTiming} from '../../../utils/perf';
 
 const MIN_FONT = 6;
-/** Room left of the page box for the "?" signs and right of it for the note signs, in dp. */
-const MARGIN = 36;
-/** Tap tolerances in dp (requirements §2.4). */
-const TOLERANCE = {sign: 22, line: 8, gap: 12};
+/** Room left of the page box for the change markers, right of it for "?" and the note signs, in dp. */
+const LEFT = 72;
+const RIGHT = 40;
+/** A change marker's circle, and the bar beside the line. */
+const CIRCLE = 22;
+const BAR_X = -10;
+/** Half the side of a margin target's tap square, in dp (requirements §2.4: ~44 dp). */
+const TOLERANCE = {sign: 22, line: 0, gap: 0};
 
 interface Props {
   notePath: string;
@@ -43,13 +48,11 @@ type Measured = {page: number; size: {width: number; height: number}; byId: Map<
 export default function PageBody({notePath, page, preview, current, onOpen}: Props): React.JSX.Element {
   const [room, setRoom] = useState<{width: number; height: number} | null>(null);
   const [measured, setMeasured] = useState<Measured | null>(null);
-  const [drawn, setDrawn] = useState<Record<string, {width: number}>>({});
   const data = useMemo(() => (preview ? pageViewInputOf(preview) : null), [preview]);
   const paragraphs = useMemo(() => (data ? buildPageView(data) : []), [data]);
 
   useEffect(() => {
     let live = true;
-    setDrawn({});
     if (!data) {
       setMeasured(null);
       return;
@@ -89,10 +92,6 @@ export default function PageBody({notePath, page, preview, current, onOpen}: Pro
           data={data}
           measured={measured}
           room={room}
-          drawn={drawn}
-          onDrawn={(key, width) =>
-            setDrawn(prev => (prev[key]?.width === width ? prev : {...prev, [key]: {width}}))
-          }
           current={current}
           onOpen={onOpen}
         />
@@ -109,6 +108,8 @@ function Centered({text, onLayout}: {text: string; onLayout: (event: LayoutChang
   );
 }
 
+type Marker = {opId: string; x: number; y: number; number: number | null};
+
 type Layout = {
   scale: number;
   pageWidth: number;
@@ -116,6 +117,9 @@ type Layout = {
   /** Each paragraph's lines in dp, relative to the paragraph's origin. */
   lines: Map<string, ViewLine[]>;
   origins: Map<string, {x: number; y: number; height: number}>;
+  /** Bars beside the lines with changes, in page-box dp. */
+  bars: Array<{key: string; y: number; height: number; opIds: string[]}>;
+  markers: Marker[];
   signs: PlacedSign[];
 };
 
@@ -127,26 +131,59 @@ function layoutOf(
 ): Layout {
   const heights = new Map([...measured.byId].map(([id, item]) => [id, item.height]));
   const placed = placePageView(paragraphs, heights, getSettings().layout, measured.size);
-  const scale = Math.min((room.width - 2 * MARGIN) / measured.size.width, room.height / placed.height);
+  const scale = Math.min((room.width - LEFT - RIGHT) / measured.size.width, room.height / placed.height);
   const lines = new Map<string, ViewLine[]>();
   const origins = new Map<string, {x: number; y: number; height: number}>();
+  const bars: Layout['bars'] = [];
+  const markers: Marker[] = [];
   paragraphs.forEach(paragraph => {
     const measurement = measured.byId.get(paragraph.id)?.measurement;
-    lines.set(paragraph.id, measurement ? toLines(paragraph, measurement).map(line => scaleLine(line, scale)) : []);
-    origins.set(paragraph.id, {
+    const scaled = measurement ? toLines(paragraph, measurement).map(line => scaleLine(line, scale)) : [];
+    const origin = {
       x: paragraph.rect.left * scale,
       y: (placed.tops.get(paragraph.id) ?? paragraph.rect.top) * scale,
       height: (heights.get(paragraph.id) ?? 0) * scale,
+    };
+    lines.set(paragraph.id, scaled);
+    origins.set(paragraph.id, origin);
+    if (scaled.length === 0) {
+      // Not measured: one bar beside the whole paragraph, its changes in text order.
+      const opIds = [...new Set([...paragraph.segments.map(segment => segment.op), ...paragraph.gaps.map(gap => gap.opId)].filter((op): op is string => !!op))];
+      if (opIds.length > 0) {
+        bars.push({key: paragraph.id, y: origin.y, height: Math.max(origin.height, CIRCLE), opIds});
+      }
+      return;
+    }
+    scaled.forEach(line => {
+      const opIds = lineChanges(line);
+      if (opIds.length > 0) {
+        bars.push({key: `${paragraph.id}:${line.index}`, y: origin.y + line.top, height: line.bottom - line.top, opIds});
+      }
+    });
+  });
+  bars.forEach(bar => {
+    const middle = bar.y + bar.height / 2;
+    if (bar.opIds.length === 1) {
+      markers.push({opId: bar.opIds[0], x: BAR_X - 8, y: middle, number: null});
+      return;
+    }
+    // Numbered circles right to left from the bar, so the first change is the leftmost.
+    bar.opIds.forEach((opId, index) => {
+      const fromBar = bar.opIds.length - index;
+      markers.push({opId, x: BAR_X - 6 - (fromBar - 0.5) * CIRCLE, y: middle, number: index + 1});
     });
   });
   const pageWidth = measured.size.width * scale;
-  const signs = placeMarginSigns(paragraphs, placed, heights, data.toDecide, data.notes).map(sign => ({
-    kind: sign.kind,
-    key: sign.key,
-    x: sign.kind === 'decide' ? -MARGIN / 2 : pageWidth + MARGIN / 2,
-    y: sign.y * scale,
-  }));
-  return {scale, pageWidth, pageHeight: placed.height * scale, lines, origins, signs};
+  const signs: PlacedSign[] = [
+    ...markers.map(marker => ({kind: 'change' as const, key: marker.opId, x: marker.x, y: marker.y})),
+    ...placeMarginSigns(paragraphs, placed, heights, data.toDecide, data.notes).map(sign => ({
+      kind: sign.kind,
+      key: sign.key,
+      x: pageWidth + RIGHT / 2,
+      y: sign.y * scale,
+    })),
+  ];
+  return {scale, pageWidth, pageHeight: placed.height * scale, lines, origins, bars, markers, signs};
 }
 
 function DrawnPage({
@@ -154,8 +191,6 @@ function DrawnPage({
   data,
   measured,
   room,
-  drawn,
-  onDrawn,
   current,
   onOpen,
 }: {
@@ -163,8 +198,6 @@ function DrawnPage({
   data: NonNullable<ReturnType<typeof pageViewInputOf>>;
   measured: Measured;
   room: {width: number; height: number};
-  drawn: Record<string, {width: number}>;
-  onDrawn: (key: string, width: number) => void;
   current: Props['current'];
   onOpen: (hit: Hit) => void;
 }): React.JSX.Element {
@@ -174,29 +207,21 @@ function DrawnPage({
     end();
     return result;
   }, [paragraphs, data, measured, room]);
-  const placedLines: PlacedLine[] = paragraphs.flatMap(paragraph => {
-    const origin = layout.origins.get(paragraph.id) as {x: number; y: number};
-    return (layout.lines.get(paragraph.id) ?? []).map(line => {
-      const width = drawn[`${paragraph.id}:${line.index}`]?.width;
-      return {
-        line,
-        originX: origin.x,
-        originY: origin.y,
-        ...(width ? {drawn: {left: origin.x + line.left, width}} : {}),
-      };
-    });
-  });
   const onPress = (event: GestureResponderEvent) => {
     // The page box's own coordinates: everything inside ignores touches.
-    const point = {x: event.nativeEvent.locationX - MARGIN, y: event.nativeEvent.locationY};
-    const hit = hitTest(placedLines, layout.signs, point, TOLERANCE);
+    const point = {x: event.nativeEvent.locationX - LEFT, y: event.nativeEvent.locationY};
+    const hit = hitTest([], layout.signs, point, TOLERANCE);
     if (hit) {
       onOpen(hit);
     }
   };
+  const currentOp = current?.kind === 'change' ? current.id : null;
   return (
-    <Pressable onPress={onPress} style={{width: layout.pageWidth + 2 * MARGIN, height: layout.pageHeight}} accessibilityLabel="The page as it will read">
-      <View pointerEvents="none" style={[styles.page, {left: MARGIN, width: layout.pageWidth, height: layout.pageHeight}]}>
+    <Pressable
+      onPress={onPress}
+      style={{width: layout.pageWidth + LEFT + RIGHT, height: layout.pageHeight}}
+      accessibilityLabel="The page as it will read">
+      <View pointerEvents="none" style={[styles.page, {left: LEFT, width: layout.pageWidth, height: layout.pageHeight}]}>
         {paragraphs.map(paragraph => (
           <Paragraph
             key={paragraph.id}
@@ -204,26 +229,51 @@ function DrawnPage({
             lines={layout.lines.get(paragraph.id) ?? []}
             origin={layout.origins.get(paragraph.id) as {x: number; y: number; height: number}}
             scale={layout.scale}
-            placedLines={placedLines}
-            currentOp={current?.kind === 'change' ? current.id : null}
-            onDrawn={onDrawn}
           />
         ))}
       </View>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        {layout.signs.map(sign => {
-          const framed = current && current.kind !== 'change' && current.id === sign.key;
-          const at = {left: MARGIN + sign.x - 16, top: sign.y - 16};
-          return sign.kind === 'decide' ? (
-            <Text key={`decide:${sign.key}`} style={[styles.sign, at, framed ? styles.signCurrent : null]}>
-              ?
-            </Text>
-          ) : (
-            <View key={`note:${sign.key}`} style={[styles.noteSign, at, framed ? styles.signCurrent : null]}>
-              <NoteSign kind={sign.kind} />
-            </View>
-          );
-        })}
+        {layout.bars.map(bar => (
+          <View
+            key={`bar:${bar.key}`}
+            style={[
+              styles.bar,
+              bar.opIds.length === 1 && bar.opIds[0] === currentOp ? styles.barCurrent : null,
+              {left: LEFT + BAR_X, top: bar.y, height: bar.height},
+            ]}
+          />
+        ))}
+        {layout.markers
+          .filter(marker => marker.number !== null)
+          .map(marker => {
+            const chosen = marker.opId === currentOp;
+            return (
+              <Text
+                key={`marker:${marker.opId}:${marker.y}`}
+                style={[
+                  styles.circle,
+                  chosen ? styles.circleCurrent : null,
+                  {left: LEFT + marker.x - CIRCLE / 2, top: marker.y - CIRCLE / 2},
+                ]}>
+                {marker.number}
+              </Text>
+            );
+          })}
+        {layout.signs
+          .filter(sign => sign.kind !== 'change')
+          .map(sign => {
+            const framed = current && current.kind !== 'change' && current.id === sign.key;
+            const at = {left: LEFT + sign.x - 16, top: sign.y - 16};
+            return sign.kind === 'decide' ? (
+              <Text key={`decide:${sign.key}`} style={[styles.sign, at, framed ? styles.signCurrent : null]}>
+                ?
+              </Text>
+            ) : (
+              <View key={`note:${sign.key}`} style={[styles.noteSign, at, framed ? styles.signCurrent : null]}>
+                <NoteSign kind={sign.kind as 'comment' | 'image'} />
+              </View>
+            );
+          })}
       </View>
     </Pressable>
   );
@@ -234,17 +284,11 @@ function Paragraph({
   lines,
   origin,
   scale,
-  placedLines,
-  currentOp,
-  onDrawn,
 }: {
   paragraph: ViewParagraph;
   lines: ViewLine[];
   origin: {x: number; y: number; height: number};
   scale: number;
-  placedLines: PlacedLine[];
-  currentOp: string | null;
-  onDrawn: (key: string, width: number) => void;
 }): React.JSX.Element {
   const fontSize = Math.max(MIN_FONT, paragraph.fontSize * scale);
   const base = [
@@ -253,64 +297,25 @@ function Paragraph({
     paragraph.region === 'aside' ? styles.aside : null,
     paragraph.bold || paragraph.heading ? styles.bold : null,
   ];
-  return (
+  return lines.length === 0 ? (
+    <Text style={[base, styles.abs, {left: origin.x, top: origin.y, width: (paragraph.rect.right - paragraph.rect.left) * scale}]}>
+      {renderView(paragraph.segments)}
+    </Text>
+  ) : (
     <>
-      {paragraph.changed ? <View style={[styles.bar, {left: origin.x - 8, top: origin.y, height: Math.max(origin.height, fontSize)}]} /> : null}
-      {lines.length === 0 ? (
-        <Text style={[base, styles.abs, {left: origin.x, top: origin.y, width: (paragraph.rect.right - paragraph.rect.left) * scale}]}>
-          {renderView(paragraph.segments, currentOp)}
+      {lines.map(line => (
+        <Text
+          key={`${paragraph.id}:${line.index}`}
+          numberOfLines={1}
+          style={[base, styles.abs, {left: origin.x + line.left, top: origin.y + line.top}]}>
+          {renderView(line.segments)}
         </Text>
-      ) : (
-        lines.map(line => {
-          const key = `${paragraph.id}:${line.index}`;
-          const placed = placedLines.find(item => item.line === line);
-          return (
-            <React.Fragment key={key}>
-              <Text
-                numberOfLines={1}
-                onLayout={(event: LayoutChangeEvent) => onDrawn(key, event.nativeEvent.layout.width)}
-                style={[base, styles.abs, {left: origin.x + line.left, top: origin.y + line.top}]}>
-                {renderView(line.segments, currentOp)}
-              </Text>
-              {placed
-                ? line.gaps.map(gap => (
-                    <View
-                      key={`${key}:gap:${gap.opId}`}
-                      style={[
-                        styles.gap,
-                        gap.opId === currentOp ? styles.gapCurrent : null,
-                        {left: drawnX(placed, gap.x) - 6, top: origin.y + line.bottom - 3},
-                      ]}
-                    />
-                  ))
-                : null}
-              {placed && currentOp
-                ? line.spans
-                    .filter(span => span.opId === currentOp)
-                    .map(span => (
-                      <View
-                        key={`${key}:frame`}
-                        style={[
-                          styles.frame,
-                          {
-                            left: drawnX(placed, span.left) - 3,
-                            width: drawnX(placed, span.right) - drawnX(placed, span.left) + 6,
-                            top: origin.y + line.top - 2,
-                            height: line.bottom - line.top + 4,
-                          },
-                        ]}
-                      />
-                    ))
-                : null}
-            </React.Fragment>
-          );
-        })
-      )}
+      ))}
     </>
   );
 }
 
-function renderView(segments: ViewParagraph['segments'], currentOp: string | null): React.ReactNode {
+function renderView(segments: ViewParagraph['segments']): React.ReactNode {
   return segments.map((segment, index) => (
     <Text
       key={index}
@@ -318,7 +323,6 @@ function renderView(segments: ViewParagraph['segments'], currentOp: string | nul
         segment.style === 'inserted' ? styles.bold : null,
         segment.style === 'moved' ? styles.italic : null,
         segment.style === 'muted' ? styles.muted : null,
-        segment.op && segment.op === currentOp ? styles.underline : null,
       ]}>
       {segment.text}
     </Text>
@@ -369,28 +373,32 @@ const styles = StyleSheet.create({
     color: COLORS.muted,
     fontStyle: 'italic',
   },
-  underline: {
-    textDecorationLine: 'underline',
-  },
   bar: {
     position: 'absolute',
     width: 3,
     backgroundColor: COLORS.text,
   },
-  gap: {
-    position: 'absolute',
-    width: 12,
-    height: 2,
-    backgroundColor: COLORS.text,
+  barCurrent: {
+    width: 7,
+    marginLeft: -2,
   },
-  gapCurrent: {
-    height: 4,
-  },
-  frame: {
+  circle: {
     position: 'absolute',
+    width: CIRCLE,
+    height: CIRCLE,
+    borderRadius: CIRCLE / 2,
     borderWidth: 1.5,
     borderColor: COLORS.text,
-    borderRadius: 3,
+    textAlign: 'center',
+    lineHeight: CIRCLE - 3,
+    fontSize: FONT.small - 3,
+    color: COLORS.text,
+    overflow: 'hidden',
+  },
+  circleCurrent: {
+    backgroundColor: COLORS.text,
+    color: COLORS.background,
+    fontWeight: '700',
   },
   sign: {
     position: 'absolute',

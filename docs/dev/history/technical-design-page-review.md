@@ -309,3 +309,19 @@ parts change:
 - **Show on page ›** makes the paragraph's first change current (framed on the page); a paragraph
   without changes shows its page with nothing framed (no paragraph frame).
 
+## 16. Margin markers instead of marks in the text
+
+After the first device check (Tilman): frames and underlines drawn over the text were disturbing
+and not always in the right place, since only line breaks and line heights are exact; positions
+within a line are estimated from the UI font. So nothing is drawn over the text any more:
+
+- A line with changes gets a short bar in the left margin. With one change the bar is its tap
+  target; with two or more, numbered circles beside the bar, one per change, left to right as on
+  the line (`lineChanges`). The current change's circle is filled, a lone bar thicker.
+- Taps work only in the margin (`hitTest` with no lines: the nearest margin target within 22 dp).
+  A tap in the text does nothing.
+- "?" for To decide items moves to the right margin, beside the note signs, so the left margin
+  holds only the change markers.
+- New text stays bold, swaps italic, "✎" placeholders grey. A pure removal shows only by its
+  marker; the proportional mapping (§3) and the frame are no longer used by the screen.
+

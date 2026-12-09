@@ -37,6 +37,15 @@ describe('hitTest', () => {
     expect(hitTest(lines, signs, {x: 690, y: 250}, tolerance)).toEqual({kind: 'note', key: 'n'});
   });
 
+  it('a change marker in the margin opens its change; of close markers the nearest', () => {
+    const markers: PlacedSign[] = [
+      {kind: 'change', key: 'first', x: -42, y: 220},
+      {kind: 'change', key: 'second', x: -22, y: 220},
+    ];
+    expect(hitTest([], markers, {x: -25, y: 222}, tolerance)).toEqual({kind: 'change', opId: 'second'});
+    expect(hitTest([], markers, {x: -40, y: 218}, tolerance)).toEqual({kind: 'change', opId: 'first'});
+  });
+
   it('plain text opens nothing', () => {
     expect(hitTest(lines, signs, {x: 550, y: 215}, tolerance)).toBeNull();
     expect(hitTest(lines, signs, {x: 300, y: 300}, tolerance)).toBeNull();

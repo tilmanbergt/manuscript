@@ -1,4 +1,4 @@
-import {charX, sliceViewSegments, toLines, type LineMeasurement} from '../../../src/domain/pageView/pageViewLines';
+import {charX, lineChanges, sliceViewSegments, toLines, type LineMeasurement} from '../../../src/domain/pageView/pageViewLines';
 
 /** A measurement with 10 px per character, one word per run of letters, lines at the given cuts. */
 function measure(text: string, cuts: number[]): LineMeasurement {
@@ -73,5 +73,19 @@ describe('toLines', () => {
       {opId: 'g1', x: 0},
       {opId: 'g2', x: 50},
     ]);
+  });
+});
+
+describe('lineChanges', () => {
+  it('lists a line\'s changes left to right, each once, gaps among them', () => {
+    const text = 'aa bb cc dd';
+    const [line] = toLines(
+      {
+        segments: [{text: 'aa '}, {text: 'bb', style: 'inserted', op: 'o2'}, {text: ' cc '}, {text: 'dd', style: 'inserted', op: 'o2'}],
+        gaps: [{opId: 'g1', index: 0}, {opId: 'g3', index: 6}],
+      },
+      measure(text, []),
+    );
+    expect(lineChanges(line)).toEqual(['g1', 'o2', 'g3']);
   });
 });

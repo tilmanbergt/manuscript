@@ -146,3 +146,13 @@ export function scaleLine(line: ViewLine, scale: number): ViewLine {
     gaps: line.gaps.map(gap => ({...gap, x: gap.x * scale})),
   };
 }
+
+/** The changes on a line, left to right, each once: what its margin marker opens. */
+export function lineChanges(line: ViewLine): string[] {
+  const places = [
+    ...line.spans.map(span => ({opId: span.opId, x: span.left})),
+    ...line.gaps.map(gap => ({opId: gap.opId, x: gap.x})),
+  ].sort((a, b) => a.x - b.x);
+  const seen = new Set<string>();
+  return places.filter(place => !seen.has(place.opId) && seen.add(place.opId)).map(place => place.opId);
+}
