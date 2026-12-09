@@ -143,8 +143,8 @@ A change is not done while the docs describe the old behavior.
   published); follow-ups of a released feature become a new feature with its own name, not a
   list on the old one. Its description opens with one or two plain sentences on when the
   feature is needed and what it lets the user do, then **Scope** and **Docs**. Related features
-  can be sub-issues of an `epic` issue. Issues are written in English. A bug is a `bug` issue with `severity: high|medium|low`. Important
-  technical debt that can't be fixed right away is a `tech-debt` issue (`code quality` when it
+  can be sub-issues of an `epic` issue. Issues are written in English. A bug is a `bug` issue
+  with `severity: high|medium|low`. Important technical debt that can't be fixed right away is a `tech-debt` issue (`code quality` when it
   changes code). Small chores are done at once, not filed; device tests and release steps are no
   issues. A release's planned work has its milestone. The issue's phase is updated when it
   changes, and the issue is closed when the work is done (`Fixes #n` in the commit). Issues are
