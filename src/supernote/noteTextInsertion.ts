@@ -2,11 +2,12 @@ import {
   Element,
   PluginCommAPI,
   PluginFileAPI,
-  PluginNoteAPI,
   TextBox,
   type Rect,
 } from 'sn-plugin-lib';
-import {assertApiSuccess, assertBooleanSuccess, withTimeout} from './sdkResult';
+import {assertApiSuccess, assertBooleanSuccess, withTimeout, type SdkResponse} from './sdkResult';
+import {saveNote} from './noteElements';
+import {recycleElements} from './sdkElements';
 import {DEFAULT_FONT_SIZE, MAIN_LAYER, TEXT_TYPE_NORMAL, type TextboxData} from '../domain/textboxModel';
 
 export type TextboxInsertInstruction = {
@@ -39,37 +40,14 @@ const INSERT_PAGE_TIMEOUT_MS = 8000;
 const FRAME_STYLE_LINE = 1;
 
 /* -----------------------------
-   helpers
------------------------------ */
-
-async function recycleElements(elements: Element[]): Promise<void> {
-  await Promise.all(
-    elements.map(el =>
-      typeof el.recycle === 'function'
-        ? el.recycle().catch(() => undefined)
-        : Promise.resolve(),
-    ),
-  );
-}
-
-async function saveCurrentNote(message: string): Promise<void> {
-  const result = await PluginNoteAPI.saveCurrentNote();
-
-  assertBooleanSuccess(
-    result as any,
-    message,
-  );
-}
-
-/* -----------------------------
    element creation
 ----------------------------- */
 
 async function createTextboxElement(instruction: TextboxInsertInstruction): Promise<Element> {
   const created = await PluginCommAPI.createElement(TEXT_TYPE_NORMAL);
 
-  const element = assertApiSuccess<Element>(
-    created as any,
+  const element = assertApiSuccess(
+    created as SdkResponse<Element>,
     'Failed to create textbox element.',
   );
 
@@ -114,7 +92,7 @@ export async function insertTextboxPages(params: {
   const pagesToCreate = params.pages.filter(p => p.createPage !== false);
 
   params.onProgress?.({ message: 'Saving current note...' });
-  await saveCurrentNote('Failed to save note before insertion.');
+  await saveNote('inserting the text');
 
   /* -----------------------------
      page creation
@@ -135,7 +113,7 @@ export async function insertTextboxPages(params: {
     );
 
     console.log('[NoteTextInsertion] insertNotePage', JSON.stringify({page: page.pageNumber, result}));
-    assertBooleanSuccess(result as any, `Could not create page ${page.pageNumber + 1}.`);
+    assertBooleanSuccess(result as SdkResponse<boolean>, `Could not create page ${page.pageNumber + 1}.`);
   }
 
   /* -----------------------------
@@ -165,7 +143,7 @@ export async function insertTextboxPages(params: {
         JSON.stringify({index, page: instruction.pageNumber, chars: instruction.text.length, result}),
       );
       assertBooleanSuccess(
-        result as any,
+        result as SdkResponse<boolean>,
         `Could not insert textbox ${index + 1} of ${params.pages.length} on page ${instruction.pageNumber + 1}.`,
       );
 
@@ -179,7 +157,7 @@ export async function insertTextboxPages(params: {
      final save
   ----------------------------- */
   params.onProgress?.({ message: 'Saving final note...' });
-  await saveCurrentNote('Failed final save.');
+  await saveNote('finishing the insertion');
 
   return {
     createdPageCount: pagesToCreate.length,
@@ -215,7 +193,7 @@ export async function insertTextboxesIntoFile(notePath: string, page: number, in
     let elements: Element[] = [];
     try {
       const created = await PluginCommAPI.createElement(TEXT_TYPE_NORMAL);
-      const element = assertApiSuccess<Element>(created as any, 'Failed to create textbox element.');
+      const element = assertApiSuccess(created as SdkResponse<Element>, 'Failed to create textbox element.');
       elements = [element];
       const textBox = element.textBox ?? new TextBox();
       element.pageNum = page;
@@ -237,7 +215,7 @@ export async function insertTextboxesIntoFile(notePath: string, page: number, in
       }
       const result = await PluginFileAPI.insertElements(notePath, page, elements);
       console.log('[NoteTextInsertion] new paragraph', JSON.stringify({page, chars: insert.text.length, result}));
-      assertBooleanSuccess(result as any, 'Could not put the new paragraph into the note.');
+      assertBooleanSuccess(result as SdkResponse<boolean>, 'Could not put the new paragraph into the note.');
     } finally {
       await recycleElements(elements);
     }
@@ -259,7 +237,7 @@ export async function insertNotePages(notePath: string, at: number, count: numbe
       `Timeout creating page ${page + 1}`,
     );
     console.log('[NoteTextInsertion] insertNotePage', JSON.stringify({page, result}));
-    assertBooleanSuccess(result as any, `Could not create page ${page + 1}.`);
+    assertBooleanSuccess(result as SdkResponse<boolean>, `Could not create page ${page + 1}.`);
   }
 }
 
@@ -272,7 +250,7 @@ export async function removeNotePages(notePath: string, pages: number[]): Promis
       `Timeout removing page ${page + 1}`,
     );
     console.log('[NoteTextInsertion] removeNotePage', JSON.stringify({page, result}));
-    assertBooleanSuccess(result as any, `Could not remove page ${page + 1}.`);
+    assertBooleanSuccess(result as SdkResponse<boolean>, `Could not remove page ${page + 1}.`);
   }
 }
 

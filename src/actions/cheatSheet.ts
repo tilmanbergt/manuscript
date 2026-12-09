@@ -8,7 +8,7 @@
 import {exportCheatSheetFile, writeCheatSheetFile} from '../storage/cheatSheetFile';
 import {fileNameOf} from '../domain/userMessage';
 import {insertImageOnPage} from '../supernote/noteImage';
-import {readNoteInfo, saveCurrentNoteForConsistency} from '../supernote/noteElements';
+import {readNoteInfo, saveNote} from '../supernote/noteElements';
 
 export type CheatSheetResult = {placed: boolean; message: string};
 
@@ -16,7 +16,7 @@ export async function putCheatSheetOnPage(base64: string): Promise<CheatSheetRes
   try {
     const path = await writeCheatSheetFile(base64);
     await insertImageOnPage(path);
-    await saveCurrentNoteForConsistency('putting the cheat sheet on the page');
+    await saveNote('putting the cheat sheet on the page');
     const page = await readNoteInfo()
       .then(info => info.currentPage + 1)
       .catch(() => null);

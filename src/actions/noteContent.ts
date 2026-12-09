@@ -1,5 +1,6 @@
 import {isNormalTextElement} from '../domain/textboxEditPlan';
-import {readPageElements, recycleElements} from '../supernote/noteElements';
+import {readPageElements} from '../supernote/noteElements';
+import {recycleElements} from '../supernote/sdkElements';
 
 /**
  * Whether the note has any textbox: pages are read one after the other until one has a textbox, so
@@ -8,7 +9,7 @@ import {readPageElements, recycleElements} from '../supernote/noteElements';
  */
 export async function noteHasTextboxes(notePath: string, pageCount: number): Promise<boolean> {
   for (let page = 0; page < pageCount; page++) {
-    const elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
+    const elements = await readPageElements(notePath, page);
     try {
       if (elements.some(isNormalTextElement)) {
         return true;

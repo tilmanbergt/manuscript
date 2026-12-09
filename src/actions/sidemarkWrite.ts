@@ -1,4 +1,4 @@
-import {PluginCommAPI, type Element} from 'sn-plugin-lib';
+import type {Element} from 'sn-plugin-lib';
 import {knownStroke, penUpRecordOn} from './penUpRecord';
 import {getSettings} from '../storage/settingsFile';
 import {inheritedText, upsertPenEdit, WAITING_RECOGNITION, type NoteInfo, type PenEditEntry, type PenEditMark} from '../domain/penEditModel';
@@ -9,6 +9,7 @@ import type {Rect} from '../domain/textboxModel';
 import {changePenEditIndex, deletePenEditData, dropPendingEntry, savePenEditData, temporaryPicturePath, writePendingEntry} from '../storage/penEditStore';
 import {readLasso, type LassoSnapshot} from '../supernote/lassoRead';
 import {hideLassoBox} from '../supernote/noteElements';
+import {recycleByUuid} from '../supernote/sdkElements';
 import {buildRecognizeRect} from '../domain/markerStrokes';
 import {tagStrokesLater} from './deferredStrokeTag';
 import {insertTagElements, tagUserStrokes, type TagBadge, type TagElementsResult, type TagNumber} from '../supernote/penEditElements';
@@ -105,13 +106,7 @@ export async function discardSidemarkData(id: string, storing: SidemarkStoring):
 
 /** Gives the lasso snapshot's cached elements back to the host. */
 export function recycleLasso(snap: LassoSnapshot | null): void {
-  snap?.strokeElements.forEach(element => {
-    try {
-      PluginCommAPI.recycleElement(element.uuid);
-    } catch {
-      // silent: a failed recycle only keeps a cached element a little longer
-    }
-  });
+  recycleByUuid(snap?.strokeElements ?? []);
 }
 
 /** The sign at the handwriting: a ring with the number or "?", a bubble with "C", a frame. */

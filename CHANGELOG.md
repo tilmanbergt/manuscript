@@ -4,6 +4,10 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ## [Unreleased]
 
+### Fixed
+
+- Saving the note now stops an apply when NOTE reports that the save failed.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added

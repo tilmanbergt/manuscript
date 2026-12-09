@@ -9,7 +9,8 @@ import {buildFontFallbackPaths, isDefaultTypefaceStatus, PLUGIN_FONT_DIR, USER_F
 import {TEXT_TYPE_NORMAL} from '../domain/textboxModel';
 import {copyFontFile, listFontFiles, type FontFileEntry} from '../storage/fontFiles';
 import {resolveBundledAsset} from '../supernote/bundledAsset';
-import {readNoteInfo, readPageElements, recycleElements} from '../supernote/noteElements';
+import {readNoteInfo, readPageElements} from '../supernote/noteElements';
+import {recycleElements} from '../supernote/sdkElements';
 import {probeFontFile} from '../supernote/textboxMetrics';
 import {cachedOutline} from './manuscriptCache';
 

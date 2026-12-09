@@ -67,7 +67,8 @@ The architecture as built is described in `design-overview.md`. These rules are 
 - **Reuse the shared textbox core** (`domain/geometry.ts`, `hitTesting.ts`, `textboxLayout.ts`,
   the pagination) instead of adding local helpers. Textbox height has one source of truth:
   `supernote/textboxMetrics.ts` with the native `TextboxMetrics` module. SDK calls go through
-  `src/supernote/` (`noteElements.ts`, `sdkResult.ts`) rather than being repeated in flows.
+  `src/supernote/` (`noteElements.ts`, `sdkResult.ts`, `sdkElements.ts`) rather than being
+  repeated in flows: `actions/` imports only types from `sn-plugin-lib` (ESLint enforces it).
 - **Device paths** are joined with `/` only, and taken apart and put together with
   `domain/devicePath.ts` (`fileName`, `folderOf`, `joinPath`, `withoutExtension`, `shownFolder`).
   The plugin writes only to its own folder (`PluginManager.getPluginDirPath()`: backups,

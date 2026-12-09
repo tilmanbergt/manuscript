@@ -5,6 +5,7 @@ import {buildRecognizeRect} from '../domain/markerStrokes';
 import {ELEMENT_TYPE_STROKE, MAIN_LAYER, type Rect} from '../domain/textboxModel';
 import {readAccessorRange} from './markerStrokeRead';
 import {sdkErrorText, type SdkResponse} from './sdkResult';
+import {recycleByUuid} from './sdkElements';
 
 /**
  * One read of the current lasso for a pen-edit tag (ported from Kept GTD's
@@ -182,16 +183,7 @@ export async function readLasso(
     errors.push(String(error));
   } finally {
     const kept = new Set(snap.strokeElements);
-    for (const element of elements) {
-      if (kept.has(element)) {
-        continue;
-      }
-      try {
-        PluginCommAPI.recycleElement(element.uuid);
-      } catch {
-        // silent: a failed recycle only keeps a cached element a little longer
-      }
-    }
+    recycleByUuid(elements.filter(element => !kept.has(element)));
   }
   console.log(
     '[LassoRead] done',

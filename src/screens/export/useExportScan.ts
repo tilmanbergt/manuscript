@@ -19,7 +19,7 @@ import {plural} from '../../domain/plural';
 import {fileNameOf, userMessage} from '../../domain/userMessage';
 import {exportScannedDocx, MAX_EXPORT_ITEM_COUNT} from '../../storage/docxExport';
 import {getSettings, updateSettings} from '../../storage/settingsFile';
-import {refreshExportNoteContext, type ExportNoteContext} from '../../supernote/exportNoteContext';
+import {refreshExportNoteContext, type ExportNoteContext} from '../../supernote/noteElements';
 import type {FrameStatus} from '../../ui/ScreenFrame';
 
 const SCAN_DELAY_MS = 500;

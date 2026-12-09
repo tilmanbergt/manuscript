@@ -1,4 +1,3 @@
-import {PluginFileAPI} from 'sn-plugin-lib';
 import {parseBlockTag} from '../domain/blockTag';
 import {
   buildStyleSignature,
@@ -12,10 +11,12 @@ import {
 import type {ExportClassificationConfig} from '../domain/exportConfig';
 import {isPenEditNumberElement} from '../domain/textboxEditPlan';
 import type {PageElementData, Rect} from '../domain/textboxModel';
-import {headingLevel} from '../domain/headingRule';
-import {covers, titleRect} from '../domain/noteTitlesPlan';
+import {headingLevel, type HeadingContext} from '../domain/headingRule';
+import {covers} from '../domain/noteTitlesPlan';
 import {getSettings} from '../storage/settingsFile';
-import {assertApiSuccess, tryApiResult} from '../supernote/sdkResult';
+import {readNotePageCount, readPageElements} from '../supernote/noteElements';
+import {readTitleRects} from '../supernote/noteTitles';
+import {recycleElements} from '../supernote/sdkElements';
 import {timed} from '../utils/perf';
 
 /**
@@ -37,13 +38,6 @@ type RawElement = {
     textFrameStyle?: number | null;
     fontPath?: string | null;
   } | null;
-};
-
-type RawTitle = {
-  X?: number;
-  Y?: number;
-  width?: number;
-  height?: number;
 };
 
 type ScanParams = {
@@ -68,10 +62,7 @@ async function resolvePagesToScan(params: ScanParams): Promise<number[]> {
   let totalPages = params.totalPages ?? null;
 
   if (totalPages === null) {
-    totalPages = assertApiSuccess<number>(
-      await PluginFileAPI.getNoteTotalPageNum(notePath),
-      'Could not determine the note page count.',
-    );
+    totalPages = await readNotePageCount(notePath);
   }
 
   if (totalPages <= 0) {
@@ -117,68 +108,68 @@ async function resolvePagesToScan(params: ScanParams): Promise<number[]> {
   );
 }
 
+/** The textboxes of one page with their roles; reads only plain values, so the elements can go. */
+function scanPage(
+  page: number,
+  elements: RawElement[],
+  titles: Rect[],
+  config: ExportClassificationConfig,
+  headings: HeadingContext,
+): ScannedTextBox[] {
+  const items: ScannedTextBox[] = [];
+  for (const element of elements) {
+    // Pen-edit numbers are marks on the page, not text (technical-design-pen-edits.md §3.2).
+    if (isPenEditNumberElement(element as PageElementData)) {
+      continue;
+    }
+    const rawTextBox = element.textBox;
+    const text = rawTextBox?.textContentFull?.trim() ?? '';
+    if (!text) {
+      continue;
+    }
+
+    const fontSize = Number(rawTextBox?.fontSize ?? 0);
+    const bold = (rawTextBox?.textBold ?? 0) === 1;
+    const italic = (rawTextBox?.textItalics ?? 0) === 1;
+    const border = Number(rawTextBox?.textFrameStyle ?? 0) !== 0;
+    const rect = rawTextBox?.textRect ?? null;
+    // The same "covers" as our titles use (`noteTitlesPlan.ts`).
+    const underTitle = rect !== null && titles.some(title => covers(title, rect));
+    const userData = typeof element.userData === 'string' ? element.userData : null;
+    // Whether it is a heading is the heading rule's; the style rules sort the rest.
+    const level = headingLevel({text, tag: parseBlockTag(userData), underTitle}, headings);
+    items.push({
+      page,
+      numInPage: Number(element.numInPage ?? -1),
+      userData,
+      text,
+      role: level > 0 ? 'heading' : classifyTextRole({fontSize, bold, italic, border, config}),
+      headingLevel: level,
+      underTitle,
+      styleSignature: buildStyleSignature({fontSize, bold, italic, border}),
+      fontSize,
+      bold,
+      italic,
+      border,
+      rect,
+      fontPath: element.textBox?.fontPath ?? null,
+    });
+  }
+  return items;
+}
+
 export async function scanTextBoxes(params: ScanParams): Promise<ScanSummary> {
   const pages = await resolvePagesToScan(params);
   const items: ScannedTextBox[] = [];
-  const headings = {defaultLevel: getSettings().outline.defaultHeadingLevel};
+  const headings: HeadingContext = {defaultLevel: getSettings().outline.defaultHeadingLevel};
 
   for (const page of pages) {
-    let titles: Rect[] = [];
-    const titleResult = tryApiResult<RawTitle[]>(
-      await timed('scan.titles', () => PluginFileAPI.getTitles(params.notePath, [page]), {page}),
-    );
-    if (titleResult === null) {
-      console.log('[TextboxScan] titleAreas:unavailable', JSON.stringify({page: page + 1}));
-    } else {
-      titles = titleResult
-        .map(title => ({X: Number(title.X ?? 0), Y: Number(title.Y ?? 0), width: Number(title.width ?? 0), height: Number(title.height ?? 0)}))
-        .filter(title => title.width > 0 && title.height > 0)
-        .map(titleRect);
-    }
-
-    const elements =
-      assertApiSuccess<RawElement[]>(
-      await timed('scan.getElements', () => PluginFileAPI.getElements(page, params.notePath), {page}),
-      `Could not read elements from page ${page + 1}.`,
-      ) ?? [];
-
-    for (const element of elements) {
-      // Pen-edit numbers are marks on the page, not text (technical-design-pen-edits.md §3.2).
-      if (isPenEditNumberElement(element as PageElementData)) {
-        continue;
-      }
-      const rawTextBox = element.textBox;
-      const text = rawTextBox?.textContentFull?.trim() ?? '';
-      if (!text) {
-        continue;
-      }
-
-      const fontSize = Number(rawTextBox?.fontSize ?? 0);
-      const bold = (rawTextBox?.textBold ?? 0) === 1;
-      const italic = (rawTextBox?.textItalics ?? 0) === 1;
-      const border = Number(rawTextBox?.textFrameStyle ?? 0) !== 0;
-      const rect = rawTextBox?.textRect ?? null;
-      // The same "covers" as our titles use (`noteTitlesPlan.ts`).
-      const underTitle = rect !== null && titles.some(title => covers(title, rect));
-      const userData = typeof element.userData === 'string' ? element.userData : null;
-      // Whether it is a heading is the heading rule's; the style rules sort the rest.
-      const level = headingLevel({text, tag: parseBlockTag(userData), underTitle}, headings);
-      items.push({
-        page,
-        numInPage: Number(element.numInPage ?? -1),
-        userData,
-        text,
-        role: level > 0 ? 'heading' : classifyTextRole({fontSize, bold, italic, border, config: params.config}),
-        headingLevel: level,
-        underTitle,
-        styleSignature: buildStyleSignature({fontSize, bold, italic, border}),
-        fontSize,
-        bold,
-        italic,
-        border,
-        rect,
-        fontPath: element.textBox?.fontPath ?? null,
-      });
+    const titles = await timed('scan.titles', () => readTitleRects(params.notePath, page), {page});
+    const pageElements = await timed('scan.getElements', () => readPageElements(params.notePath, page), {page});
+    try {
+      items.push(...scanPage(page, pageElements as unknown as RawElement[], titles, params.config, headings));
+    } finally {
+      await recycleElements(pageElements);
     }
   }
 

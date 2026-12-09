@@ -58,3 +58,21 @@ export type SdkResponse<T> =
 export function sdkErrorText(response: SdkResponse<unknown>, fallback: string): string {
   return response?.error ? `${response.error.code ?? ''}: ${response.error.message ?? ''}` : fallback;
 }
+
+let missingSaveResultLogged = false;
+
+/**
+ * Whether `saveCurrentNote` saved: the SDK documents `result` as "true = saved, false = save
+ * failed", so `result: false` is a failure even with `success: true`. A missing `result` counts as
+ * saved (older firmware answers without one) and is logged once per session (host facts §3).
+ */
+export function saveSucceeded(response: SdkResponse<boolean>): boolean {
+  if (!response?.success || response.result === false) {
+    return false;
+  }
+  if (response.result === undefined && !missingSaveResultLogged) {
+    missingSaveResultLogged = true;
+    console.log('[SdkResult] save: no result');
+  }
+  return true;
+}

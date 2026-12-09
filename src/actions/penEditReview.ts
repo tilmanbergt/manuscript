@@ -49,7 +49,8 @@ import {
   type PageSyncPlan,
 } from '../domain/penEditSync';
 import {fileExists} from '../storage/housekeepingStore';
-import {readNotePageCount, readPageElements, recycleElements} from '../supernote/noteElements';
+import {readNotePageCount, readPageElements} from '../supernote/noteElements';
+import {recycleElements} from '../supernote/sdkElements';
 import {recordPageSync} from '../utils/penEditSyncLog';
 import {DEFAULT_FONT_SIZE, type Rect, type TextboxData, type TextElementData} from '../domain/textboxModel';
 import {fontLockedReason, NOTE_SYSTEM_FONT_PATH} from '../domain/fontPaths';
@@ -278,7 +279,7 @@ async function answerSyncQuestions(
 async function badgesOfPage(notePath: string, page: number): Promise<PageBadge[]> {
   let elements: Element[] = [];
   try {
-    elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
+    elements = await readPageElements(notePath, page);
     return pageBadges(elements);
   } catch (error) {
     console.warn('[PenEditReview] page not read for moved or copied', JSON.stringify({page, error: String(error)}));

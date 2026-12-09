@@ -6,7 +6,7 @@
  */
 import {fileName} from '../domain/devicePath';
 import RNFS from 'react-native-fs';
-import {FileUtils} from 'sn-plugin-lib';
+import {exportFolderPath} from '../storage/exportFile';
 import {IMPORT_FOLDER} from '../domain/importSettings';
 import {pushRecentUrl, removeRecentUrl} from '../domain/recentUrls';
 import {
@@ -59,12 +59,8 @@ async function save(folder: string, name: string, text: string, now: Date): Prom
   } catch (error) {
     console.warn(`[UrlImport] ${folder} not writable, saving to EXPORT:`, String(error));
   }
-  const exportName = fileName(await freePath(await exportFolder(), name, now));
+  const exportName = fileName(await freePath(await exportFolderPath(), name, now));
   return {path: await writeTextToExport(exportName, text), savedIn: 'export'};
-}
-
-async function exportFolder(): Promise<string> {
-  return FileUtils.getExportPath();
 }
 
 /** Downloads `rawUrl` into `folder`; on success the address and folder are remembered. */

@@ -37,13 +37,8 @@ import {countWords} from '../domain/textSplitting';
 import {paginateTextIntoTextboxPages} from '../domain/textPagination';
 import {readUtf8TextFile} from '../storage/importFile';
 import {readNoteLinks} from '../storage/sourceStore';
-import {
-  getCurrentNoteContext,
-  readNoteInfo,
-  readNotePageCount,
-  recycleElements,
-  type CurrentNoteContext,
-} from '../supernote/noteElements';
+import {getCurrentNoteContext, readNoteInfo, readNotePageCount, type CurrentNoteContext} from '../supernote/noteElements';
+import {recycleElements} from '../supernote/sdkElements';
 import {rememberWrittenPages} from './manuscriptCache';
 import {insertTextboxPages} from '../supernote/noteTextInsertion';
 import {getSettings} from '../storage/settingsFile';

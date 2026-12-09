@@ -1,6 +1,11 @@
 import RNFS from 'react-native-fs';
 import {FileUtils} from 'sn-plugin-lib';
 
+/** The device's EXPORT folder. */
+export async function exportFolderPath(): Promise<string> {
+  return FileUtils.getExportPath();
+}
+
 /**
  * Writes a JSON file into EXPORT through a temporary file in the app's document folder (the host
  * only lets plugins copy into EXPORT). Used by Write Diagnostic Data (Settings → Diagnostics).

@@ -34,7 +34,8 @@ import {readPenEditIndex} from '../storage/penEditStore';
 import {readNoteLinks} from '../storage/sourceStore';
 import {getSettings} from '../storage/settingsFile';
 import {writeJsonExportFile} from '../storage/exportFile';
-import {getCurrentNoteContext, readNotePageCount, readPageElements, recycleElements} from '../supernote/noteElements';
+import {getCurrentNoteContext, readNotePageCount, readPageElements} from '../supernote/noteElements';
+import {recycleElements} from '../supernote/sdkElements';
 import {getPageLayers} from '../supernote/noteLayers';
 import {markerDiagnostics} from '../utils/editMarkerLog';
 import {sessionErrorSnapshot} from '../utils/errorLog';
@@ -131,7 +132,7 @@ async function readReportPage(notePath: string, page: number): Promise<ReportPag
   start = Date.now();
   let elements: Awaited<ReturnType<typeof readPageElements>> = [];
   try {
-    elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
+    elements = await readPageElements(notePath, page);
     input.elementsMs = elapsed(start);
     input.elements = elements.map(
       (element): ReportElementInput => ({

@@ -2,12 +2,8 @@ import {formatBlockTag, newBlockId, parseBlockTag} from '../domain/blockTag';
 import type {BlockStatus, OutlineBlock} from '../domain/outlineModel';
 import {isNormalTextElement} from '../domain/textboxEditPlan';
 import {writeBlockStatus} from '../storage/blockStatusStore';
-import {
-  modifyPageElements,
-  readPageElements,
-  recycleElements,
-  saveCurrentNoteForConsistency,
-} from '../supernote/noteElements';
+import {modifyPageElements, readPageElements, saveNote} from '../supernote/noteElements';
+import {recycleElements} from '../supernote/sdkElements';
 
 /**
  * Setting a block's status in the Outline (technical-design-manuscript.md §5.2). A block without a
@@ -31,8 +27,8 @@ export async function setBlockStatus(
  * user chose (technical-design-comments-images.md §2.2).
  */
 export async function ensureBlockId(notePath: string, block: {page: number; numInPage: number; text: string}): Promise<string> {
-  await saveCurrentNoteForConsistency('marking a block');
-  const elements = await readPageElements(notePath, block.page, `Could not read page ${block.page + 1}.`);
+  await saveNote('marking a block');
+  const elements = await readPageElements(notePath, block.page);
   try {
     const textbox = elements.find(
       element =>
