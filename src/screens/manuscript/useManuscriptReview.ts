@@ -4,27 +4,21 @@
  * card opens and further pages on request, recognizes the pen edits of the pages read while it is
  * open, keeps corrections and edge nudges, applies the ready changes of every read page at once,
  * drops changes, and keeps the status line. After an apply the card stays open and the pages are
- * read again.
+ * read again. The reading lives here; the pen edits (`review/usePenEdits`), the choices kept while
+ * the card is open (`review/useReviewOptions`) and the writes (`review/useReviewWrites`) are parts
+ * of their own, put together into one `ManuscriptReview`.
  */
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {dropItems, type DropItem} from '../../actions/editMarkerDrop';
-import {applyMarkerPlans} from '../../actions/markerApply';
+import type {DropItem} from '../../actions/editMarkerDrop';
 import {
   clearMarkerDiagnostics,
   getEditMarkerCalibration,
   resetEditMarkerCalibration,
   setEditMarkerCalibration,
 } from '../../actions/markerCalibration';
-import {forgetPages, openCachedNote} from '../../actions/manuscriptCache';
+import {openCachedNote} from '../../actions/manuscriptCache';
 import {currentPenStates, forgetPageSizes, readMarkerPage, type MarkerPageRead} from '../../actions/markerPageAnalysis';
-import {
-  confirmPenEditPlace,
-  resetRecognition,
-  setPenEditCorrection,
-  setPenEditEdges,
-  startSelectMark,
-} from '../../actions/penEditReview';
-import {nudgeShift, type EdgeShift} from '../../domain/edgeShift';
+import type {EdgeShift} from '../../domain/edgeShift';
 import {
   combinePages,
   listChanged,
@@ -33,22 +27,22 @@ import {
   type ManuscriptView,
   type PageReview,
 } from '../../domain/manuscriptPages';
-import {assembleMarkerPreview, type RowOptions} from '../../domain/markerAssembly';
+import {assembleMarkerPreview} from '../../domain/markerAssembly';
 import {createEmptyPreview} from '../../domain/markerText';
 import type {EditMarkerCalibration, PenTextState, RecognizedEditOperation} from '../../domain/markerTypes';
-import {fileNameOf, userMessage} from '../../domain/userMessage';
+import type {PunctuationChar} from '../../domain/marks/shapes/punct';
+import type {ToDecideItem} from '../../domain/marks/toDecide';
+import type {SidemarkKind} from '../../domain/penEditModel';
+import {userMessage} from '../../domain/userMessage';
 import {updateSettings} from '../../storage/settingsFile';
 import {readNoteInfo, type NoteInfo} from '../../supernote/noteElements';
 import type {FrameStatus} from '../../ui/ScreenFrame';
 import {perfEvent, startTiming, timed} from '../../utils/perf';
 import {usePageChecks, type CheckMode} from './usePageChecks';
-import {usePenRecognitionQueue} from './usePenRecognitionQueue';
+import {usePenEdits} from './review/usePenEdits';
+import {useReviewOptions} from './review/useReviewOptions';
+import {useReviewWrites} from './review/useReviewWrites';
 import {useTimingsExport} from './useTimingsExport';
-import type {PunctuationChar} from '../../domain/marks/shapes/punct';
-import type {ToDecideItem} from '../../domain/marks/toDecide';
-import {rememberIgnored} from '../../storage/ignoredMarks';
-import {convertSidemark, placePenEditHere} from '../../actions/sidemarkConvert';
-import type {SidemarkKind} from '../../domain/penEditModel';
 
 export interface ManuscriptReview {
   note: NoteInfo | null;
@@ -128,51 +122,14 @@ export function useManuscriptReview(): ManuscriptReview {
   const [note, setNote] = useState<NoteInfo | null>(null);
   // Pages as read (previews as the analysis left them; assembled below).
   const [analyses, setAnalyses] = useState<Record<number, PageReview>>({});
-  const [penStates, setPenStates] = useState<Record<string, PenTextState>>({});
-  const [selectedPenId, setSelectedPenId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [applied, setApplied] = useState(false);
   const [status, setStatus] = useState<FrameStatus | null>({text: 'Reading the page…'});
   const [calibration, setCalibration] = useState<EditMarkerCalibration>(getEditMarkerCalibration);
-  // Edge nudges of plain marks: kept while the review is open (a pen edit's go with it).
-  const [plainShifts, setPlainShifts] = useState<Record<string, EdgeShift>>({});
-  const [swapOptions, setSwapOptions] = useState<RowOptions>({});
-  // Unclear plain marks made a change with Here: by page and item, the reading chosen.
-  const [chosen, setChosen] = useState<Record<number, Record<string, number>>>({});
   const noteRef = useRef<NoteInfo | null>(null);
-
-  /** Reads pages one after the other; each shows in the list as soon as it is read. */
-  const read = useCallback(async (pages: number[], keepStatus = false, reuse = false) => {
-    const info = noteRef.current;
-    if (!info || pages.length === 0) {
-      return;
-    }
-    setLoading(true);
-    let failed = 0;
-    for (const page of pages) {
-      setAnalyses(current => ({...current, [page]: {state: 'reading'}}));
-      if (!keepStatus) {
-        setStatus({text: pages.length > 1 ? `Reading page ${page + 1}…` : 'Reading the page…'});
-      }
-      try {
-        const {preview} = await readMarkerPage(info.notePath, page, {reuse});
-        setChosen(current => ({...current, [page]: {}}));
-        setAnalyses(current => ({...current, [page]: {state: 'read', preview}}));
-        setPenStates(current => ({...current, ...(preview.base?.penStates ?? {})}));
-      } catch (error) {
-        failed += 1;
-        console.warn('[Manuscript] page not read', page, String(error));
-        const message = userMessage(error, `Could not read page ${page + 1}.`);
-        setAnalyses(current => ({...current, [page]: {state: 'failed', message}}));
-        setStatus({kind: 'error', text: message});
-      }
-    }
-    if (!keepStatus && failed === 0) {
-      setStatus(null);
-    }
-    setLoading(false);
-  }, []);
+  const options = useReviewOptions(busy || applied);
+  const {pageRead, forgetOperations, reset: resetOptions} = options;
 
   const onCheckedRef = useRef<(page: number, result: MarkerPageRead | null, mode: CheckMode) => void>(() => undefined);
   const checks = usePageChecks(
@@ -181,6 +138,43 @@ export function useManuscriptReview(): ManuscriptReview {
     useCallback(() => undefined, []),
   );
   const {enqueue, forget, pause, resume, stop} = checks;
+  const pen = usePenEdits({analyses, loading, busy, applied, setStatus, stop});
+  const {takeStates, mergeChecked} = pen;
+
+  /** Reads pages one after the other; each shows in the list as soon as it is read. */
+  const read = useCallback(
+    async (pages: number[], keepStatus = false, reuse = false) => {
+      const info = noteRef.current;
+      if (!info || pages.length === 0) {
+        return;
+      }
+      setLoading(true);
+      let failed = 0;
+      for (const page of pages) {
+        setAnalyses(current => ({...current, [page]: {state: 'reading'}}));
+        if (!keepStatus) {
+          setStatus({text: pages.length > 1 ? `Reading page ${page + 1}…` : 'Reading the page…'});
+        }
+        try {
+          const {preview} = await readMarkerPage(info.notePath, page, {reuse});
+          pageRead(page);
+          setAnalyses(current => ({...current, [page]: {state: 'read', preview}}));
+          takeStates(preview.base?.penStates ?? {});
+        } catch (error) {
+          failed += 1;
+          console.warn('[Manuscript] page not read', page, String(error));
+          const message = userMessage(error, `Could not read page ${page + 1}.`);
+          setAnalyses(current => ({...current, [page]: {state: 'failed', message}}));
+          setStatus({kind: 'error', text: message});
+        }
+      }
+      if (!keepStatus && failed === 0) {
+        setStatus(null);
+      }
+      setLoading(false);
+    },
+    [pageRead, takeStates],
+  );
 
   // Opening: pages read before show at once from the cache; the current page is read (or checked,
   // when cached) first, then the cached pages are checked and the others probed, nearest first
@@ -206,7 +200,7 @@ export function useManuscriptReview(): ManuscriptReview {
           const states = await currentPenStates(
             [...cached.values()].flatMap(preview => Object.keys(preview.base?.penStates ?? {})),
           );
-          setPenStates(states);
+          takeStates(states, true);
         }
         // Pages the plugin created show as done until their probe says otherwise (§5).
         setAnalyses({
@@ -231,7 +225,7 @@ export function useManuscriptReview(): ManuscriptReview {
         setLoading(false);
         setStatus({kind: 'error', text: userMessage(error, 'Could not read this note.')});
       });
-  }, [enqueue, read]);
+  }, [enqueue, read, takeStates]);
 
   useEffect(() => {
     void openCard();
@@ -247,24 +241,13 @@ export function useManuscriptReview(): ManuscriptReview {
     }
     const {preview, reused} = result;
     const before = analyses[page];
-    setPenStates(current => {
-      const next = {...current};
-      Object.entries(preview.base?.penStates ?? {}).forEach(([id, state]) => {
-        if (next[id]?.status !== 'recognizing') {
-          next[id] = state;
-        }
-      });
-      return next;
-    });
+    mergeChecked(preview.base?.penStates ?? {});
     // Unchanged and shown already: only the pen states were new.
     if (reused && before?.state === 'read') {
       return;
     }
     if (before?.state === 'read') {
-      const oldIds = new Set(before.preview.operations.map(operation => operation.id));
-      setPlainShifts(current =>
-        Object.fromEntries(Object.entries(current).filter(([id]) => !oldIds.has(id))),
-      );
+      forgetOperations(new Set(before.preview.operations.map(operation => operation.id)));
     }
     setAnalyses(current => ({...current, [page]: {state: 'read', preview}}));
     if (mode === 'check' && listChanged(before, preview)) {
@@ -274,6 +257,8 @@ export function useManuscriptReview(): ManuscriptReview {
 
   // Re-assembled whenever a pen edit's text arrives or changes; no new measuring. An unclear mark
   // the user made a change of with Here goes from To decide to the changes.
+  const {penStates} = pen;
+  const {chosen, plainShifts, rowOptions} = options;
   const pages = useMemo(() => {
     const assembled: Record<number, PageReview> = {};
     for (const [key, review] of Object.entries(analyses)) {
@@ -299,133 +284,30 @@ export function useManuscriptReview(): ManuscriptReview {
             penStates,
             review.preview.fontWarning,
             plainShifts,
-            swapOptions,
+            rowOptions,
           ),
           pageText: review.preview.pageText,
         },
       };
     }
     return assembled;
-  }, [analyses, chosen, penStates, plainShifts, swapOptions]);
+  }, [analyses, chosen, penStates, plainShifts, rowOptions]);
   const view = useMemo(() => combinePages(pages), [pages]);
 
   // Status: the font warning of a page read, unless something else is said.
   const shownStatus = status ?? (view.fontWarning ? {text: view.fontWarning} : null);
 
-  const updatePenState = useCallback((id: string, state: PenTextState) => {
-    if (state.keptEarlier) {
-      setStatus({text: 'Could not read it again: the earlier text stays.'});
-    }
-    setPenStates(current => ({...current, [id]: state}));
-  }, []);
-
-  // The pen edits of every read page, page by page, and the page each is on.
-  const penPages = useMemo(() => {
-    const result = new Map<string, number>();
-    for (const page of readPageList(analyses)) {
-      const review = analyses[page];
-      if (review.state === 'read') {
-        review.preview.penEdits.forEach(penEdit => result.set(penEdit.id, page));
-      }
-    }
-    return result;
-  }, [analyses]);
-  // Comments asked to be read (Read): recognized like tagged text, first.
-  const [notesToRead, setNotesToRead] = useState<Map<string, number>>(new Map());
-  const recognizable = useMemo(() => new Map([...notesToRead, ...penPages]), [notesToRead, penPages]);
-  const penOrder = useMemo(() => [...recognizable.keys()], [recognizable]);
-  usePenRecognitionQueue(penOrder, selectedPenId, penStates, recognizable, busy || loading, updatePenState);
-  const readNote = useCallback((id: string, page: number) => {
-    setNotesToRead(current => new Map([...current, [id, page]]));
-    setPenStates(current => (current[id] ? {...current, [id]: {...current[id], status: 'waiting', text: '', correctedText: current[id].correctedText}} : current));
-  }, []);
-
-  const store = useCallback((id: string, write: () => Promise<void>, state: PenTextState) => {
-    updatePenState(id, state);
-    write().catch(error => {
-      console.warn('[Manuscript] pen edit not stored', String(error));
-      setStatus({kind: 'error', text: 'The change to this pen edit could not be stored; it applies only now.'});
-    });
-  }, [updatePenState]);
-
-  const recognizeAgain = useCallback(
-    (id: string) => {
-      const current = penStates[id];
-      if (current) {
-        // The text and the correction stay until a new text arrives (review-speed §6.1).
-        store(id, () => resetRecognition(id), {...current, status: 'waiting'});
-      }
-    },
-    [penStates, store],
-  );
-
-  const correct = useCallback(
-    (id: string, text: string | null) => {
-      const current = penStates[id];
-      if (current) {
-        const correctedText = text === null ? null : text.trim();
-        store(id, () => setPenEditCorrection(id, correctedText), {...current, correctedText});
-      }
-    },
-    [penStates, store],
-  );
-
-  // A pen edit's nudges are stored once the taps stop (they come in runs).
-  const edgeWrites = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  useEffect(() => {
-    const writes = edgeWrites.current;
-    return () => writes.forEach(timer => clearTimeout(timer));
-  }, []);
-
+  const {nudgePlain} = options;
+  const nudgePen = pen.nudge;
   const nudge = useCallback(
     (operation: RecognizedEditOperation, edge: number, delta: number) => {
-      if (busy || applied) {
-        return;
+      if (operation.penEditId) {
+        nudgePen(operation.penEditId, edge, delta);
+      } else {
+        nudgePlain(operation.id, edge, delta);
       }
-      const move = (shift: EdgeShift | null | undefined): EdgeShift => nudgeShift(shift, edge, delta);
-      const penId = operation.penEditId;
-      if (!penId) {
-        setPlainShifts(current => ({...current, [operation.id]: move(current[operation.id])}));
-        return;
-      }
-      const current = penStates[penId];
-      if (!current) {
-        return;
-      }
-      const edges = move(current.edges);
-      updatePenState(penId, {...current, edges});
-      const pending = edgeWrites.current.get(penId);
-      if (pending) {
-        clearTimeout(pending);
-      }
-      edgeWrites.current.set(
-        penId,
-        setTimeout(() => {
-          edgeWrites.current.delete(penId);
-          setPenEditEdges(penId, edges).catch(error => {
-            console.warn('[Manuscript] edges not stored', String(error));
-            setStatus({kind: 'error', text: 'The moved edge could not be stored; it applies only now.'});
-          });
-        }, 500),
-      );
     },
-    [applied, busy, penStates, updatePenState],
-  );
-
-  const selectMark = useCallback(
-    (id: string, onDone: () => void) => {
-      if (loading || busy) {
-        return;
-      }
-      stop()
-        .then(() => startSelectMark(id, 'review'))
-        .then(onDone)
-        .catch(error => {
-          console.warn('[Manuscript] select mark not stored', String(error));
-          setStatus({kind: 'error', text: 'Could not remember the text for Select mark. Please try again.'});
-        });
-    },
-    [busy, loading, stop],
+    [nudgePen, nudgePlain],
   );
 
   /**
@@ -436,12 +318,10 @@ export function useManuscriptReview(): ManuscriptReview {
     async (keepStatus = false, reuse = true) => {
       await stop();
       clearMarkerDiagnostics();
-      setPlainShifts({});
-      setSwapOptions({});
-      setChosen({});
+      resetOptions();
       return read(readPageList(analyses), keepStatus, reuse);
     },
-    [analyses, read, stop],
+    [analyses, read, resetOptions, stop],
   );
 
   const readPages = useCallback(
@@ -514,212 +394,46 @@ export function useManuscriptReview(): ManuscriptReview {
         }
         setLoading(true);
         setAnalyses({});
-        setPlainShifts({});
-        setSwapOptions({});
-        setChosen({});
+        resetOptions();
         return openCard();
       })
       .catch(error => {
         console.warn('[Manuscript] recheck failed', String(error));
         setStatus({kind: 'error', text: userMessage(error, 'Could not read this note.')});
       });
-  }, [busy, loading, openCard, rereadAll, stop]);
+  }, [busy, loading, openCard, rereadAll, resetOptions, stop]);
 
   const timings = useTimingsExport(setStatus);
 
-  const planCount = view.plans.length;
-  /** Applies these plans (one per page) after a backup; the card stays open and reads the pages again. */
-  const applyPlans = useCallback(
-    (plans: ManuscriptView['plans'], leftForLater: number) => {
-      if (plans.length === 0 || loading || busy) {
-        return;
-      }
-      setBusy(true);
-      const appliedPages = plans.map(plan => plan.page);
-      const notePath = noteRef.current?.notePath;
-      const edits = plans.reduce((sum, plan) => sum + plan.operations.length, 0);
-      stop()
-        .then(() =>
-          timed(
-            'review.apply',
-            () =>
-              applyMarkerPlans(plans, {
-                onProgress: update => setStatus({text: update.message}),
-                leftForLater,
-              }),
-            {pages: appliedPages.length, edits},
-          ),
-        )
-        .then(async result => {
-          if (notePath) {
-            forgetPages(notePath, appliedPages);
-          }
-          // Applying one page leaves the others to apply: the card stays as it was for them.
-          setApplied(plans.length === planCount);
-          setStatus({text: `${result.message} Backup: ${fileNameOf(result.backupPath)}`});
-          await rereadAll(true);
-        })
-        .catch(error => {
-          console.warn('[Manuscript] apply failed', String(error));
-          setStatus({kind: 'error', text: userMessage(error, 'The changes could not be applied.')});
-        })
-        .finally(() => setBusy(false));
-    },
-    [busy, loading, planCount, rereadAll, stop],
-  );
-
-  const apply = useCallback(() => applyPlans(view.plans, view.pendingCount), [applyPlans, view]);
-
-  const applyPage = useCallback(
-    (page: number) => {
-      const review = pages[page];
-      applyPlans(
-        view.plans.filter(plan => plan.page === page),
-        review?.state === 'read' ? review.preview.pendingCount : 0,
-      );
-    },
-    [applyPlans, pages, view.plans],
-  );
-
-  const drop = useCallback(
-    (page: number, items: DropItem[], eraseHandwriting: boolean) => {
-      const review = pages[page];
-      if (review?.state !== 'read' || loading || busy || items.length === 0) {
-        return;
-      }
-      setBusy(true);
-      setStatus({text: eraseHandwriting ? 'Writing the backup…' : 'Dropping…'});
-      stop()
-        .then(() =>
-          timed('review.drop', () => dropItems(review.preview, items, eraseHandwriting), {
-            page,
-            items: items.length,
-          }),
-        )
-        .then(async result => {
-          setStatus({text: result.message});
-          forgetPages(review.preview.base?.notePath ?? noteRef.current?.notePath ?? '', [page]);
-          await read([page], true);
-        })
-        .catch(error => {
-          console.warn('[Manuscript] drop failed', String(error));
-          setStatus({kind: 'error', text: userMessage(error, 'Could not drop them from the page.')});
-        })
-        .finally(() => setBusy(false));
-    },
-    [busy, loading, pages, read, stop],
-  );
-
-  const setRowOption = useCallback(
-    (operationId: string, change: RowOptions[string]) => {
-      if (!busy && !applied) {
-        setSwapOptions(current => ({...current, [operationId]: {...current[operationId], ...change}}));
-      }
-    },
-    [applied, busy],
-  );
-  const setFixCase = useCallback(
-    (operationId: string, fixCase: boolean) => setRowOption(operationId, {fixCase}),
-    [setRowOption],
-  );
-  const setRemovePunct = useCallback(
-    (operationId: string, removePunct: boolean) => setRowOption(operationId, {removePunct}),
-    [setRowOption],
-  );
-  const setPunctChar = useCallback(
-    (operationId: string, char: PunctuationChar) => setRowOption(operationId, {char}),
-    [setRowOption],
-  );
-
-  /** Stores something about a page's pen edit or marks, then reads the page again. */
-  const storeAndReread = useCallback(
-    (page: number, write: () => Promise<void>, failure: string) => {
-      if (loading || busy || applied) {
-        return;
-      }
-      setBusy(true);
-      stop()
-        .then(write)
-        .then(async () => {
-          forgetPages(noteRef.current?.notePath ?? '', [page]);
-          await read([page], true);
-        })
-        .catch(error => {
-          console.warn('[Manuscript] not stored', String(error));
-          setStatus({kind: 'error', text: failure});
-        })
-        .finally(() => setBusy(false));
-    },
-    [applied, busy, loading, read, stop],
-  );
-
-  const placeHere = useCallback(
-    (page: number, id: string) =>
-      storeAndReread(page, () => placePenEditHere(id), 'Could not store "Insert right here". Please try again.'),
-    [storeAndReread],
-  );
-
-  const convert = useCallback(
-    (page: number, id: string, kind: SidemarkKind) =>
-      storeAndReread(page, () => convertSidemark(id, kind), 'Could not change the sign on the page. Please try again.'),
-    [storeAndReread],
-  );
-
-  const here = useCallback(
-    (page: number, item: ToDecideItem, edges: EdgeShift | null, option?: number) => {
-      const penId = item.penEditId;
-      if (penId) {
-        storeAndReread(
-          page,
-          async () => {
-            await setPenEditEdges(penId, edges);
-            await confirmPenEditPlace(penId);
-          },
-          'Could not store the place. Please try again.',
-        );
-        return;
-      }
-      const draft = option === undefined ? null : item.options?.[option]?.draft;
-      if (!draft || busy || applied) {
-        return;
-      }
-      setChosen(current => ({...current, [page]: {...current[page], [item.key]: option as number}}));
-      if (edges && edges.length > 0) {
-        setPlainShifts(current => ({...current, [draft.operation.id]: edges}));
-      }
-    },
-    [applied, busy, storeAndReread],
-  );
-
-  const ignore = useCallback(
-    (page: number, item: ToDecideItem) => {
-      const notePath = noteRef.current?.notePath;
-      const key = item.ignore;
-      if (notePath && key) {
-        storeAndReread(page, () => rememberIgnored(notePath, page, key), 'Could not remember Ignore. Please try again.');
-      }
-    },
-    [storeAndReread],
-  );
+  const writes = useReviewWrites({
+    notePath: useCallback(() => noteRef.current?.notePath ?? null, []),
+    pages,
+    view,
+    loading,
+    busy,
+    setBusy,
+    applied,
+    setApplied,
+    setStatus,
+    stop,
+    reread: useCallback((list: number[]) => read(list, true), [read]),
+    rereadAll: useCallback(() => rereadAll(true), [rereadAll]),
+    options,
+  });
 
   return {
+    ...writes,
     note,
     pages,
-    here,
-    ignore,
     view,
     readPages,
     recheckPage,
     checking: checks.checking,
-    drop,
     nudge,
-    setFixCase,
-    setRemovePunct,
-    setPunctChar,
-    placeHere,
-    convert,
-    writeNote: storeAndReread,
-    readNote,
+    setFixCase: options.setFixCase,
+    setRemovePunct: options.setRemovePunct,
+    setPunctChar: options.setPunctChar,
+    readNote: pen.readNote,
     loading,
     busy,
     applied,
@@ -730,12 +444,10 @@ export function useManuscriptReview(): ManuscriptReview {
     refresh,
     recheck,
     timings,
-    apply,
-    applyPage,
-    setSelectedPenEdit: setSelectedPenId,
-    recognizeAgain,
-    correct,
-    selectMark,
+    setSelectedPenEdit: pen.setSelectedPenEdit,
+    recognizeAgain: pen.recognizeAgain,
+    correct: pen.correct,
+    selectMark: pen.selectMark,
     penStates,
   };
 }
