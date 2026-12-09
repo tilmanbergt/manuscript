@@ -4,6 +4,7 @@ import {getSettings} from '../storage/settingsFile';
 import {inheritedText, upsertPenEdit, WAITING_RECOGNITION, type NoteInfo, type PenEditEntry, type PenEditMark} from '../domain/penEditModel';
 import {parsePenEditUserData} from '../domain/penEditTags';
 import {handwritingBounds, snippetBadgeRect, snippetSign, type PenEditKind} from '../domain/penEditTags';
+import {boundsOfFlatLists} from '../domain/geometry';
 import type {Rect} from '../domain/textboxModel';
 import {changePenEditIndex, deletePenEditData, dropPendingEntry, savePenEditData, temporaryPicturePath, writePendingEntry} from '../storage/penEditStore';
 import {readLasso, type LassoSnapshot} from '../supernote/lassoRead';
@@ -45,22 +46,6 @@ export async function settleAfterLasso(lassoHiddenAt: number): Promise<void> {
   }
 }
 
-export function boundsOfFlatPoints(points: number[][]): Rect | null {
-  let left = Infinity;
-  let top = Infinity;
-  let right = -Infinity;
-  let bottom = -Infinity;
-  for (const flat of points) {
-    for (let index = 0; index + 1 < flat.length; index += 2) {
-      left = Math.min(left, flat[index]);
-      right = Math.max(right, flat[index]);
-      top = Math.min(top, flat[index + 1]);
-      bottom = Math.max(bottom, flat[index + 1]);
-    }
-  }
-  return Number.isFinite(left) ? {left, top, right, bottom} : null;
-}
-
 /** The lassoed handwriting, read and with the lasso closed; or why there is nothing to tag. */
 export type SidemarkLasso =
   | {ok: true; snap: LassoSnapshot; notePath: string; page: number; lassoRect: Rect; hiddenAt: number}
@@ -91,7 +76,7 @@ export async function readSidemarkLasso(
   await hideLassoBox(log);
   const hiddenAt = Date.now();
   snap.timingsMs.hide = hiddenAt - hideStart;
-  const lassoRect = snap.rect ?? boundsOfFlatPoints(snap.strokes.map(stroke => stroke.points));
+  const lassoRect = snap.rect ?? boundsOfFlatLists(snap.strokes.map(stroke => stroke.points));
   if (!lassoRect) {
     return {snap, lasso: {ok: false, empty: false, detail: 'Could not tell where the lassoed handwriting is.'}};
   }

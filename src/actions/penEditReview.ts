@@ -28,8 +28,8 @@ import {
   type PenEditStrokeData,
 } from '../domain/penEditModel';
 import {occurrenceItems, type TaggedItem} from '../domain/penEditOccurrence';
+import {boundsOfPoints, unionRects} from '../domain/geometry';
 import {
-  boundsOfPoints,
   isPenEditDecoration,
   parsePenEditUserData,
   penEditNumberText,
@@ -131,21 +131,6 @@ export type ResolvedPenEdit = {
   markElements: Element[];
   shift: {dx: number; dy: number};
 };
-
-function unionRects(rects: Rect[]): Rect | null {
-  return rects.reduce<Rect | null>(
-    (all, rect) =>
-      all
-        ? {
-            left: Math.min(all.left, rect.left),
-            top: Math.min(all.top, rect.top),
-            right: Math.max(all.right, rect.right),
-            bottom: Math.max(all.bottom, rect.bottom),
-          }
-        : {...rect},
-    null,
-  );
-}
 
 /**
  * Finds an entry's parts among `elements`: by their `userData` first, by place as a fallback (the

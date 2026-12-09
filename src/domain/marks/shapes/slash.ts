@@ -1,5 +1,6 @@
 import type {Rect} from '../../textboxModel';
-import {boundsOf, pathLength, type Point} from '../markStroke';
+import {boundsOfPoints} from '../../geometry';
+import {pathLength, type Point} from '../markStroke';
 import {MAX_MARKER_HEIGHT_RATIO} from './strike';
 
 /**
@@ -68,7 +69,7 @@ export function analyzeSlash(points: Point[]): SlashShape | null {
   if (angleDeg < SLASH_MIN_ANGLE_DEG) {
     return null;
   }
-  const rect = boundsOf(points) as Rect;
+  const rect = boundsOfPoints(points) as Rect;
   const [top, bottom] = first.y <= last.y ? [first, last] : [last, first];
   return {rect, top: {...top}, bottom: {...bottom}, angleDeg, length: direct / (1 - 2 * HOOK_SHARE)};
 }

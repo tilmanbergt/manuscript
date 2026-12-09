@@ -1,6 +1,6 @@
 import type {Element, TextBox} from 'sn-plugin-lib';
 import {buildLockedFontsMessage, fontLockedReason} from '../domain/fontPaths';
-import {cloneRect} from '../domain/geometry';
+import {boundsOfFlatLists, boundsOfPoints, cloneRect} from '../domain/geometry';
 import {assembleMarkerPreview} from '../domain/markerAssembly';
 import {buildRecognizeRect, isStraightLineGeometryElement, isSupportedEditMarkerElement} from '../domain/markerStrokes';
 import {buildTextboxLogSummary, countElementTypes, createEmptyPreview} from '../domain/markerText';
@@ -14,13 +14,13 @@ import type {
 } from '../domain/markerTypes';
 import {draftOf, textboxesOf} from '../domain/marks/drafts';
 import {placeLinked, type LinkedPlace} from '../domain/marks/linked';
-import {boundsOf, type MarkStroke} from '../domain/marks/markStroke';
+import type {MarkStroke} from '../domain/marks/markStroke';
 import {resolvePage, type PageResult, type PageStroke, type StrokeOwner, type StrokeRef} from '../domain/marks/pass2';
 import type {Reading} from '../domain/marks/reading';
 import {NO_MARK_FOR_TEXT} from '../domain/marks/reasons';
 import {readingOfStoredMark} from '../domain/marks/storedMark';
 import {decideOptions} from '../domain/marks/decide';
-import {boundsOfFlat, isIgnored, paragraphOf, strokesById, unclearItems, type ToDecideItem} from '../domain/marks/toDecide';
+import {isIgnored, paragraphOf, strokesById, unclearItems, type ToDecideItem} from '../domain/marks/toDecide';
 import type {TextboxView} from '../domain/marks/textboxView';
 import {readPageSizeForDiagnostics} from '../supernote/noteElements';
 import {originalIdOf, tagId, type PenEditEntry} from '../domain/penEditModel';
@@ -360,7 +360,7 @@ async function analyzePage(
       reason,
       penEditId: entry.id,
       number: entry.number,
-      rect: caretStrokes.length > 0 ? boundsOfFlat(caretStrokes.map(flatPoints)) : null,
+      rect: boundsOfFlatLists(caretStrokes.map(flatPoints)),
       strokes: caretStrokes.map(flatPoints),
       words: '',
       readings: [],
@@ -512,7 +512,7 @@ async function readPageStrokes(markers: Element[]): Promise<PageStroke[]> {
         return {...ref, stroke: stats ? {...ref, rect: stats.rect, points: null, straightLine: true} : null};
       }
       const points = await readStrokePath(marker);
-      const rect = stats?.rect ?? (points.length >= 2 ? boundsOf(points) : null);
+      const rect = stats?.rect ?? (points.length >= 2 ? boundsOfPoints(points) : null);
       return {...ref, stroke: rect ? {...ref, rect, points: points.length >= 2 ? points : null, straightLine: false} : null};
     }),
   );
@@ -618,7 +618,7 @@ function placeOpenOfLinked(item: LinkedMark, place: Extract<LinkedPlace, {kind: 
     reason: place.reason,
     penEditId: item.owner.id,
     number: item.owner.number,
-    rect: pictures.length > 0 ? boundsOfFlat(pictures) : null,
+    rect: boundsOfFlatLists(pictures),
     strokes: pictures,
     words: '',
     readings: item.reading ? [item.reading] : [],

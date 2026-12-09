@@ -1,6 +1,6 @@
+import {boundsOfPoints} from '../../src/domain/geometry';
 import {
   SNIPPET_BADGE_SIZE_PX,
-  boundsOfPoints,
   bubbleBody,
   bubblePolygon,
   circlePolygon,

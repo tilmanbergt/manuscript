@@ -1,4 +1,4 @@
-import {pointInRect} from '../../geometry';
+import {intersectionRect, pointInRect} from '../../geometry';
 import {coveredSpan} from '../../edgeShift';
 import {findCandidateLineIndexes, findLineBandWordCandidates} from '../../hitTesting';
 import type {Rect} from '../../textboxModel';
@@ -47,10 +47,6 @@ export const STRIKE_REASONS = {
   noWord: 'No word was covered enough to classify a delete operation.',
 } as const;
 
-function overlaps(a: Rect, b: Rect): boolean {
-  return Math.min(a.right, b.right) > Math.max(a.left, b.left) && Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top);
-}
-
 function center(rect: Rect): {x: number; y: number} {
   return {x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2};
 }
@@ -61,7 +57,8 @@ function center(rect: Rect): {x: number; y: number} {
  */
 export function landingView(rect: Rect, views: TextboxView[]): {view: TextboxView} | {centered: number} {
   const centered = views.filter(view => pointInRect(center(rect), view.rect));
-  const overlapping = views.filter(view => overlaps(rect, view.rect));
+  // A shared area, not only a shared edge: a flat strike resting on a textbox's edge doesn't count.
+  const overlapping = views.filter(view => intersectionRect(rect, view.rect) !== null);
   return centered.length === 1 && overlapping.length === 1 ? {view: centered[0]} : {centered: centered.length};
 }
 

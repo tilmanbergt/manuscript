@@ -1,3 +1,4 @@
+import {boundsOfPoints} from '../../src/domain/geometry';
 import {
   activePenEditsOnPage,
   parsePenEditIndex,
@@ -11,7 +12,6 @@ import {
 } from '../../src/domain/penEditModel';
 import {
   badgeNumberRect,
-  boundsOfPoints,
   circlePolygon,
   isPenEditDecoration,
   isPenEditElement,

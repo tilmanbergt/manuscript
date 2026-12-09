@@ -2,7 +2,8 @@ import {isTakenStrike} from '../penEditMatching';
 import {NO_MARK_REASON} from './reasons';
 import {BARE_STEP_REASON} from '../paragraphMarks';
 import type {Rect} from '../textboxModel';
-import {unionRect, type MarkStroke, type Point} from './markStroke';
+import {unionRects} from '../geometry';
+import type {MarkStroke, Point} from './markStroke';
 import type {Anchor, MarkKind, Need, Pass1Group, Reading, ReadingShape, StrokeRole} from './reading';
 import {
   analyzeCaret,
@@ -619,7 +620,7 @@ function caretCandidates(ordered: MarkStroke[], taken: Rect[]): MarkStroke[][] {
   ordered.forEach((stroke, index) => {
     const older = ordered[index + 1];
     if (older && older.numInPage === stroke.numInPage - 1) {
-      const rect = unionRect(older.rect, stroke.rect);
+      const rect = unionRects([older.rect, stroke.rect]) as Rect;
       if (isCaretSizedRect(rect) && !isTakenStrike(rect, taken)) {
         candidates.push([older, stroke]);
       }

@@ -1,8 +1,8 @@
 import {PluginCommAPI, PluginNoteAPI, TextBox, type Element} from 'sn-plugin-lib';
 import {NOTE_SYSTEM_FONT_PATH} from '../domain/fontPaths';
+import {boundsOfPoints} from '../domain/geometry';
 import {
   badgeTextRect,
-  boundsOfPoints,
   numberFontSize,
   SNIPPET_NUMBER_FONT_SIZE,
   penEditNumberText,
