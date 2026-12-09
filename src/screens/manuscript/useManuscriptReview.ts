@@ -64,6 +64,8 @@ export interface ManuscriptReview {
   drop: (page: number, items: DropItem[], eraseHandwriting: boolean) => void;
   /** Moves one of a change's edges (its index in `edgeView.edges`) by one character. */
   nudge: (operation: RecognizedEditOperation, edge: number, delta: number) => void;
+  /** Stores a tagged text's nudges still waiting to be stored (Adjust… ended). */
+  flushEdges: () => void;
   /** A swap's "Fix capitals" on or off (kept while the review is open). */
   setFixCase: (operationId: string, fixCase: boolean) => void;
   /** A close-up's "Also remove" punctuation on or off (kept while the review is open). */
@@ -474,6 +476,7 @@ export function useManuscriptReview(): ManuscriptReview {
     recheckPage,
     checking: checks.checking,
     nudge,
+    flushEdges: pen.flushEdges,
     setFixCase: options.setFixCase,
     setRemovePunct: options.setRemovePunct,
     setPunctChar: options.setPunctChar,

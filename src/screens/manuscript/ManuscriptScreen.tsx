@@ -360,6 +360,8 @@ function ManuscriptCard({
         onCheatSheet: putCheatSheet,
       }}
       onClose={onClose}
+      // While a text is corrected, Adjust… is open or Drop asks, Close waits like the tabs.
+      closeDisabled={tab === 'review' && reviewBlocked}
       status={status}
       primary={primary}
       accessory={accessory}

@@ -6,7 +6,8 @@
  * (`panel/ContentsPanel`). The panel's ‹ › step through the page's items; × closes it. Above the
  * page one quiet line: "Reading page n…" while ‹ Edits › waits, and the links "Read n ›" and
  * "Note ›". While a text
- * is being corrected or Drop asks, Apply and the page turns wait (`onBlockedChange`).
+ * is being corrected, Adjust… is open or Drop asks, Apply, the page turns, Close and "Note ›" wait
+ * (`onBlockedChange`).
  */
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
@@ -73,6 +74,13 @@ export default function ReviewTab({
   const {page, subject, open, showPage} = nav;
 
   useEffect(() => onBlockedChange(editing || adjusting || !!pendingDrop || droppingNote), [adjusting, droppingNote, editing, onBlockedChange, pendingDrop]);
+  // Adjust… ended (Apply or Cancel): its nudges are stored now, not after a pause.
+  const {flushEdges} = review;
+  useEffect(() => {
+    if (!adjusting) {
+      flushEdges();
+    }
+  }, [adjusting, flushEdges]);
   // A new subject or a new reading ends a question or a correction.
   const leave = () => {
     setEditing(false);
@@ -340,7 +348,7 @@ export default function ReviewTab({
         {nav.readingFor !== null ? <Text style={styles.linkText}>{`Reading page ${nav.readingFor + 1}…`}</Text> : null}
         <View style={styles.spacer} />
         {unread.length > 0 ? <TextLink label={`Read ${unread.length} ›`} accessibilityLabel={`Read ${plural(unread.length, 'page')}`} onPress={() => readPages(unread)} disabled={disabled} /> : null}
-        {pageCount > 0 ? <TextLink label="Note ›" accessibilityLabel="Open this page in the note" onPress={() => onGoToPage(page)} disabled={disabled} /> : null}
+        {pageCount > 0 ? <TextLink label="Note ›" accessibilityLabel="Open this page in the note" onPress={() => onGoToPage(page)} disabled={disabled || locked} /> : null}
       </View>
       <View style={styles.page}>
         {viewReview?.state === 'failed' ? (

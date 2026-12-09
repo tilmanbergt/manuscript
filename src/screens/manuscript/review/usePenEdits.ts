@@ -11,7 +11,7 @@ import {
   setPenEditEdges,
   startSelectMark,
 } from '../../../actions/penEditReview';
-import {nudgeShift} from '../../../domain/edgeShift';
+import {nudgeShift, type EdgeShift} from '../../../domain/edgeShift';
 import {isBeingRead, mergeCheckedStates, reportedState} from '../../../domain/penTextStates';
 import {readPages as readPageList, type PageReview} from '../../../domain/manuscriptPages';
 import type {PenTextState} from '../../../domain/markerTypes';
@@ -29,6 +29,8 @@ export interface PenEdits {
   correct: (id: string, text: string | null) => void;
   /** Moves one of a pen edit's edges by `delta` characters. */
   nudge: (id: string, edge: number, delta: number) => void;
+  /** Stores the nudges still waiting to be stored, now. */
+  flushEdges: () => void;
   selectMark: (id: string, onDone: () => void) => void;
   readNote: (id: string, page: number) => void;
 }
@@ -136,12 +138,29 @@ export function usePenEdits({analyses, loading, busy, setStatus, stop}: Options)
     [penStates, store],
   );
 
-  // A pen edit's nudges are stored once the taps stop (they come in runs).
-  const edgeWrites = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  useEffect(() => {
+  // A pen edit's nudges are stored once the taps stop (they come in runs), and at once when Adjust…
+  // ends or the card closes, so no nudge is lost.
+  const edgeWrites = useRef(new Map<string, {timer: ReturnType<typeof setTimeout>; edges: EdgeShift}>());
+  const storeEdges = useCallback(
+    (id: string, edges: EdgeShift) => {
+      setPenEditEdges(id, edges).catch(error => {
+        console.warn('[Manuscript] edges not stored', String(error));
+        setStatus({kind: 'error', text: 'The moved edge could not be stored; it applies only now.'});
+      });
+    },
+    [setStatus],
+  );
+  const flushEdges = useCallback(() => {
     const writes = edgeWrites.current;
-    return () => writes.forEach(timer => clearTimeout(timer));
-  }, []);
+    writes.forEach(({timer, edges}, id) => {
+      clearTimeout(timer);
+      storeEdges(id, edges);
+    });
+    writes.clear();
+  }, [storeEdges]);
+  const flushRef = useRef(flushEdges);
+  flushRef.current = flushEdges;
+  useEffect(() => () => flushRef.current(), []);
 
   // Several nudges in one go (Adjust…'s Cancel takes them all back) each build on the last.
   const latest = useRef(penStates);
@@ -157,20 +176,17 @@ export function usePenEdits({analyses, loading, busy, setStatus, stop}: Options)
       updatePenState(id, {...current, edges});
       const pending = edgeWrites.current.get(id);
       if (pending) {
-        clearTimeout(pending);
+        clearTimeout(pending.timer);
       }
-      edgeWrites.current.set(
-        id,
-        setTimeout(() => {
+      edgeWrites.current.set(id, {
+        edges,
+        timer: setTimeout(() => {
           edgeWrites.current.delete(id);
-          setPenEditEdges(id, edges).catch(error => {
-            console.warn('[Manuscript] edges not stored', String(error));
-            setStatus({kind: 'error', text: 'The moved edge could not be stored; it applies only now.'});
-          });
+          storeEdges(id, edges);
         }, 500),
-      );
+      });
     },
-    [busy, setStatus, updatePenState],
+    [busy, storeEdges, updatePenState],
   );
 
   const selectMark = useCallback(
@@ -197,6 +213,7 @@ export function usePenEdits({analyses, loading, busy, setStatus, stop}: Options)
     recognizeAgain,
     correct,
     nudge,
+    flushEdges,
     selectMark,
     readNote,
   };

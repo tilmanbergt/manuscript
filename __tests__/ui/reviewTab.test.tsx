@@ -44,6 +44,7 @@ function reviewWith(view: ManuscriptView, drop: jest.Mock): ManuscriptReview {
     readPages: jest.fn(),
     recheckPage: jest.fn(),
     setSelectedPenEdit: jest.fn(),
+    flushEdges: jest.fn(),
   } as unknown as ManuscriptReview;
 }
 
@@ -94,10 +95,12 @@ describe('ReviewTab', () => {
     expect(drop).toHaveBeenCalledWith(0, [{markerNums: [7]}], false);
   });
 
-  it('tells the card it is blocked while Drop asks', () => {
+  it('tells the card it is blocked while Drop asks, and "Note ›" waits', () => {
     const blocked = jest.fn();
     const {tree} = draw(reviewWith(viewWith([3]), jest.fn()), blocked);
+    expect(findPress(tree, 'Open this page in the note')?.props.disabled).toBe(false);
     act(() => findPress(tree, 'Drop…')?.props.onPress());
     expect(blocked).toHaveBeenLastCalledWith(true);
+    expect(findPress(tree, 'Open this page in the note')?.props.disabled).toBe(true);
   });
 });
