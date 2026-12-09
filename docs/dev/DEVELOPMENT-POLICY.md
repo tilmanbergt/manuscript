@@ -143,11 +143,13 @@ A change is not done while the docs describe the old behavior.
 - **Open work lives in one place: GitHub issues, for features and bugs.** A feature is an
   `enhancement` issue named after what the user gets, with its phase (`phase: exploration`,
   `requirements`, `ui design`, `tech design`, `build`, `test`, `release` - release meaning
-  published); follow-ups of a released feature become a new feature with its own name, not a
-  list on the old one. Its description opens with one or two plain sentences on when the
-  feature is needed and what it lets the user do, then **Scope** and **Docs**. Related features
-  can be sub-issues of an `epic` issue. Issues are written in English. A bug is a `bug` issue
-  with `severity: high|medium|low`. Important technical debt that can't be fixed right away is a `tech-debt` issue (`code quality` when it
+  published); follow-ups of a released feature become a new feature with its own name, not a list
+  on the old one. Its description opens with one or two plain sentences on when the feature is
+  needed and what it lets the user do, then **Scope** and **Docs**; when it reaches the Test phase
+  it gets a **Device test** section with the steps (a bug: **Steps to reproduce**, and **Status**
+  saying whether it is confirmed). Related features can be sub-issues of an `epic` issue. Issues
+  are written in English. A bug is a `bug` issue with `severity: high|medium|low`. Important
+  technical debt that can't be fixed right away is a `tech-debt` issue (`code quality` when it
   changes code). Small chores are done at once, not filed; device tests and release steps are no
   issues. A release's planned work has its milestone. The issue's phase is updated when it
   changes, and the issue is closed when the work is done (`Fixes #n` in the commit). Issues are
@@ -178,9 +180,10 @@ A change is not done while the docs describe the old behavior.
 - [ ] CHANGELOG `[Unreleased]`, README, dev docs, host facts updated as needed - §5
 - [ ] `npm run check` passes with zero warnings; new logic has tests - §6
 - [ ] Device test done, or explicitly listed as still open - §6
-- [ ] Every commit with an effect on the device ends its message with a **"Device test:" block**
-      (numbered steps, expected results after `->`), or `Device test: none - <reason>`
-      (format: `RELEASING.md` §3)
+- [ ] The issue of the feature or bug has a **Device test** section (numbered steps, expected
+      results after `->`); every commit with an effect on the device ends with a "Device test:"
+      block that names the issue (`Device test: #12`), holds the steps when there is no issue, or
+      says `Device test: none - <reason>` (format: `RELEASING.md` §3)
 - [ ] Ideas found on the way are issues, not half-built; touched issues have their phase label updated - §1, §5
 - [ ] Step-by-step guide for Tilman given - §9
 

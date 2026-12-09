@@ -40,6 +40,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: write
+      issues: read # titles of the issues named in TESTING.md
     steps:
       - uses: actions/checkout@v7
         with:
@@ -65,6 +66,8 @@ jobs:
         run: node scripts/ci-build.mjs verify --beta
       - name: Test notes (TESTING.md, since the last release)
         continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: node scripts/test-notes.mjs --out build/outputs/TESTING.md --branch main --label "${{ steps.verify.outputs.label }}"
       - name: Release text
         run: node scripts/ci-build.mjs notes ${{ github.sha }} build/beta-notes.md
