@@ -25,6 +25,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 ### Fixed
 
 - Saving the note now stops an apply when NOTE reports that the save failed.
+- Measuring a textbox's height no longer writes the start of its text to the device log.
 - Split Paragraphs reported "Joined … textboxes" instead of how many textboxes it made.
 
 ## [0.3.0] - 2026-12-09

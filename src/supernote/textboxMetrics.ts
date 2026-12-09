@@ -182,32 +182,12 @@ export async function estimateTextboxHeight(
   );
   const nativeHeight =
     nativeMeasurement?.layoutHeight ?? estimateTextboxHeightFallback(text, width, fontSize);
- // const measuredLineCount =
-  //  nativeMeasurement?.lineCount ?? estimateLineCount(text, width, fontSize);
   const extraEmptyLines = countExplicitEmptyLines(text);
   const extraHeight =
     addExplicitEmptyLineHeight && extraEmptyLines > 0
       ? extraEmptyLines * getExtraLineStep(fontSize)
       : 0;
-  //const oneLineMinimum =
-   //   ? getOneLineSupernoteMinimumHeight(fontSize)
-   //   : MIN_TEXTBOX_HEIGHT;
-   //const heightWithMinimum = Math.max(oneLineMinimum, nativeHeight + extraHeight);
-   const heightWithoutMinimum = nativeHeight + extraHeight;
-      console.log(
-        '[TextboxHeightDebug] oneLineMinimumComparison',
-        JSON.stringify({
-          textPreview: text.slice(0, 120),
-          width,
-          fontSize,
-          nativeHeight,
-          extraEmptyLines,
-          extraHeight,
-          heightWithoutMinimum,
-        }),
-      );
-return heightWithoutMinimum;
-  // return heightWithMinimum;
+  return nativeHeight + extraHeight;
 }
 
 /** `estimateTextboxHeight` with the default calibration, as the pagination expects it. */
