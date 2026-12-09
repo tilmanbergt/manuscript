@@ -1,5 +1,7 @@
 import RNFS from 'react-native-fs';
-import {PluginManager} from 'sn-plugin-lib';
+import {pluginFolder} from './pluginFiles';
+
+export {pluginFolder};
 import {buildBackupDir} from '../domain/backupPaths';
 import {
   backupsToRemove,
@@ -12,14 +14,6 @@ import {
  * File I/O for housekeeping (technical-design-housekeeping.md): folder listings, removing paths,
  * the plugin folder's size, and keeping the backup folder within its limits.
  */
-
-export async function pluginFolder(): Promise<string> {
-  const dir = await PluginManager.getPluginDirPath();
-  if (!dir) {
-    throw new Error('Could not find the plugin folder.');
-  }
-  return dir.replace(/\/+$/, '');
-}
 
 /** The folder's entries; an empty list when it doesn't exist. */
 export async function listFolder(path: string): Promise<StoredFile[]> {

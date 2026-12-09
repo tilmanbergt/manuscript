@@ -6,12 +6,8 @@ import {planTakeover, planTitles, titleRect, type TitleWanted} from '../domain/n
 import type {PageElementData} from '../domain/textboxModel';
 import {getSettings} from '../storage/settingsFile';
 import {plural} from '../domain/plural';
-import {
-  deletePageElements,
-  readPageElements,
-  recycleElements,
-  saveCurrentNoteForConsistency,
-} from '../supernote/noteElements';
+import {deletePageElements, readPageElements, saveNote} from '../supernote/noteElements';
+import {recycleElements} from '../supernote/sdkElements';
 import {insertTitles} from '../supernote/noteTitles';
 
 /**
@@ -67,7 +63,7 @@ export async function syncTitles(
 }
 
 async function planPage(notePath: string, page: number, titleLevels: number[], defaultLevel: HeadingLevel) {
-  const elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
+  const elements = await readPageElements(notePath, page);
   try {
     return planTitles(elements as unknown as PageElementData[], titleLevels, defaultLevel);
   } finally {
@@ -84,7 +80,7 @@ export async function restoreTitles(notePath: string, pageCount: number): Promis
   const pages = Array.from({length: pageCount}, (_, page) => page);
   const {added, removed} = await syncTitles(notePath, pages);
   if (added + removed > 0) {
-    await saveCurrentNoteForConsistency('restoring the titles');
+    await saveNote('restoring the titles');
   }
   return added + removed > 0
     ? `${plural(added, 'title')} added${removed ? `, ${removed} removed` : ''}.`

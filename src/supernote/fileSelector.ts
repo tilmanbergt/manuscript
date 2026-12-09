@@ -4,6 +4,7 @@
  * current note sits in (else the last chosen file's folder, else INBOX). Returns the chosen absolute path, or null when the user cancels.
  * The host call is bounded, so a selector that never answers can't block the screen.
  */
+import {folderOf} from '../domain/devicePath';
 import {RattaFileSelector} from 'sn-plugin-lib';
 import {importStartFolder} from '../domain/importSettings';
 import {withTimeout} from './sdkResult';
@@ -47,6 +48,5 @@ export async function chooseTargetFolder(currentFolder: string): Promise<string 
     'The file selector did not answer.',
   );
   const path = Array.isArray(result) && typeof result[0] === 'string' ? result[0] : '';
-  const slash = path.lastIndexOf('/');
-  return slash > 0 ? path.slice(0, slash) : null;
+  return folderOf(path) || null;
 }

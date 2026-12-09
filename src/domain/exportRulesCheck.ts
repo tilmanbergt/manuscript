@@ -3,6 +3,7 @@
  * size matches nothing, so the screen keeps scanning with the last valid rules and says which
  * class is wrong.
  */
+import {fileName, withoutExtension} from './devicePath';
 import type {ExportClassificationConfig} from './exportConfig';
 
 const CLASS_NAMES = {paragraph: 'Paragraph', comment: 'Comment', meta: 'Meta'} as const;
@@ -18,6 +19,5 @@ export function exportRulesProblem(rules: ExportClassificationConfig): string | 
 
 /** The note file's name without folder and extension, for the screen header. */
 export function noteNameOf(path: string): string {
-  const name = path.split('/').slice(-1)[0] || path;
-  return name.replace(/\.note$/i, '');
+  return withoutExtension(fileName(path), '.note');
 }

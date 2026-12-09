@@ -1,3 +1,4 @@
+import {rectOverlapWidth} from '../../geometry';
 import {penEditNumberText} from '../../penEditTags';
 import type {Rect} from '../../textboxModel';
 
@@ -23,10 +24,6 @@ const DEFAULT_LINE_HEIGHT = 40;
 const NEW_BOX_MARGIN_PX = 60;
 const NEW_BOX_MIN_WIDTH = 300;
 
-function overlapX(a: Rect, b: Rect): number {
-  return Math.min(a.right, b.right) - Math.max(a.left, b.left);
-}
-
 function distance(rect: Rect, x: number, y: number): number {
   const dx = x < rect.left ? rect.left - x : x > rect.right ? x - rect.right : 0;
   const dy = y < rect.top ? rect.top - y : y > rect.bottom ? y - rect.bottom : 0;
@@ -49,7 +46,7 @@ export function locateHere(
   const snippetWidth = Math.max(1, snippet.right - snippet.left);
   const column = textboxes.filter(box => {
     const narrower = Math.min(snippetWidth, box.rect.right - box.rect.left);
-    return overlapX(snippet, box.rect) >= 0.3 * narrower;
+    return rectOverlapWidth(snippet, box.rect) >= 0.3 * narrower;
   });
 
   if (column.length > 0) {

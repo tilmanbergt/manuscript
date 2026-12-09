@@ -1,8 +1,8 @@
-import {PluginCommAPI, PluginNoteAPI, TextBox, type Element} from 'sn-plugin-lib';
+import {PluginCommAPI, TextBox, type Element} from 'sn-plugin-lib';
 import {NOTE_SYSTEM_FONT_PATH} from '../domain/fontPaths';
+import {boundsOfPoints} from '../domain/geometry';
 import {
   badgeTextRect,
-  boundsOfPoints,
   numberFontSize,
   SNIPPET_NUMBER_FONT_SIZE,
   penEditNumberText,
@@ -14,7 +14,8 @@ import {
 } from '../domain/penEditTags';
 import {occurrenceItems} from '../domain/penEditOccurrence';
 import {canDrawText, glyphPolygons, MARK_GLYPH_MAX_PX, SNIPPET_GLYPH_MAX_PX} from '../domain/digitGlyphs';
-import {readPageElements, recycleElements} from './noteElements';
+import {readPageElements, trySaveNote} from './noteElements';
+import {recycleElements} from './sdkElements';
 import {ELEMENT_TYPE_GEO, ELEMENT_TYPE_STROKE, MAIN_LAYER, TEXT_TYPE_NORMAL, type Point, type Rect} from '../domain/textboxModel';
 import {buildRecognizeRect} from '../domain/markerStrokes';
 import {matchByPlace, missingStrokes, type RecordEntry} from '../domain/penUpRecord';
@@ -146,16 +147,6 @@ async function insertOnce(request: TagElementsRequest): Promise<string | null> {
   }
 }
 
-async function saveCurrentNote(): Promise<boolean> {
-  try {
-    const response = (await PluginNoteAPI.saveCurrentNote()) as SdkResponse<boolean>;
-    return !!response?.success && response.result !== false;
-  } catch (error) {
-    console.warn('[PenEditElements] saveCurrentNote threw', String(error));
-    return false;
-  }
-}
-
 /** Puts the badges and the numbers onto `page` of the open note, then saves it. */
 /**
  * With `drawn`, the numbers become polygons of their glyphs (one per line, the number's role), put
@@ -183,7 +174,7 @@ export async function insertTagElements(asked: TagElementsRequest): Promise<TagE
     if (request.saveFirst) {
       await onStep('presave');
       const presaveStart = Date.now();
-      const presaved = await saveCurrentNote();
+      const presaved = await trySaveNote();
       await onStep('presaved', {saved: presaved, ms: Date.now() - presaveStart});
     }
     await onStep('insert', {
@@ -208,7 +199,7 @@ export async function insertTagElements(asked: TagElementsRequest): Promise<TagE
     await onStep('insert.failed', {error, insertMs});
   }
   const saveStart = Date.now();
-  const saved = placed ? await saveCurrentNote() : false;
+  const saved = placed ? await trySaveNote() : false;
   const saveMs = Date.now() - saveStart;
   if (placed) {
     console.log('[PenEditElements] placed', JSON.stringify({id: request.id, page: request.page, numbers: request.numbers.length, retried, saved}));
@@ -290,7 +281,7 @@ export async function setSnippetNumber(
 ): Promise<{changed: boolean; error: string | null}> {
   let elements: Element[] = [];
   try {
-    elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
+    elements = await readPageElements(notePath, page);
     const own = occurrenceOf(elements, id, anchor);
     const numberParts = own.filter(element => parsePenEditUserData(element.userData)?.role === 'snippetnum');
     const numberBox = numberParts.find(element => element.textBox);
@@ -356,7 +347,7 @@ export async function replaceSnippetSign(
 ): Promise<{changed: boolean; error: string | null}> {
   let elements: Element[] = [];
   try {
-    elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
+    elements = await readPageElements(notePath, page);
     const own = occurrenceOf(elements, id, change.anchor ?? null).filter(element => {
       const role = parsePenEditUserData(element.userData)?.role;
       return role === 'snippet' || role === 'snippetnum';
@@ -408,7 +399,7 @@ export async function removeSidemarkTags(
 ): Promise<{done: boolean; error: string | null}> {
   let elements: Element[] = [];
   try {
-    elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
+    elements = await readPageElements(notePath, page);
     const own = occurrenceOf(elements, id, anchor);
     const strokes = own.filter(element => {
       const role = parsePenEditUserData(element.userData)?.role;
@@ -430,7 +421,7 @@ export async function removeSidemarkTags(
         return {done: false, error: 'deletePageElements: ' + sdkErrorText(deleted, 'failed')};
       }
     }
-    const saved = await saveCurrentNote();
+    const saved = await trySaveNote();
     console.log('[PenEditElements] sidemark untagged', JSON.stringify({id, page, strokes: strokes.length, signs: signs.length, saved}));
     return {done: true, error: null};
   } catch (caught) {
@@ -478,7 +469,7 @@ export async function tagStrokesByPlace(
       return {wanted: wanted.length, matched: 0, tagged: false, saved: false, error: 'no stroke found in its place', ms: Date.now() - start, missing};
     }
     const tagged = await tagUserStrokes(page, id, found.map(item => ({element: item.stroke.element, role: item.role})));
-    const saved = tagged.tagged ? await saveCurrentNote() : false;
+    const saved = tagged.tagged ? await trySaveNote() : false;
     return {wanted: wanted.length, matched: found.length, tagged: tagged.tagged, saved, error: tagged.error, ms: Date.now() - start, missing};
   } catch (caught) {
     const error = caught instanceof Error ? caught.message : String(caught);

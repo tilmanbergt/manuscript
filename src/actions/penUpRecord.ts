@@ -10,7 +10,8 @@ import {kindOf, PenUpRecord, storedStrokeOf, type RecordEntry} from '../domain/p
 import type {Rect} from '../domain/textboxModel';
 import {getSettings} from '../storage/settingsFile';
 import {addLifeHandler, addPenUpHandler, hasPenUpHandler, removeLifeHandler, removePenUpHandler} from '../supernote/penUpListener';
-import {readCurrentNotePath, readPenUpStroke} from '../supernote/penUpStrokeRead';
+import {readPenUpStroke} from '../supernote/penUpStrokeRead';
+import {readCurrentNotePath} from '../supernote/noteElements';
 import {queueHostWork} from './hostWork';
 
 const KEY = 'penUpRecord';

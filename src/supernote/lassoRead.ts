@@ -1,9 +1,11 @@
 import {PluginCommAPI, PluginFileAPI, type Element} from 'sn-plugin-lib';
 import type {PageSize, StoredStroke} from '../domain/penEditModel';
+import {boundsOfFlat} from '../domain/geometry';
 import {buildRecognizeRect} from '../domain/markerStrokes';
 import {ELEMENT_TYPE_STROKE, MAIN_LAYER, type Rect} from '../domain/textboxModel';
 import {readAccessorRange} from './markerStrokeRead';
 import {sdkErrorText, type SdkResponse} from './sdkResult';
+import {recycleByUuid} from './sdkElements';
 
 /**
  * One read of the current lasso for a pen-edit tag (ported from Kept GTD's
@@ -81,23 +83,6 @@ export async function saveLassoPicture(target: string): Promise<string | null> {
     console.warn('[LassoRead] picture threw', String(error));
     return null;
   }
-}
-
-function pointBounds(flat: number[]): Rect | null {
-  if (flat.length < 2) {
-    return null;
-  }
-  let left = Infinity;
-  let top = Infinity;
-  let right = -Infinity;
-  let bottom = -Infinity;
-  for (let index = 0; index + 1 < flat.length; index += 2) {
-    left = Math.min(left, flat[index]);
-    right = Math.max(right, flat[index]);
-    top = Math.min(top, flat[index + 1]);
-    bottom = Math.max(bottom, flat[index + 1]);
-  }
-  return {left, top, right, bottom};
 }
 
 /**
@@ -183,7 +168,7 @@ export async function readLasso(
         const stroke = known ?? (await readStoredStroke(element));
         if (stroke && stroke.points.length > 0) {
           snap.strokes.push(stroke);
-          snap.strokeRects.push(buildRecognizeRect(element.recognizeResult) ?? pointBounds(stroke.points) ?? {left: 0, top: 0, right: 0, bottom: 0});
+          snap.strokeRects.push(buildRecognizeRect(element.recognizeResult) ?? boundsOfFlat(stroke.points) ?? {left: 0, top: 0, right: 0, bottom: 0});
           snap.strokeNums.push(element.numInPage);
           if (options.keepStrokeElements) {
             snap.strokeElements.push(element);
@@ -198,16 +183,7 @@ export async function readLasso(
     errors.push(String(error));
   } finally {
     const kept = new Set(snap.strokeElements);
-    for (const element of elements) {
-      if (kept.has(element)) {
-        continue;
-      }
-      try {
-        PluginCommAPI.recycleElement(element.uuid);
-      } catch {
-        // silent: a failed recycle only keeps a cached element a little longer
-      }
-    }
+    recycleByUuid(elements.filter(element => !kept.has(element)));
   }
   console.log(
     '[LassoRead] done',

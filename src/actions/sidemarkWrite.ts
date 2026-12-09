@@ -1,13 +1,15 @@
-import {PluginCommAPI, type Element} from 'sn-plugin-lib';
+import type {Element} from 'sn-plugin-lib';
 import {knownStroke, penUpRecordOn} from './penUpRecord';
 import {getSettings} from '../storage/settingsFile';
 import {inheritedText, upsertPenEdit, WAITING_RECOGNITION, type NoteInfo, type PenEditEntry, type PenEditMark} from '../domain/penEditModel';
 import {parsePenEditUserData} from '../domain/penEditTags';
 import {handwritingBounds, snippetBadgeRect, snippetSign, type PenEditKind} from '../domain/penEditTags';
+import {boundsOfFlatLists} from '../domain/geometry';
 import type {Rect} from '../domain/textboxModel';
 import {changePenEditIndex, deletePenEditData, dropPendingEntry, savePenEditData, temporaryPicturePath, writePendingEntry} from '../storage/penEditStore';
 import {readLasso, type LassoSnapshot} from '../supernote/lassoRead';
 import {hideLassoBox} from '../supernote/noteElements';
+import {recycleByUuid} from '../supernote/sdkElements';
 import {buildRecognizeRect} from '../domain/markerStrokes';
 import {tagStrokesLater} from './deferredStrokeTag';
 import {insertTagElements, tagUserStrokes, type TagBadge, type TagElementsResult, type TagNumber} from '../supernote/penEditElements';
@@ -45,22 +47,6 @@ export async function settleAfterLasso(lassoHiddenAt: number): Promise<void> {
   }
 }
 
-export function boundsOfFlatPoints(points: number[][]): Rect | null {
-  let left = Infinity;
-  let top = Infinity;
-  let right = -Infinity;
-  let bottom = -Infinity;
-  for (const flat of points) {
-    for (let index = 0; index + 1 < flat.length; index += 2) {
-      left = Math.min(left, flat[index]);
-      right = Math.max(right, flat[index]);
-      top = Math.min(top, flat[index + 1]);
-      bottom = Math.max(bottom, flat[index + 1]);
-    }
-  }
-  return Number.isFinite(left) ? {left, top, right, bottom} : null;
-}
-
 /** The lassoed handwriting, read and with the lasso closed; or why there is nothing to tag. */
 export type SidemarkLasso =
   | {ok: true; snap: LassoSnapshot; notePath: string; page: number; lassoRect: Rect; hiddenAt: number}
@@ -91,7 +77,7 @@ export async function readSidemarkLasso(
   await hideLassoBox(log);
   const hiddenAt = Date.now();
   snap.timingsMs.hide = hiddenAt - hideStart;
-  const lassoRect = snap.rect ?? boundsOfFlatPoints(snap.strokes.map(stroke => stroke.points));
+  const lassoRect = snap.rect ?? boundsOfFlatLists(snap.strokes.map(stroke => stroke.points));
   if (!lassoRect) {
     return {snap, lasso: {ok: false, empty: false, detail: 'Could not tell where the lassoed handwriting is.'}};
   }
@@ -120,13 +106,7 @@ export async function discardSidemarkData(id: string, storing: SidemarkStoring):
 
 /** Gives the lasso snapshot's cached elements back to the host. */
 export function recycleLasso(snap: LassoSnapshot | null): void {
-  snap?.strokeElements.forEach(element => {
-    try {
-      PluginCommAPI.recycleElement(element.uuid);
-    } catch {
-      // silent: a failed recycle only keeps a cached element a little longer
-    }
-  });
+  recycleByUuid(snap?.strokeElements ?? []);
 }
 
 /** The sign at the handwriting: a ring with the number or "?", a bubble with "C", a frame. */

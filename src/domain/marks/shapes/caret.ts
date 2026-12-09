@@ -1,5 +1,6 @@
 import type {Rect} from '../../textboxModel';
-import {boundsOf, type Point} from '../markStroke';
+import {boundsOfPoints} from '../../geometry';
+import type {Point} from '../markStroke';
 
 /**
  * The caret family, read from stroke points alone (technical-design-mark-dialogue.md §2.3): a V
@@ -62,7 +63,7 @@ export function analyzeCaret(points: Point[]): CaretShape | null {
   if (step) {
     return step;
   }
-  const rect = boundsOf(points);
+  const rect = boundsOfPoints(points);
   if (!rect || points.length < 3 || !isCaretSizedRect(rect)) {
     return null;
   }
@@ -220,7 +221,7 @@ function risingStep(points: Point[]): CaretShape | null {
   if (points.length < 4) {
     return null;
   }
-  const rect = boundsOf(points) as Rect;
+  const rect = boundsOfPoints(points) as Rect;
   const width = rect.right - rect.left;
   const height = rect.bottom - rect.top;
   if (

@@ -3,6 +3,7 @@
  * plugin folder: where the file is, its text at import, its blocks, what the plugin wrote last and
  * which protected blocks the user removed. Pure: building, reading and writing the JSON.
  */
+import {fileName, folderOf, withoutExtension} from './devicePath';
 import type {SourceBlock} from './sourceBlocks';
 
 export type SourceRecord = {
@@ -39,13 +40,12 @@ export function newSourceId(now: Date, random: () => number = Math.random): stri
 
 /** The file name without its folder. */
 export function sourceFileName(record: Pick<SourceRecord, 'filePath'>): string {
-  return record.filePath.split('/').slice(-1)[0] || record.filePath;
+  return fileName(record.filePath);
 }
 
 /** The file's folder ("" for a bare name). */
 export function sourceFolder(path: string): string {
-  const slash = path.lastIndexOf('/');
-  return slash > 0 ? path.slice(0, slash) : '';
+  return folderOf(path);
 }
 
 /** "Essay (Supernote 2026-11-20 1734).txt" next to the original. */
@@ -116,6 +116,5 @@ export function parseSourceRecord(text: string): SourceRecord | null {
 
 /** The text of a file's divider on the note: its name without the `.txt`. */
 export function dividerText(filePath: string): string {
-  const name = filePath.split('/').slice(-1)[0] || filePath;
-  return name.replace(/\.txt$/i, '');
+  return withoutExtension(fileName(filePath), '.txt');
 }

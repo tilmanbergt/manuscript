@@ -4,6 +4,7 @@
  * its layers and tagged elements, and the current page's textboxes, read when the report is written. Page numbers are 1-based, as in the UI. Pure: entries and page
  * readings come in, plain objects go out.
  */
+import {fileName} from './devicePath';
 import {MANUSCRIPT_LAYER_PREFIX, type PageLayer} from './layerNames';
 import type {PenEditEntry} from './penEditModel';
 import {parsePenEditUserData} from './penEditTags';
@@ -94,7 +95,7 @@ export function reportTextboxes(elements: PageElementData[]): ReportTextbox[] {
         numInPage: element.numInPage,
         rect: {left: box.textRect.left, top: box.textRect.top, right: box.textRect.right, bottom: box.textRect.bottom},
         fontSize: box.fontSize || DEFAULT_FONT_SIZE,
-        font: box.fontPath ? box.fontPath.slice(box.fontPath.lastIndexOf('/') + 1) : null,
+        font: box.fontPath ? fileName(box.fontPath) : null,
         align: box.textAlign ?? 0,
         bold: box.textBold ?? 0,
         italics: box.textItalics ?? 0,

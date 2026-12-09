@@ -1,3 +1,4 @@
+import {fileName} from '../domain/devicePath';
 import {parseBlockTag} from '../domain/blockTag';
 import type {ScannedTextBox} from '../domain/exportClassification';
 import {asideBlocks, heldElsewhere, segmentByFile, type FileSegments} from '../domain/fileSegments';
@@ -453,7 +454,7 @@ export async function saveFileCopy(params: {
   }
   // A copy keeps protected blocks deleted on the page: nothing is confirmed by saving a copy.
   const {path} = await writeOneFile(file.record, file.regeneration, params.mode);
-  const name = path.split('/').slice(-1)[0];
+  const name = fileName(path);
   return params.mode === 'copy' ? `Saved as ${name}.` : `Saved ${name} to EXPORT.`;
 }
 

@@ -28,8 +28,8 @@ import {
   type PenEditStrokeData,
 } from '../domain/penEditModel';
 import {occurrenceItems, type TaggedItem} from '../domain/penEditOccurrence';
+import {boundsOfPoints, unionRects} from '../domain/geometry';
 import {
-  boundsOfPoints,
   isPenEditDecoration,
   parsePenEditUserData,
   penEditNumberText,
@@ -49,7 +49,8 @@ import {
   type PageSyncPlan,
 } from '../domain/penEditSync';
 import {fileExists} from '../storage/housekeepingStore';
-import {readNotePageCount, readPageElements, recycleElements} from '../supernote/noteElements';
+import {readNotePageCount, readPageElements} from '../supernote/noteElements';
+import {recycleElements} from '../supernote/sdkElements';
 import {recordPageSync} from '../utils/penEditSyncLog';
 import {DEFAULT_FONT_SIZE, type Rect, type TextboxData, type TextElementData} from '../domain/textboxModel';
 import {fontLockedReason, NOTE_SYSTEM_FONT_PATH} from '../domain/fontPaths';
@@ -131,21 +132,6 @@ export type ResolvedPenEdit = {
   markElements: Element[];
   shift: {dx: number; dy: number};
 };
-
-function unionRects(rects: Rect[]): Rect | null {
-  return rects.reduce<Rect | null>(
-    (all, rect) =>
-      all
-        ? {
-            left: Math.min(all.left, rect.left),
-            top: Math.min(all.top, rect.top),
-            right: Math.max(all.right, rect.right),
-            bottom: Math.max(all.bottom, rect.bottom),
-          }
-        : {...rect},
-    null,
-  );
-}
 
 /**
  * Finds an entry's parts among `elements`: by their `userData` first, by place as a fallback (the
@@ -293,7 +279,7 @@ async function answerSyncQuestions(
 async function badgesOfPage(notePath: string, page: number): Promise<PageBadge[]> {
   let elements: Element[] = [];
   try {
-    elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
+    elements = await readPageElements(notePath, page);
     return pageBadges(elements);
   } catch (error) {
     console.warn('[PenEditReview] page not read for moved or copied', JSON.stringify({page, error: String(error)}));

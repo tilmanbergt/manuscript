@@ -9,12 +9,8 @@ import {isPenEditElement} from '../domain/penEditTags';
 import {plural} from '../domain/plural';
 import {fileNameOf} from '../domain/userMessage';
 import {writeBackupFile} from '../storage/backupFile';
-import {
-  deletePageElements,
-  readPageElements,
-  recycleElements,
-  saveCurrentNoteForConsistency,
-} from '../supernote/noteElements';
+import {deletePageElements, readPageElements, saveNote} from '../supernote/noteElements';
+import {recycleElements} from '../supernote/sdkElements';
 import {logEditMarker} from '../utils/editMarkerLog';
 import {
   markPenEditsDropped,
@@ -68,11 +64,7 @@ export async function dropItems(
   }
   let pageElements: Element[] = [];
   try {
-    pageElements = await readPageElements(
-      base.notePath,
-      base.page,
-      `Could not read page ${base.page} elements before dropping.`,
-    );
+    pageElements = await readPageElements(base.notePath, base.page);
     const counts = new Map<number, number>();
     pageElements.forEach(element =>
       counts.set(element.numInPage, (counts.get(element.numInPage) ?? 0) + 1),
@@ -130,7 +122,7 @@ export async function dropItems(
       eraseHandwriting,
     });
     // As in apply: save first, so the file the delete works on holds the latest strokes.
-    await saveCurrentNoteForConsistency('dropping changes');
+    await saveNote('dropping changes');
     await deletePageElements(base.notePath, base.page, nums);
     try {
       await markPenEditsDropped(penIds);

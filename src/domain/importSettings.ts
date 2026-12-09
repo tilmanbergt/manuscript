@@ -1,3 +1,4 @@
+import {folderOf} from './devicePath';
 import {NOTE_SYSTEM_FONT_PATH} from './fontPaths';
 
 /**
@@ -119,8 +120,7 @@ export function chosenTextFilePath(path: string): string | null {
 
 /** The folder the file selector opens in: the last file's folder, else INBOX. */
 export function importStartFolder(filePath: string): string {
-  const slash = filePath.lastIndexOf('/');
-  return slash > 0 ? filePath.slice(0, slash) : IMPORT_FOLDER;
+  return folderOf(filePath) || IMPORT_FOLDER;
 }
 
 /** The import setting's path from an older settings file, where it was relative to INBOX. */

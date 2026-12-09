@@ -13,7 +13,7 @@ import {plural} from '../domain/plural';
 import type {ParsedSource} from '../domain/sourceBlocks';
 import {newSourceId, sourceFileName, type SourceRecord} from '../domain/sourceRecord';
 import {readSourceRecord, writeNoteLinks, writeSourceRecord} from '../storage/sourceStore';
-import {saveCurrentNoteForConsistency} from '../supernote/noteElements';
+import {saveNote} from '../supernote/noteElements';
 import {syncTitles} from './titleSync';
 import {folderName, linkedFileNames, writeIndexFile} from './folderLink';
 
@@ -74,7 +74,7 @@ export async function writeFirstIndex(links: NoteLinks, filePaths: string[]): Pr
 export async function addTitles(notePath: string, pages: {pageNumber: number}[]): Promise<string> {
   try {
     await syncTitles(notePath, pages.map(page => page.pageNumber));
-    await saveCurrentNoteForConsistency('adding the titles');
+    await saveNote('adding the titles');
     return '';
   } catch (error) {
     console.warn('[TextImport] titles not added', String(error));

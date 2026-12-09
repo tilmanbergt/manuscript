@@ -3,12 +3,14 @@
  * §3.4): the font folders and the open note's fonts, whether each font loads (checked one by one,
  * remembered for the session), and Install Andika.
  */
+import {fileName} from '../domain/devicePath';
 import {ANDIKA_FILE} from '../domain/fontChoices';
 import {buildFontFallbackPaths, isDefaultTypefaceStatus, PLUGIN_FONT_DIR, USER_FONT_DIR} from '../domain/fontPaths';
 import {TEXT_TYPE_NORMAL} from '../domain/textboxModel';
 import {copyFontFile, listFontFiles, type FontFileEntry} from '../storage/fontFiles';
 import {resolveBundledAsset} from '../supernote/bundledAsset';
-import {readNoteInfo, readPageElements, recycleElements} from '../supernote/noteElements';
+import {readNoteInfo, readPageElements} from '../supernote/noteElements';
+import {recycleElements} from '../supernote/sdkElements';
 import {probeFontFile} from '../supernote/textboxMetrics';
 import {cachedOutline} from './manuscriptCache';
 
@@ -70,7 +72,7 @@ export async function loadFontLists(): Promise<FontLists> {
 const checked = new Map<string, boolean>();
 
 function checkKey(path: string, lists: FontLists): string {
-  const name = path.split('/').pop() ?? '';
+  const name = fileName(path);
   const file = (path.startsWith(`${USER_FONT_DIR}/`) ? lists.userFiles : lists.copyFiles).find(entry => entry.name === name);
   return file ? `${path}|${file.size}|${file.mtime}` : `${path}|-`;
 }

@@ -1,5 +1,5 @@
 import {appendFontWarning} from '../domain/fontPaths';
-import {Element, type Rect, TextBox} from 'sn-plugin-lib';
+import type {Element, Rect, TextBox} from 'sn-plugin-lib';
 import {createBackupPayload} from '../domain/backupPayload';
 import {cloneRect, rectWidth} from '../domain/geometry';
 import {DEFAULT_TEXTBOX_MEASUREMENT_CALIBRATION} from '../domain/textboxLayout';
@@ -24,15 +24,8 @@ import {
   type TextboxActionPreview,
 } from '../domain/textboxEditPlan';
 import {writeBackupFile} from '../storage/backupFile';
-import {
-  deleteLassoElements,
-  getLassoElements,
-  getPageContext,
-  hideLassoBox,
-  insertTextboxElement,
-  modifySelectedTextbox,
-  recycleElements,
-} from '../supernote/noteElements';
+import {deleteLassoElements, getLassoElements, getPageContext, hideLassoBox, insertTextboxElement, modifySelectedTextbox} from '../supernote/noteElements';
+import {recycleElements} from '../supernote/sdkElements';
 import {
   estimateTextboxHeight as estimateSharedTextboxHeight,
   getFontWarning,

@@ -1,12 +1,11 @@
-import {ElementDataAccessor, ElementPointDataType, PluginCommAPI} from 'sn-plugin-lib';
+import {ElementDataAccessor, ElementPointDataType} from 'sn-plugin-lib';
 import type {XY} from '../domain/penCoordinates';
-import type {SdkResponse} from './sdkResult';
 
 const errorText = (caught: unknown) => (caught instanceof Error ? caught.message : String(caught));
 
 /**
  * Reads behind the pen-up record (technical-design-pen-up-record.md §3.2): a stroke's points and
- * pressures by its pen-up uuid, and the open note's path.
+ * pressures by its pen-up uuid (the open note's path: `readCurrentNotePath` in `noteElements.ts`).
  */
 
 /** A stroke's points and pressures read at its pen-up (technical-design-ink-timing-probe.md §12), or why not. */
@@ -31,14 +30,3 @@ export async function readPenUpStroke(uuid: string): Promise<PenUpStroke> {
     return {points: [], pressures: [], ms: Date.now() - start, error: errorText(caught)};
   }
 }
-
-/** The open note's path (`getCurrentFilePath`), or null. */
-export async function readCurrentNotePath(): Promise<string | null> {
-  try {
-    const response = (await PluginCommAPI.getCurrentFilePath()) as SdkResponse<string>;
-    return response?.success && typeof response.result === 'string' ? response.result : null;
-  } catch {
-    return null;
-  }
-}
-

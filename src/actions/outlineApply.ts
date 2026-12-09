@@ -25,15 +25,8 @@ import {getSettings} from '../storage/settingsFile';
 import {estimateTextboxHeight} from '../supernote/textboxMetrics';
 import {syncTitles, takeOverTitles, unwrittenMarked} from './titleSync';
 import {ASIDE_DIVIDER_KEY, asideDividerBlock, asideDividerInsert} from './asideArea';
-import {
-  deletePageElements,
-  modifyPageElements,
-  readPageElements,
-  readNotePageCount,
-  readPageSizeForDiagnostics,
-  recycleElements,
-  saveCurrentNoteForConsistency,
-} from '../supernote/noteElements';
+import {deletePageElements, modifyPageElements, readPageElements, readNotePageCount, readPageSizeForDiagnostics, saveNote} from '../supernote/noteElements';
+import {recycleElements} from '../supernote/sdkElements';
 import {rememberWrittenPages} from './manuscriptCache';
 import {
   appendNotePages,
@@ -204,11 +197,7 @@ export async function checkRebuild(
         reason: `${plural(pending, 'edit')} waiting: apply or drop them first`,
       });
     }
-    const elements = await readPageElements(
-      notePath,
-      page,
-      `Could not read page ${page + 1}.`,
-    );
+    const elements = await readPageElements(notePath, page);
     try {
       takeover += planTakeover(elements as unknown as PageElementData[], new Date()).titles.length;
       if (!rebuilt.has(page)) {
@@ -277,7 +266,7 @@ export async function applyOutlinePlan(
   );
 
   onProgress('Saving the note…');
-  await saveCurrentNoteForConsistency('changing the order of textboxes');
+  await saveNote('changing the order of textboxes');
 
   const read = new Map<number, Element[]>();
   try {
@@ -285,11 +274,7 @@ export async function applyOutlinePlan(
     for (const page of check.pages) {
       read.set(
         page,
-        await readPageElements(
-          notePath,
-          page,
-          `Could not read page ${page + 1}.`,
-        ),
+        await readPageElements(notePath, page),
       );
     }
     // Every changed block's textbox, found again by number and text.
