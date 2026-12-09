@@ -5,7 +5,7 @@
  * not read); Apply rebuilds the pages it touches with a backup, Cancel forgets it. A heading with
  * subheadings asks whether they change along. Moving and setting aside come later.
  */
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 import {HEADING_LEVELS, type HeadingLevel} from '../../../../domain/headingText';
 import {BLOCK_STATUSES, STATUS_GLYPH, STATUS_LABEL, type OutlineBlock} from '../../../../domain/outlineModel';
@@ -36,9 +36,11 @@ interface Props {
   page: number;
   numInPage: number;
   disabled: boolean;
+  /** Show a page in the Review (a planned level waits for its edits). */
+  onReviewPage?: (page: number) => void;
 }
 
-export default function ParagraphPanel({outline, page, numInPage, disabled}: Props): React.JSX.Element {
+export default function ParagraphPanel({outline, page, numInPage, disabled, onReviewPage}: Props): React.JSX.Element {
   const {blocks, loading, load} = outline;
   useEffect(() => {
     if (!blocks) {
@@ -48,6 +50,20 @@ export default function ParagraphPanel({outline, page, numInPage, disabled}: Pro
   const block = blocks?.find(item => item.page === page && item.numInPage === numInPage) ?? null;
   const [ask, setAsk] = useState<0 | HeadingLevel | null>(null);
   useEffect(() => setAsk(null), [page, numInPage]);
+  // A level chosen here but not applied goes with the panel: nothing waits where it can't be seen.
+  const blockKey = block?.key ?? null;
+  const latest = useRef(outline);
+  latest.current = outline;
+  useEffect(
+    () => () => {
+      const now = latest.current;
+      const waiting = now.plan.some(change => change.kind === 'level' && change.key === blockKey);
+      if (blockKey && waiting && !now.busy && !now.applied) {
+        now.undo(blockKey);
+      }
+    },
+    [blockKey],
+  );
 
   if (!block) {
     return <Text style={partStyles.hint}>{loading || !blocks ? 'Reading the outline…' : 'This paragraph is not in the outline.'}</Text>;
@@ -127,7 +143,7 @@ export default function ParagraphPanel({outline, page, numInPage, disabled}: Pro
             {outline.checking || !outline.check
               ? 'Checking the pages…'
               : blockers.length > 0
-              ? `Not yet: page ${blockers[0].page + 1} ${blockers[0].reason}.`
+              ? `Not yet: page ${blockers[0].page + 1} ${blockers[0].reason}. Choose the level again after that.`
               : `Apply rebuilds ${plural(outline.check.pages.length, 'page')}, with a backup first.`}
           </Text>
           <View style={partStyles.links}>
@@ -137,6 +153,9 @@ export default function ParagraphPanel({outline, page, numInPage, disabled}: Pro
               disabled={busy || outline.checking || !outline.check || blockers.length > 0}
             />
             <TextLink label="Cancel" onPress={() => outline.undo(block.key)} disabled={busy} />
+            {blockers.length > 0 && onReviewPage && (blockers[0].kind === 'edits' || blockers[0].kind === 'unread') ? (
+              <TextLink label={`Review page ${blockers[0].page + 1} ›`} onPress={() => onReviewPage(blockers[0].page)} disabled={busy} />
+            ) : null}
           </View>
         </View>
       ) : null}

@@ -29,6 +29,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Fixed
 
+- A level chosen for a paragraph but not applied is forgotten when its panel closes; before, it waited unseen and was applied with the next level change. When edits on a page are in the way, the panel offers "Review page n ›".
 - Apply page is quicker: only the page applied is read again, the other pages are checked in the background and keep what you chose there (Adjust, Here on an unclear mark) when they didn't change. The same after a level change or Clean up.
 - Close and "Note ›" wait while "Read as", Adjust… or Drop… is open, as the tabs already did, so a text being typed is not lost; finish with Done or Apply, or Cancel. A tagged text's last Adjust steps are stored right away when Adjust… ends or the card closes.
 - Drop… keeps its question until you answer it; a text being read or a page checked in the background closed it after a moment.

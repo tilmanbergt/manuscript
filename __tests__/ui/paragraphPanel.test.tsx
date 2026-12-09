@@ -127,6 +127,48 @@ describe('Paragraph panel', () => {
   });
 });
 
+describe('Paragraph panel: a planned level never waits unseen', () => {
+  const blocks = fakeOutline(ESSAY).blocks ?? [];
+  const plan: PlannedChange[] = [{kind: 'level', key: blocks[1].key, level: 2, withSubheadings: false}];
+
+  it('forgets the level it planned when it closes or another paragraph opens', () => {
+    const outline = fakeOutline(ESSAY, plan, {blockers: [], pages: [0]} as never);
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<ParagraphPanel outline={outline} page={0} numInPage={1} disabled={false} />);
+    });
+    act(() => tree.update(<ParagraphPanel outline={outline} page={0} numInPage={3} disabled={false} />));
+    expect(outline.undo).toHaveBeenCalledWith(blocks[1].key);
+  });
+
+  it('keeps it while it is being applied, and forgets nothing it did not plan', () => {
+    const applying = {...fakeOutline(ESSAY, plan, {blockers: [], pages: [0]} as never), busy: true};
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<ParagraphPanel outline={applying} page={0} numInPage={1} disabled={false} />);
+    });
+    act(() => tree.unmount());
+    expect(applying.undo).not.toHaveBeenCalled();
+    const other = fakeOutline(ESSAY, plan, {blockers: [], pages: [0]} as never);
+    act(() => {
+      tree = renderer.create(<ParagraphPanel outline={other} page={0} numInPage={3} disabled={false} />);
+    });
+    act(() => tree.unmount());
+    expect(other.undo).not.toHaveBeenCalled();
+  });
+
+  it('offers the page whose edits are in the way', () => {
+    const blocked = fakeOutline(ESSAY, plan, {blockers: [{page: 0, kind: 'edits', reason: 'has 2 edits waiting'}], pages: [0]} as never);
+    const onReviewPage = jest.fn();
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<ParagraphPanel outline={blocked} page={0} numInPage={1} disabled={false} onReviewPage={onReviewPage} />);
+    });
+    pressText(tree, 'Review page 1 ›');
+    expect(onReviewPage).toHaveBeenCalledWith(0);
+  });
+});
+
 describe('Contents panel', () => {
   it('lists the headings with their pages and goes to a page', () => {
     const outline = fakeOutline(ESSAY);
