@@ -325,3 +325,43 @@ within a line are estimated from the UI font. So nothing is drawn over the text 
 - New text stays bold, swaps italic, "✎" placeholders grey. A pure removal shows only by its
   marker; the proportional mapping (§3) and the frame are no longer used by the screen.
 
+
+## 17. Margin signs: the note's numbers and the marks' shapes
+
+Agreed with Tilman after the second device check, from the design canvas (artboards A8 and A9):
+the bar and its circles 1, 2, 3 become one sign per change that says what the change is.
+
+### 17.1 What the page shows
+
+- **One sign per change** left of its line, in the order of the changes on the line, right
+  aligned against the page; lines without changes stay blank. No bar.
+- **Tagged text** (insert, replace, one letter, new paragraph): a circle with the **pen edit's
+  number**, the one beside the mark on the note. Without a number "?", for "Insert right here"
+  a dot.
+- **Every other change** draws a small shape of its mark: Delete a strike, Delete letter a
+  slash, Add space a caret with a cross, Punctuation a caret with a dot, Close up an arc (also
+  for a close-up that joins lines), Join two arcs, Swap the transpose mark, Paragraph break the
+  step mark. The reading keeps no difference between a plain strike and one with short lines at
+  its ends, nor between the step mark and a < or >, so each pair shares one shape.
+- **The current change** is filled: black circle or square, white number or shape.
+- **More than three changes on a line**: three signs and "+n"; "+n" opens the first change it
+  hides and is filled while the current change is one of them. ‹ Change › reaches every change.
+- **A change that only removes text** (a gap mark) underlines the word on each side of its place;
+  a place inside a word (a close-up) underlines that word once. At a paragraph's start or end
+  only the one word there.
+- "?" for To decide and the note signs stay in the right margin; taps work only in the margins.
+
+### 17.2 Code
+
+- `domain/pageView/marginSigns.ts` (pure): `marginSignOf(operation)` → `{type: 'number', label}`
+  or `{type: 'shape', shape}`; `signStrokes(shape)` → polylines and dots in a 22-unit square;
+  `lineSigns(opIds, max = 3)` → the shown op ids and the hidden ones; `gapUnderlines(text, index)`
+  and `underlineSegments(segments, ranges, offset)` for the words beside a removal.
+- `pageViewInputOf` adds `signs: Record<opId, MarginSign>` from the preview's operations.
+- `ui/MarkSign.tsx` draws a sign: the circle as today, a shape as thin rotated views (as
+  `StrokeDrawing` draws handwriting), a dot as a small round view. No drawing library.
+- `PageBody`: left margin 112 dp (three signs and "+n" at 26 dp each); sign i of k on a line at
+  `-(6 + (k - i - 0.5) * 26)` from the page's left edge; underlined words by `underlineSegments`
+  per drawn line, from the paragraph's gap marks.
+- Tests: `__tests__/domain/pageView/marginSigns.test.ts` (sign per kind, order and "+n",
+  underline ranges, segment cutting), `pageBody.test.tsx` adjusted.

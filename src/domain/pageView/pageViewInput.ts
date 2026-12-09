@@ -1,16 +1,19 @@
 /**
  * What the page view draws, taken from a page's preview (technical-design-page-review.md §4, §14):
  * the page's textboxes, the changed paragraphs' results, the new paragraphs with their neighbours
- * by uuid, the change kinds, which pen edits are still being recognized, the To decide items and
+ * by uuid, the change kinds and margin signs, which pen edits are still being recognized, the To decide items and
  * the notes. Null when the reading has no page text (a page the plugin wrote, not read since).
  * Pure.
  */
 import type {EditMarkerPreview} from '../markerTypes';
+import {marginSignOf, type MarginSign} from './marginSigns';
 import type {NewParagraphResult, PageViewInput} from './pageViewModel';
 
 export type PageViewData = PageViewInput & {
   toDecide: Array<{key: string; rect: EditMarkerPreview['toDecide'][number]['rect']}>;
   notes: Array<{key: string; kind: 'comment' | 'image'; paragraphUuid: string | null; rect: {left: number; top: number; right: number; bottom: number}}>;
+  /** Each change's margin sign (technical-design-page-review.md §17). */
+  signs: Record<string, MarginSign>;
 };
 
 export function pageViewInputOf(preview: EditMarkerPreview): PageViewData | null {
@@ -43,6 +46,7 @@ export function pageViewInputOf(preview: EditMarkerPreview): PageViewData | null
     results: preview.results,
     newParagraphs,
     kindOf,
+    signs: Object.fromEntries(preview.operations.map(operation => [operation.id, marginSignOf(operation)])),
     pendingReading,
     joins: preview.joins ?? [],
     toDecide: preview.toDecide.map(item => ({key: item.key, rect: item.rect})),

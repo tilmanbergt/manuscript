@@ -3,10 +3,11 @@
  * read after Apply, drawn by the plugin. Each paragraph is measured in NOTE's own text layout and
  * each measured line drawn as its own one-line `Text` at its measured place, so line breaks are
  * NOTE's. New text bold, swapped words italic, handwriting not read yet as a grey placeholder.
- * Nothing is drawn over the text: a line with changes gets a short bar in the left margin, and
- * with two or more changes a numbered circle per change beside it (left to right as on the line);
- * the current change's marker is filled. "?" for To decide items and the note signs sit in the
- * right margin. Only the margin is tapped: a marker opens its change, a sign its item.
+ * Nothing is drawn over the text but underlines beside removed text: each change has a sign in
+ * the left margin of its line (§17), left to right as on the line - the pen edit's number for
+ * tagged text, else a small shape of the mark, at most three and "+n"; the current change's sign
+ * is filled. "?" for To decide items and the note signs sit in the right margin. Only the margins
+ * are tapped: a change's sign opens it, a sign on the right its item.
  */
 import React, {useEffect, useMemo, useState} from 'react';
 import {Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent} from 'react-native';
@@ -16,20 +17,23 @@ import type {EditMarkerPreview} from '../../../domain/markerTypes';
 import {hitTest, type Hit, type PlacedSign} from '../../../domain/pageView/pageViewHits';
 import {pageViewInputOf} from '../../../domain/pageView/pageViewInput';
 import {lineChanges, scaleLine, toLines, type ViewLine} from '../../../domain/pageView/pageViewLines';
+import {gapUnderlines, lineSigns, underlineSegments, type DrawnSegment, type MarginSign, type TextRange} from '../../../domain/pageView/marginSigns';
 import {buildPageView, placeMarginSigns, placePageView, viewText, type ViewParagraph} from '../../../domain/pageView/pageViewModel';
 import {getSettings} from '../../../storage/settingsFile';
+import MarkSign from '../../../ui/MarkSign';
 import NoteSign from '../../../ui/NoteSign';
 import {COLORS, FONT} from '../../../ui/theme';
 import {requestEinkRefresh} from '../../../utils/screenRefresh';
 import {startTiming} from '../../../utils/perf';
 
 const MIN_FONT = 6;
-/** Room left of the page box for the change markers, right of it for "?" and the note signs, in dp. */
-const LEFT = 72;
+/** Room left of the page box for the change signs (three and "+n"), right of it for "?" and the note signs, in dp. */
+const LEFT = 112;
 const RIGHT = 40;
-/** A change marker's circle, and the bar beside the line. */
-const CIRCLE = 22;
-const BAR_X = -10;
+/** A change sign's size, the step from one to the next, and the room between the last and the page. */
+const SIGN = 22;
+const STEP = 26;
+const EDGE = 6;
 /** Half the side of a margin target's tap square, in dp (requirements §2.4: ~44 dp). */
 const TOLERANCE = {sign: 22, line: 0, gap: 0};
 
@@ -108,7 +112,8 @@ function Centered({text, onLayout}: {text: string; onLayout: (event: LayoutChang
   );
 }
 
-type Marker = {opId: string; x: number; y: number; number: number | null};
+/** A change sign: what it opens, the changes it stands for ("+n": several), where, and how it looks. */
+type Marker = {key: string; opId: string; opIds: string[]; x: number; y: number; sign: MarginSign};
 
 type Layout = {
   scale: number;
@@ -117,8 +122,8 @@ type Layout = {
   /** Each paragraph's lines in dp, relative to the paragraph's origin. */
   lines: Map<string, ViewLine[]>;
   origins: Map<string, {x: number; y: number; height: number}>;
-  /** Bars beside the lines with changes, in page-box dp. */
-  bars: Array<{key: string; y: number; height: number; opIds: string[]}>;
+  /** The words underlined beside removed text, per paragraph, in its text. */
+  underlines: Map<string, TextRange[]>;
   markers: Marker[];
   signs: PlacedSign[];
 };
@@ -134,8 +139,19 @@ function layoutOf(
   const scale = Math.min((room.width - LEFT - RIGHT) / measured.size.width, room.height / placed.height);
   const lines = new Map<string, ViewLine[]>();
   const origins = new Map<string, {x: number; y: number; height: number}>();
-  const bars: Layout['bars'] = [];
+  const underlines = new Map<string, TextRange[]>();
   const markers: Marker[] = [];
+  const addSigns = (key: string, opIds: string[], y: number) => {
+    const {shown, hidden} = lineSigns(opIds);
+    const count = shown.length + (hidden.length > 0 ? 1 : 0);
+    const xOf = (index: number) => -(EDGE + (count - index - 0.5) * STEP);
+    shown.forEach((opId, index) => {
+      markers.push({key: `${key}:${opId}`, opId, opIds: [opId], x: xOf(index), y, sign: data.signs[opId] ?? {type: 'number', label: '?'}});
+    });
+    if (hidden.length > 0) {
+      markers.push({key: `${key}:more`, opId: hidden[0], opIds: hidden, x: xOf(shown.length), y, sign: {type: 'number', label: `+${hidden.length}`}});
+    }
+  };
   paragraphs.forEach(paragraph => {
     const measurement = measured.byId.get(paragraph.id)?.measurement;
     const scaled = measurement ? toLines(paragraph, measurement).map(line => scaleLine(line, scale)) : [];
@@ -146,31 +162,23 @@ function layoutOf(
     };
     lines.set(paragraph.id, scaled);
     origins.set(paragraph.id, origin);
+    if (paragraph.gaps.length > 0) {
+      const text = viewText(paragraph);
+      underlines.set(paragraph.id, paragraph.gaps.flatMap(gap => gapUnderlines(text, gap.index)));
+    }
     if (scaled.length === 0) {
-      // Not measured: one bar beside the whole paragraph, its changes in text order.
+      // Not measured: the signs beside the paragraph's first line, its changes in text order.
       const opIds = [...new Set([...paragraph.segments.map(segment => segment.op), ...paragraph.gaps.map(gap => gap.opId)].filter((op): op is string => !!op))];
       if (opIds.length > 0) {
-        bars.push({key: paragraph.id, y: origin.y, height: Math.max(origin.height, CIRCLE), opIds});
+        addSigns(paragraph.id, opIds, origin.y + SIGN / 2);
       }
       return;
     }
     scaled.forEach(line => {
       const opIds = lineChanges(line);
       if (opIds.length > 0) {
-        bars.push({key: `${paragraph.id}:${line.index}`, y: origin.y + line.top, height: line.bottom - line.top, opIds});
+        addSigns(`${paragraph.id}:${line.index}`, opIds, origin.y + (line.top + line.bottom) / 2);
       }
-    });
-  });
-  bars.forEach(bar => {
-    const middle = bar.y + bar.height / 2;
-    if (bar.opIds.length === 1) {
-      markers.push({opId: bar.opIds[0], x: BAR_X - 8, y: middle, number: null});
-      return;
-    }
-    // Numbered circles right to left from the bar, so the first change is the leftmost.
-    bar.opIds.forEach((opId, index) => {
-      const fromBar = bar.opIds.length - index;
-      markers.push({opId, x: BAR_X - 6 - (fromBar - 0.5) * CIRCLE, y: middle, number: index + 1});
     });
   });
   const pageWidth = measured.size.width * scale;
@@ -183,7 +191,7 @@ function layoutOf(
       y: sign.y * scale,
     })),
   ];
-  return {scale, pageWidth, pageHeight: placed.height * scale, lines, origins, bars, markers, signs};
+  return {scale, pageWidth, pageHeight: placed.height * scale, lines, origins, underlines, markers, signs};
 }
 
 function DrawnPage({
@@ -229,36 +237,16 @@ function DrawnPage({
             lines={layout.lines.get(paragraph.id) ?? []}
             origin={layout.origins.get(paragraph.id) as {x: number; y: number; height: number}}
             scale={layout.scale}
+            underlines={layout.underlines.get(paragraph.id) ?? []}
           />
         ))}
       </View>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        {layout.bars.map(bar => (
-          <View
-            key={`bar:${bar.key}`}
-            style={[
-              styles.bar,
-              bar.opIds.length === 1 && bar.opIds[0] === currentOp ? styles.barCurrent : null,
-              {left: LEFT + BAR_X, top: bar.y, height: bar.height},
-            ]}
-          />
+        {layout.markers.map(marker => (
+          <View key={`marker:${marker.key}`} style={[styles.abs, {left: LEFT + marker.x - SIGN / 2, top: marker.y - SIGN / 2}]}>
+            <MarkSign sign={marker.sign} size={SIGN} filled={currentOp !== null && marker.opIds.includes(currentOp)} />
+          </View>
         ))}
-        {layout.markers
-          .filter(marker => marker.number !== null)
-          .map(marker => {
-            const chosen = marker.opId === currentOp;
-            return (
-              <Text
-                key={`marker:${marker.opId}:${marker.y}`}
-                style={[
-                  styles.circle,
-                  chosen ? styles.circleCurrent : null,
-                  {left: LEFT + marker.x - CIRCLE / 2, top: marker.y - CIRCLE / 2},
-                ]}>
-                {marker.number}
-              </Text>
-            );
-          })}
         {layout.signs
           .filter(sign => sign.kind !== 'change')
           .map(sign => {
@@ -284,11 +272,13 @@ function Paragraph({
   lines,
   origin,
   scale,
+  underlines,
 }: {
   paragraph: ViewParagraph;
   lines: ViewLine[];
   origin: {x: number; y: number; height: number};
   scale: number;
+  underlines: TextRange[];
 }): React.JSX.Element {
   const fontSize = Math.max(MIN_FONT, paragraph.fontSize * scale);
   const base = [
@@ -299,7 +289,7 @@ function Paragraph({
   ];
   return lines.length === 0 ? (
     <Text style={[base, styles.abs, {left: origin.x, top: origin.y, width: (paragraph.rect.right - paragraph.rect.left) * scale}]}>
-      {renderView(paragraph.segments)}
+      {renderView(underlineSegments(paragraph.segments, underlines))}
     </Text>
   ) : (
     <>
@@ -308,14 +298,14 @@ function Paragraph({
           key={`${paragraph.id}:${line.index}`}
           numberOfLines={1}
           style={[base, styles.abs, {left: origin.x + line.left, top: origin.y + line.top}]}>
-          {renderView(line.segments)}
+          {renderView(underlineSegments(line.segments, underlines, line.start))}
         </Text>
       ))}
     </>
   );
 }
 
-function renderView(segments: ViewParagraph['segments']): React.ReactNode {
+function renderView(segments: DrawnSegment[]): React.ReactNode {
   return segments.map((segment, index) => (
     <Text
       key={index}
@@ -323,6 +313,7 @@ function renderView(segments: ViewParagraph['segments']): React.ReactNode {
         segment.style === 'inserted' ? styles.bold : null,
         segment.style === 'moved' ? styles.italic : null,
         segment.style === 'muted' ? styles.muted : null,
+        segment.underline ? styles.underline : null,
       ]}>
       {segment.text}
     </Text>
@@ -373,32 +364,8 @@ const styles = StyleSheet.create({
     color: COLORS.muted,
     fontStyle: 'italic',
   },
-  bar: {
-    position: 'absolute',
-    width: 3,
-    backgroundColor: COLORS.text,
-  },
-  barCurrent: {
-    width: 7,
-    marginLeft: -2,
-  },
-  circle: {
-    position: 'absolute',
-    width: CIRCLE,
-    height: CIRCLE,
-    borderRadius: CIRCLE / 2,
-    borderWidth: 1.5,
-    borderColor: COLORS.text,
-    textAlign: 'center',
-    lineHeight: CIRCLE - 3,
-    fontSize: FONT.small - 3,
-    color: COLORS.text,
-    overflow: 'hidden',
-  },
-  circleCurrent: {
-    backgroundColor: COLORS.text,
-    color: COLORS.background,
-    fontWeight: '700',
+  underline: {
+    textDecorationLine: 'underline',
   },
   sign: {
     position: 'absolute',

@@ -186,7 +186,7 @@ export const REVIEW_HELP: HelpBlock[] = [
   },
   {
     title: 'List or Page',
-    text: 'The Review shows one page at a time, as a List of its changes or as the Page as it will read after Apply: new text bold, swapped words italic, ✎ for handwriting not read yet. A bar in the left margin marks each line with a change, with numbered circles when a line has several; tap the bar or a circle to open that change in the List, ‹ Page goes back. On the right: ? for something to decide, the note signs. ‹ Page › and ‹ Change › at the bottom move through the whole note in both. The Review opens as you left it.',
+    text: 'The Review shows one page at a time, as a List of its changes or as the Page as it will read after Apply: new text bold, swapped words italic, ✎ for handwriting not read yet. Left of each line with changes, one sign per change: the number of its tagged text as on the note, or a small picture of its mark; words beside removed text are underlined. Tap a sign to open that change in the List, ‹ Page goes back. On the right: ? for something to decide, the note signs. ‹ Page › and ‹ Change › at the bottom move through the whole note in both. The Review opens as you left it.',
   },
   {
     title: 'Tagged text',
