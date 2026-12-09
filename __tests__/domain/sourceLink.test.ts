@@ -490,9 +490,7 @@ describe('source record and tag', () => {
 
 describe('linked import', () => {
   const structure = {
-    layoutMode: 'paragraphTextboxes' as const,
     paragraphSeparator: 'line' as const,
-    detectMarkdownHeadings: false,
     paragraph: {fontSize: 36, bold: false},
     heading1: {fontSize: 60, bold: true},
     heading2: {fontSize: 48, bold: true},

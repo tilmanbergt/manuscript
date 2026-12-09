@@ -16,39 +16,6 @@ export type MeasureTextboxHeight = (
   addExplicitEmptyLineHeight: boolean | undefined,
 ) => Promise<number>;
 
-export function splitLargeTextBlock(text: string): string[] {
-  const sentences = text
-    .replace(/\s+/g, ' ')
-    .split(/(?<=[.!?])\s+/)
-    .map(part => part.trim())
-    .filter(Boolean);
-
-  if (sentences.length > 1) {
-    return sentences;
-  }
-
-  const words = text.split(/\s+/).filter(Boolean);
-  const chunks: string[] = [];
-  let current = '';
-
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-
-    if (candidate.length > 900 && current) {
-      chunks.push(current);
-      current = word;
-    } else {
-      current = candidate;
-    }
-  }
-
-  if (current) {
-    chunks.push(current);
-  }
-
-  return chunks;
-}
-
 export async function estimateHeightForRect(params: {
   text: string;
   rect: Rect;

@@ -26,7 +26,7 @@ describe('parseSettings', () => {
         ...DEFAULT_PLUGIN_SETTINGS.import,
         filePath: '/storage/emulated/0/Document/day.txt',
         linkToFile: false,
-        structure: {...DEFAULT_PLUGIN_SETTINGS.import.structure, layoutMode: 'paragraphTextboxes' as const},
+        structure: {...DEFAULT_PLUGIN_SETTINGS.import.structure, paragraphSeparator: 'line' as const},
       },
       layout: {margins: {left: 80, top: 90, right: 300, bottom: 600}, breakBefore: [1 as const], blockGap: 24, headingGap: 40},
       export: {
@@ -65,7 +65,7 @@ describe('parseSettings', () => {
   it('replaces only the invalid fields', () => {
     const parsed = parseSettings(
       JSON.stringify({
-        import: {filename: 'a.txt', marginTop: 'wide', insertMode: 'somewhere', structure: {layoutMode: 'paragraphTextboxes'}},
+        import: {filename: 'a.txt', marginTop: 'wide', insertMode: 'somewhere', structure: {layoutMode: 'continuous', detectMarkdownHeadings: false, paragraphSeparator: 'line'}, fontSize: 20},
         export: {scope: 'pageRange', rules: {meta: {minFontSize: 50, maxFontSize: 10, italic: 'maybe'}}},
         markers: {calibration: {offsetX: 15, widthAdjustment: 900}},
         future: {anything: true},
@@ -74,7 +74,10 @@ describe('parseSettings', () => {
     expect(parsed.import.filePath).toBe('/storage/emulated/0/INBOX/a.txt');
     expect(parsed.layout).toEqual(DEFAULT_PLUGIN_SETTINGS.layout);
     expect(parsed.import.insertMode).toBe('auto');
-    expect(parsed.import.structure.layoutMode).toBe('paragraphTextboxes');
+    // Settings of the removed Continuous text import are read without errors and left out.
+    expect(parsed.import.structure.paragraphSeparator).toBe('line');
+    expect(parsed.import.structure).not.toHaveProperty('layoutMode');
+    expect(parsed.import).not.toHaveProperty('fontSize');
     expect(parsed.import.structure.heading1).toEqual(DEFAULT_PLUGIN_SETTINGS.import.structure.heading1);
     expect(parsed.export.scope).toBe('pageRange');
     expect(parsed.export.rules.meta.minFontSize).toBe(DEFAULT_PLUGIN_SETTINGS.export.rules.meta.minFontSize);

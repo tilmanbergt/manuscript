@@ -8,6 +8,13 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 - A lasso action that can't run says why in the same words as the lasso screen, e.g. "Can't Split Sentences: only one sentence.", and does exactly what that screen previews.
 
+- An import always makes one textbox per heading, paragraph or list, with headings recognized; frontmatter stays out of the note. Without "Link to file", tables and code come in as ordinary text.
+- "Paragraphs: Blank line between · Each line" now applies to linked files too: a linked file read line by line keeps one paragraph per line when changes are written back.
+
+### Removed
+
+- The "Continuous text" import layout and the "Recognize #, ##, ###" switch.
+
 ### Fixed
 
 - Saving the note now stops an apply when NOTE reports that the save failed.

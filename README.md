@@ -132,8 +132,8 @@ without textboxes opens there.
 
 - Import plain text into NOTE textboxes, from a `.txt` file in any folder (for example `INBOX`), chosen with the Supernote file selector
 - Import from URL: download a plain text or Markdown file (for example the session VoiceDraft shares on your phone at `http://<phone>:8787/current.md`), save it as a new `.txt` in INBOX or a folder you choose, then import it like any text file. This is the only time Manuscript uses the network: one request when you tap Download
-- Split imported text into paragraph-based textboxes
-- Link the import to its file: one textbox per heading, paragraph or list; frontmatter, code, tables, callouts and other blocks are kept exactly as they are and shown as framed placeholders
+- One textbox per heading, paragraph or list; headings `#` to `######` recognized, frontmatter left out. Paragraphs end at a blank line, or each line is one ("Each line", for files without blank lines)
+- Link the import to its file (on by default): frontmatter, code, tables, callouts and other blocks are kept exactly as they are and shown as framed placeholders, and the file keeps its own style of paragraphs when changes are written back. Without the link they come in as ordinary text
 - Every linked file starts on a new page; headings can too (Settings → Layout)
 - One font for text, chosen in Settings → Layout: Andika (recommended, installed on request), your own fonts or the system font; space between paragraphs and before headings, and a heading never ends a page on its own
 - See the planned pages drawn to scale before importing; the preview updates by itself

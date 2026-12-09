@@ -274,22 +274,27 @@ inserts it with `supernote/noteImage.ts` (`actions/cheatSheet.ts`), or copies it
 ### Text import (`actions/textImport.ts`)
 
 Import of a UTF-8 text file from any folder, chosen with the Supernote file selector
-(`supernote/fileSelector.ts`, `.txt` only, opening in the note's folder, else the last file's, else `INBOX`), into textboxes:
-paragraphs split by blank lines (by default), markdown headings detected and set in larger bold
-text, the text paginated over the current page and new pages as needed. Settings and paths are
-in `domain/importSettings.ts`, parsing in `domain/importParsing.ts`, the page plan in
-`domain/importPlan.ts`, the pagination in `domain/*Pagination.ts` (the height measurement is
-passed in, so it is tested without the device). The preview carries the first planned pages, which
-the Import screen draws to scale; it runs by itself 500 ms after a settings change.
+(`supernote/fileSelector.ts`, `.txt` only, opening in the note's folder, else the last file's, else `INBOX`), into textboxes.
+Every import reads the file with one reader, `domain/sourceBlocks.ts` `parseSourceBlocks`: it
+splits the file into frontmatter, headings, paragraphs, lists and protected blocks (code, math,
+tables, quotes, HTML, comments, embeds, rules), each with its span in the original text. A
+paragraph ends at a blank line, or with "Each line" (`lines: 'each'`) at every line; headings,
+lists and protected blocks keep their extent either way. `domain/importParsing.ts`
+`sourceImportBlocks` makes one textbox per block, headings in their level's style; the blocks are
+paginated over the current page and new pages as needed (`domain/blockPagination.ts`, the height
+measurement passed in, so it is tested without the device). An import that isn't linked brings a
+protected block in as an ordinary paragraph with its text. Settings and paths are in
+`domain/importSettings.ts`, the page plan in `domain/importPlan.ts`. The preview carries the first
+planned pages, which the Import screen draws to scale; it runs by itself 500 ms after a settings
+change.
 
-**Linked import** (`technical-design-source-link.md`): in the Paragraph boxes layout with "Link to
-file", `domain/sourceBlocks.ts` splits the file into frontmatter, headings, paragraphs, lists and
-protected blocks (code, math, tables, quotes, HTML, comments, embeds, rules), each with its span in
-the original text. Every block becomes one textbox (protected ones a framed placeholder) with a
+**Linked import** (`technical-design-source-link.md`): with "Link to file", every block becomes
+one textbox (protected ones a framed placeholder) with a
 block tag (`domain/blockTag.ts`: source, block, piece, placeholder). The file's record - path,
-original text, blocks - is written first to `<plugin folder>/sources/<id>.json`
-(`storage/sourceStore.ts`). `domain/sourceExport.ts` regenerates the file from the note's
-textboxes and the original. A block too tall for a page is cut at line breaks and sentence ends,
+original text, blocks, and `lines: 'each'` for a file read line by line - is written first to
+`<plugin folder>/sources/<id>.json` (`storage/sourceStore.ts`). `domain/sourceExport.ts`
+regenerates the file from the note's textboxes and the original; a new or moved block is separated
+by a blank line, or by one line break in a file read line by line. A block too tall for a page is cut at line breaks and sentence ends,
 each piece keeping its own line breaks; on write-back its pieces are joined (a list item on a new
 line) and the file's whitespace is put back wherever the words are unchanged
 (`domain/textWhitespace.ts`), so an untouched cut block writes its original span.
