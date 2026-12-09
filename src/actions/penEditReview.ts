@@ -700,7 +700,9 @@ export async function recognizePenEdit(
     return null;
   }
   // A copy shares its original's handwriting and recognized text: recognized once for all.
-  if (entry.recognition.status !== 'waiting') {
+  // Still waiting after the background run: it was cancelled (the Review closed). The background
+  // queues it again; the caller, maybe a closed Review, starts no recognition of its own.
+  if (entry.recognition.status !== 'waiting' || pending) {
     return stateOf(entry);
   }
   const data = await readPenEditStrokes(storageId(entry));
