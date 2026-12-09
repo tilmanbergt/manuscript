@@ -6,7 +6,9 @@ clean up, handwritten edit markers, text import and DOCX export. Its identity ne
 pluginID `wkx45auazdre2crs`, pluginKey `textboxHelper`. A new pluginID would install as a
 second plugin next to the old one.
 
-**Before any change, read and follow `docs/dev/DEVELOPMENT-POLICY.md`.** Every feature, bugfix
+**Before any change, read and follow `docs/dev/DEVELOPMENT-POLICY.md` and
+`docs/dev/QUALITY-STANDARDS.md`.** Nothing is built on a report, question or suggestion alone:
+propose, then wait for Tilman's go. Every feature, bugfix
 and release ends with its checklists (§7 for changes, §8 for releases).
 
 Short version:
