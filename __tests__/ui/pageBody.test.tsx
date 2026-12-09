@@ -202,6 +202,16 @@ describe('PageBody', () => {
     expect(FRAME.textLeft + frame.textWidth).toBeLessThan(frame.columnX - FRAME.sign / 2);
   });
 
+  it('draws text that is bold in the note in the regular weight: bold marks new text only', async () => {
+    const bold = {
+      ...preview,
+      pageText: {textboxes: [{...(preview.pageText as {textboxes: object[]}).textboxes[0], bold: true, heading: true}]},
+    } as unknown as EditMarkerPreview;
+    const {tree} = await draw({preview: bold});
+    const paragraph = tree.root.findAll(node => node.type === Text && typeof node.props.onTextLayout === 'function')[0];
+    expect(JSON.stringify(paragraph.props.style)).not.toContain('700');
+  });
+
   it('says a page is being read while it has no reading', async () => {
     const {tree} = await draw({preview: null, page: 3});
     expect(texts(tree.root)).toContain('Reading page 4…');

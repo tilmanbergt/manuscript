@@ -58,7 +58,7 @@ export default function ReviewTab({
   onGoToPage,
   outline,
 }: Props): React.JSX.Element {
-  const {note, pages, view, loading, busy, applied} = review;
+  const {note, pages, view, loading, busy} = review;
   const [editing, setEditing] = useState(false);
   const [pendingDrop, setPendingDrop] = useState<PendingDrop | null>(null);
   const [droppingNote, setDroppingNote] = useState(false);
@@ -212,7 +212,7 @@ export default function ReviewTab({
       editing={editing && !!selectedPen}
       onEditing={setEditing}
       onAdjusting={setAdjusting}
-      busy={busy || applied}
+      busy={busy}
       onSaveText={text => selectedPen && review.correct(selectedPen.id, text)}
       onRecognizeAgain={() => selectedPen && review.recognizeAgain(selectedPen.id)}
       onNudge={(edge, delta) => review.nudge(selected.operation, edge, delta)}
@@ -220,7 +220,7 @@ export default function ReviewTab({
       onRemovePunct={removePunct => review.setRemovePunct(selected.operation.id, removePunct)}
       onPunctChar={char => review.setPunctChar(selected.operation.id, char)}
       onDrop={
-        !applied && dropItemOfOperation(selected.operation)
+        dropItemOfOperation(selected.operation)
           ? () =>
               askDrop(`Drop ${selected.hunk.label.toLowerCase()}?`, selected.page, [dropItemOfOperation(selected.operation) as DropItem], false)
           : null
@@ -237,7 +237,7 @@ export default function ReviewTab({
           : null
       }
       insert={decidedPen ? penTextNow(review.penStates[decidedPen.id]) : ''}
-      busy={busy || loading || applied}
+      busy={busy || loading}
       editing={editing && !!decidedPen}
       onEditing={setEditing}
       onSaveText={text => decidedPen && review.correct(decidedPen.id, text)}
@@ -250,7 +250,7 @@ export default function ReviewTab({
       onDrop={
         decided.item.kind === 'noParagraph'
           ? () => setDroppingNote(true)
-          : !applied && dropItemOfToDecide(decided.item)
+          : dropItemOfToDecide(decided.item)
           ? () =>
               askDrop(
                 decided.item.kind === 'unclear' ? 'Remove these strokes from the page?' : `Drop ${decided.item.summary.toLowerCase()}?`,
@@ -283,7 +283,7 @@ export default function ReviewTab({
       entry={noted}
       pageRects={notes.paragraphs(noted.page).map(item => item.rect)}
       penState={review.penStates[noted.row.id] ?? null}
-      busy={busy || loading || applied}
+      busy={busy || loading}
       editing={editing}
       onEditing={setEditing}
       onRead={() => review.readNote(noted.row.id, noted.page)}

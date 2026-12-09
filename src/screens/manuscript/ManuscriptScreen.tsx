@@ -159,6 +159,11 @@ function ManuscriptCard({
     [setTab],
   );
   const [reviewBlocked, setReviewBlocked] = useState(false);
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const shownText = useRef<string | null>(null);
+  useEffect(() => {
+    setDismissed(shownText.current);
+  }, [nav.page]);
   const [jumpError, setJumpError] = useState<string | null>(null);
   // Go to a page: NOTE shows it, and the card closes so it can be seen.
   const goToPage = useCallback(
@@ -184,7 +189,7 @@ function ManuscriptCard({
   const sourceAfterApply = useRef(source);
   sourceAfterApply.current = source;
   useEffect(() => {
-    if (review.applied) {
+    if (review.appliedRound > 0) {
       clearOutline();
       const link = sourceAfterApply.current;
       if (link.note && link.alsoUpdate) {
@@ -193,7 +198,7 @@ function ManuscriptCard({
         link.refind();
       }
     }
-  }, [clearOutline, review.applied]);
+  }, [clearOutline, review.appliedRound]);
   // And a level change or a clean up moves textboxes: the Review checks its pages again (pages
   // they didn't touch keep their analysis).
   const refreshReview = useRef(review.recheck);
@@ -238,7 +243,7 @@ function ManuscriptCard({
     return <ExportScreen onClose={onClose} onBack={() => setView('card')} onOpenRules={() => openSettings('export')} />;
   }
 
-  const {view: changes, loading, busy, applied} = review;
+  const {view: changes, loading, busy} = review;
   const reviewPage = (page: number) => {
     nav.showPage(page);
     setTab('review');
@@ -255,13 +260,13 @@ function ManuscriptCard({
     pagePlan === null && changes.plans.length > 0
       ? (changes.plans.find(plan => plan.page > shownPage) ?? changes.plans[0]).page
       : null;
-  const primary: FramePrimary =
+  const primary: FramePrimary | undefined =
     tab === 'files'
-      ? filesPrimary(source, onClose)
+      ? filesPrimary(source)
       : tab === 'settings'
-      ? outlinePrimary(outline, onClose, reviewPage)
-      : applied || source.added
-      ? {label: 'Close', onPress: onClose, busy: source.busy, busyLabel: 'Writing the files…'}
+      ? outlinePrimary(outline, reviewPage)
+      : source.added
+      ? undefined
       : changes.readyCount === 0 && (toWrite.length > 0 || source.indexStale)
       ? {
           label: updateLabel(toWrite),
@@ -284,18 +289,17 @@ function ManuscriptCard({
           onPress: () => nav.turnTo(nextPlanPage),
           disabled: loading || reviewBlocked,
         }
-      : {
-          label:
-            changes.readyCount > 0
-              ? `Apply ${plural(changes.readyCount, 'edit')}`
-              : 'Nothing to apply',
+      : changes.readyCount > 0
+      ? {
+          label: `Apply ${plural(changes.readyCount, 'edit')}`,
           onPress: review.apply,
           disabled: changes.plans.length === 0 || loading || reviewBlocked || source.busy,
           busy,
           busyLabel: 'Applying…',
-        };
+        }
+      : undefined;
   const allPages =
-    tab === 'review' && !applied && otherPages ? (
+    tab === 'review' && otherPages ? (
       <TextLink
         label="Apply All Edits"
         accessibilityLabel={`Apply all ${plural(changes.readyCount, 'edit')}`}
@@ -304,7 +308,7 @@ function ManuscriptCard({
       />
     ) : null;
   const alsoUpdate =
-    tab === 'review' && !applied && source.note && changes.readyCount > 0 ? (
+    tab === 'review' && source.note && changes.readyCount > 0 ? (
       <Checkbox
         label={source.note.files.length === 1 ? `Also update ${files}` : 'Also update changed files'}
         checked={source.alsoUpdate}
@@ -329,7 +333,7 @@ function ManuscriptCard({
       : changes.toDecide.some(item => item.item.penEditId === focusPenEditId)
       ? 'Mark selected, but its place is still open: see To decide.'
       : null;
-  const status = cheatSheetStatus
+  const raw = cheatSheetStatus
     ? cheatSheetStatus
     : jumpError
     ? {kind: 'error' as const, text: jumpError}
@@ -338,6 +342,10 @@ function ManuscriptCard({
     : tab === 'files'
     ? source.status ?? (notice ? {text: notice} : null) ?? upToDate(source, loading)
     : reviewStatus(review.status, source, focusNote, changes.readyCount, loading);
+  // A message can be put away with its ×; a page turn puts it away too. A new message shows.
+  shownText.current = raw?.text ?? null;
+  const status: FrameStatus | null =
+    raw && raw.text !== dismissed ? {...raw, onDismiss: () => setDismissed(raw.text)} : null;
 
   return (
     <ScreenFrame
@@ -355,7 +363,7 @@ function ManuscriptCard({
       status={status}
       primary={primary}
       accessory={accessory}
-      footerStart={tab === 'review' && !applied ? <ReviewNavBar nav={nav} disabled={loading || busy || reviewBlocked} /> : undefined}
+      footerStart={tab === 'review' ? <ReviewNavBar nav={nav} disabled={loading || busy || reviewBlocked} /> : undefined}
       screenKey={`manuscript-${tab}`}>
       <WriteQuestion source={source} />
       <View style={styles.tabs}>
@@ -528,8 +536,8 @@ function WriteQuestion({source}: {source: LinkedFiles}): React.JSX.Element | nul
   );
 }
 
-/** The Files tab's button: write the files that changed here, else Close. */
-function filesPrimary(source: LinkedFiles, onClose: () => void): FramePrimary {
+/** The Files tab's button: write the files that changed here; none when there is nothing to write. */
+function filesPrimary(source: LinkedFiles): FramePrimary | undefined {
   if (source.toWrite.length > 0 || source.indexStale) {
     return {
       label: updateLabel(source.toWrite),
@@ -539,21 +547,20 @@ function filesPrimary(source: LinkedFiles, onClose: () => void): FramePrimary {
       busyLabel: 'Writing the files…',
     };
   }
-  return {label: 'Close', onPress: onClose, busy: source.busy, busyLabel: 'Writing the files…'};
+  return source.busy ? {label: 'Writing the files…', onPress: () => undefined, busy: true} : undefined;
 }
 
 /**
  * Settings' button: Apply a planned clean up (or level change); when edits wait on a page it
- * touches, go to the Review first; Close when nothing is planned (or after the apply).
+ * touches, go to the Review first; none when nothing is planned (Close is in the header).
  */
 function outlinePrimary(
   outline: Outline,
-  onClose: () => void,
   reviewPage: (page: number) => void,
-): FramePrimary {
+): FramePrimary | undefined {
   const count = outline.plan.length;
   if (outline.applied || count === 0) {
-    return {label: 'Close', onPress: onClose};
+    return undefined;
   }
   const blockers = outline.check?.blockers ?? [];
   const edits = blockers.find(

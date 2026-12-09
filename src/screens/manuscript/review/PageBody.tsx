@@ -3,7 +3,8 @@
  * §4.4, §14): the page as it will read after Apply, as one column of text. Every paragraph starts
  * at the same left edge, wraps in the same width with the note's own line breaks, and has the
  * same gap to the next; sizes follow the paragraph's size relative to the page's body text
- * (`domain/pageView/flowLines.ts`). A full page shrinks once to fit. New text bold, swapped words
+ * (`domain/pageView/flowLines.ts`). A full page shrinks once to fit. All text is drawn in the
+ * regular weight, also what is bold in the note: bold marks new text only. Swapped words
  * italic, handwriting not read yet as a grey placeholder, underlines beside removed text. Once the
  * text layout reports its lines, every sign - the changes (the pen edit's number or the mark's
  * shape, at most three and "+n"), "?" and the note signs - goes into one column right after the
@@ -389,7 +390,6 @@ function Paragraph({
         styles.text,
         {fontSize, marginTop: gapBefore},
         paragraph.region === 'aside' ? styles.aside : null,
-        paragraph.bold || paragraph.heading ? styles.bold : null,
       ]}
       onLayout={event => onPlace(event.nativeEvent.layout.y, event.nativeEvent.layout.height)}
       onTextLayout={event => onLines(event.nativeEvent.lines.map(line => ({text: line.text, y: line.y, height: line.height})))}>

@@ -92,7 +92,8 @@ export interface ManuscriptReview {
   ignore: (page: number, item: ToDecideItem) => void;
   loading: boolean;
   busy: boolean;
-  applied: boolean;
+  /** How many applies ran while the card is open: the files and the outline follow each one. */
+  appliedRound: number;
   status: FrameStatus | null;
   calibration: EditMarkerCalibration;
   changeCalibration: (next: Partial<EditMarkerCalibration>) => void;
@@ -124,11 +125,11 @@ export function useManuscriptReview(): ManuscriptReview {
   const [analyses, setAnalyses] = useState<Record<number, PageReview>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [applied, setApplied] = useState(false);
+  const [appliedRound, setAppliedRound] = useState(0);
   const [status, setStatus] = useState<FrameStatus | null>({text: 'Reading the page…'});
   const [calibration, setCalibration] = useState<EditMarkerCalibration>(getEditMarkerCalibration);
   const noteRef = useRef<NoteInfo | null>(null);
-  const options = useReviewOptions(busy || applied);
+  const options = useReviewOptions(busy);
   const {pageRead, forgetOperations, reset: resetOptions} = options;
 
   const onCheckedRef = useRef<(page: number, result: MarkerPageRead | null, mode: CheckMode) => void>(() => undefined);
@@ -138,7 +139,7 @@ export function useManuscriptReview(): ManuscriptReview {
     useCallback(() => undefined, []),
   );
   const {enqueue, forget, pause, resume, stop} = checks;
-  const pen = usePenEdits({analyses, loading, busy, applied, setStatus, stop});
+  const pen = usePenEdits({analyses, loading, busy, setStatus, stop});
   const {takeStates, mergeChecked} = pen;
 
   /** Reads pages one after the other; each shows in the list as soon as it is read. */
@@ -412,8 +413,7 @@ export function useManuscriptReview(): ManuscriptReview {
     loading,
     busy,
     setBusy,
-    applied,
-    setApplied,
+    onApplied: useCallback(() => setAppliedRound(round => round + 1), []),
     setStatus,
     stop,
     reread: useCallback((list: number[]) => read(list, true), [read]),
@@ -436,7 +436,7 @@ export function useManuscriptReview(): ManuscriptReview {
     readNote: pen.readNote,
     loading,
     busy,
-    applied,
+    appliedRound,
     status: shownStatus,
     calibration,
     changeCalibration,

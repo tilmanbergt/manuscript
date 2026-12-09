@@ -47,6 +47,8 @@ export interface FramePrimary {
 export interface FrameStatus {
   text: string;
   kind?: 'info' | 'error';
+  /** A × after the text puts the message away. */
+  onDismiss?: () => void;
 }
 
 interface Props {
@@ -165,6 +167,11 @@ export default function ScreenFrame({
           accessibilityLiveRegion="polite">
           {status?.text ?? ''}
         </Text>
+        {status?.onDismiss ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Dismiss the message" onPress={status.onDismiss} style={styles.dismiss}>
+            <Text style={styles.dismissText}>×</Text>
+          </Pressable>
+        ) : null}
         {accessory}
         {primary && (
           <PillButton
@@ -238,6 +245,16 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: FONT.small,
     color: COLORS.muted,
+  },
+  dismiss: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dismissText: {
+    fontSize: FONT.large,
+    color: COLORS.text,
   },
   statusError: {
     color: COLORS.text,

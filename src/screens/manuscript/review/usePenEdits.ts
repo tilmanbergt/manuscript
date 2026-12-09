@@ -36,13 +36,12 @@ type Options = {
   analyses: Record<number, PageReview>;
   loading: boolean;
   busy: boolean;
-  applied: boolean;
   setStatus: (status: FrameStatus | null) => void;
   /** Stops the background checks (before Select mark closes the card). */
   stop: () => Promise<void>;
 };
 
-export function usePenEdits({analyses, loading, busy, applied, setStatus, stop}: Options): PenEdits {
+export function usePenEdits({analyses, loading, busy, setStatus, stop}: Options): PenEdits {
   const [penStates, setPenStates] = useState<Record<string, PenTextState>>({});
   const [selectedPenId, setSelectedPenId] = useState<string | null>(null);
 
@@ -139,7 +138,7 @@ export function usePenEdits({analyses, loading, busy, applied, setStatus, stop}:
   const nudge = useCallback(
     (id: string, edge: number, delta: number) => {
       const current = latest.current[id];
-      if (busy || applied || !current) {
+      if (busy || !current) {
         return;
       }
       const edges = nudgeShift(current.edges, edge, delta);
@@ -160,7 +159,7 @@ export function usePenEdits({analyses, loading, busy, applied, setStatus, stop}:
         }, 500),
       );
     },
-    [applied, busy, setStatus, updatePenState],
+    [busy, setStatus, updatePenState],
   );
 
   const selectMark = useCallback(

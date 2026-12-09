@@ -40,9 +40,8 @@ type Options = {
   /** A write runs (set here, read by the other parts of the Review). */
   busy: boolean;
   setBusy: (busy: boolean) => void;
-  /** Every page's changes were applied. */
-  applied: boolean;
-  setApplied: (applied: boolean) => void;
+  /** An apply was done: the card writes the linked files and forgets the outline. */
+  onApplied: () => void;
   setStatus: (status: FrameStatus | null) => void;
   stop: () => Promise<void>;
   /** Reads these pages again, keeping the status line. */
@@ -59,15 +58,13 @@ export function useReviewWrites({
   loading,
   busy,
   setBusy,
-  applied,
-  setApplied,
+  onApplied,
   setStatus,
   stop,
   reread,
   rereadAll,
   options,
 }: Options): ReviewWrites {
-  const planCount = view.plans.length;
   /** Applies these plans (one per page) after a backup; the card stays open and reads the pages again. */
   const applyPlans = useCallback(
     (plans: ManuscriptView['plans'], leftForLater: number) => {
@@ -94,8 +91,8 @@ export function useReviewWrites({
           if (path) {
             forgetPages(path, appliedPages);
           }
-          // Applying one page leaves the others to apply: the card stays as it was for them.
-          setApplied(plans.length === planCount);
+          // The Review stays as it is: the pages are read again and the next can be applied.
+          onApplied();
           setStatus({text: `${result.message} Backup: ${fileNameOf(result.backupPath)}`});
           await rereadAll();
         })
@@ -105,7 +102,7 @@ export function useReviewWrites({
         })
         .finally(() => setBusy(false));
     },
-    [busy, loading, notePath, planCount, rereadAll, setApplied, setBusy, setStatus, stop],
+    [busy, loading, notePath, onApplied, rereadAll, setBusy, setStatus, stop],
   );
 
   const apply = useCallback(() => applyPlans(view.plans, view.pendingCount), [applyPlans, view]);
@@ -153,7 +150,7 @@ export function useReviewWrites({
   /** Stores something about a page's pen edit or marks, then reads the page again. */
   const storeAndReread = useCallback(
     (page: number, write: () => Promise<void>, failure: string) => {
-      if (loading || busy || applied) {
+      if (loading || busy) {
         return;
       }
       setBusy(true);
@@ -169,7 +166,7 @@ export function useReviewWrites({
         })
         .finally(() => setBusy(false));
     },
-    [applied, busy, loading, notePath, reread, setBusy, setStatus, stop],
+    [busy, loading, notePath, reread, setBusy, setStatus, stop],
   );
 
   const placeHere = useCallback(
