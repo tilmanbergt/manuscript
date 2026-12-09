@@ -10,6 +10,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 - An import always makes one textbox per heading, paragraph or list, with headings recognized; frontmatter stays out of the note. Without "Link to file", tables and code come in as ordinary text.
 - "Paragraphs: Blank line between · Each line" now applies to linked files too: a linked file read line by line keeps one paragraph per line when changes are written back.
+- One name per mark in the help, To decide and the Review: "Delete exactly", "Add space", "Join", "Paragraph break at a word", "Paragraph break between lines"; To decide calls a mark by that name (e.g. "One letter" instead of "Slash") and strokes that read as no mark "Unclear strokes"; the Review labels a slash "Delete letter" or "Replace letter", two arcs across a line end "Join lines".
 
 ### Removed
 

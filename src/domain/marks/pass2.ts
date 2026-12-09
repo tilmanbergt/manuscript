@@ -271,7 +271,7 @@ export type PageMark =
   | {kind: 'punct'; strokes: StrokeRef[]; view: TextboxView; offset: number; mode: CaretInsertMode; uncertain?: string; reading: Reading}
   | {kind: 'space'; strokes: StrokeRef[]; view: TextboxView; offset: number; uncertain?: string}
   | {kind: 'swap'; strokes: StrokeRef[]; view: TextboxView; lineIndex: number; zones: SwapZones; uncertain?: string}
-  | {kind: 'closeUp'; strokes: StrokeRef[]; view: TextboxView; start: number; end: number; where: string}
+  | {kind: 'closeUp'; strokes: StrokeRef[]; view: TextboxView; start: number; end: number; where: string; wrap?: boolean}
   | {kind: 'join'; strokes: StrokeRef[]; upper: TextboxView; lower: TextboxView; lineIndex: number}
   | {kind: 'slash'; strokes: StrokeRef[]; view: TextboxView; lineIndex: number; offset: number; uncertain?: string; owner?: StrokeOwner};
 
@@ -534,6 +534,7 @@ export function resolvePage(
         start: gap.start,
         end: gap.end,
         where: `lines ${end.place.lineIndex + 1}–${start.place.lineIndex + 1} (line wrap)`,
+        wrap: true,
       });
     }
   }

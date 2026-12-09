@@ -131,7 +131,8 @@ The marks are read in two pure passes (`domain/marks/`, technical-design-mark-di
   Insert right here), the place type (`place.ts`) and `marks/pass2.ts`: `placeReading` for one
   reading, `resolvePage` for a page in the review's order of consumption, where a reading that
   doesn't place leaves its strokes free for the later families. `marks/drafts.ts` turns the
-  result into the review's drafts and ignored rows.
+  result into the review's drafts and ignored rows. `marks/markNames.ts` holds the one name of each
+  kind of mark and `changeLabel`; the help (`domain/markHelp.ts`), To decide and the review use it.
 
 **Linked marks and To decide.** A linked mark (its text has a number) is kept out of pass 1; its
 stored reading (`marks/storedMark.ts` `readingOfStoredMark`, on its strokes as they are now) is

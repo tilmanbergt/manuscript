@@ -30,7 +30,7 @@
   "toDecide": [
     {
       "kind": "unclear",
-      "summary": "Paragraph mark",
+      "summary": "Paragraph break",
       "reason": "It is at a paragraph's start or end, which is already a paragraph break.",
       "strokes": [
         6
@@ -44,7 +44,7 @@
     },
     {
       "kind": "unclear",
-      "summary": "Strokes over the text",
+      "summary": "Unclear strokes",
       "reason": "A swap middle piece (or a step) without a start and an end corner. A paragraph break needs a second short line next to its upright (_||‾).",
       "strokes": [
         5
