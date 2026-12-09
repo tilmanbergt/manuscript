@@ -67,6 +67,9 @@ The architecture as built is described in `design-overview.md`. These rules are 
   the pagination) instead of adding local helpers. Textbox height has one source of truth:
   `supernote/textboxMetrics.ts` with the native `TextboxMetrics` module. SDK calls go through
   `src/supernote/` (`noteElements.ts`, `sdkResult.ts`) rather than being repeated in flows.
+- **Page-size pixels everywhere.** Coordinates are the page's pixels: no EMR, no `PointUtils`, no
+  `Element.maxX/maxY`. The one exception is the pen-up record, which converts EMR points itself
+  (`domain/penCoordinates.ts`). An `sn-plugin-lib` upgrade is a deliberate step with a device test.
 - **Device paths** are joined with `/` only. The plugin writes only to its own folder
   (`PluginManager.getPluginDirPath()`: backups, `settings.json`, `pen-edits/`), the app's document folder
   (`RNFS.DocumentDirectoryPath`: temporary files) and the EXPORT folder
@@ -134,13 +137,16 @@ A change is not done while the docs describe the old behavior.
     section, and are then left alone.
 - **Host facts**: when the Supernote or its plugin host behaves in a way the SDK docs don't say,
   add it to `supernote-host-facts.md` in the same change.
-- **Open work lives in one place: GitHub issues.** Every feature topic, bug, piece of technical
-  debt and open device test is an issue, never text in the repository's documents. Labels say
-  what it is (`enhancement`, `bug`, `tech-debt`, `device-test`, `documentation`), where a topic
-  stands (`phase: exploration`, `requirements`, `ui design`, `tech design`, `build`, `test`,
-  `release` - release meaning published, the issue then collects follow-ups) and how bad a bug is
-  (`severity: high|medium|low`). A release's planned work has its milestone. The issue is updated
-  when its phase changes, and closed when the work is done (`Fixes #n` in the commit).
+- **Open work lives in one place: GitHub issues, for features and bugs.** A feature is an
+  `enhancement` issue named after what the user gets, with its phase (`phase: exploration`,
+  `requirements`, `ui design`, `tech design`, `build`, `test`, `release` - release meaning
+  published); follow-ups of a released feature become a new feature with its own name, not a
+  list on the old one. A bug is a `bug` issue with `severity: high|medium|low`. Important
+  technical debt that can't be fixed right away is a `tech-debt` issue (`code quality` when it
+  changes code). Small chores are done at once, not filed; device tests and release steps are no
+  issues. A release's planned work has its milestone. The issue's phase is updated when it
+  changes, and the issue is closed when the work is done (`Fixes #n` in the commit). Issues are
+  never text in the repository's documents.
 
 ## 6. Checks and tests
 
