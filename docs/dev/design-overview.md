@@ -172,6 +172,10 @@ textbox's paragraph after all its changes (`buildParagraphResult`, with the appl
 cleanup and where each change is in it) is in the preview's `results`; a test holds its plain text
 equal to the plan's text. The side shows it paged, at the selected change (`focusResult`). Apply
 applies the shown page's plans (`useManuscriptReview.applyPage`) or every read page's (`apply`).
+Afterwards only the pages written are read again; every other read page is checked in the
+background by its fingerprint and keeps its analysis and choices when unchanged
+(`domain/manuscriptPages.ts` `afterWrite`; the same after a level change or Clean up, for the page
+shown).
 `actions/editMarkerDrop.ts` takes changes off the page without applying them.
 
 **Pen edits** (`actions/penEditTag.ts`, `actions/penEditReview.ts`, `storage/penEditStore.ts`,

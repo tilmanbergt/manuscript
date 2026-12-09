@@ -1,6 +1,6 @@
 # Technical design: Fixes for the page workspace
 
-Status: **proposal, waiting for Tilman's go**. Basis: `feature/page-workspace` at `8c80f9f`
+Status: **built** (As built at the end). Basis: `feature/page-workspace` at `8c80f9f`
 (PR #78), design `technical-design-page-workspace.md`. Found while walking through every flow of
 the new Review page. Each fix below is small and stands alone; they can be built in any order,
 one commit each. Issue: #84 (one issue for all fixes, Tilman's choice).
@@ -210,3 +210,26 @@ F1, F2, F4 first (dead ends and lost input), then F3, F5, F6, F7. One commit eac
 green after each. Device test (one run on the CI build): empty page with tagged text; Drop…
 on a page right after turning to it; Close while typing; type a long text while it is being read;
 Apply page on page 3 of 20 (time it); choose a level and close the panel.
+
+## As built
+
+All seven fixes, one commit each, as designed, with these details:
+
+- **F1** `pageDecide(items, {max, allRows})`; the rows are sorted by `rect.top` (F7) in the same
+  function. `EmptyPage` in `PageBody.tsx`.
+- **F2** `ReviewTab` takes the drop item from the open subject at confirm (`dropNow`).
+  `mergeCheckedStates` (`domain/penTextStates.ts`) keeps the states object when a check brings
+  nothing new. Test: `__tests__/ui/reviewTab.test.tsx`.
+- **F3** `ScreenFrame.closeDisabled`; `usePenEdits.flushEdges` runs when Adjust… ends and on
+  unmount. Tests: `__tests__/ui/usePenEdits.test.tsx`.
+- **F4** `reportedState` keeps the edges always and the correction when it was typed while the
+  text was being read; the placeholder says "Being read… or tap to write the text".
+- **F5** `afterWrite(read, written, current)` in `domain/manuscriptPages.ts`; `useManuscriptReview`
+  `afterWriteOf` reads the written pages fresh and enqueues quiet checks for the others (a change
+  found there sets no status line). `recheck(shown)` after a level change or Clean up reads only
+  the page shown in the foreground, since the Outline apply does not report which pages it
+  touched; the rest are checked. `read()` clears a page's choices only when its analysis is new.
+- **F6** The panel's effect cleanup undoes its block's planned level unless an apply runs.
+- **F7** Notes without their paragraph on the page go beside the nearest paragraph. A page read
+  again (`preview.base` changes) starts at scale 1; the next fit waits for a new text layout
+  report.
