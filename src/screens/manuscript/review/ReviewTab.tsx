@@ -241,6 +241,7 @@ export default function ReviewTab({
       editing={editing && !!decidedPen}
       onEditing={setEditing}
       onSaveText={text => decidedPen && review.correct(decidedPen.id, text)}
+      onRecognizeAgain={() => decidedPen && review.recognizeAgain(decidedPen.id)}
       onHere={(edges, option) => review.here(decided.page, decided.item, edges, option)}
       onSelectMark={() => decided.item.penEditId && review.selectMark(decided.item.penEditId, onClose)}
       onPlaceHere={() => decided.item.penEditId && review.placeHere(decided.page, decided.item.penEditId)}

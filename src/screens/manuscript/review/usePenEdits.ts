@@ -12,6 +12,7 @@ import {
   startSelectMark,
 } from '../../../actions/penEditReview';
 import {nudgeShift} from '../../../domain/edgeShift';
+import {isBeingRead, mergeCheckedStates, reportedState} from '../../../domain/penTextStates';
 import {readPages as readPageList, type PageReview} from '../../../domain/manuscriptPages';
 import type {PenTextState} from '../../../domain/markerTypes';
 import type {FrameStatus} from '../../../ui/ScreenFrame';
@@ -50,15 +51,7 @@ export function usePenEdits({analyses, loading, busy, setStatus, stop}: Options)
   }, []);
 
   const mergeChecked = useCallback((states: Record<string, PenTextState>) => {
-    setPenStates(current => {
-      const next = {...current};
-      Object.entries(states).forEach(([id, state]) => {
-        if (next[id]?.status !== 'recognizing') {
-          next[id] = state;
-        }
-      });
-      return next;
-    });
+    setPenStates(current => mergeCheckedStates(current, states));
   }, []);
 
   const updatePenState = useCallback(
@@ -86,7 +79,22 @@ export function usePenEdits({analyses, loading, busy, setStatus, stop}: Options)
   const [notesToRead, setNotesToRead] = useState<Map<string, number>>(new Map());
   const recognizable = useMemo(() => new Map([...notesToRead, ...penPages]), [notesToRead, penPages]);
   const penOrder = useMemo(() => [...recognizable.keys()], [recognizable]);
-  usePenRecognitionQueue(penOrder, selectedPenId, penStates, recognizable, busy || loading, updatePenState);
+  // Corrections typed while their text was still being read: they win over the recognition's report.
+  const correctedMeanwhile = useRef(new Set<string>());
+  const reportRecognition = useCallback(
+    (id: string, state: PenTextState) => {
+      if (state.keptEarlier) {
+        setStatus({text: 'Could not read it again: the earlier text stays.'});
+      }
+      const meanwhile = correctedMeanwhile.current.has(id);
+      if (!isBeingRead(state)) {
+        correctedMeanwhile.current.delete(id);
+      }
+      setPenStates(current => ({...current, [id]: reportedState(current[id], state, meanwhile)}));
+    },
+    [setStatus],
+  );
+  usePenRecognitionQueue(penOrder, selectedPenId, penStates, recognizable, busy || loading, reportRecognition);
   const readNote = useCallback((id: string, page: number) => {
     setNotesToRead(current => new Map([...current, [id, page]]));
     setPenStates(current => (current[id] ? {...current, [id]: {...current[id], status: 'waiting', text: '', correctedText: current[id].correctedText}} : current));
@@ -119,6 +127,9 @@ export function usePenEdits({analyses, loading, busy, setStatus, stop}: Options)
       const current = penStates[id];
       if (current) {
         const correctedText = text === null ? null : text.trim();
+        if (isBeingRead(current)) {
+          correctedMeanwhile.current.add(id);
+        }
         store(id, () => setPenEditCorrection(id, correctedText), {...current, correctedText});
       }
     },
