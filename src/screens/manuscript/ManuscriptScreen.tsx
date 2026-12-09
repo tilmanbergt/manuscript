@@ -44,7 +44,6 @@ import {useManuscriptReview} from './useManuscriptReview';
 import {useOutline, type Outline} from './outline/useOutline';
 import {useLinkedFiles, type LinkedFiles} from './useLinkedFiles';
 import ReviewNavBar from './review/ReviewNavBar';
-import {headingTitleOf} from '../../domain/headingText';
 import {useReviewNav} from './review/useReviewNav';
 
 type Tab = 'review' | 'outline' | 'files';
@@ -157,7 +156,7 @@ function ManuscriptCard({
     setView('settings');
   }, []);
   const [reviewBlocked, setReviewBlocked] = useState(false);
-  // A paragraph the Review's "In the Outline ›" asks the Outline to show.
+  // A paragraph the Review's "Outline ›" asks the Outline to show.
   const [outlineFocus, setOutlineFocus] = useState<{page: number; numInPage: number; seq: number} | null>(null);
   const [jumpError, setJumpError] = useState<string | null>(null);
   // Go to a page: NOTE shows it, and the card closes so it can be seen.
@@ -297,7 +296,7 @@ function ManuscriptCard({
         }
       : pagePlan
       ? {
-          label: `Apply ${plural(pagePlan.operations.length, 'edit')} on page ${pagePlan.page + 1}`,
+          label: `Apply page ${pagePlan.page + 1}`,
           onPress: () => review.applyPage(pagePlan.page),
           disabled: loading || reviewBlocked || source.busy,
           busy,
@@ -361,7 +360,7 @@ function ManuscriptCard({
     : tab === 'outline'
     ? outline.status ?? review.status
     : tab === 'files'
-    ? source.status ?? (notice ? {text: notice} : null)
+    ? source.status ?? (notice ? {text: notice} : null) ?? upToDate(source, loading)
     : reviewStatus(review.status, source, focusNote, changes.readyCount, loading);
 
   return (
@@ -387,7 +386,7 @@ function ManuscriptCard({
       <View style={styles.tabs}>
         <CountTabs<Tab>
           tabs={[
-            {key: 'review', label: 'Review', count: changes.entries.length},
+            {key: 'review', label: 'Review'},
             {key: 'outline', label: 'Outline', count: outline.blocks?.length},
             {key: 'files', label: 'Files', count: source.note?.files.length || undefined},
           ]}
@@ -415,7 +414,6 @@ function ManuscriptCard({
           nav={nav}
           onGoToPage={goToPage}
           onShowInOutline={showInOutline}
-          outlineTitle={(page, numInPage) => outlineTitleOf(outline, page, numInPage)}
         />
       ) : (
         <OutlineTab
@@ -463,7 +461,7 @@ function updateLabel(toWrite: LinkedFile[]): string {
 
 /**
  * The Review's status line: the review's own (an apply, an error) with the files' after it, or the
- * files' alone; with nothing else to say, whether the files are up to date.
+ * files' alone; with nothing else to say, a hint that needs the Files tab, else nothing (§19).
  */
 function reviewStatus(
   own: FrameStatus | null,
@@ -498,6 +496,14 @@ function reviewStatus(
   const held = filesHeldBack(source.note);
   if (held.length > 0) {
     return {text: `${plural(held.length, 'file')} changed here but can't be written (${FILE_STATE_LABEL[held[0].state].toLowerCase()}): see Files.`};
+  }
+  return null;
+}
+
+/** The Files tab's line when nothing else is said: whether the files are up to date. */
+function upToDate(source: LinkedFiles, loading: boolean): FrameStatus | null {
+  if (!source.note || loading || source.note.files.length === 0 || source.toWrite.length > 0 || source.indexStale) {
+    return null;
   }
   return {text: source.note.files.length === 1 ? `${filesLabel(source)} is up to date.` : 'All files are up to date.'};
 }
@@ -620,21 +626,3 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.sm,
   },
 });
-
-/**
- * The heading a paragraph belongs to, for the Review's link into the Outline: "§ <heading>" when
- * the Outline has read the note, else null (no scan just for the label).
- */
-function outlineTitleOf(outline: Outline, page: number, numInPage: number): string | null {
-  const blocks = outline.blocks;
-  if (!blocks) {
-    return null;
-  }
-  const at = blocks.findIndex(block => block.page === page && block.numInPage === numInPage);
-  for (let index = at; index >= 0; index -= 1) {
-    if (blocks[index].kind === 'heading' || blocks[index].kind === 'file') {
-      return headingTitleOf(blocks[index].text).split('\n')[0].trim() || null;
-    }
-  }
-  return null;
-}

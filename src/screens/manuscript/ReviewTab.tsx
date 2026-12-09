@@ -54,8 +54,6 @@ const ROW_CHROME = 2 * ROW_BORDER + 2 * SPACING.sm + 2 * LINE_HEIGHT.small + SPA
 const ROW_SIDES = 32 + 96 + 2 * SPACING.md + 2 * (SPACING.sm + ROW_BORDER);
 /** Average character width of the row text as a share of its size; generous, as changes are bold. */
 const ROW_CHAR_WIDTH_SHARE = 0.6;
-/** The longest heading name the top line's link into the Outline shows. */
-const OUTLINE_NAME_MAX = 24;
 
 type PendingDrop = {title: string; page: number; items: DropItem[]; withHandwriting: boolean; forAttention: boolean};
 
@@ -72,8 +70,6 @@ interface Props {
   onGoToPage: (page: number) => void;
   /** The Outline with this paragraph in its panel. */
   onShowInOutline: (page: number, numInPage: number) => void;
-  /** The heading a paragraph belongs to, when the Outline has read the note. */
-  outlineTitle: (page: number, numInPage: number) => string | null;
 }
 
 export default function ReviewTab({
@@ -84,7 +80,6 @@ export default function ReviewTab({
   onBlockedChange,
   onGoToPage,
   onShowInOutline,
-  outlineTitle,
 }: Props): React.JSX.Element {
   const {note, pages, view, loading, busy, applied} = review;
   const [editing, setEditing] = useState(false);
@@ -230,19 +225,9 @@ export default function ReviewTab({
       : selected && selected.page === page && selected.key === nav.changeKey
       ? {kind: 'change', id: selected.operation.id}
       : null;
-  const onThisPage = <T extends {page: number}>(items: T[]) => items.filter(item => item.page === page).length;
-  const pageCounts = [
-    plural(onThisPage(view.entries), 'change'),
-    onThisPage(view.toDecide) > 0 ? `${onThisPage(view.toDecide)} to decide` : null,
-    onThisPage(view.notes) > 0 ? plural(onThisPage(view.notes), 'note') : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const headerText =
-    nav.readingFor !== null
-      ? `Reading page ${nav.readingFor + 1}…`
-      : `Page ${page + 1} of ${Math.max(1, pageCount)}${viewReview?.state === 'read' ? ` · ${pageCounts}` : ''}`;
-  // "§ <heading> ›" into the Outline: the selected change's paragraph in the List, the page's first
+  // The page number is in the footer (‹ 3 / 12 ›); the top line speaks only while ‹ Edits › reads.
+  const headerText = nav.readingFor !== null ? `Reading page ${nav.readingFor + 1}…` : '';
+  // "Outline ›": the selected change's paragraph in the List, the page's first
   // paragraph in the page view.
   const outlineAt =
     nav.mode === 'list' && selected && selected.page === page
@@ -250,9 +235,6 @@ export default function ReviewTab({
       : viewReview?.state === 'read'
       ? viewReview.preview.pageText?.textboxes[0]?.numInPage ?? null
       : null;
-  const fullName = outlineAt !== null ? outlineTitle(page, outlineAt) : null;
-  // Short enough for the top line.
-  const outlineName = fullName && fullName.length > OUTLINE_NAME_MAX ? `${fullName.slice(0, OUTLINE_NAME_MAX - 1)}…` : fullName;
   const bar = (
     <ReviewModeBar
       mode={nav.mode}
@@ -265,11 +247,11 @@ export default function ReviewTab({
         leave();
         nav.backToPage();
       } : null}
-      onReadAll={unread.length > 0 ? {label: `Read ${plural(unread.length, 'page')}`, onPress: () => readPages(unread)} : null}
+      onReadAll={unread.length > 0 ? {label: `Read ${unread.length} ›`, onPress: () => readPages(unread)} : null}
       onOpenInNote={pageCount > 0 ? () => onGoToPage(page) : null}
       onOutline={
         outlineAt !== null
-          ? {label: outlineName ? `§ ${outlineName} ›` : 'In the Outline ›', onPress: () => onShowInOutline(page, outlineAt)}
+          ? {label: 'Outline ›', onPress: () => onShowInOutline(page, outlineAt)}
           : null
       }
       disabled={busy || loading}
@@ -510,15 +492,13 @@ export default function ReviewTab({
   );
 }
 
-/** What the header says about the review: pages, edits, recognizing, to decide. */
+/** The title line's rough overview of the note (§19): pages, edits, and what is still to decide. */
 export function reviewContext(review: ManuscriptReview): string {
   const {note, view, loading} = review;
   return [
     note && note.pageCount > 1 ? plural(note.pageCount, 'page') : note ? `Page ${note.currentPage + 1}` : null,
     loading && view.entries.length === 0 ? null : plural(view.entries.length, 'edit'),
-    view.pendingCount > 0 ? `${view.pendingCount} recognizing` : null,
     view.toDecide.length > 0 ? `${view.toDecide.length} to decide` : null,
-    view.notes.length > 0 ? plural(view.notes.length, 'note') : null,
   ]
     .filter(Boolean)
     .join(' · ');

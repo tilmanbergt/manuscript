@@ -186,7 +186,7 @@ export const REVIEW_HELP: HelpBlock[] = [
   },
   {
     title: 'List or Page',
-    text: 'The Review shows one page at a time, as a List of its changes or as the Page as it will read after Apply: new text bold, swapped words italic, ✎ for handwriting not read yet. Left of each line with changes, one sign per change: the number of its tagged text as on the note, or a small picture of its mark; words beside removed text are underlined. Tap a sign to open that change in the List, ‹ Page goes back. On the right: ? for something to decide, the note signs. At the bottom ‹ Page › turns every page, ‹ Edits › goes to the previous or next page with changes or something to decide, in both. The Review opens as you left it.',
+    text: 'The Review shows one page at a time, as a List of its changes or as the Page as it will read after Apply: new text bold, swapped words italic, ✎ for handwriting not read yet. Left of each line with changes, one sign per change: the number of its tagged text as on the note, or a small picture of its mark; words beside removed text are underlined. Tap a sign to open that change in the List, ‹ Page goes back. On the right: ? for something to decide, the note signs. At the bottom ‹ 3 / 12 › turns every page, ‹ Edits › goes to the previous or next page with changes or something to decide, in both. Outline › and Note › at the top show the page in the Outline or in the note. The Review opens as you left it.',
   },
   {
     title: 'Tagged text',
@@ -210,7 +210,7 @@ export const REVIEW_HELP: HelpBlock[] = [
   },
   {
     title: 'Apply',
-    text: 'Applies the ready changes of the page shown (Apply All Edits: of every page read), after writing a backup of the page. Tagged text still being recognized stays on the page for another pass. Used marks, numbers and tagged handwriting are removed.',
+    text: 'Apply page n applies the ready changes of the page shown (Apply All Edits: of every page read), after writing a backup of the page. Tagged text still being recognized stays on the page for another pass. Used marks, numbers and tagged handwriting are removed.',
   },
   {
     title: 'Linked text files',

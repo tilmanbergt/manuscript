@@ -1,7 +1,7 @@
 /**
  * The footer's navigation in the Review, the same in both modes (technical-design-page-review.md
- * §6, §18): ‹ Page › turns every page, ‹ Edits › goes to the previous or next page with changes or
- * To decide items.
+ * §6, §18, §19): ‹ 3 / 12 › turns every page and shows where you are, ‹ Edits › goes to the
+ * previous or next page with changes or To decide items.
  */
 import React from 'react';
 import {StyleSheet, Text, View} from 'react-native';
@@ -13,7 +13,8 @@ export default function ReviewNavBar({nav, disabled}: {nav: ReviewNav; disabled:
   return (
     <View style={styles.row}>
       <Pair
-        label="Page"
+        label={`${nav.page + 1} / ${Math.max(1, nav.pageCount)}`}
+        what="page"
         onPrevious={() => nav.turnPage(-1)}
         onNext={() => nav.turnPage(1)}
         previousOff={disabled || nav.page <= 0}
@@ -21,6 +22,7 @@ export default function ReviewNavBar({nav, disabled}: {nav: ReviewNav; disabled:
       />
       <Pair
         label="Edits"
+        what="page with edits"
         onPrevious={() => nav.stepEdits(-1)}
         onNext={() => nav.stepEdits(1)}
         previousOff={disabled || !nav.canStepEdits(-1)}
@@ -32,12 +34,15 @@ export default function ReviewNavBar({nav, disabled}: {nav: ReviewNav; disabled:
 
 function Pair({
   label,
+  what,
   onPrevious,
   onNext,
   previousOff,
   nextOff,
 }: {
   label: string;
+  /** What the arrows go to, for screen readers. */
+  what: string;
   onPrevious: () => void;
   onNext: () => void;
   previousOff: boolean;
@@ -45,9 +50,9 @@ function Pair({
 }): React.JSX.Element {
   return (
     <View style={styles.pair}>
-      <PillButton size="small" label="‹" accessibilityLabel={`Previous ${label === 'Page' ? 'page' : 'page with edits'}`} onPress={onPrevious} disabled={previousOff} />
+      <PillButton size="small" label="‹" accessibilityLabel={`Previous ${what}`} onPress={onPrevious} disabled={previousOff} />
       <Text style={styles.label}>{label}</Text>
-      <PillButton size="small" label="›" accessibilityLabel={`Next ${label === 'Page' ? 'page' : 'page with edits'}`} onPress={onNext} disabled={nextOff} />
+      <PillButton size="small" label="›" accessibilityLabel={`Next ${what}`} onPress={onNext} disabled={nextOff} />
     </View>
   );
 }

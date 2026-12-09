@@ -377,3 +377,21 @@ the step goes on (`pageWithEdits` in `domain/pageView/reviewNav.ts`, the waiting
 change is chosen by tapping its row, and its sign on the page stays filled. ‹ Change › and its
 step logic (`nextItem`) are gone. The primary "Next page with edits: p ›" on a page without ready
 edits stays: without it the main button there would apply all pages.
+
+## 19. A calmer frame
+
+Tilman: the counts were repeated in five places and the page number twice. Now each thing is
+said once:
+
+- **Title line** (`reviewContext`): the rough overview of the note, "12 pages · 14 edits", plus
+  "n to decide" while something is open. "Recognizing" and notes are left out.
+- **Tabs**: Review without a count; Outline and Files keep theirs (other things). The List's tabs
+  keep their counts, they are the list.
+- **Footer**: the page pair's label is the page, "‹ 3 / 12 ›", then ‹ Edits ›.
+- **Review top line** (`ReviewModeBar`): no page and no per-page counts; "Reading page n…" only
+  while ‹ Edits › waits for a page. Short links: "Read n ›", "Outline ›" (no heading name, so
+  `outlineTitleOf` is gone), "Note ›"; List · Page on the right.
+- **Status**: the Review says nothing while there is nothing to say; hints that need the Files
+  tab (new files, index.txt changed, files held back) stay. "All files are up to date" moves to
+  the Files tab's idle line.
+- **Primary**: "Apply page 3" instead of "Apply 4 edits on page 3"; the signs show how many.
