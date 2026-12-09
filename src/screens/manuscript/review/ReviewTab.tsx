@@ -32,7 +32,12 @@ import ParagraphPanel from './panel/ParagraphPanel';
 import {subjectKey, type ReviewNav} from './useReviewNav';
 import type {Outline} from '../outline/useOutline';
 
-type PendingDrop = {title: string; page: number; items: DropItem[]; withHandwriting: boolean; forAttention: boolean};
+/**
+ * Drop's question: it stays until answered or its item goes (the subject closes). What is dropped
+ * is taken from the item as it is when Drop is confirmed, so a page read again meanwhile can't
+ * drop old numbers.
+ */
+type PendingDrop = {title: string; page: number; withHandwriting: boolean; forAttention: boolean};
 
 interface Props {
   review: ManuscriptReview;
@@ -74,10 +79,6 @@ export default function ReviewTab({
     setPendingDrop(null);
     setDroppingNote(false);
   };
-  useEffect(() => {
-    setPendingDrop(null);
-    setDroppingNote(false);
-  }, [view]);
   const openKey = subjectKey(subject);
   useEffect(() => {
     setEditing(false);
@@ -127,17 +128,25 @@ export default function ReviewTab({
 
   const askDrop = (title: string, at: number, items: DropItem[], forAttention: boolean) => {
     setEditing(false);
-    setPendingDrop({title, page: at, items, withHandwriting: items.some(item => !!item.penEditId), forAttention});
+    setPendingDrop({title, page: at, withHandwriting: items.some(item => !!item.penEditId), forAttention});
   };
+  // The open item's drop as it is now.
+  const dropNow: DropItem | null = selected
+    ? dropItemOfOperation(selected.operation)
+    : decided && decided.item.kind !== 'noParagraph'
+    ? dropItemOfToDecide(decided.item)
+    : null;
   const dropConfirm = pendingDrop ? (
     <DropConfirm
       title={pendingDrop.title}
       withHandwriting={pendingDrop.withHandwriting}
       busy={busy}
       onDrop={erase => {
-        const {page: at, items} = pendingDrop;
+        const at = pendingDrop.page;
         setPendingDrop(null);
-        review.drop(at, items, erase);
+        if (dropNow) {
+          review.drop(at, [dropNow], erase);
+        }
       }}
       onCancel={() => setPendingDrop(null)}
     />

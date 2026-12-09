@@ -29,6 +29,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Fixed
 
+- Drop… keeps its question until you answer it; a text being read or a page checked in the background closed it after a moment.
 - Tagged text can be typed in "Read as" while it is still being read; the typed text stays when the reading finishes or fails, which before could undo it. To decide has "Read again" for tagged text, as the change panel does.
 - A page without text that has something to decide (tagged text without a place, a comment without a paragraph) lists it under "No text on this page." and opens it in the panel; before, the page was a dead end. The rows under the text are in the order of the page, as the panel's ‹ › go through them.
 - Adjustments to a mark without tagged text (Adjust: start and end, capitals, punctuation) are kept when the card is closed and opened again or a page is read again, as long as the plugin stays loaded.
