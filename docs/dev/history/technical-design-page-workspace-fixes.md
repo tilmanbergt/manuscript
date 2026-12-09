@@ -3,7 +3,7 @@
 Status: **proposal, waiting for Tilman's go**. Basis: `feature/page-workspace` at `8c80f9f`
 (PR #78), design `technical-design-page-workspace.md`. Found while walking through every flow of
 the new Review page. Each fix below is small and stands alone; they can be built in any order,
-one commit each. Issues: to be created once Tilman agrees which fixes go in.
+one commit each. Issue: #84 (one issue for all fixes, Tilman's choice).
 
 Open and **not** part of this design (they need a decision or a UI design first): a full page cut
 off at the bottom (scroll or collapse, design G7), the To decide panel in the new panel language
