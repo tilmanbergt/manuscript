@@ -607,13 +607,8 @@ export function setAwaitingMark(
  * "Insert right here" (technical-design-fine-marks.md §8): the text goes in as a new paragraph
  * where its handwriting starts, as an insertion; it stops waiting for a mark.
  */
-export function setPlaceHere(index: PenEditIndex, id: string): PenEditIndex {
-  return updatePenEdit(index, id, entry => ({
-    ...entry,
-    kind: 'insertion',
-    placement: 'here',
-    awaitingMark: null,
-  }));
+export function placedHere(entry: PenEditEntry): PenEditEntry {
+  return {...entry, kind: 'insertion', placement: 'here', awaitingMark: null};
 }
 
 /** The active entry of this page still waiting for its mark, if its wait hasn't run out. */

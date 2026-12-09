@@ -12,12 +12,14 @@ const mockPlaceHere = jest.fn(async () => undefined);
 jest.mock('sn-plugin-lib', () => ({}));
 jest.mock('react-native-fs', () => ({}));
 jest.mock('../../src/utils/screenRefresh', () => ({requestEinkRefresh: () => undefined}));
-jest.mock('../../src/actions/sidemarkConvert', () => ({convertSidemark: (...args: unknown[]) => mockConvert(...(args as []))}));
+jest.mock('../../src/actions/sidemarkConvert', () => ({
+  convertSidemark: (...args: unknown[]) => mockConvert(...(args as [])),
+  placePenEditHere: (...args: unknown[]) => mockPlaceHere(...(args as [])),
+}));
 jest.mock('../../src/actions/penEditReview', () => ({
   loadPenEditStrokePoints: async () => [[0, 0, 10, 10]],
   startSelectMark: async () => undefined,
   stopSelectMark: async () => undefined,
-  placePenEditHere: (...args: unknown[]) => mockPlaceHere(...(args as [])),
 }));
 
 function labels(tree: renderer.ReactTestRenderer): string[] {

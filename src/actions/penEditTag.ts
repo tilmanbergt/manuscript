@@ -480,7 +480,7 @@ async function attachSelectedMark(
     await log('placed', {placed: placed.placed, saved: placed.saved, retried: placed.retried, error: placed.error, renumbered: renumbered.changed});
     if (!placed.placed) {
       if (renumbered.changed) {
-        await setSnippetNumber(waiting.notePath, page, tag, waiting.number, anchor);
+        await setSnippetNumber(waiting.notePath, page, tag, waiting.number, anchor, waiting.placement === 'here');
       }
       return setBack(`Could not put the number on the mark (${placed.error ?? 'unknown error'}). Please try again.`);
     }

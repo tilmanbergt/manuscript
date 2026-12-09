@@ -10,7 +10,8 @@
  */
 import React, {useEffect, useState} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
-import {loadPenEditStrokePoints, placePenEditHere, startSelectMark, stopSelectMark} from '../../actions/penEditReview';
+import {loadPenEditStrokePoints, startSelectMark, stopSelectMark} from '../../actions/penEditReview';
+import {placePenEditHere} from '../../actions/sidemarkConvert';
 import type {PenEditTagOutcome} from '../../actions/penEditTag';
 import {convertSidemark} from '../../actions/sidemarkConvert';
 import type {NoteKind} from '../../domain/penEditTags';

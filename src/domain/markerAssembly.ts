@@ -77,8 +77,9 @@ function placeholder(
   kind: 'replacement' | 'insertion',
   number: number | null,
   status: PenOperationStatus,
+  here = false,
 ): string {
-  const what = `${kind} ${penEditNumberText(number)}`;
+  const what = `${kind} ${penEditNumberText(number, here)}`;
   switch (status) {
     case 'recognizing':
       return `‹${what} being recognized…›`;
@@ -653,7 +654,8 @@ export function assembleMarkerPreview(
     const state = penStates[insertion.penEditId];
     const status = penOperationStatus(state);
     const text = status === 'ready' ? penTextOf(state) : '';
-    const shown = text || placeholder('insertion', insertion.number, status);
+    const here = insertion.here !== undefined;
+    const shown = text || placeholder('insertion', insertion.number, status, here);
     const uuid = `new:${insertion.penEditId}`;
     const operation: RecognizedEditOperation = {
       id: `insert:${insertion.penEditId}`,
@@ -676,6 +678,7 @@ export function assembleMarkerPreview(
       textStart: 0,
       penEditId: insertion.penEditId,
       penEditNumber: insertion.number,
+      ...(here ? {penEditHere: true} : {}),
       penStatus: status,
     };
     operations.push(operation);

@@ -113,6 +113,8 @@ export type RecognizedEditOperation = {
   /** Set for a change whose new text comes from a tagged snippet. */
   penEditId?: string;
   penEditNumber?: number | null;
+  /** Tagged text inserted right here: its ring shows the pin, not a number or "?". */
+  penEditHere?: boolean;
   penStatus?: PenOperationStatus;
   /** An insertion at a caret: how its text joins the words around it. */
   insertMode?: CaretInsertMode;

@@ -3,8 +3,8 @@ import {canDrawText, GLYPH_WIDTH, glyphPolygons, outAndBack} from '../../src/dom
 const box = {left: 100, top: 200, right: 140, bottom: 240};
 
 describe('digit glyphs', () => {
-  it('draws every digit, "?" and "C"', () => {
-    for (const text of ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '?', 'C', '12', '99']) {
+  it('draws every digit, "?", "C" and the pin', () => {
+    for (const text of ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '?', 'C', '●', '12', '99']) {
       expect(canDrawText(text)).toBe(true);
     }
     expect(canDrawText('x')).toBe(false);
@@ -16,6 +16,10 @@ describe('digit glyphs', () => {
       expect(glyphPolygons(digit, box, 20)).toHaveLength(1);
     }
     expect(glyphPolygons('?', box, 20)).toHaveLength(2);
+    // The pin: its outline from the tip round the head back to the tip, and the ring in its head.
+    const [outline, ring] = glyphPolygons('●', box, 20);
+    expect([outline[0], ring[0]]).toEqual([outline[outline.length - 1], ring[ring.length - 1]]);
+    expect(outline[0].y).toBe(Math.max(...outline.map(point => point.y)));
     expect(glyphPolygons('12', box, 20)).toHaveLength(2);
   });
 

@@ -52,7 +52,7 @@ const KIND_SYMBOLS: Record<ReviewOperationKind, string> = {
 export function rowMarker(entry: ManuscriptEntry): {circled: boolean; text: string; copy: boolean} {
   const id = entry.operation.penEditId;
   return id
-    ? {circled: true, text: penEditNumberText(entry.operation.penEditNumber ?? null), copy: originalIdOf(id) !== id}
+    ? {circled: true, text: penEditNumberText(entry.operation.penEditNumber ?? null, entry.operation.penEditHere), copy: originalIdOf(id) !== id}
     : {circled: false, text: KIND_SYMBOLS[entry.operation.kind], copy: false};
 }
 

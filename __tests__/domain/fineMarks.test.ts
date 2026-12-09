@@ -367,8 +367,8 @@ describe('the fine marks in the index (§2.2, §4)', () => {
     });
     expect(parsed?.mark).toEqual(mark);
     expect(parsed?.placement).toBe('here');
-    const index = {version: model.PEN_EDIT_INDEX_VERSION, entries: [{...parsed!, kind: 'unpaired' as const, awaitingMark: {since: 'x', from: 'tag' as const}}]};
-    expect(model.setPlaceHere(index, 'x').entries[0]).toMatchObject({kind: 'insertion', placement: 'here', awaitingMark: null});
+    const waiting = {...parsed!, kind: 'unpaired' as const, awaitingMark: {since: 'x', from: 'tag' as const}};
+    expect(model.placedHere(waiting)).toMatchObject({kind: 'insertion', placement: 'here', awaitingMark: null});
   });
 });
 

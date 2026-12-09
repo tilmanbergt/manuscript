@@ -356,7 +356,7 @@ async function analyzePage(
     toDecide.push({
       kind: 'placeOpen',
       key: `open:${entry.id}`,
-      summary: `Insertion ${penEditNumberText(entry.number)}${entry.copyOf ? ' · copy' : ''}`,
+      summary: `Insertion ${penEditNumberText(entry.number, entry.placement === 'here')}${entry.copyOf ? ' · copy' : ''}`,
       reason,
       penEditId: entry.id,
       number: entry.number,
@@ -365,7 +365,7 @@ async function analyzePage(
       words: '',
       readings: [],
       guess: null,
-      ...(entry.placement === 'here' ? {} : {canPlaceHere: true}),
+      ...(entry.placement === 'here' ? {here: true} : {canPlaceHere: true}),
     });
   });
   placed.inline.forEach(item => {

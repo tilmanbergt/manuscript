@@ -188,7 +188,7 @@ export const REVIEW_HELP: HelpBlock[] = [
   },
   {
     title: 'To decide',
-    text: 'The third tab: a numbered mark whose place stayed open (move it with ‹ › and tap Here), tagged text with a ? (Select mark, Insert right here, or keep it as a Comment or an Image), strokes on the text that read as no clear mark (read them as one of the marks offered, Ignore, or Remove), and a comment or image on a page without a paragraph. Select mark: draw the mark (or lasso the one you drew), lasso only the mark and tap Insertion or Replacement within 5 minutes.',
+    text: 'The third tab: a numbered mark whose place stayed open (move it with ‹ › and tap Here), tagged text with a ? (Select mark, Insert right here - its ? becomes a pin and it goes in where its handwriting starts - or keep it as a Comment or an Image), strokes on the text that read as no clear mark (read them as one of the marks offered, Ignore, or Remove), and a comment or image on a page without a paragraph. Select mark: draw the mark (or lasso the one you drew), lasso only the mark and tap Insertion or Replacement within 5 minutes.',
   },
   {
     title: 'Comments and images',

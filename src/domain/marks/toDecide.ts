@@ -36,6 +36,8 @@ export type ToDecideItem = {
   reason: string;
   penEditId?: string;
   number?: number | null;
+  /** Tagged text the user chose to insert right here: its ring shows the pin. */
+  here?: boolean;
   /** Where it is on the page; null when its mark is gone. */
   rect: Rect | null;
   /** Its strokes as flat x,y lists, for the picture (marks; a text's handwriting is loaded apart). */
