@@ -1,9 +1,11 @@
 /**
  * The Manuscript card's Review (technical-design-page-workspace.md §1, §4): the page as it will
  * read after Apply (`PageBody`), and a panel over the sign column for what was tapped - a change
- * (`panel/ChangePanel`), a To decide item (`ToDecideSide`) or a comment or image (`NoteSide`). The
- * panel's ‹ › step through the page's items; × closes it. Above the page one quiet line: "Reading
- * page n…" while ‹ Edits › waits, and the links "Read n ›", "Outline ›" and "Note ›". While a text
+ * (`panel/ChangePanel`), a To decide item (`ToDecideSide`), a comment or image (`NoteSide`), a
+ * paragraph tapped in the left margin (`panel/ParagraphPanel`) or the contents
+ * (`panel/ContentsPanel`). The panel's ‹ › step through the page's items; × closes it. Above the
+ * page one quiet line: "Reading page n…" while ‹ Edits › waits, and the links "Read n ›" and
+ * "Note ›". While a text
  * is being corrected or Drop asks, Apply and the page turns wait (`onBlockedChange`).
  */
 import React, {useEffect, useMemo, useRef, useState} from 'react';
@@ -25,7 +27,10 @@ import {useNotes} from '../useNotes';
 import PageBody from './PageBody';
 import ChangePanel from './panel/ChangePanel';
 import {DropConfirm, type PenDetail} from './panel/changeParts';
-import type {ReviewNav} from './useReviewNav';
+import ContentsPanel from './panel/ContentsPanel';
+import ParagraphPanel from './panel/ParagraphPanel';
+import {subjectKey, type ReviewNav} from './useReviewNav';
+import type {Outline} from '../outline/useOutline';
 
 type PendingDrop = {title: string; page: number; items: DropItem[]; withHandwriting: boolean; forAttention: boolean};
 
@@ -40,8 +45,8 @@ interface Props {
   onBlockedChange: (blocked: boolean) => void;
   /** Close the card and show a page of the note in NOTE. */
   onGoToPage: (page: number) => void;
-  /** The Outline with this paragraph in its panel. */
-  onShowInOutline: (page: number, numInPage: number) => void;
+  /** The note's outline: a paragraph's status and level, the contents. */
+  outline: Outline;
 }
 
 export default function ReviewTab({
@@ -51,7 +56,7 @@ export default function ReviewTab({
   focusPenEditId,
   onBlockedChange,
   onGoToPage,
-  onShowInOutline,
+  outline,
 }: Props): React.JSX.Element {
   const {note, pages, view, loading, busy, applied} = review;
   const [editing, setEditing] = useState(false);
@@ -73,11 +78,12 @@ export default function ReviewTab({
     setPendingDrop(null);
     setDroppingNote(false);
   }, [view]);
+  const openKey = subjectKey(subject);
   useEffect(() => {
     setEditing(false);
     setPendingDrop(null);
     setDroppingNote(false);
-  }, [subject?.key]);
+  }, [openKey]);
 
   const selected = subject?.kind === 'change' ? view.entries.find(entry => entry.key === subject.key) ?? null : null;
   const decided = subject?.kind === 'decide' ? view.toDecide.find(entry => entry.key === subject.key) ?? null : null;
@@ -172,12 +178,17 @@ export default function ReviewTab({
     : noted
     ? {kind: 'note', id: noted.row.id}
     : null;
-  // "Outline ›": the open change's paragraph, else the page's first paragraph.
-  const outlineAt =
-    selected && selected.page === page
-      ? selected.operation.targetTextboxNumInPage
-      : viewReview?.state === 'read'
-      ? viewReview.preview.pageText?.textboxes[0]?.numInPage ?? null
+  // A paragraph tapped in the left margin: by its place on the page.
+  const textboxes = viewReview?.state === 'read' ? viewReview.preview.pageText?.textboxes ?? [] : [];
+  const openParagraph = (uuid: string) => {
+    const textbox = textboxes.find(item => item.uuid === uuid);
+    if (textbox) {
+      nav.open({kind: 'paragraph', page, numInPage: textbox.numInPage});
+    }
+  };
+  const paragraphUuid =
+    subject?.kind === 'paragraph' && subject.page === page
+      ? textboxes.find(item => item.numInPage === subject.numInPage)?.uuid ?? null
       : null;
   const disabled = busy || loading;
 
@@ -284,6 +295,18 @@ export default function ReviewTab({
       onUpdateImage={() => notes.updateImage(noted.row)}
       onDrop={() => notes.drop(noted.row)}
     />
+  ) : subject?.kind === 'paragraph' ? (
+    <ParagraphPanel outline={outline} page={subject.page} numInPage={subject.numInPage} disabled={busy || loading} />
+  ) : subject?.kind === 'contents' ? (
+    <ContentsPanel
+      outline={outline}
+      page={page}
+      disabled={busy || loading}
+      onPage={at => {
+        showPage(at);
+        open({kind: 'contents'});
+      }}
+    />
   ) : null;
 
   const locked = editing || adjusting || !!pendingDrop || droppingNote;
@@ -307,7 +330,6 @@ export default function ReviewTab({
         {nav.readingFor !== null ? <Text style={styles.linkText}>{`Reading page ${nav.readingFor + 1}…`}</Text> : null}
         <View style={styles.spacer} />
         {unread.length > 0 ? <TextLink label={`Read ${unread.length} ›`} accessibilityLabel={`Read ${plural(unread.length, 'page')}`} onPress={() => readPages(unread)} disabled={disabled} /> : null}
-        {outlineAt !== null ? <TextLink label="Outline ›" onPress={() => onShowInOutline(page, outlineAt)} disabled={disabled} /> : null}
         {pageCount > 0 ? <TextLink label="Note ›" accessibilityLabel="Open this page in the note" onPress={() => onGoToPage(page)} disabled={disabled} /> : null}
       </View>
       <View style={styles.page}>
@@ -327,6 +349,13 @@ export default function ReviewTab({
             }}
             renderPanel={renderPanel}
             onLines={setLines}
+            onParagraph={uuid => {
+              if (!locked) {
+                leave();
+                openParagraph(uuid);
+              }
+            }}
+            paragraphUuid={paragraphUuid}
           />
         )}
       </View>

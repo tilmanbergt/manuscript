@@ -12,8 +12,22 @@ import {unreadPages} from '../../../domain/manuscriptPages';
 import {requestEinkRefresh} from '../../../utils/screenRefresh';
 import type {ManuscriptReview} from '../useManuscriptReview';
 
-/** What the panel shows: a change, a To decide item or a note, by its key in the review's lists. */
-export type Subject = {kind: NavList; key: string};
+/**
+ * What the panel shows: a change, a To decide item or a note (by its key in the review's lists),
+ * a paragraph (by its place: page and number on the page, which stay when its block key changes)
+ * or the contents.
+ */
+export type Subject =
+  | {kind: NavList; key: string}
+  | {kind: 'paragraph'; page: number; numInPage: number}
+  | {kind: 'contents'};
+
+/** One string per subject, for effects that run when it changes. */
+export const subjectKey = (subject: Subject | null): string | null =>
+  !subject ? null : subject.kind === 'paragraph' ? `paragraph:${subject.page}:${subject.numInPage}` : subject.kind === 'contents' ? 'contents' : subject.key;
+
+const isItem = (subject: Subject | null): subject is {kind: NavList; key: string} =>
+  !!subject && subject.kind !== 'paragraph' && subject.kind !== 'contents';
 
 export type ReviewNav = {
   page: number;
@@ -26,8 +40,6 @@ export type ReviewNav = {
   openHit: (hit: Hit) => void;
   close: () => void;
   showPage: (page: number) => void;
-  /** A paragraph's page (from the Outline), its first change open once the page is read. */
-  showParagraph: (page: number, numInPage: number) => void;
   turnPage: (direction: 1 | -1) => void;
   turnTo: (page: number) => void;
   /** ‹ Edits ›: the previous or next page with changes or To decide items. */
@@ -45,7 +57,6 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
   const [subject, setSubject] = useState<Subject | null>(null);
   // ‹ Edits › waiting for a page to be read; `open`: open its first item once there.
   const [pending, setPending] = useState<{direction: 1 | -1; page: number; open: boolean} | null>(null);
-  const [target, setTarget] = useState<{page: number; numInPage: number} | null>(null);
 
   // The note opens on its current page once it is known.
   const currentPage = note?.currentPage;
@@ -79,7 +90,7 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
 
   // The subject goes when its item does (dropped, applied, read again without it).
   useEffect(() => {
-    if (subject && !items.some(item => item.key === subject.key)) {
+    if (isItem(subject) && !items.some(item => item.key === subject.key)) {
       setSubject(null);
     }
   }, [items, subject]);
@@ -154,29 +165,6 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
     goToEdits(pending.page, pending.direction, pending.open);
   }, [goToEdits, items, pending, pendingState, showPage]);
 
-  const showParagraph = useCallback(
-    (at: number, numInPage: number) => {
-      setTarget({page: at, numInPage});
-      showPage(at);
-    },
-    [showPage],
-  );
-  // The paragraph's first change opens once its page is read.
-  const targetReview = target ? pages[target.page] : undefined;
-  useEffect(() => {
-    if (!target || targetReview?.state !== 'read') {
-      return;
-    }
-    setTarget(null);
-    const uuid = targetReview.preview.pageText?.textboxes.find(item => item.numInPage === target.numInPage)?.uuid;
-    const first = view.entries
-      .filter(entry => entry.page === target.page && entry.operation.targetTextboxUuid === uuid)
-      .map(entry => items.find(item => item.list === 'change' && item.key === entry.key))
-      .filter((item): item is NavItem => !!item)
-      .sort((a, b) => a.y - b.y)[0];
-    setSubject(subjectOf(first ?? null));
-  }, [items, target, targetReview, view.entries]);
-
   const canStepEdits = useCallback(
     (direction: 1 | -1) => pageWithEdits(items, page, direction, unread) !== null,
     [items, page, unread],
@@ -184,7 +172,10 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
 
   const stepItem = useCallback(
     (direction: 1 | -1) => {
-      const next = subject ? stepOnPage(items, subject.key, direction) : null;
+      if (!isItem(subject)) {
+        return;
+      }
+      const next = stepOnPage(items, subject.key, direction);
       if (next) {
         setSubject(subjectOf(next));
         requestEinkRefresh();
@@ -196,7 +187,7 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
   );
   const canStepItem = useCallback(
     (direction: 1 | -1) =>
-      !!subject && (stepOnPage(items, subject.key, direction) !== null || (direction === 1 && canStepEdits(1))),
+      isItem(subject) && (stepOnPage(items, subject.key, direction) !== null || (direction === 1 && canStepEdits(1))),
     [canStepEdits, items, subject],
   );
 
@@ -232,7 +223,6 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
     openHit,
     close,
     showPage,
-    showParagraph,
     turnPage,
     turnTo,
     stepEdits,

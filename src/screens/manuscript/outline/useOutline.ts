@@ -1,10 +1,10 @@
 /**
- * State of the Manuscript card's Outline (technical-design-manuscript.md §5, §5.6): the note's
- * textboxes as blocks, read with the export scan when the tab opens, their statuses (kept in the
- * plugin), the edits the Review lists on them, the filter and the selected block. A status change
- * writes at once; a block's first status gives its textbox a block tag. Moves, set aside and
- * delete are planned and applied together; after every change of the plan the touched pages are
- * checked for what is in the way.
+ * The note's outline (technical-design-manuscript.md §5, technical-design-page-workspace.md §5):
+ * its textboxes as blocks, read with the export scan when the contents, a paragraph or Clean up
+ * needs them, their statuses (kept in the plugin) and the edits the Review knows on them. A status
+ * change writes at once; a block's first status gives its textbox a block tag. A level change and
+ * Clean up layout are planned and applied with Apply; after every change of the plan the touched
+ * pages are checked for what is in the way.
  */
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {setBlockStatus} from '../../../actions/blockStatus';
@@ -76,7 +76,7 @@ export interface Outline {
   undo: (key: string) => void;
   undoLastChange: () => void;
   apply: () => void;
-  /** True once the plan was applied: the card's button closes it. */
+  /** True once the plan was applied, until the next change is planned. */
   applied: boolean;
 }
 
@@ -248,9 +248,16 @@ export function useOutline(
   }, [checkKey, notePath, pageCount]);
 
   // A block's new change replaces its earlier one of the same sort: a level and a move go together.
+  // A clean up stands alone: it replaces the plan, and any other change replaces a clean up. A new
+  // plan after an apply starts a new round.
   const change = useCallback((next: PlannedChange) => {
     const sameSort = (item: PlannedChange) => (item.kind === 'level') === (next.kind === 'level');
-    setPlan(current => [...current.filter(item => item.key !== next.key || !sameSort(item)), next]);
+    setApplied(false);
+    setPlan(current =>
+      next.kind === 'cleanup'
+        ? [next]
+        : [...current.filter(item => item.kind !== 'cleanup' && (item.key !== next.key || !sameSort(item))), next],
+    );
   }, []);
 
   const apply = useCallback(() => {

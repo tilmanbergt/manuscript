@@ -7,7 +7,8 @@
  * distance from the left edge, and every sign - the changes (the pen edit's number or the mark's
  * shape, at most three and "+n"), "?" and the note signs - sits in one column right after the
  * text, where the panel opens over them (`renderPanel`). A tap on a sign opens it; a tap on a
- * line opens the line's first change. The open item's sign is filled.
+ * line opens the line's first change; a tap in the left margin, the paragraph beside it. The open
+ * item's sign is filled.
  */
 import React, {useEffect, useMemo, useState} from 'react';
 import {Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent} from 'react-native';
@@ -47,11 +48,25 @@ interface Props {
   renderPanel?: (frame: PageFrame) => React.ReactNode;
   /** The changes of each drawn line (the panel's switches between changes on one line). */
   onLines?: (lines: string[][]) => void;
+  /** A tap in the left margin beside a paragraph of the page (its textbox uuid). */
+  onParagraph?: (uuid: string) => void;
+  /** The paragraph open in the panel: a bar beside it in the left margin. */
+  paragraphUuid?: string | null;
 }
 
 type Measured = {page: number; size: {width: number; height: number}; byId: Map<string, MeasuredParagraph>};
 
-export default function PageBody({notePath, page, preview, current, onOpen, renderPanel, onLines}: Props): React.JSX.Element {
+export default function PageBody({
+  notePath,
+  page,
+  preview,
+  current,
+  onOpen,
+  renderPanel,
+  onLines,
+  onParagraph,
+  paragraphUuid = null,
+}: Props): React.JSX.Element {
   const [room, setRoom] = useState<{width: number; height: number} | null>(null);
   const [measured, setMeasured] = useState<Measured | null>(null);
   const data = useMemo(() => (preview ? pageViewInputOf(preview) : null), [preview]);
@@ -102,6 +117,8 @@ export default function PageBody({notePath, page, preview, current, onOpen, rend
           onOpen={onOpen}
           renderPanel={renderPanel}
           onLines={onLines}
+          onParagraph={onParagraph}
+          paragraphUuid={paragraphUuid}
         />
       ) : null}
     </View>
@@ -198,6 +215,8 @@ function DrawnPage({
   onOpen,
   renderPanel,
   onLines,
+  onParagraph,
+  paragraphUuid,
 }: {
   paragraphs: ViewParagraph[];
   data: NonNullable<ReturnType<typeof pageViewInputOf>>;
@@ -207,6 +226,8 @@ function DrawnPage({
   onOpen: (hit: Hit) => void;
   renderPanel: Props['renderPanel'];
   onLines: Props['onLines'];
+  onParagraph: Props['onParagraph'];
+  paragraphUuid: string | null;
 }): React.JSX.Element {
   const layout = useMemo(() => {
     const end = startTiming('pageView.layout', {paragraphs: paragraphs.length});
@@ -230,6 +251,17 @@ function DrawnPage({
       onOpen(hit);
       return;
     }
+    if (point.x < FRAME.textLeft - 4) {
+      // The left margin: the paragraph beside the tap.
+      const paragraph = paragraphs.find(item => {
+        const origin = layout.origins.get(item.id);
+        return !!item.uuid && !!origin && point.y >= origin.y && point.y <= origin.y + Math.max(origin.height, FRAME.sign);
+      });
+      if (paragraph?.uuid) {
+        onParagraph?.(paragraph.uuid);
+      }
+      return;
+    }
     const opId = point.x < layout.frame.columnX - FRAME.sign / 2 ? lineHit(layout.frameLines, point.y) : null;
     if (opId) {
       onOpen({kind: 'change', opId});
@@ -244,10 +276,15 @@ function DrawnPage({
     }
     return current.kind !== 'change' && sign.key === current.id;
   };
+  const marked = paragraphUuid ? paragraphs.find(item => item.uuid === paragraphUuid) : undefined;
+  const markedAt = marked ? layout.origins.get(marked.id) : undefined;
   return (
     <View style={StyleSheet.absoluteFill}>
       <Pressable onPress={onPress} style={StyleSheet.absoluteFill} accessibilityLabel="The page as it will read">
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          {markedAt ? (
+            <View style={[styles.abs, styles.paragraphBar, {left: FRAME.textLeft - 16, top: markedAt.y, height: Math.max(markedAt.height, FRAME.sign)}]} />
+          ) : null}
           {paragraphs.map(paragraph => (
             <Paragraph
               key={paragraph.id}
@@ -396,6 +433,10 @@ export function pageViewText(paragraphs: ViewParagraph[]): string {
 }
 
 const styles = StyleSheet.create({
+  paragraphBar: {
+    width: 4,
+    backgroundColor: COLORS.text,
+  },
   body: {
     flex: 1,
     backgroundColor: COLORS.background,

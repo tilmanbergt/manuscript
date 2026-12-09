@@ -1,0 +1,161 @@
+/**
+ * A paragraph in the Review's panel (technical-design-page-workspace.md §5, canvas C14): opened by
+ * a tap in the left margin beside it. Its kind and page, its text, its status (written at once)
+ * and its level. A new level is planned first and shows what is in the way (edits waiting, a page
+ * not read); Apply rebuilds the pages it touches with a backup, Cancel forgets it. A heading with
+ * subheadings asks whether they change along. Moving and setting aside come later.
+ */
+import React, {useEffect, useState} from 'react';
+import {StyleSheet, Text, View} from 'react-native';
+import {HEADING_LEVELS, type HeadingLevel} from '../../../../domain/headingText';
+import {BLOCK_STATUSES, STATUS_GLYPH, STATUS_LABEL, type OutlineBlock} from '../../../../domain/outlineModel';
+import {sectionOf} from '../../../../domain/outlinePlan';
+import {plural} from '../../../../domain/plural';
+import TextChoices from '../../../../ui/TextChoices';
+import TextLink from '../../../../ui/TextLink';
+import {COLORS, FONT, SPACING} from '../../../../ui/theme';
+import LevelChoice from '../../outline/LevelChoice';
+import type {Outline} from '../../outline/useOutline';
+import {partStyles} from './changeParts';
+
+const LEVEL_CHOICES = [
+  {key: 0, label: '¶', accessibilityLabel: 'Paragraph'},
+  ...HEADING_LEVELS.map(level => ({key: level, label: '#'.repeat(level), accessibilityLabel: `Heading level ${level}`})),
+];
+const STATUS_CHOICES = BLOCK_STATUSES.map(status => ({key: status, label: `${STATUS_GLYPH[status]} ${STATUS_LABEL[status]}`}));
+
+const KIND_LABEL: Record<OutlineBlock['kind'], string> = {
+  file: 'File',
+  heading: 'Heading',
+  paragraph: 'Paragraph',
+  aside: 'Set aside',
+};
+
+interface Props {
+  outline: Outline;
+  page: number;
+  numInPage: number;
+  disabled: boolean;
+}
+
+export default function ParagraphPanel({outline, page, numInPage, disabled}: Props): React.JSX.Element {
+  const {blocks, loading, load} = outline;
+  useEffect(() => {
+    if (!blocks) {
+      load();
+    }
+  }, [blocks, load]);
+  const block = blocks?.find(item => item.page === page && item.numInPage === numInPage) ?? null;
+  const [ask, setAsk] = useState<0 | HeadingLevel | null>(null);
+  useEffect(() => setAsk(null), [page, numInPage]);
+
+  if (!block) {
+    return <Text style={partStyles.hint}>{loading || !blocks ? 'Reading the outline…' : 'This paragraph is not in the outline.'}</Text>;
+  }
+  const busy = disabled || outline.busy;
+  const planned = outline.plan.find(change => change.kind === 'level' && change.key === block.key);
+  const plannedLevel = planned?.kind === 'level' ? planned.level : null;
+  const edits = block.pendingEdits ?? 0;
+  const subheadings =
+    block.kind === 'heading' && blocks
+      ? sectionOf(blocks, block.key).filter(key => key !== block.key && blocks.find(item => item.key === key)?.kind === 'heading').length
+      : 0;
+  const chooseLevel = (level: 0 | HeadingLevel) => {
+    if (level === (block.level ?? 0)) {
+      outline.undo(block.key);
+    } else if (subheadings > 0) {
+      setAsk(level);
+    } else {
+      outline.setLevel(block.key, level, false);
+    }
+  };
+  const blockers = planned && outline.check ? outline.check.blockers : [];
+
+  return (
+    <View style={styles.panel}>
+      <Text style={partStyles.hint}>
+        {`${KIND_LABEL[block.kind]}${block.kind === 'heading' && block.level ? ` ${'#'.repeat(block.level)}` : ''} · page ${block.page + 1}${
+          block.pendingEdits === null ? '' : edits > 0 ? ` · ${plural(edits, 'edit')} waiting` : ''
+        }`}
+      </Text>
+      <Text style={styles.text} numberOfLines={block.kind === 'paragraph' ? 6 : 3}>
+        {block.text}
+      </Text>
+      {block.kind === 'heading' || block.kind === 'paragraph' ? (
+        <>
+          <TextChoices
+            caption="Status"
+            size="small"
+            choices={STATUS_CHOICES}
+            value={block.status}
+            onChange={status => outline.setStatus(block, status)}
+            disabled={busy}
+          />
+          <TextChoices
+            caption="Level"
+            size="small"
+            choices={LEVEL_CHOICES}
+            value={ask ?? plannedLevel ?? block.level ?? 0}
+            onChange={level => chooseLevel(level as 0 | HeadingLevel)}
+            disabled={busy || edits > 0 || ask !== null}
+          />
+          {edits > 0 ? <Text style={partStyles.hint}>Apply or drop this paragraph's edits first to change its level.</Text> : null}
+        </>
+      ) : null}
+      {ask !== null && blocks ? (
+        <>
+          <Text style={partStyles.hint}>{`It has ${plural(subheadings, 'subheading')}: how should they change?`}</Text>
+          <LevelChoice
+            order={blocks}
+            plan={outline.plan}
+            context={outline.headingContext}
+            headingKey={block.key}
+            level={ask}
+            onChoose={withSubheadings => {
+              outline.setLevel(block.key, ask, withSubheadings);
+              setAsk(null);
+            }}
+          />
+          <View style={partStyles.links}>
+            <TextLink label="Cancel" onPress={() => setAsk(null)} />
+          </View>
+        </>
+      ) : null}
+      {planned ? (
+        <View style={styles.plan}>
+          <Text style={partStyles.text}>
+            {outline.checking || !outline.check
+              ? 'Checking the pages…'
+              : blockers.length > 0
+              ? `Not yet: page ${blockers[0].page + 1} ${blockers[0].reason}.`
+              : `Apply rebuilds ${plural(outline.check.pages.length, 'page')}, with a backup first.`}
+          </Text>
+          <View style={partStyles.links}>
+            <TextLink
+              label="Apply"
+              onPress={outline.apply}
+              disabled={busy || outline.checking || !outline.check || blockers.length > 0}
+            />
+            <TextLink label="Cancel" onPress={() => outline.undo(block.key)} disabled={busy} />
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  panel: {
+    gap: SPACING.md,
+  },
+  text: {
+    fontSize: FONT.medium,
+    color: COLORS.text,
+  },
+  plan: {
+    gap: SPACING.xs,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    paddingTop: SPACING.sm,
+  },
+});

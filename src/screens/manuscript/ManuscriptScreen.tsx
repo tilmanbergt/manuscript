@@ -1,12 +1,12 @@
 /**
  * The Manuscript card (technical-design-manuscript.md §6; canvas row "Manuscript"): one card for
- * the whole note, with three tabs. Review: the pen marks, shaping the text. Outline: the order of
- * the textboxes, shaping the document. Files (technical-design-settings-layout-files.md §4): the
- * linked files, Import and Export DOCX as sub-screens; an empty note opens here. Edits first, then
- * structure: a page with edits waiting can't be rebuilt, and the Outline's button leads to the
- * Review of that page. Settings (Outline, layout, export rules, calibration, diagnostics) is a
- * sub-screen with the card's state. After an import the card starts over, so everything is read
- * from the changed note.
+ * the whole note, with three tabs (technical-design-page-workspace.md §1). Review: the page as it
+ * will read, with its changes, To decide, a paragraph's status and level, and the contents.
+ * Files (technical-design-settings-layout-files.md §4): the linked files, Import and Export DOCX as
+ * sub-screens; an empty note opens here. Settings: structure, layout with Clean up layout, export
+ * rules, calibration, diagnostics. Edits first, then structure: a page with edits waiting can't be
+ * rebuilt, and Settings' button leads to the Review of that page. After an import the card starts
+ * over, so everything is read from the changed note.
  *
  * A note with linked text files (technical-design-linked-files.md §3) names them in the header.
  * Apply also updates the files that changed ("Also update …", on every time the card opens); with
@@ -38,7 +38,6 @@ import UrlImportScreen from '../import/UrlImportScreen';
 import type {Downloaded} from '../../actions/urlImport';
 import FilesTab from './files/FilesTab';
 import SettingsScreen, {type SettingsTab} from './settings/SettingsScreen';
-import OutlineTab from './outline/OutlineTab';
 import ReviewTab, {reviewContext} from './review/ReviewTab';
 import {useManuscriptReview} from './useManuscriptReview';
 import {useOutline, type Outline} from './outline/useOutline';
@@ -46,7 +45,7 @@ import {useLinkedFiles, type LinkedFiles} from './useLinkedFiles';
 import ReviewNavBar from './review/ReviewNavBar';
 import {useReviewNav} from './review/useReviewNav';
 
-type Tab = 'review' | 'outline' | 'files';
+type Tab = 'review' | 'files' | 'settings';
 
 interface Props {
   onClose: () => void;
@@ -97,7 +96,7 @@ function ManuscriptCard({
     [source.note],
   );
   const outline = useOutline(review.note, review.pages, records);
-  const [view, setView] = useState<'card' | 'settings' | 'import' | 'url' | 'export'>('card');
+  const [view, setView] = useState<'card' | 'import' | 'url' | 'export'>('card');
   // The file Import from URL just saved; the Import screen names where it came from.
   const [downloaded, setDownloaded] = useState<Downloaded | null>(null);
   const firstStart = useRef(!getSettings().onboarding.seen);
@@ -151,13 +150,15 @@ function ManuscriptCard({
     }, HOUSEKEEPING_DELAY_MS);
     return () => clearTimeout(timer);
   }, [firstListShown]);
-  const openSettings = useCallback((at: SettingsTab) => {
-    setSettingsTab(at);
-    setView('settings');
-  }, []);
+  const openSettings = useCallback(
+    (at: SettingsTab) => {
+      setSettingsTab(at);
+      setTab('settings');
+      setView('card');
+    },
+    [setTab],
+  );
   const [reviewBlocked, setReviewBlocked] = useState(false);
-  // A paragraph the Review's "Outline ›" asks the Outline to show.
-  const [outlineFocus, setOutlineFocus] = useState<{page: number; numInPage: number; seq: number} | null>(null);
   const [jumpError, setJumpError] = useState<string | null>(null);
   // Go to a page: NOTE shows it, and the card closes so it can be seen.
   const goToPage = useCallback(
@@ -177,7 +178,7 @@ function ManuscriptCard({
     (blocked: boolean) => setReviewBlocked(blocked),
     [],
   );
-  // An apply changes the textboxes: the Outline reads them again when it opens, and the linked
+  // An apply changes the textboxes: the outline is read again when needed, and the linked
   // file is written (or compared again when "Also update" is off).
   const {clear: clearOutline} = outline;
   const sourceAfterApply = useRef(source);
@@ -193,8 +194,8 @@ function ManuscriptCard({
       }
     }
   }, [clearOutline, review.applied]);
-  // And the Outline's changes move textboxes: the Review checks its pages again (pages the
-  // Outline didn't touch keep their analysis).
+  // And a level change or a clean up moves textboxes: the Review checks its pages again (pages
+  // they didn't touch keep their analysis).
   const refreshReview = useRef(review.recheck);
   refreshReview.current = review.recheck;
   useEffect(() => {
@@ -237,35 +238,10 @@ function ManuscriptCard({
     return <ExportScreen onClose={onClose} onBack={() => setView('card')} onOpenRules={() => openSettings('export')} />;
   }
 
-  if (view === 'settings') {
-    return (
-      <SettingsScreen
-        initialTab={settingsTab}
-        review={review}
-        source={source}
-        outline={outline}
-        onCleanUpPlanned={() => {
-          setTab('outline');
-          setView('card');
-        }}
-        onBack={() => setView('card')}
-        onClose={onClose}
-      />
-    );
-  }
-
   const {view: changes, loading, busy, applied} = review;
   const reviewPage = (page: number) => {
     nav.showPage(page);
     setTab('review');
-  };
-  const showOnPage = (page: number, numInPage: number) => {
-    nav.showParagraph(page, numInPage);
-    setTab('review');
-  };
-  const showInOutline = (page: number, numInPage: number) => {
-    setOutlineFocus(previous => ({page, numInPage, seq: (previous?.seq ?? 0) + 1}));
-    setTab('outline');
   };
   // The page the Review shows: Apply applies its edits (technical-design-mark-dialogue.md §5.6).
   const shownPage = nav.page;
@@ -282,7 +258,7 @@ function ManuscriptCard({
   const primary: FramePrimary =
     tab === 'files'
       ? filesPrimary(source, onClose)
-      : tab === 'outline'
+      : tab === 'settings'
       ? outlinePrimary(outline, onClose, reviewPage)
       : applied || source.added
       ? {label: 'Close', onPress: onClose, busy: source.busy, busyLabel: 'Writing the files…'}
@@ -357,8 +333,8 @@ function ManuscriptCard({
     ? cheatSheetStatus
     : jumpError
     ? {kind: 'error' as const, text: jumpError}
-    : tab === 'outline'
-    ? outline.status ?? review.status
+    : tab === 'settings'
+    ? outline.status ?? source.status ?? review.status
     : tab === 'files'
     ? source.status ?? (notice ? {text: notice} : null) ?? upToDate(source, loading)
     : reviewStatus(review.status, source, focusNote, changes.readyCount, loading);
@@ -367,7 +343,6 @@ function ManuscriptCard({
     <ScreenFrame
       title="Manuscript"
       context={[reviewContext(review), files].filter(Boolean).join(' · ')}
-      actions={[{label: 'Settings', onPress: () => openSettings('outline')}]}
       help={{
         title: 'Help',
         marks: true,
@@ -387,8 +362,8 @@ function ManuscriptCard({
         <CountTabs<Tab>
           tabs={[
             {key: 'review', label: 'Review'},
-            {key: 'outline', label: 'Outline', count: outline.blocks?.length},
             {key: 'files', label: 'Files', count: source.note?.files.length || undefined},
+            {key: 'settings', label: 'Settings'},
           ]}
           activeKey={tab}
           onChange={setTab}
@@ -413,17 +388,10 @@ function ManuscriptCard({
           onBlockedChange={onBlockedChange}
           nav={nav}
           onGoToPage={goToPage}
-          onShowInOutline={showInOutline}
+          outline={outline}
         />
       ) : (
-        <OutlineTab
-          outline={outline}
-          disabled={busy || loading}
-          onReviewPage={reviewPage}
-          onShowOnPage={showOnPage}
-          focus={outlineFocus}
-          onGoToPage={goToPage}
-        />
+        <SettingsScreen review={review} source={source} outline={outline} tab={settingsTab} onTab={setSettingsTab} />
       )}
     </ScreenFrame>
   );
@@ -569,8 +537,8 @@ function filesPrimary(source: LinkedFiles, onClose: () => void): FramePrimary {
 }
 
 /**
- * The Outline's button: Apply the planned changes; when edits wait on a page they touch, go to the
- * Review first; Close when nothing is planned (or after the apply).
+ * Settings' button: Apply a planned clean up (or level change); when edits wait on a page it
+ * touches, go to the Review first; Close when nothing is planned (or after the apply).
  */
 function outlinePrimary(
   outline: Outline,

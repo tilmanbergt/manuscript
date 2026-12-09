@@ -25,7 +25,6 @@ const LASSO_PANEL = new Set([
   'index.js',
   'src/domain/buttonIds.ts',
   'src/screens/tools/TextboxToolsScreen.tsx',
-  'src/screens/manuscript/outline/OutlineTab.tsx',
   'src/domain/markHelp.ts',
 ]);
 

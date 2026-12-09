@@ -1,8 +1,9 @@
 /**
  * Settings → Layout → Clean up layout (technical-design-settings-layout-files.md §2): lays the
- * whole note or one linked file out again with the current layout and styles. It is planned in the
- * Outline like its other changes and applied there with Apply; a file whose divider shares its page
- * with the file before can only be cleaned up as part of the whole note.
+ * whole note or one linked file out again with the current layout and styles. Plan clean up checks
+ * the pages and says what is in the way; the card's button applies it (with a backup), Cancel
+ * forgets it. A file whose divider shares its page with the file before can only be cleaned up as
+ * part of the whole note.
  */
 import React, {useEffect, useMemo, useState} from 'react';
 import {StyleSheet, Text} from 'react-native';
@@ -12,16 +13,16 @@ import PillButton from '../../../ui/PillButton';
 import TextChoices from '../../../ui/TextChoices';
 import TextLink from '../../../ui/TextLink';
 import {COLORS, FONT} from '../../../ui/theme';
+import {CLEANUP_KEY} from '../../../domain/outlinePlan';
+import {plural} from '../../../domain/plural';
 import type {Outline} from '../outline/useOutline';
 import {Hint, Row, Section} from './SettingsParts';
 
 interface Props {
   outline: Outline;
-  /** Called once the clean up is planned: the card shows it in the Outline. */
-  onPlanned: () => void;
 }
 
-export default function CleanupSection({outline, onPlanned}: Props): React.JSX.Element {
+export default function CleanupSection({outline}: Props): React.JSX.Element {
   const {blocks, load, loading} = outline;
   useEffect(() => {
     if (!blocks) {
@@ -35,13 +36,14 @@ export default function CleanupSection({outline, onPlanned}: Props): React.JSX.E
   const [scope, setScope] = useState<'note' | 'file'>('note');
   const [fileIndex, setFileIndex] = useState(0);
   const file = files[Math.min(fileIndex, files.length - 1)];
+  const planned = outline.plan.some(change => change.kind === 'cleanup');
   const sharing = (blocks ?? []).filter(block => block.kind === 'file').length - files.length;
 
   return (
     <Section title="Clean up layout">
       <Hint>
         Lays the text out again with these margins and sizes: every textbox full width, in the size of its level,
-        long paragraphs cut to fit. Handwriting stays where it is. It is planned in the Outline; Apply there does it.
+        long paragraphs cut to fit. Handwriting stays where it is. Plan it first; the button below applies it.
       </Hint>
       {files.length > 0 ? (
         <TextChoices
@@ -71,16 +73,29 @@ export default function CleanupSection({outline, onPlanned}: Props): React.JSX.E
       {scope === 'file' && sharing > 0 ? (
         <Hint>Files that share their first page with the file before are cleaned up with the whole note.</Hint>
       ) : null}
+      {planned ? (
+        <>
+          <Text style={styles.state}>
+            {outline.checking || !outline.check
+              ? 'Clean up planned: checking the pages…'
+              : outline.check.blockers.length > 0
+              ? `Clean up planned, but page ${outline.check.blockers[0].page + 1} ${outline.check.blockers[0].reason}.`
+              : `Clean up planned: ${plural(outline.check.pages.length, 'page')} will be laid out again. Apply clean up below does it, with a backup first.`}
+          </Text>
+          <Row>
+            <TextLink label="Cancel clean up" onPress={() => outline.undo(CLEANUP_KEY)} disabled={outline.busy} />
+          </Row>
+        </>
+      ) : null}
       <Row>
         <PillButton
           size="small"
           label={loading || !blocks ? 'Reading the outline…' : 'Plan clean up'}
-          disabled={loading || !blocks || (scope === 'file' && !file)}
+          disabled={loading || !blocks || outline.busy || (scope === 'file' && !file)}
           onPress={() => {
             outline.cleanUp(
               scope === 'file' && file?.fileSource ? {kind: 'file', sourceId: file.fileSource} : {kind: 'note'},
             );
-            onPlanned();
           }}
         />
       </Row>
@@ -89,6 +104,10 @@ export default function CleanupSection({outline, onPlanned}: Props): React.JSX.E
 }
 
 const styles = StyleSheet.create({
+  state: {
+    fontSize: FONT.medium,
+    color: COLORS.text,
+  },
   file: {
     flexShrink: 1,
     fontSize: FONT.medium,

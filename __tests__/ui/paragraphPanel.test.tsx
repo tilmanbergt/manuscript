@@ -1,0 +1,145 @@
+// Renders the Review's paragraph and contents panels (technical-design-page-workspace.md §5) with
+// a fake outline: a paragraph's status and level, the question for a heading with subheadings,
+// what a planned level waits for, and the contents with their pages.
+import React from 'react';
+import {Text} from 'react-native';
+import renderer, {act, type ReactTestInstance} from 'react-test-renderer';
+import {buildOutline} from '../../src/domain/outlineModel';
+import {plannedOrder, type PlannedChange} from '../../src/domain/outlinePlan';
+import type {ScannedTextBox} from '../../src/domain/exportClassification';
+import type {Outline} from '../../src/screens/manuscript/outline/useOutline';
+import ContentsPanel from '../../src/screens/manuscript/review/panel/ContentsPanel';
+import ParagraphPanel from '../../src/screens/manuscript/review/panel/ParagraphPanel';
+
+jest.mock('sn-plugin-lib', () => ({}));
+jest.mock('react-native-fs', () => ({}));
+jest.mock('../../src/actions/penEditReview', () => ({loadPenEditStrokePoints: async () => null}));
+
+const item = (numInPage: number, text: string, page = 0): ScannedTextBox => ({
+  page,
+  numInPage,
+  userData: null,
+  text,
+  role: 'paragraph',
+  styleSignature: '',
+  fontSize: 36,
+  bold: false,
+  italic: false,
+  border: false,
+  rect: {left: 100, top: numInPage * 100, right: 900, bottom: numInPage * 100 + 80},
+});
+
+function fakeOutline(lines: string[], plan: PlannedChange[] = [], check: Outline['check'] = null): Outline {
+  const blocks = buildOutline(
+    lines.map((text, index) => item(index, text, index < 4 ? 0 : 1)),
+    {},
+    {0: {state: 'read', preview: {operations: []}} as never, 1: {state: 'read', preview: {operations: []}} as never},
+  );
+  return {
+    blocks,
+    headingContext: {defaultLevel: 1},
+    loading: false,
+    busy: false,
+    status: null,
+    selectedKey: null,
+    select: jest.fn(),
+    load: jest.fn(),
+    clear: jest.fn(),
+    setStatus: jest.fn(),
+    plan,
+    planned: plan.length > 0 ? plannedOrder(blocks, plan) : null,
+    check,
+    checking: false,
+    move: jest.fn(),
+    setLevel: jest.fn(),
+    setAside: jest.fn(),
+    remove: jest.fn(),
+    cleanUp: jest.fn(),
+    undo: jest.fn(),
+    undoLastChange: jest.fn(),
+    apply: jest.fn(),
+    applied: false,
+  };
+}
+
+function texts(root: ReactTestInstance): string {
+  return root
+    .findAllByType(Text)
+    .map(node => ([] as unknown[]).concat(node.props.children).filter(child => typeof child === 'string' || typeof child === 'number').join(''))
+    .join('|');
+}
+
+const press = (tree: renderer.ReactTestRenderer, label: string) =>
+  act(() => tree.root.find(node => node.props.accessibilityLabel === label && typeof node.props.onPress === 'function').props.onPress());
+const pressText = (tree: renderer.ReactTestRenderer, label: string) =>
+  act(() =>
+    tree.root
+      .find(node => typeof node.props.onPress === 'function' && node.findAllByType(Text).some(text => text.props.children === label))
+      .props.onPress(),
+  );
+
+const ESSAY = ['# Paper', 'Keyboard is fast.', '## Fluency', 'Cost.', '# Pen', 'Memory.'];
+
+describe('Paragraph panel', () => {
+  it('shows the paragraph and sets its status at once and its level as a plan', () => {
+    const outline = fakeOutline(ESSAY);
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<ParagraphPanel outline={outline} page={0} numInPage={1} disabled={false} />);
+    });
+    expect(texts(tree.root)).toContain('Paragraph · page 1');
+    expect(texts(tree.root)).toContain('Keyboard is fast.');
+    pressText(tree, '● Final');
+    expect(outline.setStatus).toHaveBeenCalledWith(expect.objectContaining({numInPage: 1}), 'final');
+    press(tree, 'Heading level 2');
+    expect(outline.setLevel).toHaveBeenCalledWith(outline.blocks?.[1].key, 2, false);
+  });
+
+  it('asks how the subheadings change for a heading that has some', () => {
+    const outline = fakeOutline(ESSAY);
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<ParagraphPanel outline={outline} page={0} numInPage={0} disabled={false} />);
+    });
+    press(tree, 'Heading level 2');
+    expect(outline.setLevel).not.toHaveBeenCalled();
+    expect(texts(tree.root)).toContain('It has 1 subheading: how should they change?');
+    press(tree, 'With its subheadings');
+    expect(outline.setLevel).toHaveBeenCalledWith(outline.blocks?.[0].key, 2, true);
+  });
+
+  it('names what a planned level waits for and applies only when nothing is in the way', () => {
+    const blocks = fakeOutline(ESSAY).blocks ?? [];
+    const plan: PlannedChange[] = [{kind: 'level', key: blocks[1].key, level: 2, withSubheadings: false}];
+    const blocked = fakeOutline(ESSAY, plan, {blockers: [{page: 0, kind: 'edits', reason: 'has 2 edits waiting: apply or drop them first'}], pages: [0]} as never);
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<ParagraphPanel outline={blocked} page={0} numInPage={1} disabled={false} />);
+    });
+    expect(texts(tree.root)).toContain('Not yet: page 1 has 2 edits waiting');
+    const free = fakeOutline(ESSAY, plan, {blockers: [], pages: [0, 1]} as never);
+    act(() => tree.update(<ParagraphPanel outline={free} page={0} numInPage={1} disabled={false} />));
+    expect(texts(tree.root)).toContain('Apply rebuilds 2 pages, with a backup first.');
+    pressText(tree, 'Apply');
+    expect(free.apply).toHaveBeenCalled();
+    pressText(tree, 'Cancel');
+    expect(free.undo).toHaveBeenCalledWith(blocks[1].key);
+  });
+});
+
+describe('Contents panel', () => {
+  it('lists the headings with their pages and goes to a page', () => {
+    const outline = fakeOutline(ESSAY);
+    const onPage = jest.fn();
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<ContentsPanel outline={outline} page={1} disabled={false} onPage={onPage} />);
+    });
+    const shown = texts(tree.root);
+    expect(shown).toContain('Paper');
+    expect(shown).toContain('Fluency');
+    expect(shown).toContain('Pen');
+    press(tree, 'Pen, page 2');
+    expect(onPage).toHaveBeenCalledWith(1);
+  });
+});
