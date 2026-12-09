@@ -190,7 +190,9 @@ where its handwriting starts (Insert right here, `domain/marks/place/here.ts`, o
 mark found" card and under To decide). The tagged strokes and a picture are stored in the plugin folder (`pen-edits/`);
 the review recognizes them while it is open and the user can edit the text in place. A recognized
 text is never thrown away by the plugin: Recognize again keeps the earlier text and correction until
-a new text arrives and keeps them when the new reading fails (`storeTagReading`); tagging the same
+a new text arrives and keeps them when the new reading fails (`storeTagReading`). A reading stopped by
+a cancel (the Review closing cancels NOTE's recognizer, also a background recognition it didn't start)
+stores nothing: the text stays waiting and is read again (`domain/recognitionReading.ts`). Tagging the same
 handwriting again takes over a dropped or lost text's text and correction (`inheritedText`).
 An entry's page is only a hint: page numbers change when pages are inserted, deleted or moved.
 Every page read syncs the index with the badges on the page (`domain/penEditSync.ts`): an active

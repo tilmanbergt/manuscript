@@ -35,7 +35,7 @@ import {
   penEditNumberText,
 } from '../domain/penEditTags';
 import {isNoShift, type EdgeShift} from '../domain/edgeShift';
-import {normalizeRecognizedText} from '../domain/penEditText';
+import {readingToStore} from '../domain/recognitionReading';
 import {
   applyPageSync,
   isEmptyPageSync,
@@ -715,15 +715,11 @@ export async function recognizePenEdit(
     return null;
   }
   const result = await recognizeStrokes(data.strokes, data.pageSize, page);
-  const text = normalizeRecognizedText(result.text);
-  const recognition = result.error
-    ? {status: 'failed' as const, text: '', error: result.error, ms: result.ms}
-    : {
-        status: text ? ('done' as const) : ('empty' as const),
-        text,
-        error: null,
-        ms: result.ms,
-      };
+  const recognition = readingToStore(result);
+  if (!recognition) {
+    // Cancelled (technical-design-pen-up-record.md §5): the tag keeps waiting and is read again.
+    return stateOf(entry);
+  }
   const stored = await storeRecognition(id, recognition);
   return stored ? {...stateOf(stored.entry), ...(stored.keptEarlier ? {keptEarlier: true} : {})} : null;
 }
