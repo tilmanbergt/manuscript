@@ -1,7 +1,7 @@
 import type {Element, TextBox} from 'sn-plugin-lib';
 import {parseBlockTag} from '../domain/blockTag';
 import {DEFAULT_HEADING_CONTEXT, headingLevel} from '../domain/headingRule';
-import type {PageTextbox} from '../domain/markerTypes';
+import type {PageText} from '../domain/markerTypes';
 import {movedNote, paragraphAt, type NoteRow, type PageParagraph} from '../domain/notes/noteRows';
 import {paragraphOf, sectionAt, sectionsOf, type ParagraphResult, type Section} from '../domain/notes/paragraphOf';
 import {storageId, updatePenEdit, type PenEditEntry} from '../domain/penEditModel';
@@ -52,7 +52,11 @@ export function pageParagraphs(page: number, pageElements: Element[]): {paragrap
  * §14), in reading order, from the elements the reading already holds: region as for the notes'
  * paragraphs, heading by the one heading rule (a NOTE title's cover is not looked up for this).
  */
-export function pageTextOf(page: number, pageElements: Element[]): PageTextbox[] {
+export function pageTextOf(page: number, pageElements: Element[]): PageText {
+  return {textboxes: pageTextboxesOf(page, pageElements)};
+}
+
+function pageTextboxesOf(page: number, pageElements: Element[]): PageText['textboxes'] {
   const textboxes = sortTextElements(pageElements.filter(isNormalTextElement) as TextElement[]);
   const {paragraphs} = pageParagraphs(page, pageElements);
   return textboxes.map((textbox, index) => {

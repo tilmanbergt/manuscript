@@ -133,3 +133,16 @@ export function toLines(paragraph: {segments: ViewSegment[]; gaps: GapMark[]}, m
   });
   return lines;
 }
+
+/** A line with every position multiplied by `scale` (page pixels to dp). */
+export function scaleLine(line: ViewLine, scale: number): ViewLine {
+  return {
+    ...line,
+    top: line.top * scale,
+    bottom: line.bottom * scale,
+    left: line.left * scale,
+    right: line.right * scale,
+    spans: line.spans.map(span => ({...span, left: span.left * scale, right: span.right * scale})),
+    gaps: line.gaps.map(gap => ({...gap, x: gap.x * scale})),
+  };
+}

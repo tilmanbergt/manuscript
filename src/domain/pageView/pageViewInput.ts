@@ -14,10 +14,10 @@ export type PageViewData = PageViewInput & {
 };
 
 export function pageViewInputOf(preview: EditMarkerPreview): PageViewData | null {
-  const textboxes = preview.pageText;
-  if (!textboxes) {
+  if (!preview.pageText) {
     return null;
   }
+  const {textboxes} = preview.pageText;
   const uuidOf = (numInPage: number | null) =>
     numInPage === null ? null : textboxes.find(textbox => textbox.numInPage === numInPage)?.uuid ?? null;
   const newParagraphs: NewParagraphResult[] = (preview.newParagraphs ?? []).map(draft => ({

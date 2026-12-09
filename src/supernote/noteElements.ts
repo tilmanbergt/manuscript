@@ -91,7 +91,7 @@ export async function readPageElements(notePath: string, page: number, failureMe
   return elements ?? [];
 }
 
-async function readPageSize(notePath: string, page: number): Promise<Size> {
+export async function readPageSize(notePath: string, page: number): Promise<Size> {
   return assertApiSuccess(
     (await PluginFileAPI.getPageSize(notePath, page)) as SdkResponse<Size>,
     'Could not read the current page size.',

@@ -11,8 +11,12 @@
  * edges and its actions. To decide: left, what the review can't make a change of on its own;
  * right, its side (`ToDecideSide`). Notes: the comments and images, which are no changes, and
  * their side (`NoteSide`). Drop asks in the side bar, so rows never change height.
+ *
+ * Two modes, switched by List · Page in the header line and remembered: the List above, and the
+ * page view (`review/PageBody`, technical-design-page-review.md), the page as it will read after
+ * Apply. A tap on a change there opens the List on that page with it selected; "‹ Page" goes back.
  */
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, View, type LayoutChangeEvent} from 'react-native';
 import {dropItemOfToDecide, dropItemOfOperation, type DropItem} from '../../actions/editMarkerDrop';
 import {chipLabel, unreadPages, type ManuscriptEntry} from '../../domain/manuscriptPages';
@@ -21,6 +25,9 @@ import type {ChangeHunk, PenTextState} from '../../domain/markerTypes';
 import {plural} from '../../domain/plural';
 import {estimateLines, segmentsText} from '../../domain/textPages';
 import {NO_MARKS} from '../../domain/helpTexts';
+import type {Hit} from '../../domain/pageView/pageViewHits';
+import type {ReviewMode} from '../../domain/settingsModel';
+import {getSettings, updateSettings} from '../../storage/settingsFile';
 import {notesList, rowMarker, splitReviewLists} from '../../domain/reviewLists';
 import ChipRow from '../../ui/ChipRow';
 import CountTabs from '../../ui/CountTabs';
@@ -36,6 +43,9 @@ import NotesList from './NotesList';
 import NoteSide, {NoteDropConfirm} from './NoteSide';
 import type {ManuscriptReview} from './useManuscriptReview';
 import {useNotes} from './useNotes';
+import PageBody from './review/PageBody';
+import ReviewModeBar from './review/ReviewModeBar';
+import {requestEinkRefresh} from '../../utils/screenRefresh';
 
 /** Words of context a list row shows on each side of a change. */
 const ROW_CONTEXT_WORDS = 6;
@@ -88,11 +98,19 @@ export default function ReviewTab({
   const notes = useNotes(review);
   const [listWidth, setListWidth] = useState(0);
   const [pageFilter, setPageFilter] = useState<PageFilter>('all');
+  // The page view (technical-design-page-review.md): the mode last used, the page it shows, and
+  // whether the List was opened by a tap there (then "‹ Page" goes back).
+  const [mode, setModeState] = useState<ReviewMode>(() => getSettings().review.mode);
+  const [viewPage, setViewPage] = useState<number>(() => showPage ?? note?.currentPage ?? 0);
+  const [fromTap, setFromTap] = useState(false);
+  // A change a tap on the page opened: selected once the List shows its page.
+  const [tappedKey, setTappedKey] = useState<string | null>(null);
 
   useEffect(() => onBlockedChange(editing || !!pendingDrop || droppingNote), [droppingNote, editing, onBlockedChange, pendingDrop]);
   useEffect(() => {
     if (showPage !== null) {
       setPageFilter(`${showPage}`);
+      setViewPage(showPage);
     }
   }, [showPage]);
 
@@ -113,7 +131,8 @@ export default function ReviewTab({
   const focused = focusPenEditId
     ? view.entries.find(entry => entry.operation.penEditId === focusPenEditId) ?? null
     : null;
-  const firstKey = (focused && entries.includes(focused) ? focused.key : null) ?? entries[0]?.key ?? null;
+  const tapped = tappedKey ? entries.find(entry => entry.key === tappedKey) ?? null : null;
+  const firstKey = tapped?.key ?? (focused && entries.includes(focused) ? focused.key : null) ?? entries[0]?.key ?? null;
   useEffect(() => {
     setSelectedKey(firstKey);
   }, [changeKey, firstKey]);
@@ -197,7 +216,122 @@ export default function ReviewTab({
       : list === 'notes'
       ? noted?.page ?? null
       : selected?.page ?? null;
-  useEffect(() => onPageShown(shownPage), [onPageShown, shownPage]);
+  useEffect(() => onPageShown(mode === 'page' ? viewPage : shownPage), [mode, onPageShown, shownPage, viewPage]);
+
+  const viewReview = pages[viewPage];
+  const {readPages} = review;
+  // A page not read, or read without its text (a page the plugin wrote): read once for the view.
+  const askedText = useRef(new Set<number>());
+  useEffect(() => {
+    if (mode !== 'page' || viewPage >= pageCount || loading || busy) {
+      return;
+    }
+    if (!viewReview || viewReview.state === 'unread') {
+      readPages([viewPage]);
+    } else if (viewReview.state === 'read' && !viewReview.preview.pageText && !askedText.current.has(viewPage)) {
+      askedText.current.add(viewPage);
+      readPages([viewPage]);
+    }
+  }, [busy, loading, mode, pageCount, readPages, viewPage, viewReview]);
+
+  const setMode = (next: ReviewMode) => {
+    setEditing(false);
+    setPendingDrop(null);
+    setDroppingNote(false);
+    if (next === 'page') {
+      setViewPage(pageFilter !== 'all' ? Number(pageFilter) : shownPage ?? note?.currentPage ?? 0);
+    } else {
+      setPageFilter(`${viewPage}`);
+    }
+    setFromTap(false);
+    setModeState(next);
+    updateSettings(current => ({...current, review: {mode: next}}));
+    requestEinkRefresh();
+  };
+  // A tap on the page: the List on that page, with what was tapped current.
+  const openFromPage = (hit: Hit) => {
+    setEditing(false);
+    setPendingDrop(null);
+    setPageFilter(`${viewPage}`);
+    if (hit.kind === 'change') {
+      const entry = view.entries.find(item => item.page === viewPage && item.operation.id === hit.opId);
+      if (!entry) {
+        return;
+      }
+      setList(entry.operation.penEditId ? 'text' : 'marks');
+      setTappedKey(entry.key);
+      setSelectedKey(entry.key);
+    } else if (hit.kind === 'decide') {
+      setList('decide');
+      setDecideKey(`${viewPage}:${hit.key}`);
+    } else {
+      setList('notes');
+      setNoteKey(`${viewPage}:note:${hit.key}`);
+    }
+    setFromTap(true);
+    setModeState('list');
+    requestEinkRefresh();
+  };
+  const backToPage = () => {
+    setEditing(false);
+    setPendingDrop(null);
+    setFromTap(false);
+    setModeState('page');
+    requestEinkRefresh();
+  };
+  const turnPage = (direction: 1 | -1) => {
+    setViewPage(page => Math.min(pageCount - 1, Math.max(0, page + direction)));
+    requestEinkRefresh();
+  };
+  // What the page view frames: the item last chosen in the List, when it is on this page.
+  const framed: {kind: Hit['kind']; id: string} | null =
+    list === 'decide'
+      ? decided && decided.page === viewPage
+        ? {kind: 'decide', id: decided.item.key}
+        : null
+      : list === 'notes'
+      ? noted && noted.page === viewPage
+        ? {kind: 'note', id: noted.row.id}
+        : null
+      : selected && selected.page === viewPage
+      ? {kind: 'change', id: selected.operation.id}
+      : null;
+  const pageCounts = [
+    plural(view.entries.filter(entry => entry.page === viewPage).length, 'change'),
+    view.toDecide.some(entry => entry.page === viewPage) ? `${view.toDecide.filter(entry => entry.page === viewPage).length} to decide` : null,
+    view.notes.some(entry => entry.page === viewPage) ? plural(view.notes.filter(entry => entry.page === viewPage).length, 'note') : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  if (mode === 'page') {
+    return (
+      <View style={styles.tab}>
+        <ReviewModeBar
+          mode={mode}
+          onMode={setMode}
+          text={`Page ${viewPage + 1} of ${Math.max(1, pageCount)}${viewReview?.state === 'read' ? ` · ${pageCounts}` : ''}`}
+          onPage={turnPage}
+          canPrevious={viewPage > 0}
+          canNext={viewPage < pageCount - 1}
+          disabled={busy}
+        />
+        <View style={styles.pageBody}>
+          {viewReview?.state === 'failed' ? (
+            <EmptyState title={`Page ${viewPage + 1} could not be read`} text={viewReview.message} />
+          ) : (
+            <PageBody
+              notePath={note?.notePath ?? ''}
+              page={viewPage}
+              preview={viewReview?.state === 'read' ? viewReview.preview : null}
+              current={framed}
+              onOpen={openFromPage}
+            />
+          )}
+        </View>
+      </View>
+    );
+  }
   const header =
     pageFilter === 'all'
       ? applied
@@ -207,6 +341,7 @@ export default function ReviewTab({
 
   return (
     <View style={styles.tab}>
+      <ReviewModeBar mode={mode} onMode={setMode} text={fromTap ? `Page ${viewPage + 1}` : ''} onBackToPage={fromTap ? backToPage : null} disabled={busy} />
       {pageCount > 1 ? (
         <View style={styles.strip}>
           <ChipRow<PageFilter>
@@ -540,6 +675,11 @@ function HunkRow({
 const styles = StyleSheet.create({
   tab: {
     flex: 1,
+  },
+  pageBody: {
+    flex: 1,
+    paddingHorizontal: SPACING.base,
+    paddingVertical: SPACING.sm,
   },
   strip: {
     marginHorizontal: SPACING.xl,

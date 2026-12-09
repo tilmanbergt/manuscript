@@ -176,11 +176,14 @@ export type EditMarkerPreview = {
   /** The paragraphs insertions between paragraphs create, with their place (the page view). */
   newParagraphs?: NewParagraphDraft[];
   /**
-   * Every textbox of the page, in reading order (the page view, technical-design-page-review.md
-   * §14); set by the page reading, kept when the preview is assembled again.
+   * Every textbox of the page, in reading order (the page view,
+   * technical-design-page-review.md §14); set by the page reading, kept when the preview is
+   * assembled again.
    */
-  pageText?: PageTextbox[];
+  pageText?: PageText;
 };
+
+export type PageText = {textboxes: PageTextbox[]};
 
 /** One textbox of a page as the Review's page view draws it. */
 export type PageTextbox = {

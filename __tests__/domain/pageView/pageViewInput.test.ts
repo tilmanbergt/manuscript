@@ -21,10 +21,12 @@ const textbox = {
   textEditable: 0,
 };
 
-const pageText: PageTextbox[] = [
+const textboxes: PageTextbox[] = [
   {uuid: 'tb', numInPage: 2, text: TEXT, rect: textbox.textRect, fontSize: 36, fontPath: null, bold: false, heading: false, region: 'text'},
   {uuid: 'next', numInPage: 17, text: 'Next.', rect: {left: 144, top: 400, right: 1248, bottom: 500}, fontSize: 36, fontPath: null, bold: false, heading: false, region: 'text'},
 ];
+
+const pageText = {textboxes};
 
 const base: MarkerPreviewBase = {
   notePath: '/n.note',

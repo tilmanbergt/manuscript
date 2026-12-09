@@ -14,6 +14,7 @@ import {
   type NativeDetailedMeasurement,
   type TextboxMeasurementCalibration,
 } from '../domain/textboxLayout';
+import {readPageSize} from '../supernote/noteElements';
 import {measureDetailedTextLayout} from '../supernote/textboxMetrics';
 import {startTiming} from '../utils/perf';
 
@@ -75,4 +76,27 @@ export async function measurePageView(
   }
   end({newMeasurements: Math.max(0, cache.size - before), failed});
   return measured;
+}
+
+/** The size NOTE's pages have when the host doesn't say (A5 X, A6 X). */
+const FALLBACK_PAGE_SIZE = {width: 1404, height: 1872};
+const pageSizes = new Map<string, {width: number; height: number}>();
+
+/** A note's page size, read once per note (a note's pages share one template size). */
+export async function notePageSize(notePath: string, page: number): Promise<{width: number; height: number}> {
+  const known = pageSizes.get(notePath);
+  if (known) {
+    return known;
+  }
+  try {
+    const size = await readPageSize(notePath, page);
+    if (size.width > 0 && size.height > 0) {
+      const value = {width: size.width, height: size.height};
+      pageSizes.set(notePath, value);
+      return value;
+    }
+  } catch {
+    // The fallback below.
+  }
+  return FALLBACK_PAGE_SIZE;
 }
