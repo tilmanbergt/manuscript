@@ -99,6 +99,8 @@ fails when they are older than the script. `index.js` registers the toolbar icon
 no history and no open work:
 
 - `DEVELOPMENT-POLICY.md`: the rules and checklists for every change and release. **Start here.**
+- `QUALITY-STANDARDS.md`: how good a design and a change must be (agreement, reuse,
+  maintainability, robustness, tests).
 - `design-overview.md`: how the plugin is built, and why.
 - `supernote-host-facts.md`: how the Supernote and its plugin host behave where the SDK
   documentation is silent or unclear.
