@@ -62,16 +62,25 @@ If CI turns red on `main`, fix it before anything else - a red `main` can't be r
   Reference issues with `Fixes #12` - GitHub closes the issue when it reaches `main`.
 - **"Device test:" block** at the end of the message for every commit with an effect on the
   device: from the line `Device test:` to the end (trailers like `Co-Authored-By:` after it are
-  fine), numbered steps, expected results after `->`. Nothing to test:
-  `Device test: none - <reason>`. The CI build collects these blocks into its `TESTING.md` (§4);
-  a commit without one is flagged there.
+  fine). For a feature or bug with an issue, the steps live in the issue's **Device test**
+  section (numbered steps, expected results after `->`) and the block only names it:
+  `Device test: #12` (or `see #12 and #14`). A change without an issue writes the steps in the
+  block itself. Nothing to test: `Device test: none - <reason>`. The CI build lists the issues
+  and collects the blocks into its `TESTING.md` (§4); a commit without a block is flagged there.
 
   ```
   Fix backup path blocked as another plugin's private dir
 
   The backup path was joined with "\" ...
 
-  Device test:
+  Fixes #12
+
+  Device test: #12
+  ```
+
+  and in issue #12, section **Device test**:
+
+  ```
   1. Lasso one textbox with two paragraphs, tap Split Paragraphs, then OK.
      -> No error; one textbox per paragraph.
   ```
@@ -113,10 +122,11 @@ Every push to any branch is checked and built on GitHub (`.github/workflows/chec
 (same label, same signing key, so the two install over each other) and keeps it for 30 days:
 
 1. GitHub → **Actions** → the run of the push (branch and commit message are shown).
-2. The run's summary page shows **"Manuscript <label> - what to test"**: the commits since `main`
-   (on `main`: since the last release) with their "Device test:" blocks, newest first, those of
-   the newest push marked **NEW** and commits without a block flagged ⚠; then the lines added to
-   CHANGELOG `[Unreleased]`.
+2. The run's summary page shows **"Manuscript <label> - what to test"**: first the issues the
+   commits since `main` (on `main`: since the last release) name in their "Device test:" block or
+   a `Fixes #n` line, with title and link, each to test with the steps in the issue; then the
+   commits with their blocks, newest first. Those of the newest push are marked **NEW**, commits
+   without a block flagged ⚠; last the lines added to CHANGELOG `[Unreleased]`.
 3. At the bottom under **Artifacts**: `manuscript-<label>` - download, unzip. It holds the
    `.snplg` and the same notes as `TESTING.md`.
 4. Install the `.snplg` over the existing plugin, as above.

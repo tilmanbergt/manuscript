@@ -7,6 +7,8 @@
 //
 // Base: on main the last release tag (vX.Y.Z), on any other branch the merge base with origin/main.
 // --before (GitHub's github.event.before) marks the commits of the newest push as NEW.
+// Issues named by the commits are listed first, with their titles when the GitHub CLI can read
+// them (GH_TOKEN in Actions), else with their numbers only.
 // In GitHub Actions the notes also go to the job summary. Never fails: on an error it writes a
 // short TESTING.md saying why.
 
@@ -19,6 +21,8 @@ import {changelogAdded, lastReleaseTag, parseCommitMessage, renderTestNotes} fro
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 const FALLBACK_COMMITS = 20;
+const REPO = process.env.GITHUB_REPOSITORY || 'tilmanbergt/manuscript';
+const REPO_URL = `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${REPO}`;
 
 function git(args) {
   return execFileSync('git', args, {cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024});
@@ -80,13 +84,27 @@ function newInPush(before, commits) {
   return new Set((gitOrNull(['rev-list', `${before}..HEAD`]) ?? '').split('\n').filter(Boolean));
 }
 
+/** {number: title} of the issues the commits name, as far as `gh` can read them. */
+function issueTitles(commits) {
+  const titles = {};
+  for (const n of new Set(commits.flatMap(c => (c.none ? [] : c.issues ?? [])))) {
+    try {
+      const title = execFileSync('gh', ['api', `repos/${REPO}/issues/${n}`, '--jq', '.title'], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000}).trim();
+      if (title) titles[n] = title;
+    } catch {
+      // No gh, no token or no such issue: the number alone is listed.
+    }
+  }
+  return titles;
+}
+
 function build(opts) {
   const branch = opts.branch || gitOrNull(['rev-parse', '--abbrev-ref', 'HEAD']) || 'unknown';
   const label = opts.label || readJson(join(ROOT, 'build', 'build-info.json'))?.label || 'unbuilt';
   const {base, baseDesc} = findBase(branch);
   const commits = commitsSince(base);
   const changelog = changelogAdded(fileAt(base, 'CHANGELOG.md'), fileAt('HEAD', 'CHANGELOG.md'));
-  return renderTestNotes({label, branch, baseDesc, commits, newShas: newInPush(opts.before, commits), changelog});
+  return renderTestNotes({label, branch, baseDesc, commits, newShas: newInPush(opts.before, commits), changelog, repoUrl: REPO_URL, issueTitles: issueTitles(commits)});
 }
 
 const opts = (() => {

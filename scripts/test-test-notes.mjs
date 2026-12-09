@@ -9,8 +9,8 @@ function t(name, fn) {
 }
 
 t('commit message: no block', () => {
-  assert.deepEqual(parseCommitMessage('Fix paging\n\nSome details.\n'), {subject: 'Fix paging', deviceTest: null, none: false});
-  assert.deepEqual(parseCommitMessage('Only a subject'), {subject: 'Only a subject', deviceTest: null, none: false});
+  assert.deepEqual(parseCommitMessage('Fix paging\n\nSome details.\n'), {subject: 'Fix paging', deviceTest: null, none: false, issues: [], issueOnly: false});
+  assert.deepEqual(parseCommitMessage('Only a subject'), {subject: 'Only a subject', deviceTest: null, none: false, issues: [], issueOnly: false});
 });
 
 t('commit message: multi-line block to the end, CRLF', () => {
@@ -42,6 +42,18 @@ t('commit message: none on the same line, any case', () => {
 t('commit message: "Device test:" in the subject or mid-sentence is not a block', () => {
   assert.equal(parseCommitMessage('Device test: rename\n\nbody').deviceTest, null);
   assert.equal(parseCommitMessage('X\n\nThe Device test: below is gone.').deviceTest, null);
+});
+
+t('commit message: issues from a reference-only block and from closing lines', () => {
+  const c = parseCommitMessage('Guide\n\nBody.\nFixes #9\n\nDevice test: #9\n\nCo-Authored-By: A <a@b>');
+  assert.deepEqual([c.deviceTest, c.issues, c.issueOnly], ['#9', [9], true]);
+  assert.deepEqual(parseCommitMessage('G\n\nDevice test: see #9 and #12.').issues, [9, 12]);
+  assert.deepEqual(parseCommitMessage('G\n\nCloses #4\nRefs #5\n\nDevice test: #6').issues, [6, 4, 5]);
+  // A "#3" inside written steps is no issue; closing lines after the block still count.
+  const steps = parseCommitMessage('X\n\nDevice test:\n1. Open page #3.\n   -> Shown.');
+  assert.deepEqual([steps.issues, steps.issueOnly], [[], false]);
+  assert.deepEqual(parseCommitMessage('D\n\nDevice test: none - docs\nFixes #4').issues, [4]);
+  assert.deepEqual(parseCommitMessage('X\n\nFixes #7').issues, [7]);
 });
 
 t('changelog: only new lines of [Unreleased], under their section', () => {
@@ -85,6 +97,26 @@ t('render: new marks, warnings, none, changelog', () => {
   assert.ok(md.includes('## User-visible changes (new in CHANGELOG [Unreleased])\n\n**Added**\n- B\n'));
   assert.ok(!/\n{3,}/.test(md));
   assert.ok(md.endsWith('\n') && !md.endsWith('\n\n'));
+});
+
+t('render: issues first, with links, titles and NEW; reference-only blocks short', () => {
+  const md = renderTestNotes({
+    label: 'L',
+    branch: 'main',
+    baseDesc: 'b',
+    repoUrl: 'https://github.com/o/r',
+    issueTitles: {9: 'Clear guidance'},
+    commits: [
+      {sha: 'a1b2c3d4e5', subject: 'Guide', deviceTest: '#9', none: false, issues: [9], issueOnly: true},
+      {sha: 'b2c3d4e5f6', subject: 'Fix split', deviceTest: '1. Split.', none: false, issues: [30, 9], issueOnly: false},
+      {sha: 'c3d4e5f6a7', subject: 'Docs', deviceTest: 'none - docs', none: true, issues: [47], issueOnly: false},
+    ],
+    newShas: new Set(['b2c3d4e5f6']),
+  });
+  assert.ok(md.includes('## Issues in this build\n\nTest each one with the steps in its issue (section "Device test").\n\n- NEW · [#9](https://github.com/o/r/issues/9) Clear guidance\n- NEW · [#30](https://github.com/o/r/issues/30)\n\n## Commits (newest first)'));
+  assert.ok(!md.includes('#47'));
+  assert.ok(md.includes('### a1b2c3d Guide\n\nDevice test: #9 (steps in the issue)\n'));
+  assert.ok(md.includes('### NEW · b2c3d4e Fix split\n\n1. Split.\n'));
 });
 
 t('render: nothing since the base', () => {

@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  issues: read # titles of the issues named in TESTING.md
 
 jobs:
   check:
@@ -62,6 +63,8 @@ jobs:
       - name: Test notes (TESTING.md)
         # What the build contains and how to test it; never fails.
         continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: node scripts/test-notes.mjs --out build/outputs/TESTING.md --branch "${{ github.ref_name }}" --before "${{ github.event.before }}" --label "${{ steps.verify.outputs.label }}"
       - name: Stop the Gradle daemon
         # Lets the Gradle cache be saved: a running daemon locks files, and tar then fails on Windows.
