@@ -1,0 +1,25 @@
+{
+  "hash": "0f91069999cb512d",
+  "icons": {
+    "plugin.png": {
+      "size": 96,
+      "bytes": 1647
+    },
+    "manuscript.png": {
+      "size": 48,
+      "bytes": 829
+    },
+    "split-textbox.png": {
+      "size": 48,
+      "bytes": 694
+    },
+    "insertion-replacement.png": {
+      "size": 48,
+      "bytes": 1086
+    },
+    "comment-image.png": {
+      "size": 48,
+      "bytes": 772
+    }
+  }
+}

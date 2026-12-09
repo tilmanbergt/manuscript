@@ -101,7 +101,7 @@ PluginManager.registerButton(2, ['NOTE'], {
     zh_TW: 'Textbox Tools',
     ja: 'Textbox Tools',
   }),
-  icon: Image.resolveAssetSource(require('./assets/icon.png')).uri,
+  icon: Image.resolveAssetSource(require('./assets/icons/split-textbox.png')).uri,
   showType: 1,
   editDataTypes: [3],
 });
@@ -114,7 +114,7 @@ PluginManager.registerButton(1, ['NOTE'], {
     zh_TW: 'Manuscript',
     ja: 'Manuscript',
   }),
-  icon: Image.resolveAssetSource(require('./assets/icon.png')).uri,
+  icon: Image.resolveAssetSource(require('./assets/icons/manuscript.png')).uri,
   showType: 1,
 });
 
@@ -127,7 +127,7 @@ PluginManager.registerButton(2, ['NOTE'], {
     zh_TW: 'Insertion or Replacement',
     ja: 'Insertion or Replacement',
   }),
-  icon: Image.resolveAssetSource(require('./assets/icon.png')).uri,
+  icon: Image.resolveAssetSource(require('./assets/icons/insertion-replacement.png')).uri,
   showType: 0,
   editDataTypes: [0],
 });
@@ -140,7 +140,7 @@ PluginManager.registerButton(2, ['NOTE'], {
     zh_TW: 'Comment or Image',
     ja: 'Comment or Image',
   }),
-  icon: Image.resolveAssetSource(require('./assets/icon.png')).uri,
+  icon: Image.resolveAssetSource(require('./assets/icons/comment-image.png')).uri,
   showType: 0,
   editDataTypes: [0],
 });

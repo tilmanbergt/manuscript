@@ -11,12 +11,13 @@
     "typecheck": "tsc --noEmit",
     "marks": "node scripts/marks.mjs",
     "cheatsheet": "node scripts/cheatsheet.mjs",
+    "icons": "node scripts/icons.mjs",
     "gen": "node scripts/version.mjs && node scripts/gen-mark-images.mjs",
     "postinstall": "npm run gen",
     "next-version": "node scripts/version.mjs --set-next",
     "test-notes": "node scripts/test-notes.mjs --out build/TESTING.md",
     "test:scripts": "node scripts/test-marks.mjs && node scripts/test-versioning.mjs && node scripts/test-ci-build.mjs && node scripts/test-test-notes.mjs",
-    "check": "npm run gen && node scripts/marks.mjs --check && node scripts/cheatsheet.mjs --check && npm run test:scripts && tsc --noEmit && eslint . --max-warnings 0 && jest --passWithNoTests"
+    "check": "npm run gen && node scripts/marks.mjs --check && node scripts/cheatsheet.mjs --check && node scripts/icons.mjs --check && npm run test:scripts && tsc --noEmit && eslint . --max-warnings 0 && jest --passWithNoTests"
   },
   "dependencies": {
     "docx": "^9.6.1",
@@ -30,6 +31,7 @@
     "@babel/preset-env": "^7.25.3",
     "@babel/runtime": "^7.25.0",
     "@fontsource/caveat": "^5.3.0",
+    "@fontsource/courier-prime": "^5.3.1",
     "@fontsource/noto-sans": "^5.3.0",
     "@react-native-community/cli": "18.0.0",
     "@react-native-community/cli-platform-android": "18.0.0",
