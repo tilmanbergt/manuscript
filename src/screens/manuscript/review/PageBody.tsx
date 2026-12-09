@@ -41,11 +41,13 @@ interface Props {
   onOpen: (hit: Hit) => void;
   /** The panel, drawn over the sign column once the page's frame is known. */
   renderPanel?: (frame: PageFrame) => React.ReactNode;
+  /** The changes of each drawn line (the panel's switches between changes on one line). */
+  onLines?: (lines: string[][]) => void;
 }
 
 type Measured = {page: number; size: {width: number; height: number}; byId: Map<string, MeasuredParagraph>};
 
-export default function PageBody({notePath, page, preview, current, onOpen, renderPanel}: Props): React.JSX.Element {
+export default function PageBody({notePath, page, preview, current, onOpen, renderPanel, onLines}: Props): React.JSX.Element {
   const [room, setRoom] = useState<{width: number; height: number} | null>(null);
   const [measured, setMeasured] = useState<Measured | null>(null);
   const data = useMemo(() => (preview ? pageViewInputOf(preview) : null), [preview]);
@@ -95,6 +97,7 @@ export default function PageBody({notePath, page, preview, current, onOpen, rend
           current={current}
           onOpen={onOpen}
           renderPanel={renderPanel}
+          onLines={onLines}
         />
       ) : null}
     </View>
@@ -186,6 +189,7 @@ function DrawnPage({
   current,
   onOpen,
   renderPanel,
+  onLines,
 }: {
   paragraphs: ViewParagraph[];
   data: NonNullable<ReturnType<typeof pageViewInputOf>>;
@@ -194,6 +198,7 @@ function DrawnPage({
   current: Props['current'];
   onOpen: (hit: Hit) => void;
   renderPanel: Props['renderPanel'];
+  onLines: Props['onLines'];
 }): React.JSX.Element {
   const layout = useMemo(() => {
     const end = startTiming('pageView.layout', {paragraphs: paragraphs.length});
@@ -201,6 +206,9 @@ function DrawnPage({
     end();
     return result;
   }, [paragraphs, data, measured, room]);
+  useEffect(() => {
+    onLines?.(layout.frameLines.map(line => line.opIds).filter(opIds => opIds.length > 0));
+  }, [layout, onLines]);
   const targets: PlacedSign[] = layout.signs.map(sign => ({
     kind: sign.kind === 'more' ? 'change' : sign.kind,
     key: sign.key,

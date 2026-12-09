@@ -18,7 +18,7 @@ import type {Rect} from '../../domain/textboxModel';
 import PageMap from '../../ui/PageMap';
 import PillButton from '../../ui/PillButton';
 import {COLORS, FONT, RADII, SPACING} from '../../ui/theme';
-import {Handwriting} from './ChangeSide';
+import {Handwriting} from './review/panel/changeParts';
 
 interface Props {
   entry: NoteEntry;

@@ -22,7 +22,7 @@ import PageMap from '../../ui/PageMap';
 import PillButton from '../../ui/PillButton';
 import StrokeDrawing from '../../ui/StrokeDrawing';
 import {COLORS, FONT, RADII, SPACING} from '../../ui/theme';
-import {EdgeControl, PenText, type PenDetail} from './ChangeSide';
+import {EdgeControl, PenText, type PenDetail} from './review/panel/changeParts';
 
 interface Props {
   entry: DecideEntry;

@@ -133,13 +133,17 @@ export function usePenEdits({analyses, loading, busy, applied, setStatus, stop}:
     return () => writes.forEach(timer => clearTimeout(timer));
   }, []);
 
+  // Several nudges in one go (Adjust…'s Cancel takes them all back) each build on the last.
+  const latest = useRef(penStates);
+  latest.current = penStates;
   const nudge = useCallback(
     (id: string, edge: number, delta: number) => {
-      const current = penStates[id];
+      const current = latest.current[id];
       if (busy || applied || !current) {
         return;
       }
       const edges = nudgeShift(current.edges, edge, delta);
+      latest.current = {...latest.current, [id]: {...current, edges}};
       updatePenState(id, {...current, edges});
       const pending = edgeWrites.current.get(id);
       if (pending) {
@@ -156,7 +160,7 @@ export function usePenEdits({analyses, loading, busy, applied, setStatus, stop}:
         }, 500),
       );
     },
-    [applied, busy, penStates, setStatus, updatePenState],
+    [applied, busy, setStatus, updatePenState],
   );
 
   const selectMark = useCallback(

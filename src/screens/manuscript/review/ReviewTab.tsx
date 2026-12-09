@@ -1,7 +1,7 @@
 /**
  * The Manuscript card's Review (technical-design-page-workspace.md §1, §4): the page as it will
  * read after Apply (`PageBody`), and a panel over the sign column for what was tapped - a change
- * (`ChangeSide`), a To decide item (`ToDecideSide`) or a comment or image (`NoteSide`). The
+ * (`panel/ChangePanel`), a To decide item (`ToDecideSide`) or a comment or image (`NoteSide`). The
  * panel's ‹ › step through the page's items; × closes it. Above the page one quiet line: "Reading
  * page n…" while ‹ Edits › waits, and the links "Read n ›", "Outline ›" and "Note ›". While a text
  * is being corrected or Drop asks, Apply and the page turns wait (`onBlockedChange`).
@@ -12,17 +12,19 @@ import {dropItemOfOperation, dropItemOfToDecide, type DropItem} from '../../../a
 import {unreadPages} from '../../../domain/manuscriptPages';
 import type {PenTextState} from '../../../domain/markerTypes';
 import type {PageFrame} from '../../../domain/pageView/pageFrame';
+import {marginSignOf} from '../../../domain/pageView/marginSigns';
 import type {Hit} from '../../../domain/pageView/pageViewHits';
 import {plural} from '../../../domain/plural';
 import EmptyState from '../../../ui/EmptyState';
 import TextLink from '../../../ui/TextLink';
 import {COLORS, FONT, SPACING} from '../../../ui/theme';
-import ChangeSide, {DropConfirm, type PenDetail} from '../ChangeSide';
 import NoteSide, {NoteDropConfirm} from '../NoteSide';
 import ToDecideSide, {penOf} from '../ToDecideSide';
 import type {ManuscriptReview} from '../useManuscriptReview';
 import {useNotes} from '../useNotes';
 import PageBody from './PageBody';
+import ChangePanel from './panel/ChangePanel';
+import {DropConfirm, type PenDetail} from './panel/changeParts';
 import type {ReviewNav} from './useReviewNav';
 
 type PendingDrop = {title: string; page: number; items: DropItem[]; withHandwriting: boolean; forAttention: boolean};
@@ -55,10 +57,12 @@ export default function ReviewTab({
   const [editing, setEditing] = useState(false);
   const [pendingDrop, setPendingDrop] = useState<PendingDrop | null>(null);
   const [droppingNote, setDroppingNote] = useState(false);
+  const [adjusting, setAdjusting] = useState(false);
+  const [lines, setLines] = useState<string[][]>([]);
   const notes = useNotes(review);
   const {page, subject, open, showPage} = nav;
 
-  useEffect(() => onBlockedChange(editing || !!pendingDrop || droppingNote), [droppingNote, editing, onBlockedChange, pendingDrop]);
+  useEffect(() => onBlockedChange(editing || adjusting || !!pendingDrop || droppingNote), [adjusting, droppingNote, editing, onBlockedChange, pendingDrop]);
   // A new subject or a new reading ends a question or a correction.
   const leave = () => {
     setEditing(false);
@@ -177,11 +181,18 @@ export default function ReviewTab({
       : null;
   const disabled = busy || loading;
 
+  const siblings = selected
+    ? (lines.find(line => line.includes(selected.operation.id)) ?? [selected.operation.id]).flatMap(opId => {
+        const entry = view.entries.find(item => item.page === selected.page && item.operation.id === opId);
+        return entry ? [{opId, sign: marginSignOf(entry.operation)}] : [];
+      })
+    : [];
   const side = selected ? (
-    <ChangeSide
+    <ChangePanel
       operation={selected.operation}
       hunk={selected.hunk}
-      result={selectedPreview?.state === 'read' ? selectedPreview.preview.results[selected.operation.targetTextboxUuid] ?? null : null}
+      siblings={siblings}
+      onSwitch={opId => nav.openHit({kind: 'change', opId})}
       pen={
         selectedPen
           ? {view: selectedPen, status: selected.operation.penStatus ?? 'recognizing', text: penTextNow(review.penStates[selectedPen.id])}
@@ -189,6 +200,7 @@ export default function ReviewTab({
       }
       editing={editing && !!selectedPen}
       onEditing={setEditing}
+      onAdjusting={setAdjusting}
       busy={busy || applied}
       onSaveText={text => selectedPen && review.correct(selectedPen.id, text)}
       onRecognizeAgain={() => selectedPen && review.recognizeAgain(selectedPen.id)}
@@ -274,7 +286,7 @@ export default function ReviewTab({
     />
   ) : null;
 
-  const locked = editing || !!pendingDrop || droppingNote;
+  const locked = editing || adjusting || !!pendingDrop || droppingNote;
   const renderPanel = (frame: PageFrame) =>
     side ? (
       <View style={[styles.panel, {left: frame.panelX, width: frame.panelWidth}]}>
@@ -314,6 +326,7 @@ export default function ReviewTab({
               }
             }}
             renderPanel={renderPanel}
+            onLines={setLines}
           />
         )}
       </View>
