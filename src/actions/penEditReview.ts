@@ -25,7 +25,6 @@ import {
   storeTagReading,
   type PenEditEntry,
   setAwaitingMark,
-  setPlaceHere,
   type PenEditStrokeData,
 } from '../domain/penEditModel';
 import {occurrenceItems, type TaggedItem} from '../domain/penEditOccurrence';
@@ -607,7 +606,7 @@ async function placeHere<T extends TextElementData>(
     const below = byUuid(place.below);
     const styleSource = above ?? below;
     if (!styleSource) {
-      return {reason: `Text ${penEditNumberText(entry.number)}: no paragraph to put it next to.`};
+      return {reason: `Text ${penEditNumberText(entry.number, true)}: no paragraph to put it next to.`};
     }
     const rect = styleSource.textBox.textRect;
     return {
@@ -818,14 +817,6 @@ export async function stopSelectMark(id: string): Promise<void> {
   await changePenEditIndex(current =>
     updatePenEdit(current, id, entry => ({...entry, awaitingMark: null})),
   );
-}
-
-/**
- * "Insert right here" (technical-design-fine-marks.md §8): the text goes in as a new paragraph
- * where its handwriting starts. Stored with the entry; the review reads the page again.
- */
-export async function placePenEditHere(id: string): Promise<void> {
-  await changePenEditIndex(current => setPlaceHere(current, id));
 }
 
 export async function setPenEditCorrection(

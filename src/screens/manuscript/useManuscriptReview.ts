@@ -19,7 +19,6 @@ import {forgetPages, openCachedNote} from '../../actions/manuscriptCache';
 import {currentPenStates, forgetPageSizes, readMarkerPage, type MarkerPageRead} from '../../actions/markerPageAnalysis';
 import {
   confirmPenEditPlace,
-  placePenEditHere,
   resetRecognition,
   setPenEditCorrection,
   setPenEditEdges,
@@ -48,7 +47,7 @@ import {useTimingsExport} from './useTimingsExport';
 import type {PunctuationChar} from '../../domain/marks/shapes/punct';
 import type {ToDecideItem} from '../../domain/marks/toDecide';
 import {rememberIgnored} from '../../storage/ignoredMarks';
-import {convertSidemark} from '../../actions/sidemarkConvert';
+import {convertSidemark, placePenEditHere} from '../../actions/sidemarkConvert';
 import type {SidemarkKind} from '../../domain/penEditModel';
 
 export interface ManuscriptReview {

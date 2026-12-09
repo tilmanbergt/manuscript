@@ -115,22 +115,35 @@ const DIGIT_WIDTH_PX = 11;
 export const COMMENT_SIGN_TEXT = 'C';
 
 /**
+ * What the ring shows for "Insert right here" (technical-design-place-here-pin.md): drawn as a pin
+ * (`digitGlyphs.ts`); as text, in a textbox or on a screen, "●" (known to show on the A5 X).
+ */
+export const PLACE_HERE_TEXT = '●';
+
+/**
  * Second guard next to `userData`: a textbox holding only a one- or two-digit number, the "?"
- * of text without a mark, or a comment's "C", in a small font is treated as a pen-edit number
+ * of text without a mark, the "●" of text inserted right here, or a comment's "C", in a small font
+ * is treated as a pen-edit number
  * even if the host dropped its `userData`.
  */
 export function looksLikePenEditNumber(text: string | null | undefined, fontSize: number | null | undefined): boolean {
   return (
     typeof text === 'string' &&
-    /^(\d{1,2}|\?|C)$/.test(text.trim()) &&
+    /^(\d{1,2}|\?|●|C)$/.test(text.trim()) &&
     typeof fontSize === 'number' &&
     fontSize > 0 &&
     fontSize <= PEN_EDIT_NUMBER_MAX_FONT_SIZE
   );
 }
 
-/** What the number textbox shows: the number, or "?" for text without a mark. */
-export function penEditNumberText(number: number | null): string {
+/**
+ * What a tagged text's ring says: its number; "?" for text without a mark; the pin ("●") for text
+ * the user chose to insert right here (`here`), which has no mark and needs none.
+ */
+export function penEditNumberText(number: number | null, here = false): string {
+  if (here) {
+    return PLACE_HERE_TEXT;
+  }
   return number === null ? '?' : String(number);
 }
 
@@ -328,6 +341,7 @@ export function snippetSign(
   kind: PenEditKind,
   box: Rect,
   number: number | null,
+  here = false,
 ): {points: Point[]; text: string | null; textRect: Rect | null; textIn: Rect | null} {
   if (kind === 'comment') {
     const body = bubbleBody(box);
@@ -336,7 +350,7 @@ export function snippetSign(
   if (kind === 'image') {
     return {points: framePolygon(box), text: null, textRect: null, textIn: null};
   }
-  const text = penEditNumberText(number);
+  const text = penEditNumberText(number, here);
   return {points: snippetBadgePolygon(box), text, textRect: badgeTextRect(box, text, SNIPPET_NUMBER_FONT_SIZE), textIn: box};
 }
 

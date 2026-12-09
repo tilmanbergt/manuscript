@@ -64,7 +64,7 @@ export function locateHere(
       }
       return {
         kind: 'unclear',
-        reason: `Text ${penEditNumberText(number)} lies over the text of textbox ${inside.numInPage}. Move it between paragraphs, or select a mark.`,
+        reason: `Text ${penEditNumberText(number, true)} lies over the text of textbox ${inside.numInPage}. Move it between paragraphs, or select a mark.`,
       };
     }
     const above = [...column]
@@ -86,7 +86,7 @@ export function locateHere(
   if (beside) {
     return {
       kind: 'unclear',
-      reason: `Text ${penEditNumberText(number)} is beside textbox ${beside.numInPage}. Move it between paragraphs, or select a mark.`,
+      reason: `Text ${penEditNumberText(number, true)} is beside textbox ${beside.numInPage}. Move it between paragraphs, or select a mark.`,
     };
   }
 

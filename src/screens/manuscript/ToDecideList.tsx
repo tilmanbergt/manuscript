@@ -70,7 +70,7 @@ export default function ToDecideList({entries, selectedKey, onSelect, penStates,
             ) : item.kind === 'noParagraph' ? (
               <NoteSign kind={item.summary === 'Image' ? 'image' : 'comment'} />
             ) : (
-              <Text style={styles.ring}>{penEditNumberText(item.kind === 'noMark' ? null : item.number ?? null)}</Text>
+              <Text style={styles.ring}>{penEditNumberText(item.kind === 'noMark' ? null : item.number ?? null, item.here)}</Text>
             )}
             <View style={styles.body}>
               <Text style={styles.kind}>{KIND_LABELS[item.kind]}</Text>

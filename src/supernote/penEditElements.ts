@@ -1,7 +1,7 @@
 import {PluginCommAPI, PluginNoteAPI, TextBox, type Element} from 'sn-plugin-lib';
 import {NOTE_SYSTEM_FONT_PATH} from '../domain/fontPaths';
 import {
-  badgeNumberRect,
+  badgeTextRect,
   boundsOfPoints,
   numberFontSize,
   SNIPPET_NUMBER_FONT_SIZE,
@@ -273,10 +273,12 @@ function recognizedRect(element: Element): Rect | null {
 }
 
 /**
- * Select mark (technical-design-mark-dialogue.md §4.2): the snippet's "?" becomes its number (or
- * back to "?" when the mark couldn't be put on the page). One
- * read of the page's elements finds the snippet's number textbox by its `userData`; its text and
- * width change in place (`modifyPageElements`). Never throws; `error` says why it didn't change.
+ * What the ring at a tagged text says changes, the ring stays: Select mark
+ * (technical-design-mark-dialogue.md §4.2) puts the number for the "?" (or the "?" back when the
+ * mark couldn't be put on the page), "Insert right here" the pin (`here`,
+ * technical-design-place-here-pin.md). One read of the page's elements finds the ring's text by its
+ * `userData`; a textbox changes in place (`modifyPageElements`), drawn lines are drawn anew. Never
+ * throws; `error` says why it didn't change.
  */
 export async function setSnippetNumber(
   notePath: string,
@@ -284,6 +286,7 @@ export async function setSnippetNumber(
   id: string,
   number: number | null,
   anchor: Rect | null = null,
+  here = false,
 ): Promise<{changed: boolean; error: string | null}> {
   let elements: Element[] = [];
   try {
@@ -293,15 +296,16 @@ export async function setSnippetNumber(
     const numberBox = numberParts.find(element => element.textBox);
     const badge = own.find(element => parsePenEditUserData(element.userData)?.role === 'snippet');
     const badgeRect = boundsOfPoints(badge?.geometry?.points ?? []);
+    const text = penEditNumberText(number, here);
     if (!numberBox?.textBox && numberParts.length > 0 && badgeRect) {
-      return await redrawNumber(page, id, numberParts, badgeRect, number);
+      return await redrawNumber(page, id, numberParts, badgeRect, text);
     }
     if (!numberBox?.textBox) {
       return {changed: false, error: 'the text\'s "?" is not on the page'};
     }
-    numberBox.textBox.textContentFull = penEditNumberText(number);
+    numberBox.textBox.textContentFull = text;
     if (badgeRect) {
-      numberBox.textBox.textRect = badgeNumberRect(badgeRect, number, numberBox.textBox.fontSize ?? SNIPPET_NUMBER_FONT_SIZE);
+      numberBox.textBox.textRect = badgeTextRect(badgeRect, text, numberBox.textBox.fontSize ?? SNIPPET_NUMBER_FONT_SIZE);
     }
     const response = (await PluginCommAPI.modifyPageElements([numberBox], page, null)) as SdkResponse<number[]>;
     const error = response?.success ? null : 'modifyPageElements: ' + sdkErrorText(response, 'failed');
@@ -319,17 +323,17 @@ export async function setSnippetNumber(
  * the note saved. If the new lines can't be inserted, the ring is left without a number and the
  * error returned (an insert that fails here fails before NOTE changes the page).
  */
-async function redrawNumber(page: number, id: string, lines: Element[], ring: Rect, number: number | null): Promise<{changed: boolean; error: string | null}> {
+async function redrawNumber(page: number, id: string, lines: Element[], ring: Rect, text: string): Promise<{changed: boolean; error: string | null}> {
   const deleted = (await PluginCommAPI.deletePageElements(lines.map(element => element.numInPage), page, null)) as SdkResponse<boolean>;
   if (!deleted?.success) {
     return {changed: false, error: 'deletePageElements: ' + sdkErrorText(deleted, 'failed')};
   }
-  const rect = badgeNumberRect(ring, number, SNIPPET_NUMBER_FONT_SIZE);
+  const rect = badgeTextRect(ring, text, SNIPPET_NUMBER_FONT_SIZE);
   const placed = await insertTagElements({
     page,
     id,
     badges: [],
-    numbers: [{role: 'snippetnum', rect, box: ring, text: penEditNumberText(number)}],
+    numbers: [{role: 'snippetnum', rect, box: ring, text}],
     drawn: true,
   });
   return {changed: placed.placed, error: placed.error};
@@ -347,7 +351,7 @@ export async function replaceSnippetSign(
   notePath: string,
   page: number,
   id: string,
-  change: {from: PenEditKind; to: PenEditKind; fallback: Rect; anchor?: Rect | null},
+  change: {from: PenEditKind; to: PenEditKind; fallback: Rect; anchor?: Rect | null; fromHere?: boolean},
   drawn = false,
 ): Promise<{changed: boolean; error: string | null}> {
   let elements: Element[] = [];
@@ -359,8 +363,8 @@ export async function replaceSnippetSign(
     });
     const badge = own.find(element => parsePenEditUserData(element.userData)?.role === 'snippet');
     const box = boundsOfPoints(badge?.geometry?.points ?? []) ?? change.fallback;
-    const request = (kind: PenEditKind): TagElementsRequest => {
-      const sign = snippetSign(kind, box, null);
+    const request = (kind: PenEditKind, here = false): TagElementsRequest => {
+      const sign = snippetSign(kind, box, null, here);
       return {
         page,
         id,
@@ -377,7 +381,7 @@ export async function replaceSnippetSign(
     }
     const placed = await insertTagElements(request(change.to));
     if (!placed.placed) {
-      const back = own.length > 0 ? await insertTagElements(request(change.from)) : null;
+      const back = own.length > 0 ? await insertTagElements(request(change.from, change.fromHere)) : null;
       if (back && !back.placed) {
         console.warn('[PenEditElements] old sign not put back', JSON.stringify({id, error: back.error}));
       }

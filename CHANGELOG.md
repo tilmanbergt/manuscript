@@ -71,6 +71,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Changed
 
+- **"Insert right here" shows a pin.** Choosing Insert right here (on the card after tagging or under To decide) turns the text's "?" into a map pin in the same ring: the "?" now always means "still open", the pin "goes in where the handwriting starts". The Review's lists show it as ●.
 - The circles with numbers that Manuscript puts at marks are smaller (32 px, number size 20) and stay off the text: at a slash the ring sits right of its top, at a strike with short lines right of the right line's top, at a plain strike above its end; a caret's number gets a ring too. Circles already on pages keep their size.
 - A strike drawn right before you tag new text is a replace mark on its own - a plain strike for whole words, a strike with a short line at each end for exactly that part - and Manuscript draws the small circle for the number. A strike with something drawn after it stays a delete. Select mark takes a strike with short lines as an exact replacement too.
 - The circle with the number or "?" (and the comment's "C" bubble) now sits right beside your handwriting, 8 px left of its first stroke and centred on it; before, it went by the lasso's rectangle, which could start far left of the writing.

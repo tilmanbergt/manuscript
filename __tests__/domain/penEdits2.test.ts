@@ -10,7 +10,7 @@ import {
   type PenEditEntry,
   type PenEditIndex,
 } from '../../src/domain/penEditModel';
-import {badgeNumberRect, looksLikePenEditNumber, nextPenEditNumber, penEditNumberText} from '../../src/domain/penEditTags';
+import {badgeNumberRect, looksLikePenEditNumber, nextPenEditNumber, penEditNumberText, snippetSign} from '../../src/domain/penEditTags';
 describe('Select mark state', () => {
   const NOTE = '/storage/emulated/0/Note/a.note';
   const entry = (id: string, overrides: Partial<PenEditEntry> = {}): PenEditEntry => ({
@@ -105,6 +105,9 @@ describe('Select mark state', () => {
 
     it('shows "?" on the page and takes it for a pen-edit number', () => {
       expect(penEditNumberText(null)).toBe('?');
+      expect(penEditNumberText(null, true)).toBe('●');
+      expect(looksLikePenEditNumber('●', 28)).toBe(true);
+      expect(snippetSign('insertion', {left: 0, top: 0, right: 30, bottom: 30}, null, true).text).toBe('●');
       expect(penEditNumberText(12)).toBe('12');
       expect(looksLikePenEditNumber('?', 28)).toBe(true);
       expect(looksLikePenEditNumber('??', 28)).toBe(false);
