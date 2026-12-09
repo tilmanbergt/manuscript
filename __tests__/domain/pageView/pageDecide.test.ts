@@ -14,9 +14,21 @@ describe('pageDecide', () => {
   });
 
   it('shows the first rows of a long list and how many more there are', () => {
-    const result = pageDecide(['a', 'b', 'c', 'd', 'e', 'f'].map(key => item(key, 'unclear')), 4);
+    const result = pageDecide(['a', 'b', 'c', 'd', 'e', 'f'].map(key => item(key, 'unclear')), {max: 4});
     expect(result.rows.map(row => row.key)).toEqual(['a', 'b', 'c', 'd']);
     expect(result.more).toBe(2);
+  });
+
+  it('lists the rows top to bottom by their place, items without a place last', () => {
+    const at = (key: string, top: number | null): DecideInput => ({...item(key, 'unclear'), rect: top === null ? null : {top}});
+    const result = pageDecide([at('low', 900), at('none', null), at('high', 100), at('middle', 500)]);
+    expect(result.rows.map(row => row.key)).toEqual(['high', 'middle', 'low', 'none']);
+  });
+
+  it('lists an unsure place as a row on a page without lines (allRows)', () => {
+    const result = pageDecide([item('a', 'placeOpen', 2), item('b', 'noMark')], {allRows: true});
+    expect(result.inline).toEqual([]);
+    expect(result.rows.map(row => row.key)).toEqual(['a', 'b']);
   });
 
   it('signs numbered text with its number and a question mark', () => {

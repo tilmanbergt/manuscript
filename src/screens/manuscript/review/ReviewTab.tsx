@@ -6,7 +6,8 @@
  * (`panel/ContentsPanel`). The panel's ‹ › step through the page's items; × closes it. Above the
  * page one quiet line: "Reading page n…" while ‹ Edits › waits, and the links "Read n ›" and
  * "Note ›". While a text
- * is being corrected or Drop asks, Apply and the page turns wait (`onBlockedChange`).
+ * is being corrected, Adjust… is open or Drop asks, Apply, the page turns, Close and "Note ›" wait
+ * (`onBlockedChange`).
  */
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
@@ -32,7 +33,12 @@ import ParagraphPanel from './panel/ParagraphPanel';
 import {subjectKey, type ReviewNav} from './useReviewNav';
 import type {Outline} from '../outline/useOutline';
 
-type PendingDrop = {title: string; page: number; items: DropItem[]; withHandwriting: boolean; forAttention: boolean};
+/**
+ * Drop's question: it stays until answered or its item goes (the subject closes). What is dropped
+ * is taken from the item as it is when Drop is confirmed, so a page read again meanwhile can't
+ * drop old numbers.
+ */
+type PendingDrop = {title: string; page: number; withHandwriting: boolean; forAttention: boolean};
 
 interface Props {
   review: ManuscriptReview;
@@ -68,16 +74,19 @@ export default function ReviewTab({
   const {page, subject, open, showPage} = nav;
 
   useEffect(() => onBlockedChange(editing || adjusting || !!pendingDrop || droppingNote), [adjusting, droppingNote, editing, onBlockedChange, pendingDrop]);
+  // Adjust… ended (Apply or Cancel): its nudges are stored now, not after a pause.
+  const {flushEdges} = review;
+  useEffect(() => {
+    if (!adjusting) {
+      flushEdges();
+    }
+  }, [adjusting, flushEdges]);
   // A new subject or a new reading ends a question or a correction.
   const leave = () => {
     setEditing(false);
     setPendingDrop(null);
     setDroppingNote(false);
   };
-  useEffect(() => {
-    setPendingDrop(null);
-    setDroppingNote(false);
-  }, [view]);
   const openKey = subjectKey(subject);
   useEffect(() => {
     setEditing(false);
@@ -127,17 +136,25 @@ export default function ReviewTab({
 
   const askDrop = (title: string, at: number, items: DropItem[], forAttention: boolean) => {
     setEditing(false);
-    setPendingDrop({title, page: at, items, withHandwriting: items.some(item => !!item.penEditId), forAttention});
+    setPendingDrop({title, page: at, withHandwriting: items.some(item => !!item.penEditId), forAttention});
   };
+  // The open item's drop as it is now.
+  const dropNow: DropItem | null = selected
+    ? dropItemOfOperation(selected.operation)
+    : decided && decided.item.kind !== 'noParagraph'
+    ? dropItemOfToDecide(decided.item)
+    : null;
   const dropConfirm = pendingDrop ? (
     <DropConfirm
       title={pendingDrop.title}
       withHandwriting={pendingDrop.withHandwriting}
       busy={busy}
       onDrop={erase => {
-        const {page: at, items} = pendingDrop;
+        const at = pendingDrop.page;
         setPendingDrop(null);
-        review.drop(at, items, erase);
+        if (dropNow) {
+          review.drop(at, [dropNow], erase);
+        }
       }}
       onCancel={() => setPendingDrop(null)}
     />
@@ -241,6 +258,7 @@ export default function ReviewTab({
       editing={editing && !!decidedPen}
       onEditing={setEditing}
       onSaveText={text => decidedPen && review.correct(decidedPen.id, text)}
+      onRecognizeAgain={() => decidedPen && review.recognizeAgain(decidedPen.id)}
       onHere={(edges, option) => review.here(decided.page, decided.item, edges, option)}
       onSelectMark={() => decided.item.penEditId && review.selectMark(decided.item.penEditId, onClose)}
       onPlaceHere={() => decided.item.penEditId && review.placeHere(decided.page, decided.item.penEditId)}
@@ -296,7 +314,7 @@ export default function ReviewTab({
       onDrop={() => notes.drop(noted.row)}
     />
   ) : subject?.kind === 'paragraph' ? (
-    <ParagraphPanel outline={outline} page={subject.page} numInPage={subject.numInPage} disabled={busy || loading} />
+    <ParagraphPanel outline={outline} page={subject.page} numInPage={subject.numInPage} disabled={busy || loading} onReviewPage={showPage} />
   ) : subject?.kind === 'contents' ? (
     <ContentsPanel
       outline={outline}
@@ -330,7 +348,7 @@ export default function ReviewTab({
         {nav.readingFor !== null ? <Text style={styles.linkText}>{`Reading page ${nav.readingFor + 1}…`}</Text> : null}
         <View style={styles.spacer} />
         {unread.length > 0 ? <TextLink label={`Read ${unread.length} ›`} accessibilityLabel={`Read ${plural(unread.length, 'page')}`} onPress={() => readPages(unread)} disabled={disabled} /> : null}
-        {pageCount > 0 ? <TextLink label="Note ›" accessibilityLabel="Open this page in the note" onPress={() => onGoToPage(page)} disabled={disabled} /> : null}
+        {pageCount > 0 ? <TextLink label="Note ›" accessibilityLabel="Open this page in the note" onPress={() => onGoToPage(page)} disabled={disabled || locked} /> : null}
       </View>
       <View style={styles.page}>
         {viewReview?.state === 'failed' ? (

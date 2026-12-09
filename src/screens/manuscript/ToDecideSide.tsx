@@ -36,6 +36,8 @@ interface Props {
   editing: boolean;
   onEditing: (editing: boolean) => void;
   onSaveText: (text: string | null) => void;
+  /** Read the handwriting again (the typed text stays). */
+  onRecognizeAgain: () => void;
   onHere: (edges: EdgeShift | null, option?: number) => void;
   onSelectMark: () => void;
   onPlaceHere: () => void;
@@ -59,6 +61,7 @@ export default function ToDecideSide({
   editing,
   onEditing,
   onSaveText,
+  onRecognizeAgain,
   onHere,
   onSelectMark,
   onPlaceHere,
@@ -92,7 +95,7 @@ export default function ToDecideSide({
         <Text style={styles.meta}>{where}</Text>
       </View>
       {item.kind === 'noMark' && pen ? (
-        <PenText pen={pen} editing={editing} onEditing={onEditing} busy={busy} onSaveText={onSaveText} />
+        <PenText pen={pen} editing={editing} onEditing={onEditing} busy={busy} onSaveText={onSaveText} onRecognizeAgain={onRecognizeAgain} />
       ) : null}
       {item.kind !== 'noMark' && item.strokes.length > 0 ? <StrokeDrawing strokes={item.strokes} style={styles.picture} /> : null}
       {item.kind === 'unclear' && item.words ? <Text style={styles.words}>Under it: "{item.words}"</Text> : null}

@@ -225,6 +225,55 @@ describe('PageBody', () => {
     expect(texts(tree.root)).toContain('4');
   });
 
+  it('lists what waits for a decision on a page without text and opens the panel there', async () => {
+    const empty = {
+      ...preview,
+      operations: [],
+      results: {},
+      pageText: {textboxes: []},
+      toDecide: [
+        {key: 'q', kind: 'noMark', summary: 'Text 6', reason: 'No mark found.', number: 6, rect: {left: 100, top: 300, right: 200, bottom: 340}},
+        {key: 'u', kind: 'placeOpen', summary: 'Insertion 2', reason: 'Two places.', number: 2, rect: {left: 100, top: 100, right: 200, bottom: 140}},
+      ],
+    } as unknown as EditMarkerPreview;
+    const renderPanel = jest.fn(() => null);
+    const {tree, onOpen} = await draw({preview: empty, renderPanel});
+    const shown = texts(tree.root);
+    expect(shown).toContain('No text on this page.');
+    expect(shown.some(text => text.startsWith('Insertion 2'))).toBe(true);
+    expect(shown.some(text => text.startsWith('Text 6'))).toBe(true);
+    expect(renderPanel).toHaveBeenCalled();
+    const row = tree.root.findAll(node => node.props.accessibilityLabel === 'To decide: Text 6' && typeof node.props.onPress === 'function')[0];
+    act(() => row.props.onPress());
+    expect(onOpen).toHaveBeenCalledWith({kind: 'decide', key: 'q'});
+  });
+
+  it('says only "No text on this page." when a page without text has nothing to decide', async () => {
+    const empty = {...preview, operations: [], results: {}, pageText: {textboxes: []}} as unknown as EditMarkerPreview;
+    const {tree} = await draw({preview: empty});
+    expect(texts(tree.root)).toEqual(['No text on this page.']);
+  });
+
+  it('lets a page that shrank to fit grow back once the page is read again', async () => {
+    const long = {
+      ...preview,
+      base: {id: 'first'},
+      results: {},
+      pageText: {textboxes: Array.from({length: 30}, (_, index) => ({...(preview.pageText as {textboxes: object[]}).textboxes[0], uuid: `p${index}`, numInPage: index, operations: []}))},
+      operations: [],
+    } as unknown as EditMarkerPreview;
+    const {tree} = await draw({preview: long});
+    const size = () => {
+      const node = tree.root.findAll(item => item.type === Text && typeof item.props.onTextLayout === 'function')[0];
+      return ([] as Array<{fontSize?: number}>).concat(node.props.style).reduce((found, style) => style?.fontSize ?? found, 0);
+    };
+    expect(size()).toBeLessThan(20);
+    await act(async () => {
+      tree.update(<PageBody page={0} preview={{...long, base: {id: 'again'}} as unknown as EditMarkerPreview} current={null} onOpen={jest.fn()} />);
+    });
+    expect(size()).toBe(20);
+  });
+
   it('says a page is being read while it has no reading', async () => {
     const {tree} = await draw({preview: null, page: 3});
     expect(texts(tree.root)).toContain('Reading page 4…');

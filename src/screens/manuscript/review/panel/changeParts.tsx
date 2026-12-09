@@ -22,7 +22,7 @@ export type PenDetail = {
 };
 
 const STATUS_HINT: Record<PenOperationStatus, string> = {
-  recognizing: 'Being read…',
+  recognizing: 'Being read… or tap to write the text',
   ready: '',
   failed: 'Not read: tap to write the text',
   empty: 'Nothing read: tap to write the text',
@@ -89,7 +89,7 @@ export function PenText({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Correct the text of ${name}`}
-            disabled={busy || pen.status === 'recognizing'}
+            disabled={busy}
             onPress={() => onEditing(true)}>
             <Text style={[styles.penText, !pen.text ? styles.muted : null]}>{pen.text || STATUS_HINT[pen.status]}</Text>
           </Pressable>

@@ -3,7 +3,7 @@
  * §4.4, §14): the page as it will read after Apply, as one column of text. Every paragraph starts
  * at the same left edge, wraps in the same width with the note's own line breaks, and has the
  * same gap to the next; sizes follow the paragraph's size relative to the page's body text
- * (`domain/pageView/flowLines.ts`). A full page shrinks once to fit. All text is drawn in the
+ * (`domain/pageView/flowLines.ts`). A full page shrinks once to fit and grows back when the page is read again. All text is drawn in the
  * regular weight, also what is bold in the note: bold marks new text only. Swapped words
  * italic, handwriting not read yet as a grey placeholder, underlines beside removed text. Once the
  * text layout reports its lines, every sign - the changes (the pen edit's number or the mark's
@@ -74,13 +74,23 @@ export default function PageBody({
     return <Centered onLayout={onLayout} text={`Reading page ${page + 1}…`} />;
   }
   if (paragraphs.length === 0) {
-    return <Centered onLayout={onLayout} text="No text on this page." />;
+    // A page without text can still hold something to decide (tagged text waiting for a place,
+    // a comment without a paragraph): listed under the hint, opened in the panel as anywhere else.
+    if (data.toDecide.length === 0) {
+      return <Centered onLayout={onLayout} text="No text on this page." />;
+    }
+    return (
+      <View style={styles.body} onLayout={onLayout}>
+        {room ? <EmptyPage data={data} room={room} current={current} onOpen={onOpen} renderPanel={renderPanel} /> : null}
+      </View>
+    );
   }
   return (
     <View style={styles.body} onLayout={onLayout}>
       {room ? (
         <DrawnPage
           key={page}
+          reading={preview.base}
           paragraphs={paragraphs}
           data={data}
           room={room}
@@ -100,6 +110,39 @@ function Centered({text, onLayout}: {text: string; onLayout: (event: LayoutChang
   return (
     <View style={[styles.body, styles.centered]} onLayout={onLayout}>
       <Text style={styles.hint}>{text}</Text>
+    </View>
+  );
+}
+
+/** A page without text: the hint, every To decide item as a row under it, and the panel. */
+function EmptyPage({
+  data,
+  room,
+  current,
+  onOpen,
+  renderPanel,
+}: {
+  data: NonNullable<ReturnType<typeof pageViewInputOf>>;
+  room: {width: number; height: number};
+  current: Props['current'];
+  onOpen: (hit: Hit) => void;
+  renderPanel: Props['renderPanel'];
+}): React.JSX.Element {
+  const frame = useMemo(() => flowFrame(room), [room]);
+  const decide = useMemo(() => pageDecide(data.toDecide, {allRows: true}), [data.toDecide]);
+  const hintBottom = FRAME.textTop + EMPTY_HINT;
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <Text style={[styles.hint, styles.abs, {left: FRAME.textLeft, top: FRAME.textTop, width: frame.panelX - FRAME.textLeft}]}>No text on this page.</Text>
+      <DecideBlock
+        decide={decide}
+        top={hintBottom + SPACING_BLOCK}
+        width={frame.panelX - FRAME.textLeft}
+        columnX={frame.columnX}
+        current={current?.kind === 'decide' ? current.id : null}
+        onOpen={key => onOpen({kind: 'decide', key})}
+      />
+      {renderPanel ? renderPanel({...frame, textBottom: hintBottom}) : null}
     </View>
   );
 }
@@ -158,6 +201,7 @@ function layoutOf(
 }
 
 function DrawnPage({
+  reading,
   paragraphs,
   data,
   room,
@@ -168,6 +212,8 @@ function DrawnPage({
   onParagraph,
   paragraphUuid,
 }: {
+  /** The page's analysis: a new one (the page read again) lets a shrunk page grow back. */
+  reading: EditMarkerPreview['base'];
   paragraphs: ViewParagraph[];
   data: NonNullable<ReturnType<typeof pageViewInputOf>>;
   room: {width: number; height: number};
@@ -189,12 +235,26 @@ function DrawnPage({
   // by a letter) is laid out at once with the places known.
   const [flowed, setFlowed] = useState<Map<string, Flowed> | null>(null);
   const known = useRef(new Map<string, Partial<Flowed>>());
+  // A page read again starts at full size again; the next fit waits for the text measured at that
+  // size. Not on a new pen text or an Adjust step, so the page doesn't jump while nudging.
+  const lastReading = useRef(reading);
+  const waitForMeasure = useRef(false);
+  useEffect(() => {
+    if (reading !== lastReading.current) {
+      lastReading.current = reading;
+      if (scale !== 1) {
+        waitForMeasure.current = true;
+        setScale(1);
+      }
+    }
+  }, [reading, scale]);
   const complete = (items: Map<string, Partial<Flowed>>) =>
     paragraphs.every(paragraph => {
       const item = items.get(paragraph.id);
       return item?.y !== undefined && item.lines !== undefined;
     });
   const report = (id: string, part: Partial<Flowed>) => {
+    waitForMeasure.current = false;
     known.current.set(id, {...known.current.get(id), ...part});
     if (complete(known.current)) {
       setFlowed(new Map(known.current as Map<string, Flowed>));
@@ -225,6 +285,10 @@ function DrawnPage({
     }
     onLines?.(layout.frameLines.map(line => line.opIds).filter(opIds => opIds.length > 0));
     const available = room.height - FRAME.textTop - reserve;
+    // After growing back: the layout measured before is not this size's, wait for the new one.
+    if (waitForMeasure.current) {
+      return;
+    }
     if (layout.height > available && scale > FLOW.minScale) {
       setScale(Math.max(FLOW.minScale, (scale * available) / layout.height));
     }
@@ -325,6 +389,8 @@ function DrawnPage({
 }
 
 const SPACING_BLOCK = 12;
+/** The hint's height on a page without text. */
+const EMPTY_HINT = 32;
 /**
  * Under the text: what waits for a decision, name and why on the left, its sign right in the
  * column. A tap opens the item; the last row of a long list stands for the rest as well.

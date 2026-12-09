@@ -46,8 +46,8 @@ type Options = {
   stop: () => Promise<void>;
   /** Reads these pages again, keeping the status line. */
   reread: (pages: number[]) => Promise<void>;
-  /** Reads every page read so far again (unchanged pages keep their analysis). */
-  rereadAll: () => Promise<void>;
+  /** After an apply: the applied pages read again, the others checked in the background. */
+  afterApply: (applied: number[]) => Promise<void>;
   options: Pick<ReviewOptions, 'choose'>;
 };
 
@@ -62,7 +62,7 @@ export function useReviewWrites({
   setStatus,
   stop,
   reread,
-  rereadAll,
+  afterApply,
   options,
 }: Options): ReviewWrites {
   /** Applies these plans (one per page) after a backup; the card stays open and reads the pages again. */
@@ -94,7 +94,7 @@ export function useReviewWrites({
           // The Review stays as it is: the pages are read again and the next can be applied.
           onApplied(appliedPages);
           setStatus({text: `${result.message} Backup: ${fileNameOf(result.backupPath)}`});
-          await rereadAll();
+          await afterApply(appliedPages);
         })
         .catch(error => {
           console.warn('[Manuscript] apply failed', String(error));
@@ -102,7 +102,7 @@ export function useReviewWrites({
         })
         .finally(() => setBusy(false));
     },
-    [busy, loading, notePath, onApplied, rereadAll, setBusy, setStatus, stop],
+    [afterApply, busy, loading, notePath, onApplied, setBusy, setStatus, stop],
   );
 
   const apply = useCallback(() => applyPlans(view.plans, view.pendingCount), [applyPlans, view]);

@@ -326,8 +326,13 @@ export function placeMarginSigns(
     signs.push({kind: 'decide', key: item.key, y: middle < nearest.rect.top ? drawnTop(nearest) : drawnTop(nearest) + drawnHeight(nearest)});
   });
   notes.forEach(note => {
-    const paragraph = note.paragraphUuid ? original.find(item => item.uuid === note.paragraphUuid) : undefined;
-    signs.push({kind: note.kind, key: note.key, y: paragraph ? drawnTop(paragraph) : note.rect.top});
+    // Beside its paragraph; without one on the page, beside the paragraph nearest to it (its own
+    // place is in page pixels, not in the drawn column).
+    const middle = (note.rect.top + note.rect.bottom) / 2;
+    const paragraph =
+      (note.paragraphUuid ? original.find(item => item.uuid === note.paragraphUuid) : undefined) ??
+      [...original].sort((a, b) => distance(middle, a.rect) - distance(middle, b.rect))[0];
+    signs.push({kind: note.kind, key: note.key, y: paragraph ? drawnTop(paragraph) : 0});
   });
   return signs.sort((a, b) => a.y - b.y);
 }

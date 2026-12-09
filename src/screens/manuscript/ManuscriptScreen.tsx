@@ -202,10 +202,12 @@ function ManuscriptCard({
   // And a level change or a clean up moves textboxes: the Review checks its pages again (pages
   // they didn't touch keep their analysis).
   const refreshReview = useRef(review.recheck);
+  const shownPageRef = useRef(nav.page);
+  shownPageRef.current = nav.page;
   refreshReview.current = review.recheck;
   useEffect(() => {
     if (outline.applied) {
-      refreshReview.current();
+      refreshReview.current(shownPageRef.current);
       sourceAfterApply.current.refind();
     }
   }, [outline.applied]);
@@ -329,7 +331,7 @@ function ManuscriptCard({
       : changes.entries.some(
           entry => entry.operation.penEditId === focusPenEditId,
         )
-      ? 'Mark found: the change is in the list now.'
+      ? 'Mark found: its change is open.'
       : changes.toDecide.some(item => item.item.penEditId === focusPenEditId)
       ? 'Mark selected, but its place is still open: see To decide.'
       : null;
@@ -360,6 +362,8 @@ function ManuscriptCard({
         onCheatSheet: putCheatSheet,
       }}
       onClose={onClose}
+      // While a text is corrected, Adjust… is open or Drop asks, Close waits like the tabs.
+      closeDisabled={tab === 'review' && reviewBlocked}
       status={status}
       primary={primary}
       accessory={accessory}

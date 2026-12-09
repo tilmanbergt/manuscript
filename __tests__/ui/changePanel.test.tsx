@@ -109,4 +109,13 @@ describe('ChangePanel', () => {
     const asked = render({dropConfirm: <Text>Drop it?</Text>});
     expect(findPress(asked.tree, 'Adjust…')).toBeNull();
   });
+
+  it('lets the text be typed while it is still being read', () => {
+    const onEditing = jest.fn();
+    const pen = {view: {id: 'pe1', number: 4, pictureUri: 'file:///x.png'}, status: 'recognizing', text: ''} as unknown as React.ComponentProps<typeof ChangePanel>['pen'];
+    const {tree} = render({pen, onEditing});
+    expect(JSON.stringify(tree.toJSON())).toContain('Being read… or tap to write the text');
+    press(tree, 'Correct the text of 4');
+    expect(onEditing).toHaveBeenCalledWith(true);
+  });
 });

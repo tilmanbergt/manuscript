@@ -39,6 +39,7 @@ function render(item: ToDecideItem) {
         editing={false}
         onEditing={() => undefined}
         onSaveText={() => undefined}
+        onRecognizeAgain={() => undefined}
         onHere={calls.here}
         onSelectMark={calls.selectMark}
         onPlaceHere={calls.placeHere}

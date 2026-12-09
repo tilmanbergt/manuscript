@@ -137,6 +137,18 @@ export function relocatePreview(preview: EditMarkerPreview, page: number): EditM
 export type CheckItem = {page: number; mode: 'check' | 'probe'};
 
 /**
+ * After an apply (technical-design-page-workspace-fixes.md F5): the pages it wrote are read again
+ * at once, fresh; every other page read before is only checked in the background by its
+ * fingerprint, nearest to `current` first, and keeps its analysis when unchanged.
+ */
+export function afterWrite(read: number[], written: number[], current: number): {foreground: number[]; checks: CheckItem[]} {
+  const wrote = new Set(written);
+  const foreground = [...wrote].sort((a, b) => a - b);
+  const others = read.filter(page => !wrote.has(page));
+  return {foreground, checks: checkOrder(current, others).map(page => ({page, mode: 'check' as const}))};
+}
+
+/**
  * The background queue when the card opens (technical-design-review-speed.md §3.2, §5): every page
  * but the one read in the foreground, nearest to the current page first; pages shown from the cache
  * are checked, the others probed. Pages the plugin created (`written`, shown as done) are probed

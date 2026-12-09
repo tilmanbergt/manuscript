@@ -65,6 +65,8 @@ interface Props {
     | {title: string; text: string}
     | {title: string; marks: true; firstStart?: boolean; onFirstStartDone?: () => void; onCheatSheet?: () => void};
   onClose?: () => void;
+  /** Close waits (a text being typed or a question open that must be finished or cancelled first). */
+  closeDisabled?: boolean;
   status?: FrameStatus | null;
   primary?: FramePrimary;
   /** Shown right before the primary button. */
@@ -82,6 +84,7 @@ export default function ScreenFrame({
   actions,
   help,
   onClose,
+  closeDisabled = false,
   status,
   primary,
   accessory,
@@ -133,7 +136,7 @@ export default function ScreenFrame({
             />
           ))}
           {help && <PillButton label="?" accessibilityLabel="Help" onPress={() => setHelpOpen(true)} />}
-          {onClose && <PillButton label="Close" onPress={onClose} />}
+          {onClose && <PillButton label="Close" onPress={onClose} disabled={closeDisabled} />}
         </View>
       </View>
       <View style={styles.body}>
