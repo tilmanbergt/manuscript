@@ -6,7 +6,7 @@
  */
 import {stackBoxes, type StackBox} from '../blockStacking';
 import type {ParagraphResult, ResultSegment} from '../markerDiff';
-import type {ReviewOperationKind} from '../markerTypes';
+import type {PageTextbox, ReviewOperationKind} from '../markerTypes';
 import {textArea, type PageLayout} from '../pageLayout';
 import type {Rect} from '../textboxModel';
 
@@ -15,17 +15,7 @@ export const BEING_READ = '✎ being read';
 /** The placeholder for a pen edit that was read but gave no text. */
 export const NOT_READ = '✎ not read';
 
-/** One textbox of the page as the page view needs it, in reading order. */
-export type PageTextbox = {
-  uuid: string;
-  text: string;
-  rect: Rect;
-  fontSize: number;
-  fontPath: string | null;
-  bold: boolean;
-  heading: boolean;
-  region: 'text' | 'aside';
-};
+export type {PageTextbox};
 
 /** A paragraph an insertion between paragraphs creates. */
 export type NewParagraphResult = {

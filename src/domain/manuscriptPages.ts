@@ -152,7 +152,7 @@ export function relocatePreview(preview: EditMarkerPreview, page: number): EditM
     return null;
   }
   const moved = {...base, page, ...(base.paragraphs ? {paragraphs: base.paragraphs.map(item => ({...item, page}))} : {})};
-  return assembleMarkerPreview(moved, base.penStates, preview.fontWarning);
+  return {...assembleMarkerPreview(moved, base.penStates, preview.fontWarning), pageText: preview.pageText};
 }
 
 /** A page for the card's background queue: checked again (shown from the cache) or probed (not read). */

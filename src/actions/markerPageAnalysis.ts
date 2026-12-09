@@ -41,7 +41,7 @@ import {cachedPage, poolHit, rememberPage} from './manuscriptCache';
 import {waitForPageWrites} from './pageWrites';
 import {loadPenEditContext, pageBadges, placeCaretInsertions, stateOf, syncPenEditsWithPage} from './penEditReview';
 import {relocatePreview} from '../domain/manuscriptPages';
-import {readNotesOfPage} from './notesRead';
+import {pageTextOf, readNotesOfPage} from './notesRead';
 import type {NoteRow} from '../domain/notes/noteRows';
 
 /**
@@ -137,7 +137,7 @@ async function readPage(
       const summary = quietSummary(pageElements as unknown as PageElementData[]);
       perfEvent('page.quiet', {page, ...summary});
       logEditMarker('quietPage', {page, ...summary});
-      const preview = createEmptyPreview();
+      const preview = {...createEmptyPreview(), pageText: pageTextOf(page, pageElements)};
       rememberPage(notePath, page, check.fingerprint, preview);
       endRead({reused: false, quiet: true, elements: pageElements.length});
       return {preview, reused: false};
@@ -148,7 +148,7 @@ async function readPage(
     }
     noteDiagnosticsPage(page);
     logEditMarker('previewStart', {page, calibration});
-    const preview = await analyzePage(context, calibration, readAt);
+    const preview = {...(await analyzePage(context, calibration, readAt)), pageText: pageTextOf(page, pageElements)};
     if (preview.fontWarning) {
       logEditMarker('fontWarning', {fontWarning: preview.fontWarning});
     }

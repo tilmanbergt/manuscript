@@ -1,11 +1,13 @@
 import type {Element, TextBox} from 'sn-plugin-lib';
 import {parseBlockTag} from '../domain/blockTag';
+import {DEFAULT_HEADING_CONTEXT, headingLevel} from '../domain/headingRule';
+import type {PageTextbox} from '../domain/markerTypes';
 import {movedNote, paragraphAt, type NoteRow, type PageParagraph} from '../domain/notes/noteRows';
 import {paragraphOf, sectionAt, sectionsOf, type ParagraphResult, type Section} from '../domain/notes/paragraphOf';
 import {storageId, updatePenEdit, type PenEditEntry} from '../domain/penEditModel';
 import {isNoteKind} from '../domain/penEditTags';
 import {isNormalTextElement, sortTextElements} from '../domain/textboxEditPlan';
-import type {Rect} from '../domain/textboxModel';
+import {DEFAULT_FONT_SIZE, type Rect} from '../domain/textboxModel';
 import {changePenEditIndex, penEditPictureUri, readPenEditIndex} from '../storage/penEditStore';
 import {readNotePageCount, readPageElements} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
@@ -43,6 +45,31 @@ export function pageParagraphs(page: number, pageElements: Element[]): {paragrap
       text: textbox.textBox.textContentFull || '',
     })),
   };
+}
+
+/**
+ * Every textbox of the page as the Review's page view draws it (technical-design-page-review.md
+ * §14), in reading order, from the elements the reading already holds: region as for the notes'
+ * paragraphs, heading by the one heading rule (a NOTE title's cover is not looked up for this).
+ */
+export function pageTextOf(page: number, pageElements: Element[]): PageTextbox[] {
+  const textboxes = sortTextElements(pageElements.filter(isNormalTextElement) as TextElement[]);
+  const {paragraphs} = pageParagraphs(page, pageElements);
+  return textboxes.map((textbox, index) => {
+    const box = textbox.textBox;
+    const text = box.textContentFull || '';
+    return {
+      uuid: textbox.uuid,
+      numInPage: textbox.numInPage,
+      text,
+      rect: {...box.textRect},
+      fontSize: box.fontSize || DEFAULT_FONT_SIZE,
+      fontPath: box.fontPath || null,
+      bold: (box.textBold ?? 0) !== 0,
+      heading: headingLevel({text, tag: parseBlockTag(textbox.userData)}, DEFAULT_HEADING_CONTEXT) > 0,
+      region: paragraphs[index]?.region ?? 'text',
+    };
+  });
 }
 
 /** Looks for a block on the other pages, nearest first: its page's paragraphs, or null. */

@@ -1,0 +1,55 @@
+/**
+ * What the page view draws, taken from a page's preview (technical-design-page-review.md §4, §14):
+ * the page's textboxes, the changed paragraphs' results, the new paragraphs with their neighbours
+ * by uuid, the change kinds, which pen edits are still being recognized, the To decide items and
+ * the notes. Null when the reading has no page text (a page the plugin wrote, not read since).
+ * Pure.
+ */
+import type {EditMarkerPreview} from '../markerTypes';
+import type {NewParagraphResult, PageViewInput} from './pageViewModel';
+
+export type PageViewData = PageViewInput & {
+  toDecide: Array<{key: string; rect: EditMarkerPreview['toDecide'][number]['rect']}>;
+  notes: Array<{key: string; kind: 'comment' | 'image'; paragraphUuid: string | null; rect: {left: number; top: number; right: number; bottom: number}}>;
+};
+
+export function pageViewInputOf(preview: EditMarkerPreview): PageViewData | null {
+  const textboxes = preview.pageText;
+  if (!textboxes) {
+    return null;
+  }
+  const uuidOf = (numInPage: number | null) =>
+    numInPage === null ? null : textboxes.find(textbox => textbox.numInPage === numInPage)?.uuid ?? null;
+  const newParagraphs: NewParagraphResult[] = (preview.newParagraphs ?? []).map(draft => ({
+    opId: draft.opId,
+    segments: draft.segments.map(segment => ({...segment, op: draft.opId})),
+    afterUuid: uuidOf(draft.aboveNumInPage),
+    beforeUuid: uuidOf(draft.belowNumInPage),
+    left: draft.left,
+    width: draft.width,
+    fontSize: draft.fontSize,
+    fontPath: draft.fontPath,
+    bold: draft.bold,
+    ...(draft.top !== undefined ? {top: draft.top} : {}),
+  }));
+  const kindOf = Object.fromEntries(preview.operations.map(operation => [operation.id, operation.kind]));
+  const pendingReading = Object.fromEntries(
+    preview.operations
+      .filter(operation => operation.penStatus !== undefined && operation.penStatus !== 'ready')
+      .map(operation => [operation.id, operation.penStatus === 'recognizing']),
+  );
+  return {
+    textboxes,
+    results: preview.results,
+    newParagraphs,
+    kindOf,
+    pendingReading,
+    toDecide: preview.toDecide.map(item => ({key: item.key, rect: item.rect})),
+    notes: (preview.base?.notes ?? []).map(row => ({
+      key: row.id,
+      kind: row.kind === 'image' ? 'image' : 'comment',
+      paragraphUuid: row.at?.uuid ?? null,
+      rect: row.rect,
+    })),
+  };
+}

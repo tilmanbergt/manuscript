@@ -16,6 +16,7 @@ const page = {width: 1404, height: 1872};
 function box(uuid: string, text: string, top: number, height = 100, extra: Partial<PageTextbox> = {}): PageTextbox {
   return {
     uuid,
+    numInPage: 0,
     text,
     rect: {left: 100, top, right: 1100, bottom: top + height},
     fontSize: 30,
