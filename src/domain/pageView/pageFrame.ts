@@ -34,7 +34,30 @@ export type PageFrame = {
   panelWidth: number;
   /** The drawn text's bottom on the screen. */
   textBottom: number;
+  /** The width the text wraps in. */
+  textWidth: number;
 };
+
+/**
+ * The frame of the text column (`flowLines.ts`): the text from the fixed left edge to where the
+ * panel's share of the width begins, the sign column right after it. The text's bottom is known
+ * once it is laid out.
+ */
+export function flowFrame(room: {width: number; height: number}): PageFrame {
+  const textWidth = Math.max(100, Math.floor(room.width * (1 - FRAME.panelShare) - FRAME.textLeft - FRAME.gap - FRAME.sign));
+  const textRight = FRAME.textLeft + textWidth;
+  const panelX = Math.round(textRight + 2);
+  return {
+    scale: 1,
+    offsetX: FRAME.textLeft,
+    offsetY: FRAME.textTop,
+    columnX: textRight + FRAME.gap + FRAME.sign / 2,
+    panelX,
+    panelWidth: room.width - panelX,
+    textBottom: FRAME.textTop,
+    textWidth,
+  };
+}
 
 /**
  * `bounds`: the drawn paragraphs' extent on the page; `reserveBottom`: room kept below the text
@@ -55,6 +78,7 @@ export function pageFrame(bounds: Bounds, room: {width: number; height: number},
     panelX,
     panelWidth: room.width - panelX,
     textBottom: FRAME.textTop + height * scale,
+    textWidth: width * scale,
   };
 }
 

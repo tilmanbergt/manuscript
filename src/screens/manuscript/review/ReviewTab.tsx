@@ -337,7 +337,6 @@ export default function ReviewTab({
           <EmptyState title={`Page ${page + 1} could not be read`} text={viewReview.message} />
         ) : (
           <PageBody
-            notePath={note?.notePath ?? ''}
             page={page}
             preview={viewReview?.state === 'read' ? viewReview.preview : null}
             current={current}

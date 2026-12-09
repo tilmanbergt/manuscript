@@ -1,50 +1,17 @@
-// Renders the Review's page view (src/screens/manuscript/review/PageBody.tsx) with a measured
-// page: the lines are drawn with the change in bold, its sign right of the text (the pen edit's
+// Renders the Review's page view (src/screens/manuscript/review/PageBody.tsx) with the text
+// layout faked (40 characters a line, 30 dp high): the lines are drawn with the change in bold, its sign right of the text (the pen edit's
 // number or the mark's shape) opens it, a tap on the line opens the line's first change, removed
 // text underlines the words beside it, and a page not read yet says so.
 import React from 'react';
 import {Pressable, Text} from 'react-native';
 import renderer, {act, type ReactTestInstance} from 'react-test-renderer';
 import type {EditMarkerPreview} from '../../src/domain/markerTypes';
-import {FRAME, pageFrame} from '../../src/domain/pageView/pageFrame';
+import {FRAME, flowFrame} from '../../src/domain/pageView/pageFrame';
 import PageBody from '../../src/screens/manuscript/review/PageBody';
 
 jest.mock('sn-plugin-lib', () => ({}));
 jest.mock('react-native-fs', () => ({}));
 jest.mock('../../src/utils/screenRefresh', () => ({requestEinkRefresh: jest.fn()}));
-jest.mock('../../src/storage/settingsFile', () => ({
-  getSettings: () => ({layout: {margins: {left: 100, top: 100, right: 280, bottom: 625}, breakBefore: [], blockGap: 18, headingGap: 48}}),
-}));
-jest.mock('../../src/actions/markerCalibration', () => ({getEditMarkerCalibration: () => ({offsetX: 0, offsetY: 0, widthAdjustment: 30})}));
-// 10 px per character; a text longer than 40 characters breaks after the 40th.
-jest.mock('../../src/actions/pageViewMeasure', () => ({
-  notePageSize: async () => ({width: 1000, height: 1000}),
-  measurePageView: async (paragraphs: Array<{id: string; segments: Array<{text: string}>}>) =>
-    new Map(
-      paragraphs.map(paragraph => {
-        const text = paragraph.segments.map(segment => segment.text).join('');
-        const words: Array<{start: number; end: number; lineIndex: number; left: number; right: number}> = [];
-        const pattern = /\S+/g;
-        let match: RegExpExecArray | null;
-        while ((match = pattern.exec(text))) {
-          // A word starting at or after character 40 goes on the second line.
-          const second = match.index >= 40;
-          const left = (match.index - (second ? 40 : 0)) * 10;
-          words.push({start: match.index, end: match.index + match[0].length, lineIndex: second ? 1 : 0, left, right: left + match[0].length * 10});
-        }
-        const lines =
-          text.length > 40
-            ? [
-                {start: 0, end: 40, top: 0, bottom: 40, left: 0, right: 400},
-                {start: 40, end: text.length, top: 40, bottom: 80, left: 0, right: (text.length - 40) * 10},
-              ]
-            : [{start: 0, end: text.length, top: 0, bottom: 40, left: 0, right: text.length * 10}];
-        const height = lines.length * 40;
-        return [paragraph.id, {measurement: {lines, words, layoutHeight: height}, height}];
-      }),
-    ),
-}));
-
 const preview = {
   hunks: [],
   fontWarning: null,
@@ -78,20 +45,44 @@ async function draw(props: Partial<React.ComponentProps<typeof PageBody>> = {}) 
   const onOpen = jest.fn();
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
-    tree = renderer.create(<PageBody notePath="/n.note" page={0} preview={preview} current={null} onOpen={onOpen} {...props} />);
+    tree = renderer.create(<PageBody page={0} preview={preview} current={null} onOpen={onOpen} {...props} />);
   });
   await act(async () => {
     const body = tree.root.findAll(node => typeof node.props.onLayout === 'function' && node.props.style)[0];
     body.props.onLayout({nativeEvent: {layout: {x: 0, y: 0, width: 612, height: 800}}});
   });
+  // The text layout: each paragraph wrapped after 40 characters, one under the other.
+  await act(async () => {
+    let y = 0;
+    tree.root
+      .findAll(node => node.type === Text && typeof node.props.onTextLayout === 'function')
+      .forEach(node => {
+        const text = textOf(node.props.children);
+        const lines = [];
+        for (let start = 0; start < Math.max(1, text.length); start += 40) {
+          lines.push({text: text.slice(start, start + 40), y: lines.length * 30, height: 30});
+        }
+        node.props.onTextLayout({nativeEvent: {lines}});
+        node.props.onLayout({nativeEvent: {layout: {x: 0, y, width: 400, height: lines.length * 30}}});
+        y += lines.length * 30 + 12;
+      });
+  });
   return {tree, onOpen};
 }
 
-// The one-line paragraph of 800 × 40 px at (100, 100) in a 612 × 800 dp body: the first sign's
-// centre and the line's middle.
-const frame = pageFrame({left: 100, top: 100, right: 900, bottom: 140}, {width: 612, height: 800});
+function textOf(children: unknown): string {
+  return ([] as unknown[])
+    .concat(children)
+    .map(child =>
+      typeof child === 'string' ? child : child && typeof child === 'object' && 'props' in child ? textOf((child as {props: {children: unknown}}).props.children) : '',
+    )
+    .join('');
+}
+
+// In a 612 × 800 dp body: the first sign's centre and the first line's middle.
+const frame = flowFrame({width: 612, height: 800});
 const SIGN_X = frame.columnX;
-const LINE_Y = frame.offsetY + 120 * frame.scale;
+const LINE_Y = FRAME.textTop + 15;
 
 describe('PageBody', () => {
   it('draws the page as it will read, the change in bold', async () => {
@@ -202,6 +193,13 @@ describe('PageBody', () => {
     const row = tree.root.findAll(node => node.props.accessibilityLabel === 'To decide: Text 6' && typeof node.props.onPress === 'function')[0];
     act(() => row.props.onPress());
     expect(onOpen).toHaveBeenCalledWith({kind: 'decide', key: 'q'});
+  });
+
+  it('starts every paragraph at the same left edge and wraps it left of the sign column', async () => {
+    const {tree} = await draw();
+    const column = tree.root.findAll(node => JSON.stringify(node.props.style ?? '').includes(`"width":${frame.textWidth}`))[0];
+    expect(JSON.stringify(column.props.style)).toContain(`"left":${FRAME.textLeft}`);
+    expect(FRAME.textLeft + frame.textWidth).toBeLessThan(frame.columnX - FRAME.sign / 2);
   });
 
   it('says a page is being read while it has no reading', async () => {

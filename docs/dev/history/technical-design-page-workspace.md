@@ -312,5 +312,11 @@ Built in five steps instead of eight; what was left out waits for its own issue.
   its views are deleted; Settings is the third tab, its first sub-tab "Structure"; Clean up layout
   is planned and applied in Settings → Layout. `useOutline` stays as the engine: a clean up
   replaces the plan, a new change after an apply starts a new round.
+- **After the first device test** (Tilman): the page no longer copies the textboxes' places. It
+  is one column of text (`domain/pageView/flowLines.ts`): same left edge, same width, even gaps,
+  wrapped by the view itself with the note's own line breaks, sizes relative to the page's body
+  text (headings larger), a full page shrinks once to fit. The signs follow the lines the text
+  layout reports (`onTextLayout`). The native measuring of the page view is gone; the text can no
+  longer run under the panel or leave the left edge uneven.
 - **Not built (Tilman: can come later)**: moving paragraphs (E1–E5), Set aside, Delete. The
   engine (`outlinePlan`, `outlineApply`) still has them.
