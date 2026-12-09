@@ -55,6 +55,8 @@ describe('report: pen edits', () => {
       lostAt: '2026-11-30T06:00:00.000Z',
       dropReason: null,
       recognizedLength: 10,
+      recognition: 'done',
+      recognitionError: null,
     });
     expect(reportPenEdits(entries, NOTE, true)[0].recognized).toBe('neue Worte');
   });

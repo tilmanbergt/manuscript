@@ -9,14 +9,17 @@ import {queueHostWork} from './hostWork';
 import {recognizePenEdit} from './penEditReview';
 import {markRecognitionInFlight} from './recognitionInFlight';
 
-const counts = {queued: 0, done: 0, failed: 0, msTotal: 0};
+const counts = {queued: 0, done: 0, failed: 0, cancelled: 0, msTotal: 0};
 
 export function backgroundRecognitionOn(): boolean {
   return getSettings().experimental.backgroundRecognition;
 }
 
-/** Queues the recognition of a tag just stored; nothing when the switch is off. */
-export function recognizeInBackground(id: string, page: number): void {
+/**
+ * Queues the recognition of a tag just stored; nothing when the switch is off. A recognition the
+ * Review's cancel stopped comes back still waiting and is queued once more.
+ */
+export function recognizeInBackground(id: string, page: number, again = true): void {
   if (!backgroundRecognitionOn()) {
     return;
   }
@@ -27,7 +30,12 @@ export function recognizeInBackground(id: string, page: number): void {
     const finished = markRecognitionInFlight(id, done);
     try {
       const state = await done;
-      if (state && state.status !== 'failed') {
+      if (state?.status === 'waiting') {
+        counts.cancelled += 1;
+        if (again) {
+          recognizeInBackground(id, page, false);
+        }
+      } else if (state && state.status !== 'failed') {
         counts.done += 1;
       } else {
         counts.failed += 1;
@@ -43,6 +51,6 @@ export function recognizeInBackground(id: string, page: number): void {
 }
 
 export function backgroundRecognitionSnapshot(): Record<string, number | null> {
-  const settled = counts.done + counts.failed;
+  const settled = counts.done + counts.failed + counts.cancelled;
   return {...counts, msAverage: settled > 0 ? Math.round(counts.msTotal / settled) : null};
 }

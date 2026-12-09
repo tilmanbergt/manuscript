@@ -26,6 +26,9 @@ export type ReportPenEdit = {
   lostAt: string | null;
   dropReason: string | null;
   recognizedLength: number;
+  /** The recognition's state and the host's error, so a failed reading shows its cause. */
+  recognition: string;
+  recognitionError: string | null;
   recognized?: string;
   /** A copy: the entry whose tag it carries. */
   copyOf?: string;
@@ -52,6 +55,8 @@ export function reportPenEdits(entries: PenEditEntry[], notePath: string, includ
         lostAt: entry.lostAt ?? null,
         dropReason: entry.dropReason ?? null,
         recognizedLength: text.length,
+        recognition: entry.recognition.status,
+        recognitionError: entry.recognition.error,
         ...(includeText ? {recognized: text} : {}),
         ...(entry.copyOf ? {copyOf: entry.copyOf} : {}),
       };
