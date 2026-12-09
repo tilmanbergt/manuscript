@@ -366,7 +366,13 @@ function ManuscriptCard({
             {key: 'settings', label: 'Settings'},
           ]}
           activeKey={tab}
-          onChange={setTab}
+          // While a text is corrected, Adjust… is open or Drop asks, the tabs wait: leaving would
+          // unmount the panel that can still cancel or finish it.
+          onChange={next => {
+            if (!reviewBlocked) {
+              setTab(next);
+            }
+          }}
         />
       </View>
       {tab === 'files' ? (
