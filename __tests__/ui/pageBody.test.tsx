@@ -254,6 +254,26 @@ describe('PageBody', () => {
     expect(texts(tree.root)).toEqual(['No text on this page.']);
   });
 
+  it('lets a page that shrank to fit grow back once the page is read again', async () => {
+    const long = {
+      ...preview,
+      base: {id: 'first'},
+      results: {},
+      pageText: {textboxes: Array.from({length: 30}, (_, index) => ({...(preview.pageText as {textboxes: object[]}).textboxes[0], uuid: `p${index}`, numInPage: index, operations: []}))},
+      operations: [],
+    } as unknown as EditMarkerPreview;
+    const {tree} = await draw({preview: long});
+    const size = () => {
+      const node = tree.root.findAll(item => item.type === Text && typeof item.props.onTextLayout === 'function')[0];
+      return ([] as Array<{fontSize?: number}>).concat(node.props.style).reduce((found, style) => style?.fontSize ?? found, 0);
+    };
+    expect(size()).toBeLessThan(20);
+    await act(async () => {
+      tree.update(<PageBody page={0} preview={{...long, base: {id: 'again'}} as unknown as EditMarkerPreview} current={null} onOpen={jest.fn()} />);
+    });
+    expect(size()).toBe(20);
+  });
+
   it('says a page is being read while it has no reading', async () => {
     const {tree} = await draw({preview: null, page: 3});
     expect(texts(tree.root)).toContain('Reading page 4…');

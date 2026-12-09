@@ -133,7 +133,7 @@ describe('placePageView', () => {
 });
 
 describe('placeMarginSigns', () => {
-  it('puts a To decide item beside its paragraph at the same share, a note at its paragraph top', () => {
+  it('puts a To decide item beside its paragraph at the same share, a note at its paragraph top or the nearest one', () => {
     const view = buildPageView(input({textboxes: [box('a', 'A', 100, 100), box('b', 'B', 400, 200)]}));
     const heights = new Map([['a', 300], ['b', 200]]);
     const placed = placePageView(view, heights, DEFAULT_PAGE_LAYOUT, page);
@@ -156,7 +156,7 @@ describe('placeMarginSigns', () => {
       {kind: 'decide', key: 'q1', y: 100 + 0.5 * 300},
       {kind: 'decide', key: 'q2', y: bTop},
       {kind: 'comment', key: 'n1', y: bTop},
-      {kind: 'image', key: 'n2', y: 1300},
+      {kind: 'image', key: 'n2', y: bTop},
     ]);
   });
 });

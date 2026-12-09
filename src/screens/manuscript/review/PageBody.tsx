@@ -3,7 +3,7 @@
  * §4.4, §14): the page as it will read after Apply, as one column of text. Every paragraph starts
  * at the same left edge, wraps in the same width with the note's own line breaks, and has the
  * same gap to the next; sizes follow the paragraph's size relative to the page's body text
- * (`domain/pageView/flowLines.ts`). A full page shrinks once to fit. All text is drawn in the
+ * (`domain/pageView/flowLines.ts`). A full page shrinks once to fit and grows back when the page is read again. All text is drawn in the
  * regular weight, also what is bold in the note: bold marks new text only. Swapped words
  * italic, handwriting not read yet as a grey placeholder, underlines beside removed text. Once the
  * text layout reports its lines, every sign - the changes (the pen edit's number or the mark's
@@ -90,6 +90,7 @@ export default function PageBody({
       {room ? (
         <DrawnPage
           key={page}
+          reading={preview.base}
           paragraphs={paragraphs}
           data={data}
           room={room}
@@ -200,6 +201,7 @@ function layoutOf(
 }
 
 function DrawnPage({
+  reading,
   paragraphs,
   data,
   room,
@@ -210,6 +212,8 @@ function DrawnPage({
   onParagraph,
   paragraphUuid,
 }: {
+  /** The page's analysis: a new one (the page read again) lets a shrunk page grow back. */
+  reading: EditMarkerPreview['base'];
   paragraphs: ViewParagraph[];
   data: NonNullable<ReturnType<typeof pageViewInputOf>>;
   room: {width: number; height: number};
@@ -231,12 +235,26 @@ function DrawnPage({
   // by a letter) is laid out at once with the places known.
   const [flowed, setFlowed] = useState<Map<string, Flowed> | null>(null);
   const known = useRef(new Map<string, Partial<Flowed>>());
+  // A page read again starts at full size again; the next fit waits for the text measured at that
+  // size. Not on a new pen text or an Adjust step, so the page doesn't jump while nudging.
+  const lastReading = useRef(reading);
+  const waitForMeasure = useRef(false);
+  useEffect(() => {
+    if (reading !== lastReading.current) {
+      lastReading.current = reading;
+      if (scale !== 1) {
+        waitForMeasure.current = true;
+        setScale(1);
+      }
+    }
+  }, [reading, scale]);
   const complete = (items: Map<string, Partial<Flowed>>) =>
     paragraphs.every(paragraph => {
       const item = items.get(paragraph.id);
       return item?.y !== undefined && item.lines !== undefined;
     });
   const report = (id: string, part: Partial<Flowed>) => {
+    waitForMeasure.current = false;
     known.current.set(id, {...known.current.get(id), ...part});
     if (complete(known.current)) {
       setFlowed(new Map(known.current as Map<string, Flowed>));
@@ -267,6 +285,10 @@ function DrawnPage({
     }
     onLines?.(layout.frameLines.map(line => line.opIds).filter(opIds => opIds.length > 0));
     const available = room.height - FRAME.textTop - reserve;
+    // After growing back: the layout measured before is not this size's, wait for the new one.
+    if (waitForMeasure.current) {
+      return;
+    }
     if (layout.height > available && scale > FLOW.minScale) {
       setScale(Math.max(FLOW.minScale, (scale * available) / layout.height));
     }

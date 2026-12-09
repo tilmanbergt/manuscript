@@ -331,7 +331,7 @@ function ManuscriptCard({
       : changes.entries.some(
           entry => entry.operation.penEditId === focusPenEditId,
         )
-      ? 'Mark found: the change is in the list now.'
+      ? 'Mark found: its change is open.'
       : changes.toDecide.some(item => item.item.penEditId === focusPenEditId)
       ? 'Mark selected, but its place is still open: see To decide.'
       : null;
