@@ -43,3 +43,11 @@ export const ACTION_PROGRESS_LABELS: Record<TextboxActionKind, string> = {
   clean: 'Cleaning spaces…',
   unwrap: 'Removing line breaks…',
 };
+
+/**
+ * Why an action was refused, as the toolbar action says it: "Can't Split Sentences: only one
+ * sentence." The reason is the one the lasso screen shows greyed (`buildActionPreview`).
+ */
+export function actionRefusal(action: TextboxActionKind, reason: string): string {
+  return `Can't ${ACTION_LABELS[action]}: ${reason}.`;
+}

@@ -4,9 +4,14 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ## [Unreleased]
 
+### Changed
+
+- A lasso action that can't run says why in the same words as the lasso screen, e.g. "Can't Split Sentences: only one sentence.", and does exactly what that screen previews.
+
 ### Fixed
 
 - Saving the note now stops an apply when NOTE reports that the save failed.
+- Split Paragraphs reported "Joined … textboxes" instead of how many textboxes it made.
 
 ## [0.3.0] - 2026-12-09
 
