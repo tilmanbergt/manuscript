@@ -222,7 +222,8 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
       .map(entry => items.find(item => item.list === 'change' && item.key === entry.key))
       .filter((item): item is NavItem => !!item)
       .sort((a, b) => a.y - b.y)[0];
-    makeCurrent(first ?? firstItemOfPage(items, target.page));
+    // A paragraph without changes: its page, nothing current (nothing unrelated framed).
+    makeCurrent(first ?? null);
   }, [items, makeCurrent, target, targetReview, view.entries]);
 
   const canStep = useCallback(

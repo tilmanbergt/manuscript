@@ -118,10 +118,11 @@ export default function ReviewTab({
   const firstKey = kept ?? (focused && entries.includes(focused) ? focused.key : null) ?? entries[0]?.key ?? null;
   const {select: navSelect, setList, showPage} = nav;
   useEffect(() => {
-    if (firstKey && firstKey !== nav.changeKey && (list === 'text' || list === 'marks')) {
+    // Only the List always has a row selected; the page view frames only what was chosen.
+    if (nav.mode === 'list' && firstKey && firstKey !== nav.changeKey && (list === 'text' || list === 'marks')) {
       navSelect('text', firstKey);
     }
-  }, [changeKey, firstKey, list, nav.changeKey, navSelect]);
+  }, [changeKey, firstKey, list, nav.changeKey, nav.mode, navSelect]);
   const focusedList: ReviewList | null = focused ? (focused.operation.penEditId ? 'text' : 'marks') : null;
   const focusedPage = focused?.page ?? null;
   useEffect(() => {
@@ -226,7 +227,7 @@ export default function ReviewTab({
       ? noted && noted.page === page
         ? {kind: 'note', id: noted.row.id}
         : null
-      : selected && selected.page === page
+      : selected && selected.page === page && selected.key === nav.changeKey
       ? {kind: 'change', id: selected.operation.id}
       : null;
   const onThisPage = <T extends {page: number}>(items: T[]) => items.filter(item => item.page === page).length;

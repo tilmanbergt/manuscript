@@ -40,6 +40,8 @@ export type PageViewInput = {
   kindOf: Record<string, ReviewOperationKind>;
   /** Pen edits not ready: whether they are still being recognized (else they gave no text). */
   pendingReading?: Record<string, boolean>;
+  /** Ready joins in the order they apply: the lower paragraph's text goes into the upper one. */
+  joins?: Array<{opId: string; upperUuid: string; lowerUuid: string; removeHyphen: boolean}>;
 };
 
 export type ViewSegmentStyle = 'inserted' | 'moved' | 'muted';
@@ -121,6 +123,7 @@ export function buildPageView(input: PageViewInput): ViewParagraph[] {
       changed: !!result && (segments.some(segment => segment.op) || Object.keys(result.at).length > 0),
     };
   });
+  applyJoins(paragraphs, input.joins ?? []);
   input.newParagraphs.forEach(created => {
     const afterIndex = created.afterUuid ? paragraphs.findIndex(item => item.uuid === created.afterUuid) : -1;
     const beforeIndex = created.beforeUuid ? paragraphs.findIndex(item => item.uuid === created.beforeUuid) : -1;
@@ -152,6 +155,77 @@ export function buildPageView(input: PageViewInput): ViewParagraph[] {
     });
   });
   return paragraphs;
+}
+
+/**
+ * Each join as Apply does it (`joinParagraphTexts`): the upper paragraph's text, trimmed at its
+ * end (its hyphen dropped when asked), a space unless the hyphen went, then the lower paragraph's
+ * text trimmed at its start; the lower paragraph is gone. The place where they meet is a gap mark
+ * of the join, so a tap there opens it.
+ */
+function applyJoins(paragraphs: ViewParagraph[], joins: NonNullable<PageViewInput['joins']>): void {
+  const holder = new Map<string, string>();
+  const find = (uuid: string) => {
+    let at = uuid;
+    while (holder.has(at)) {
+      at = holder.get(at) as string;
+    }
+    return at;
+  };
+  joins.forEach(join => {
+    const upper = paragraphs.find(item => item.uuid === find(join.upperUuid));
+    const lowerIndex = paragraphs.findIndex(item => item.uuid === join.lowerUuid);
+    if (!upper || lowerIndex < 0) {
+      return;
+    }
+    const lower = paragraphs[lowerIndex];
+    const head = trimSegments(upper.segments, 'end');
+    if (join.removeHyphen && head.length > 0) {
+      const last = head[head.length - 1];
+      last.text = last.text.slice(0, -1);
+      if (!last.text) {
+        head.pop();
+      }
+    }
+    const tail = trimSegments(lower.segments, 'start');
+    const headLength = viewText({segments: head}).length;
+    const glue: ViewSegment[] = headLength > 0 && tail.length > 0 && !join.removeHyphen ? [{text: ' '}] : [];
+    const shift = headLength + glue.length;
+    const lowerStart = viewText(lower).length - viewText({segments: tail}).length;
+    upper.segments = [...head, ...glue, ...tail];
+    upper.gaps = [
+      ...upper.gaps.filter(gap => gap.index <= headLength),
+      {opId: join.opId, index: headLength},
+      ...lower.gaps.map(gap => ({...gap, index: Math.max(0, gap.index - lowerStart) + shift})),
+    ].sort((a, b) => a.index - b.index);
+    upper.changed = true;
+    paragraphs.splice(lowerIndex, 1);
+    holder.set(join.lowerUuid, upper.uuid as string);
+  });
+}
+
+/** Copies of the segments with the whitespace at one end taken off. */
+function trimSegments(segments: ViewSegment[], end: 'start' | 'end'): ViewSegment[] {
+  const copy = segments.map(segment => ({...segment}));
+  if (end === 'end') {
+    while (copy.length > 0) {
+      const last = copy[copy.length - 1];
+      last.text = last.text.replace(/\s+$/, '');
+      if (last.text) {
+        break;
+      }
+      copy.pop();
+    }
+  } else {
+    while (copy.length > 0) {
+      copy[0].text = copy[0].text.replace(/^\s+/, '');
+      if (copy[0].text) {
+        break;
+      }
+      copy.shift();
+    }
+  }
+  return copy;
 }
 
 export type PlacedPage = {

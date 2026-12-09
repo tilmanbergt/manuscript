@@ -576,6 +576,7 @@ export function assembleMarkerPreview(
     }
   }
   const joinHunks = new Map<string, ChangeHunk>();
+  const joinsDone: NonNullable<EditMarkerPreview['joins']> = [];
   if (joinDrafts.length > 0) {
     const order = new Map(base.textboxes.map((textbox, index) => [textbox.uuid, index]));
     const owner = new Map<string, string>();
@@ -616,6 +617,7 @@ export function assembleMarkerPreview(
       nextTexts.set(upper, joinParagraphTexts(upperText, lowerText, removeHyphen));
       nextTexts.set(info.belowUuid, '');
       owner.set(info.belowUuid, upper);
+      joinsDone.push({opId: operation.id, upperUuid: upper, lowerUuid: info.belowUuid, removeHyphen});
       const assembled: RecognizedEditOperation = {...operation, join: {...info, removeHyphen}};
       operations.push(assembled);
       readyOperations.push(assembled);
@@ -789,6 +791,7 @@ export function assembleMarkerPreview(
     toDecide,
     results,
     newParagraphs: newParagraphDrafts,
+    joins: joinsDone,
     canApply: !!applyPlan,
     applyPlan,
     base,

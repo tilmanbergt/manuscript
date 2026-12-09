@@ -175,6 +175,8 @@ export type EditMarkerPreview = {
   results: Record<string, ParagraphResult & {changes: number}>;
   /** The paragraphs insertions between paragraphs create, with their place (the page view). */
   newParagraphs?: NewParagraphDraft[];
+  /** The ready joins, in the order they apply: the lower paragraph's text goes into the upper one. */
+  joins?: Array<{opId: string; upperUuid: string; lowerUuid: string; removeHyphen: boolean}>;
   /**
    * Every textbox of the page, in reading order (the page view,
    * technical-design-page-review.md §14); set by the page reading, kept when the preview is

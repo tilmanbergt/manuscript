@@ -44,6 +44,7 @@ export function pageViewInputOf(preview: EditMarkerPreview): PageViewData | null
     newParagraphs,
     kindOf,
     pendingReading,
+    joins: preview.joins ?? [],
     toDecide: preview.toDecide.map(item => ({key: item.key, rect: item.rect})),
     notes: (preview.base?.notes ?? []).map(row => ({
       key: row.id,

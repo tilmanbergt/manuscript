@@ -152,3 +152,32 @@ describe('placeMarginSigns', () => {
     ]);
   });
 });
+
+describe('joins', () => {
+  it('puts the lower paragraph into the upper one, as Apply does, with a gap mark where they meet', () => {
+    const view = buildPageView(
+      input({
+        textboxes: [box('a', 'The end of a ', 100), box('b', '  next one.', 250), box('c', 'Other.', 400)],
+        joins: [{opId: 'j1', upperUuid: 'a', lowerUuid: 'b', removeHyphen: false}],
+      }),
+    );
+    expect(view.map(paragraph => paragraph.id)).toEqual(['a', 'c']);
+    expect(viewText(view[0])).toBe('The end of a next one.');
+    expect(view[0].gaps).toEqual([{opId: 'j1', index: 12}]);
+    expect(view[0].changed).toBe(true);
+  });
+
+  it('drops the hyphen without a space, and follows a chain of joins', () => {
+    const view = buildPageView(
+      input({
+        textboxes: [box('a', 'hyphen-', 100), box('b', 'ated', 250), box('c', 'word', 400)],
+        joins: [
+          {opId: 'j1', upperUuid: 'a', lowerUuid: 'b', removeHyphen: true},
+          {opId: 'j2', upperUuid: 'a', lowerUuid: 'c', removeHyphen: false},
+        ],
+      }),
+    );
+    expect(view.map(viewText)).toEqual(['hyphenated word']);
+    expect(view[0].gaps.map(gap => gap.opId)).toEqual(['j1', 'j2']);
+  });
+});
