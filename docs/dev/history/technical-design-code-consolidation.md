@@ -1,6 +1,6 @@
 # Technical design: Code consolidation (packages 1 and 2)
 
-Status: **approved 2026-12-09; package 1 built** (`feature/consolidation-housekeeping`). Analysis: `claude/analysis-code-consolidation.md`.
+Status: **approved 2026-12-09; packages 1 and 2 built** (`feature/consolidation-housekeeping`, `feature/consolidation-unify` on top of it). Analysis: `claude/analysis-code-consolidation.md`.
 Decisions: `claude/analysis-code-consolidation-decisions.md` (names approved as proposed).
 Basis: `main` 485c676 with the three open branches merged (`feature/title-takeover`,
 `feature/place-here-pin`, `feature/help-update`); checked locally, conflicts only in
@@ -373,4 +373,27 @@ As designed, with these differences:
 
 Q2 (timing of the atomic settings writes and the scan's recycle) is still to be measured in the
 device test: compare the perf log of an Outline scan before and after.
+
+## 11. As built – package 2
+
+Branch `feature/consolidation-unify`, on top of package 1, one commit per item. `src/` is about
+550 lines shorter (328 added, 884 removed); both packages together about 760.
+
+As designed, with these differences:
+
+- **B1:** the actions read the page once (`getPageContext`) and build the preview from it; the
+  inserts of Join and of the stacking actions come from `buildJoinInsert` and
+  `buildStackedInserts`. Split Paragraphs' message said "Joined"; it now says how many textboxes
+  it made.
+- **B2:** the record and the folder link keep `lines: 'each'` only when it differs from the
+  default; write-back joins paragraphs with one line break then. `textPagination.ts` is gone with
+  Continuous text.
+- **B3:** `MARK_NAME` has one entry per `MarkKind`; Join, text without a mark and unclear strokes
+  are constants beside it, since they are no kind of reading. To tell a slash and a line-wrap
+  close-up apart, the operation carries `letter` and `closeUp.wrap`. Tagged text without a mark
+  keeps its number in the row ("Text 3 without a mark"). Strike with two lines and a circle is
+  "Replace exactly" in To decide; the review keeps "Replace N" for it.
+- **B4:** Export's third choice stays "Page range" (the caption above is already "Pages"); the page
+  count moved into "Whole note (N)", since a dot inside a label reads like a separator.
+  `TextChoices` takes an `accessibilityLabel` for a group without a caption.
 
