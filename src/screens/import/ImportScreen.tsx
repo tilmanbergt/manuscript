@@ -21,7 +21,7 @@ import Checkbox from '../../ui/Checkbox';
 import PageHeader from '../../ui/PageHeader';
 import PillButton from '../../ui/PillButton';
 import ScreenFrame from '../../ui/ScreenFrame';
-import Segmented from '../../ui/Segmented';
+import TextChoices from '../../ui/TextChoices';
 import {COLORS, FONT, SPACING} from '../../ui/theme';
 import {requestEinkRefresh} from '../../utils/screenRefresh';
 import FolderSetupScreen from './FolderSetupScreen';
@@ -129,8 +129,9 @@ export default function ImportScreen({onClose, onBack, wholeFolder = false, onOp
           )}
 
           {!adding && (
-            <Segmented
-              options={[
+            <TextChoices
+              accessibilityLabel="Import"
+              choices={[
                 {key: 'file', label: 'This file'},
                 {key: 'folder', label: 'Whole folder'},
               ]}
@@ -174,8 +175,9 @@ export default function ImportScreen({onClose, onBack, wholeFolder = false, onOp
           {!adding && (
             <>
               <Text style={styles.label}>Paragraphs</Text>
-              <Segmented
-                options={[
+              <TextChoices
+                accessibilityLabel="Paragraphs"
+                choices={[
                   {key: 'blankLine', label: 'Blank line between'},
                   {key: 'line', label: 'Each line'},
                 ]}

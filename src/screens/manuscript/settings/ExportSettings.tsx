@@ -16,7 +16,7 @@ import {exportRulesProblem} from '../../../domain/exportRulesCheck';
 import {getSettings, updateSettings} from '../../../storage/settingsFile';
 import NumberField from '../../../ui/NumberField';
 import PillButton from '../../../ui/PillButton';
-import Segmented from '../../../ui/Segmented';
+import TextChoices from '../../../ui/TextChoices';
 import {COLORS, FONT, SPACING} from '../../../ui/theme';
 import {Hint, Row, Section} from './SettingsParts';
 
@@ -81,10 +81,10 @@ export default function ExportSettings(): React.JSX.Element {
           {STYLES.map(style => (
             <View key={style.key} style={styles.style}>
               <Text style={styles.styleLabel}>{style.label}</Text>
-              <Segmented<StyleRequirement>
+              <TextChoices<StyleRequirement>
                 size="small"
                 accessibilityLabel={`${label} ${style.label}`}
-                options={REQUIREMENT_OPTIONS}
+                choices={REQUIREMENT_OPTIONS}
                 value={rules[key][style.key]}
                 onChange={value => setRule(key, {[style.key]: value})}
               />

@@ -37,7 +37,7 @@ import which (`DEVELOPMENT-POLICY.md` §3).
 | `supernote/` | Everything that talks to the device: `sn-plugin-lib` calls (`noteElements.ts`, `noteTextInsertion.ts`, `noteTitles.ts`, `markerStrokeRead.ts`), the native measurement (`textboxMetrics.ts`), routing and permissions, and the plugin's only network call (`httpFetch.ts`, Import from URL). | `domain/`, `utils/` |
 | `storage/` | File I/O: paths in the plugin folder (`pluginFiles.ts`), backups (`backupFile.ts`), files into EXPORT (`exportFile.ts`), the import text file (`importFile.ts`), DOCX (`docxExport.ts`), pen edits (`penEditStore.ts`). The plugin's own JSON files (settings, backups, records) are written through a temporary file (`jsonFile.ts`). | the three above |
 | `actions/` | The flows behind the buttons: preview, backup, change. They call the SDK only through `supernote/` and import only its types. | everything above |
-| `ui/` | Shared building blocks of the screens: `ScreenFrame`, `useBusyAction` (busy flag and status line of a screen's one action), `PillButton`, `Segmented`, `Checkbox`, `CountTabs`, paging (`pagination.ts`, `PagedSection`, `PagedText`), `HelpOverlay`, `MarkHelp` (Getting started and the edit-marker help with pictures, technical-design-mark-help.md), `ErrorBoundary` (in `ScreenFrame`: a screen crash shows a card with Write Diagnostic Data), `NumberField`, `theme.ts` (technical-design-calmer-screens.md). | everything above |
+| `ui/` | Shared building blocks of the screens: `ScreenFrame`, `useBusyAction` (busy flag and status line of a screen's one action), `PillButton`, the choice controls (below), `Checkbox`, paging (`pagination.ts`, `PagedSection`, `PagedText`), `HelpOverlay`, `MarkHelp` (Getting started and the edit-marker help with pictures, technical-design-mark-help.md), `ErrorBoundary` (in `ScreenFrame`: a screen crash shows a card with Write Diagnostic Data), `NumberField`, `theme.ts` (technical-design-calmer-screens.md). | everything above |
 | `screens/` | One file per screen or dialog. | everything |
 
 An action has three parts: what changes (`domain/`), reading and changing the note
@@ -48,6 +48,14 @@ file doesn't import `storage/`.
 `PageElementData`, the element type constants). They are structural subsets of the SDK types, so
 SDK values pass into domain functions unchanged; `supernote/domainTypeChecks.ts` makes the type
 check fail if the SDK types drift away from them.
+
+The choice controls in `ui/`:
+
+- `TextChoices`: a choice of a few options, drawn as text with the chosen one underlined
+  (Import, Export, the folder setup, the Outline's Show, a block's Level and Status, the export
+  rules' Any · Yes · No with `size="small"`).
+- `CountTabs`: the tabs of a screen, each with its count.
+- `ChipRow`: the page strip, a long row of chips that pages.
 
 ## 3. Features
 
