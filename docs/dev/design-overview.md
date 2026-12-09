@@ -52,8 +52,8 @@ check fail if the SDK types drift away from them.
 The choice controls in `ui/`:
 
 - `TextChoices`: a choice of a few options, drawn as text with the chosen one underlined
-  (Import, Export, the folder setup, the Outline's Show, a block's Level and Status, the export
-  rules' Any · Yes · No with `size="small"`).
+  (Import, Export, the folder setup, a paragraph's Level and Status in the Review's panel, the
+  export rules' Any · Yes · No with `size="small"`).
 - `CountTabs`: the tabs of a screen, each with its count.
 
 ## 3. Features
@@ -64,7 +64,7 @@ The choice controls in `ui/`:
 it opens one screen per button, keyed by the press,
 so a screen opened again starts fresh. The button listener subscribes once and calls the latest
 router through a ref. Screens are built on `ui/ScreenFrame.tsx` and own their state in a hook next
-to them: `screens/manuscript/` (the Manuscript card: `ReviewTab` for one page at a time in two modes, the List with its tabs New text, Marks, To decide and Notes (`domain/reviewLists.ts`) and side bar `ChangeSide`, or the page view `review/PageBody.tsx` (the page as it will read, drawn from NOTE's own text layout: `domain/pageView/`, measured by `actions/pageViewMeasure.ts`), both moved through by `review/useReviewNav.ts` with ‹ Page › ‹ Edits › in the footer, the Outline in `outline/`, the Files tab in `files/` and Settings in `settings/`; the page states are `domain/manuscriptPages.ts`; the outline is `domain/outlineModel.ts` (what a block is: a file's divider, a heading by the heading rule — `domain/headingRule.ts` — or a paragraph; statuses in `storage/blockStatusStore.ts`, block tags `domain/blockTag.ts`), what its panes show `domain/outlineContents.ts` (the Contents, each entry's own paragraphs, the filter, the moves offered), planned moves, levels, set-asides and deletes `domain/outlinePlan.ts`, their new places `domain/outlineLayout.ts`, and `actions/outlineApply.ts` checks and writes them; the tab (`outline/OutlineTab.tsx`) renders `outline/useOutline.ts` (data and plan) through `outline/useOutlineView.ts` (filter or Set aside view, open entry, panel subject, Move to and Move back) in `ContentsColumn`, `ParagraphList` and `DetailsPanel` (its actions from `domain/outlineActions.ts`), with the shared light controls `ui/TextChoices.tsx`, `ui/ActionBar.tsx`, `ui/TextLink.tsx`, `ui/EmptyState.tsx` and the symbols in `ui/glyphs.ts`; what was read is kept in memory by `actions/manuscriptCache.ts` with a page fingerprint, `domain/pageFingerprint.ts` - per note the page numbers and a pool of readings by fingerprint, which survives inserted, deleted and moved pages (a reading is reused only when the page sync changes nothing and its pen edits are the page's entries; one from another page number takes the new one, `relocatePreview`), and the pages the plugin created (import, Outline apply, Clean up), shown as done until checked; a page with no tagged text and either no textbox or no stroke is quiet (`domain/quietPage.ts`) and shows as done from its elements alone; `usePageChecks.ts` checks the cached pages again and probes every other page in the background (a probe never runs the analysis, so a page that needs it stays "?"); timings are `utils/perf.ts`, summarized in the report of `actions/problemReport.ts`), `screens/tools/` (the lasso screen),
+to them: `screens/manuscript/` (the Manuscript card, tabs Review · Files · Settings: `review/ReviewTab.tsx` shows one page at a time as it will read (`review/PageBody.tsx`, drawn from NOTE's own text layout: `domain/pageView/`, measured by `actions/pageViewMeasure.ts`; its frame and sign column `domain/pageView/pageFrame.ts`, To decide under the text `domain/pageView/pageDecide.ts`) with a panel over the right side for what was tapped: a change (`review/panel/ChangePanel.tsx` with `changeParts.tsx`), a To decide item (`ToDecideSide.tsx`), a note (`NoteSide.tsx`), a paragraph tapped in the left margin (`review/panel/ParagraphPanel.tsx`: status and level) or the contents (`review/panel/ContentsPanel.tsx`, `domain/pageView/contentsList.ts`); `review/useReviewNav.ts` holds the page and the panel's subject, with ‹ Page › ‹ Edits › and the contents button in the footer (`review/ReviewNavBar.tsx`); the review's state is `useManuscriptReview.ts`, composed of `review/usePenEdits.ts`, `review/useReviewOptions.ts` and `review/useReviewWrites.ts`; the Files tab is `files/`, Settings `settings/`; the page states are `domain/manuscriptPages.ts`; the outline is `domain/outlineModel.ts` (what a block is: a file's divider, a heading by the heading rule — `domain/headingRule.ts` — or a paragraph; statuses in `storage/blockStatusStore.ts`, block tags `domain/blockTag.ts`), the contents `domain/outlineContents.ts`, planned levels and Clean up `domain/outlinePlan.ts` (moves, set-asides and deletes are still planned there, with no screen for now), their new places `domain/outlineLayout.ts`, and `actions/outlineApply.ts` checks and writes them; `outline/useOutline.ts` reads the outline and holds the plan, `outline/LevelChoice.tsx` asks how subheadings change; with the shared light controls `ui/TextChoices.tsx`, `ui/ActionBar.tsx`, `ui/TextLink.tsx`, `ui/EmptyState.tsx` and the symbols in `ui/glyphs.ts`; what was read is kept in memory by `actions/manuscriptCache.ts` with a page fingerprint, `domain/pageFingerprint.ts` - per note the page numbers and a pool of readings by fingerprint, which survives inserted, deleted and moved pages (a reading is reused only when the page sync changes nothing and its pen edits are the page's entries; one from another page number takes the new one, `relocatePreview`), and the pages the plugin created (import, Outline apply, Clean up), shown as done until checked; a page with no tagged text and either no textbox or no stroke is quiet (`domain/quietPage.ts`) and shows as done from its elements alone; `usePageChecks.ts` checks the cached pages again and probes every other page in the background (a probe never runs the analysis, so a page that needs it stays "?"); timings are `utils/perf.ts`, summarized in the report of `actions/problemReport.ts`), `screens/tools/` (the lasso screen),
 `screens/import/` (Import with the page drawing) and `screens/export/` (Export), both opened as
 sub-screens from the Manuscript card's Files tab. Every sub-screen (Settings, Import, Export) is
 local state of its screen, whose hooks stay mounted underneath, so going back keeps the preview;
@@ -76,26 +76,26 @@ right and at the bottom), heading levels that start a new page, the space betwee
 larger space above a heading; kept in `settings.layout` and edited in Settings → Layout. **One
 stacking rule** (`domain/blockStacking.ts`, technical-design-fonts-layout.md §3.1) places blocks
 down the pages for the import (`blockPagination.ts`), Clean up layout (`cleanupLayout.ts`
-`layoutCleanup`), the Outline's Apply (`outlineLayout.ts` `layoutRebuild`) and the aside area
+`layoutCleanup`), an outline apply (`outlineLayout.ts` `layoutRebuild`) and the aside area
 (`layoutAside`): a block that doesn't fit or starts a page (a linked file's divider, a heading of a
 level set to break) goes to the next page, and a heading goes with the block after it rather than
-end a page alone. The import and Clean up give blocks the layout's spaces; the Outline keeps each
+end a page alone. The import and Clean up give blocks the layout's spaces; an outline apply keeps each
 block's own gap, as it moves blocks without re-spacing them. **One style source**
 (`importSettings.ts` `styleForLevel`): a level's size and weight and the one **text font**
-(`structure.fontPath`), for the import, the Outline's level changes and Clean up. The font is
+(`structure.fontPath`), for the import, a level change and Clean up. The font is
 chosen in Settings → Layout → Font for text (`domain/fontChoices.ts`, `actions/fontChoices.ts`,
 `screens/manuscript/settings/FontSection.tsx`): Andika (bundled as a Metro asset,
 `supernote/bundledAsset.ts`, copied into `MyStyle/fonts` on Install), the user's fonts, the system
 font and the Supernote's own fonts known from a copy or from the note; each is checked once with
 the native measurement, and one the plugin can't load can't be chosen. **Clean up layout** (`domain/cleanupLayout.ts`, `actions/cleanupApply.ts`)
-is a planned Outline change that lays the whole note or one linked file out again: full width, the
+is a planned outline change (Settings → Layout, applied with the card's button there) that lays the whole note or one linked file out again: full width, the
 style of each block's kind and level (the import's role styles), blocks too tall for the area cut
 into pieces (tags keep `s`/`i` with `p`), pieces cut before joined first; for one file pages are
 inserted or removed before the next file (`supernote/noteTextInsertion.ts` `insertNotePages`,
 `removeNotePages`); handwriting stays where it is.
 
 What the plugin remembers between sessions - the import settings, the page layout, the export
-scope and rules, the edit-marker calibration, the Outline's heading settings - is `domain/settingsModel.ts`, stored by `storage/settingsFile.ts`
+scope and rules, the edit-marker calibration, the structure's heading settings - is `domain/settingsModel.ts`, stored by `storage/settingsFile.ts`
 as `settings.json` in the plugin folder: read once at start (before the first screen), written
 1 s after the last change, read field by field so a bad value never resets the rest.
 `src/domain/textboxActionKinds.ts` holds one label and one progress text per action kind
@@ -150,8 +150,8 @@ the text no family placed (strike-family scribbles close together over a line as
 the readings pass 1 found; handwriting beside the text isn't listed. Ignore is remembered per note
 (`storage/ignoredMarks.ts`: stored under the page, found again by the strokes' rect and hash on
 any page of the note, also after pages moved). The user layer (`marks/userLayer.ts`: Here, ‹ ›, a chosen
-reading) goes on top; a pen edit stores Here as `confirmed`. The Review tab shows Changes and To
-decide (`screens/manuscript/ToDecideList.tsx`, `ToDecideSide.tsx` with `ui/PageMap.tsx`); the
+reading) goes on top; a pen edit stores Here as `confirmed`. The Review lists To decide under the
+page's text and opens an item in `ToDecideSide.tsx` (with `ui/PageMap.tsx`); the
 options an unclear mark offers and the edges and result of a place are `marks/decide.ts`.
 
 `actions/markerPageAnalysis.ts` orchestrates one page: it reads the elements and strokes
@@ -228,11 +228,10 @@ gives the textbox a block id only then, `actions/blockStatus.ts` `ensureBlockId`
 it is in the note. The Review reads a page's notes with their paragraphs after pass 2
 (`actions/notesRead.ts`, on the textboxes already read; a stored paragraph on another page is
 looked for there) into the preview base (`notes`, `paragraphs`), and stores a moved note's new
-place in the index. The Review's fourth tab, Notes (`NotesList.tsx`, `NoteSide.tsx`, `useNotes.ts`;
-the list from `domain/reviewLists.ts` `notesList`), shows them; every action writes at once
+place in the index. The Review shows their signs in the page's column and opens one in `NoteSide.tsx` (`useNotes.ts`); every action writes at once
 (`actions/noteEdit.ts`: paragraph, Done, place, Drop, Update image; `sidemarkConvert.ts` for Use as
 text) and the page is read again. A note without a paragraph on its page is a To decide item
-(`noParagraph`). The Outline counts each block's notes for the whole note from the index and its
+(`noParagraph`). The outline counts each block's notes for the whole note from the index and its
 own scan (`domain/notes/outlineNotes.ts`). Apply removes signs only of the entries it applies
 (`penEditElementNums` filters by id), so notes and their signs stay; the "C" textbox carries the
 pen-edit tag, so the export and the write-back skip it (`isPenEditNumberElement`).
@@ -315,12 +314,12 @@ its old reading by pages); `sourceExport.ts` regenerates each file from its segm
 files and mode are kept in `sources/note-<key>.json` (`domain/noteLinks.ts`); a note that has
 linked files gets more only linked and after its last page ("Add a file to this note").
 `actions/titleSync.ts` `syncTitles` puts our NOTE titles right on given pages — over every
-divider and every heading of the levels set in Settings → Outline (`domain/noteTitlesPlan.ts` plans
+divider and every heading of the levels set in Settings → Structure (`domain/noteTitlesPlan.ts` plans
 it, tag `k:'t'` with the file or the level; `supernote/noteTitles.ts` writes them) — after an
 import, an Outline apply and on Restore titles; titles the user made are left alone there (an
 Outline apply and Clean up take them over first, see "One heading rule" below). Manuscript reads the note's files with their states
 (`actions/linkedFiles.ts`, `domain/fileState.ts`: in sync, changed here, changed in Obsidian, …,
-through the Outline's scan and cache) in the background (`screens/manuscript/useLinkedFiles.ts`)
+through the outline's scan and cache) in the background (`screens/manuscript/useLinkedFiles.ts`)
 and writes every file that changed here after an Apply ("Also update") or from "Update": a fresh
 scan, one question about deleted protected blocks for all files, the check that a file didn't
 change outside (fingerprint in its record), then `storage/sourceFile.ts` writes through the
@@ -333,14 +332,12 @@ ours. Position decides: nothing below the divider is in any file (`fileSegments.
 file there; a file's blocks found there count as set aside in `sourceExport.ts`), nothing there is
 exported (`exportClassification.ts` `textPartOf`), and a textbox moved above it by hand is text
 again. Notes set aside before the divider existed are read by their `a` tags until an Outline
-apply gives them a divider. In the Outline the divider is a block of its own kind that starts a
+apply gives them a divider. In the outline the divider is a block of its own kind that starts a
 section like a file's and never moves or goes; `outlinePlan.ts` gives every planned block its
-part by its planned place, `outlineContents.ts` makes the area the last top entry with the
-headings typed in it, and Show › Set aside (`OutlineFilter` `'aside'`) shows only it — the other
-choices only the text. Which actions a block gets there (Move back instead of Set aside) is
-`domain/outlineActions.ts`. `outlineLayout.ts` `layoutNote` lays the text and the area out apart:
+part by its planned place, and `outlineContents.ts` makes the area the last top entry with the
+headings typed in it. `outlineLayout.ts` `layoutNote` lays the text and the area out apart:
 text that grows gets pages inserted before the area; `actions/asideArea.ts` writes a new divider
-(from the Outline's apply and from Clean up) and tells the import where the text ends, so an added
+(from an outline apply and from Clean up) and tells the import where the text ends, so an added
 file goes before the area.
 
 **Folder mode:** "Whole folder" on the Import screen binds the chosen file's folder
@@ -350,7 +347,7 @@ the folder (`LinkedFolder`: path, ordered, files left out, the index as last wri
 left out, `index.txt` in sync / to be written / changed in Obsidian) and writes `index.txt`, a
 plain `[[name]]` list in the note's order, after the files on Update. New files are added from
 the Files tab on a new page after the text's last page, before the aside area (`textImport.ts` `addLinkedFiles`, linking in
-`actions/importLinking.ts`). In the Outline a file's divider is a block of its own kind: it moves
+`actions/importLinking.ts`). In the outline a file's divider is a block of its own kind: it moves
 with its whole file (`outlinePlan.ts` `sectionOf` ranks a divider above `#`, `##`, `###`) and is
 never set aside or deleted alone.
 

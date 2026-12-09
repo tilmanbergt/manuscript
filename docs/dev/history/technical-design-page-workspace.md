@@ -284,3 +284,33 @@ Tilman (2026-12-09) agreed to all proposals:
 - **O1** An unsure exact place is applied as the page shows it with Apply page (G3).
 - **O2** The Outline filters (With edits, Not final) go; the contents rows show status and edits (G5).
 - **O4** The Settings tab "Outline" is called **Structure**.
+
+## 14. As built
+
+Built in five steps instead of eight; what was left out waits for its own issue.
+
+- **S0** (#38, `feature/review-split`): `useManuscriptReview` keeps reading and composes
+  `review/usePenEdits.ts`, `review/useReviewOptions.ts`, `review/useReviewWrites.ts`; its
+  interface is unchanged.
+- **S1** One frame for the page (`domain/pageView/pageFrame.ts`): no page border, text cut to its
+  bounds, one sign column right after the text (`columnSigns`, three at most and "+n"), the panel
+  from there to the right edge (30 %). Line taps open the line's first change (`lineHit`).
+- **S2** `review/panel/ChangePanel.tsx` with `changeParts.tsx`: sign switches for the line's
+  changes, Read as in place, Drop… inside, Adjust… with edges, capitals, punctuation. Adjust is a
+  **live preview**: every step changes the page at once, Cancel reverts the nudges and options
+  made since Adjust… opened, Apply keeps them. List mode, `ReviewModeBar`, `ChangeSide`,
+  `ToDecideList`, `NotesList` and `domain/reviewLists.ts` are gone.
+- **S3** To decide under the text (`domain/pageView/pageDecide.ts`, at most four rows and
+  "and n more"), opened in today's `ToDecideSide`. Kept simple on Tilman's word ("don't
+  overengineer the to decide part"): **O1 is not built**, an unsure place still needs Here in its
+  panel; it shows a dashed sign in the column. **Link it** (C20/C21) is not built: Select mark and
+  Insert right here stay.
+- **S4** `review/panel/ParagraphPanel.tsx` (left-margin tap: status at once; level planned,
+  checked and applied in the panel; LevelChoice for subheadings) and `review/panel/ContentsPanel.tsx`
+  (☰ in the footer; `domain/pageView/contentsList.ts`, pages by first words without headings;
+  paged with Earlier / Later, no scroll view; rows show edits, not status yet). The Outline tab and
+  its views are deleted; Settings is the third tab, its first sub-tab "Structure"; Clean up layout
+  is planned and applied in Settings → Layout. `useOutline` stays as the engine: a clean up
+  replaces the plan, a new change after an apply starts a new round.
+- **Not built (Tilman: can come later)**: moving paragraphs (E1–E5), Set aside, Delete. The
+  engine (`outlinePlan`, `outlineApply`) still has them.
