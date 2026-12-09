@@ -11,7 +11,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Changed
 
-- The Review shows one page at a time in both modes: ‹ Page › and ‹ Change › in the footer move through the note (‹ Change › steps through the changes and To decide items, reading unread pages on the way); the page strip is gone, "Read n pages" and "Open in the note ›" are links in the Review's top line. "All pages" is now "Apply All Edits".
+- The Review shows one page at a time in both modes: ‹ Page › and ‹ Change › in the footer move through the note (‹ Change › steps through the changes and To decide items, reading unread pages on the way); the page strip is gone, "Read n pages" and "Open in the note ›" are links in the Review's top line. "All pages" is now "Apply All Edits"; after applying a page, the button goes to the next page with edits.
 - A lasso action that can't run says why in the same words as the lasso screen, e.g. "Can't Split Sentences: only one sentence.", and does exactly what that screen previews.
 - An import always makes one textbox per heading, paragraph or list, with headings recognized; frontmatter stays out of the note. Without "Link to file", tables and code come in as ordinary text.
 - "Paragraphs: Blank line between · Each line" now applies to linked files too: a linked file read line by line keeps one paragraph per line when changes are written back.

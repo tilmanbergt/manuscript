@@ -36,6 +36,8 @@ export type ReviewNav = {
   /** A paragraph's page (from the Outline), its first change current once the page is read. */
   showParagraph: (page: number, numInPage: number) => void;
   turnPage: (direction: 1 | -1) => void;
+  /** Turns to a page; in the List its first item becomes current. */
+  turnTo: (page: number) => void;
   stepChange: (direction: 1 | -1) => void;
   canStep: (direction: 1 | -1) => boolean;
   openHit: (hit: Hit) => void;
@@ -132,19 +134,24 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
     [read, unread],
   );
 
-  const turnPage = useCallback(
-    (direction: 1 | -1) => {
-      const next = Math.min(pageCount - 1, Math.max(0, page + direction));
-      if (next === page) {
-        return;
-      }
+  const turnTo = useCallback(
+    (next: number) => {
       showPage(next);
       setFromTap(false);
       if (mode === 'list') {
         makeCurrent(firstItemOfPage(items, next));
       }
     },
-    [items, makeCurrent, mode, page, pageCount, showPage],
+    [items, makeCurrent, mode, showPage],
+  );
+  const turnPage = useCallback(
+    (direction: 1 | -1) => {
+      const next = Math.min(pageCount - 1, Math.max(0, page + direction));
+      if (next !== page) {
+        turnTo(next);
+      }
+    },
+    [page, pageCount, turnTo],
   );
 
   const step = useCallback(
@@ -285,6 +292,7 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
     showPage,
     showParagraph,
     turnPage,
+    turnTo,
     stepChange: step,
     canStep,
     openHit,

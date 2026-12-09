@@ -1,7 +1,8 @@
 # Technical design: Page view in the Review (reading mode)
 
-Status: **agreed** (Q1, Q2 decided by Tilman; device checks P1–P3 open, §12); checked against
-the consolidated code, adjustments in §14. Requirements: `claude/requirements-page-review.md`
+Status: **built** (R1–R6, §15 As built); checked against the consolidated code, adjustments in
+§14. Device check of the page mode done by Tilman (P1–P3 looked right); the navigation and the
+Outline links wait for theirs. Requirements: `claude/requirements-page-review.md`
 (D1–D11), GitHub issue #6. Screens: design canvas
 "Manuscript – Page review" (https://claude.ai/artifact/7Jghxi8niDibnvkrN61fRc). Basis: `main`
 485c676, read for this design; §14 brings it up to the consolidated `main`. Builds on consolidation packages 1 and 2
@@ -286,4 +287,25 @@ parts change:
 5. **Taps on plain text.** The hit rule takes the nearest change on the line only within the
    line tolerance (8 dp) of it, so a tap on plain text opens nothing (requirements §2.4).
 6. **Settings.** `PluginSettings.review = {mode: 'list' | 'page'}`, default `'list'`.
+
+## 15. As built
+
+- **Code.** `domain/pageView/` (`pageViewModel`, `pageViewLines`, `pageViewHits`, `reviewNav`,
+  `pageViewInput`), `actions/pageViewMeasure.ts` (cache of 300 measurements, the note's page size
+  read once per note), `screens/manuscript/review/` (`PageBody`, `ReviewModeBar`, `ReviewNavBar`,
+  `useReviewNav`). `ReviewTab` stays in `screens/manuscript/` and became the container of both
+  modes; `PageParagraph` and `MarginSigns` are parts of `PageBody.tsx`.
+- **Data.** `EditMarkerPreview.pageText` (§14.1) on every page read; `newParagraphs` from the
+  assembly; change kinds and recognition states are read from `operations`, not stored apart.
+- **No diagnostics button** (R2's device stop): the page mode was tested directly; the timings
+  `pageView.measure` and `pageView.layout` are in the Speed log.
+- **Header line instead of status line.** "Read n pages", "§ <heading> ›" (or "In the Outline ›")
+  and "Open in the note ›" are links in the Review's top line, in both modes. The List side has
+  no own "¶ n in the Outline ›": the top line's link takes the selected change's paragraph.
+- **Order of items** for ‹ Change ›: a change by its paragraph's place on the page and how far
+  into the paragraph it starts; To decide items and notes by their rect.
+- **After Apply of a page** the primary button is "Next page with edits: p ›" while another page
+  has ready edits, else the apply of all; "Apply All Edits" is the quieter link.
+- **Show on page ›** makes the paragraph's first change current (framed on the page); a paragraph
+  without changes shows its page with nothing framed (no paragraph frame).
 

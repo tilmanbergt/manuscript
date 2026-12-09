@@ -274,7 +274,12 @@ function ManuscriptCard({
   const toWrite = source.toWrite;
   // Apply per page by default; all pages as a quieter second action when others have edits too.
   const pagePlan = changes.plans.find(plan => plan.page === shownPage) ?? null;
-  const otherPages = pagePlan !== null && changes.plans.some(plan => plan.page !== pagePlan.page);
+  const otherPages = changes.plans.some(plan => plan.page !== shownPage);
+  // Nothing ready on the page shown: the next page that has (after it, else the first).
+  const nextPlanPage =
+    pagePlan === null && changes.plans.length > 0
+      ? (changes.plans.find(plan => plan.page > shownPage) ?? changes.plans[0]).page
+      : null;
   const primary: FramePrimary =
     tab === 'files'
       ? filesPrimary(source, onClose)
@@ -297,6 +302,12 @@ function ManuscriptCard({
           disabled: loading || reviewBlocked || source.busy,
           busy,
           busyLabel: 'Applying…',
+        }
+      : nextPlanPage !== null
+      ? {
+          label: `Next page with edits: ${nextPlanPage + 1} ›`,
+          onPress: () => nav.turnTo(nextPlanPage),
+          disabled: loading || reviewBlocked,
         }
       : {
           label:

@@ -185,6 +185,10 @@ export const REVIEW_HELP: HelpBlock[] = [
     text: 'Every change in reading order: the changed text in full, struck through or in bold, with a few words around it. Tap a change to see it on the right, with more of its text.',
   },
   {
+    title: 'List or Page',
+    text: 'The Review shows one page at a time, as a List of its changes or as the Page as it will read after Apply: new text bold, swapped words italic, a short line where text goes, a bar beside each changed paragraph, ✎ for handwriting not read yet, ? in the left margin for something to decide, the note signs on the right. Tap a change on the Page to open it in the List; ‹ Page goes back. ‹ Page › and ‹ Change › at the bottom move through the whole note in both. The Review opens as you left it.',
+  },
+  {
     title: 'Tagged text',
     text: 'Manuscript reads tagged handwriting in the background right after you tag it, so its text is usually there when the review opens; until then a grey placeholder stands in. On the right, tap the recognized text to correct it with the Supernote keyboard’s handwriting input, then Done. The handwriting is shown below it.',
   },
@@ -206,7 +210,7 @@ export const REVIEW_HELP: HelpBlock[] = [
   },
   {
     title: 'Apply',
-    text: 'Applies every change that is ready, after writing a backup of the page. Tagged text still being recognized stays on the page for another pass. Used marks, numbers and tagged handwriting are removed.',
+    text: 'Applies the ready changes of the page shown (Apply All Edits: of every page read), after writing a backup of the page. Tagged text still being recognized stays on the page for another pass. Used marks, numbers and tagged handwriting are removed.',
   },
   {
     title: 'Linked text files',
