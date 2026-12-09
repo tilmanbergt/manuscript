@@ -211,6 +211,33 @@ green after each. Device test (one run on the CI build): empty page with tagged 
 on a page right after turning to it; Close while typing; type a long text while it is being read;
 Apply page on page 3 of 20 (time it); choose a level and close the panel.
 
+## Quality (QUALITY-STANDARDS.md §9)
+
+- **Agreed:** Tilman's go on this design; scope F1–F7 only (full page, To decide panel, moving
+  and a recognition timeout stay out, the last on his word).
+- **Reuse:** `DecideBlock`, `flowFrame`, `pageDecide`, `checkOrder`, the background checks of
+  `usePageChecks` and the fingerprint reuse of `readMarkerPage`, `TextLink`, `ScreenFrame`. New:
+  `domain/penTextStates.ts` (two merge rules that had no home) and `afterWrite`.
+- **UI:** only existing elements; Close uses `PillButton`'s own disabled state.
+- **Layers, dead code:** pure rules in `src/domain/`; the old global re-read after an apply is
+  gone, `rereadAll` stays for calibration and Refresh preview, where a full re-read is the point.
+- **State:** `correctedMeanwhile` (pen edits hook, while the card is open, by pen-edit id);
+  `edgeWrites` (same, flushed on Adjust's end and on unmount); `quietChecks` (review hook, until
+  the page's next check, by page); `waitForMeasure` (page body, until the next text layout
+  report). Choices keep their keys: operation ids of a reused analysis are unchanged.
+- **Side effects:** pen-edit edges are written earlier (format unchanged); fewer page reads after
+  an apply; the status line no longer says "changed" for pages checked after the card's own write.
+- **Life cycle:** the nudge timers are flushed, not dropped, on unmount; the panel's level plan is
+  undone in its effect cleanup. Deviation: growing back (F7) waits for a text layout report; a
+  font size change always changes the layout, and without a report the page simply stays at full
+  size.
+- **Tests:** Jest for `pageDecide`, `afterWrite`, `penTextStates`, `placeMarginSigns`; UI tests for
+  the empty page, growing back, Drop's question, "Note ›", typing while being read, the nudge
+  flush, the level plan. Device steps in #84.
+- **Principles:** nothing new touches the note; Apply and Drop still read their page fresh.
+- **Host and e-ink:** one page read after Apply page instead of all read pages; fewer redraws from
+  unchanged background checks.
+
 ## As built
 
 All seven fixes, one commit each, as designed, with these details:
