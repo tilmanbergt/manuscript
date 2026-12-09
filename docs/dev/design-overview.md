@@ -34,10 +34,10 @@ import which (`DEVELOPMENT-POLICY.md` §3).
 |---|---|---|
 | `domain/` | Pure logic and its types: text splitting, edit plans, marker recognition math, pagination, import planning, export classification, backup payloads. No React Native, no SDK, no I/O. | `domain/` only |
 | `utils/` | Cross-cutting helpers: the edit-marker diagnostics trace (`editMarkerLog.ts`), the session's errors and warnings (`errorLog.ts`, installed in `index.js`). | `domain/` |
-| `supernote/` | Everything that talks to the device: `sn-plugin-lib` calls (`noteElements.ts`, `noteTextInsertion.ts`, `markerStrokeRead.ts`, `exportNoteContext.ts`), the native measurement (`textboxMetrics.ts`), routing and permissions, and the plugin's only network call (`httpFetch.ts`, Import from URL). | `domain/`, `utils/` |
-| `storage/` | File I/O: backups (`backupFile.ts`), JSON into EXPORT (`exportFile.ts`), the import text file (`importFile.ts`), DOCX (`docxExport.ts`), pen edits (`penEditStore.ts`). | the three above |
-| `actions/` | The flows behind the buttons: preview, backup, change. | everything above |
-| `ui/` | Shared building blocks of the screens: `ScreenFrame`, `PillButton`, `Segmented`, `Checkbox`, `CountTabs`, paging (`pagination.ts`, `PagedSection`, `PagedText`), `HelpOverlay`, `MarkHelp` (Getting started and the edit-marker help with pictures, technical-design-mark-help.md), `ErrorBoundary` (in `ScreenFrame`: a screen crash shows a card with Write Diagnostic Data), `NumberField`, `theme.ts` (technical-design-calmer-screens.md). | everything above |
+| `supernote/` | Everything that talks to the device: `sn-plugin-lib` calls (`noteElements.ts`, `noteTextInsertion.ts`, `noteTitles.ts`, `markerStrokeRead.ts`), the native measurement (`textboxMetrics.ts`), routing and permissions, and the plugin's only network call (`httpFetch.ts`, Import from URL). | `domain/`, `utils/` |
+| `storage/` | File I/O: paths in the plugin folder (`pluginFiles.ts`), backups (`backupFile.ts`), files into EXPORT (`exportFile.ts`), the import text file (`importFile.ts`), DOCX (`docxExport.ts`), pen edits (`penEditStore.ts`). The plugin's own JSON files (settings, backups, records) are written through a temporary file (`jsonFile.ts`). | the three above |
+| `actions/` | The flows behind the buttons: preview, backup, change. They call the SDK only through `supernote/` and import only its types. | everything above |
+| `ui/` | Shared building blocks of the screens: `ScreenFrame`, `useBusyAction` (busy flag and status line of a screen's one action), `PillButton`, the choice controls (below), `Checkbox`, paging (`pagination.ts`, `PagedSection`, `PagedText`), `HelpOverlay`, `MarkHelp` (Getting started and the edit-marker help with pictures, technical-design-mark-help.md), `ErrorBoundary` (in `ScreenFrame`: a screen crash shows a card with Write Diagnostic Data), `NumberField`, `theme.ts` (technical-design-calmer-screens.md). | everything above |
 | `screens/` | One file per screen or dialog. | everything |
 
 An action has three parts: what changes (`domain/`), reading and changing the note
@@ -49,6 +49,14 @@ file doesn't import `storage/`.
 SDK values pass into domain functions unchanged; `supernote/domainTypeChecks.ts` makes the type
 check fail if the SDK types drift away from them.
 
+The choice controls in `ui/`:
+
+- `TextChoices`: a choice of a few options, drawn as text with the chosen one underlined
+  (Import, Export, the folder setup, the Outline's Show, a block's Level and Status, the export
+  rules' Any · Yes · No with `size="small"`).
+- `CountTabs`: the tabs of a screen, each with its count.
+- `ChipRow`: the page strip, a long row of chips that pages.
+
 ## 3. Features
 
 ### Screens and `App.tsx`
@@ -57,7 +65,7 @@ check fail if the SDK types drift away from them.
 it opens one screen per button, keyed by the press,
 so a screen opened again starts fresh. The button listener subscribes once and calls the latest
 router through a ref. Screens are built on `ui/ScreenFrame.tsx` and own their state in a hook next
-to them: `screens/manuscript/` (the Manuscript card: `ReviewTab` with its page strip, its tabs New text, Marks and To decide (`domain/reviewLists.ts`) and side bar `ChangeSide`, the Outline in `outline/`, the Files tab in `files/` and Settings in `settings/`; the page states are `domain/manuscriptPages.ts`; the outline is `domain/outlineModel.ts` (what a block is: a file's divider, a heading by the heading rule — `domain/headingRule.ts` — or a paragraph; statuses in `storage/blockStatusStore.ts`, block tags `domain/blockTag.ts`), what its panes show `domain/outlineContents.ts` (the Contents, each entry's own paragraphs, the filter, the moves offered), planned moves, levels, set-asides and deletes `domain/outlinePlan.ts`, their new places `domain/outlineLayout.ts`, and `actions/outlineApply.ts` checks and writes them; the tab (`outline/OutlineTab.tsx`) renders `outline/useOutline.ts` (data and plan) through `outline/useOutlineView.ts` (filter or Set aside view, open entry, panel subject, Move to and Move back) in `ContentsColumn`, `ParagraphList` and `DetailsPanel` (its actions from `domain/outlineActions.ts`), with the shared light controls `ui/TextChoices.tsx`, `ui/ActionBar.tsx`, `ui/TextLink.tsx`, `ui/EmptyState.tsx` and the symbols in `ui/glyphs.ts`; what was read is kept in memory by `actions/manuscriptCache.ts` with a page fingerprint, `domain/pageFingerprint.ts` - per note the page numbers and a pool of readings by fingerprint, which survives inserted, deleted and moved pages (a reading is reused only when the page sync changes nothing and its pen edits are the page's entries; one from another page number takes the new one, `relocatePreview`), and the pages the plugin created (import, Outline apply, Clean up), shown as done until checked; a page with no tagged text and either no textbox or no stroke is quiet (`domain/quietPage.ts`) and shows as done from its elements alone; `usePageChecks.ts` checks the cached pages again and probes every other page in the background (a probe never runs the analysis, so a page that needs it stays "?"); timings are `utils/perf.ts`, summarized in the report of `actions/problemReport.ts`), `screens/tools/` (the lasso screen),
+to them: `screens/manuscript/` (the Manuscript card: `ReviewTab` with its page strip, its tabs New text, Marks, To decide and Notes (`domain/reviewLists.ts`) and side bar `ChangeSide`, the Outline in `outline/`, the Files tab in `files/` and Settings in `settings/`; the page states are `domain/manuscriptPages.ts`; the outline is `domain/outlineModel.ts` (what a block is: a file's divider, a heading by the heading rule — `domain/headingRule.ts` — or a paragraph; statuses in `storage/blockStatusStore.ts`, block tags `domain/blockTag.ts`), what its panes show `domain/outlineContents.ts` (the Contents, each entry's own paragraphs, the filter, the moves offered), planned moves, levels, set-asides and deletes `domain/outlinePlan.ts`, their new places `domain/outlineLayout.ts`, and `actions/outlineApply.ts` checks and writes them; the tab (`outline/OutlineTab.tsx`) renders `outline/useOutline.ts` (data and plan) through `outline/useOutlineView.ts` (filter or Set aside view, open entry, panel subject, Move to and Move back) in `ContentsColumn`, `ParagraphList` and `DetailsPanel` (its actions from `domain/outlineActions.ts`), with the shared light controls `ui/TextChoices.tsx`, `ui/ActionBar.tsx`, `ui/TextLink.tsx`, `ui/EmptyState.tsx` and the symbols in `ui/glyphs.ts`; what was read is kept in memory by `actions/manuscriptCache.ts` with a page fingerprint, `domain/pageFingerprint.ts` - per note the page numbers and a pool of readings by fingerprint, which survives inserted, deleted and moved pages (a reading is reused only when the page sync changes nothing and its pen edits are the page's entries; one from another page number takes the new one, `relocatePreview`), and the pages the plugin created (import, Outline apply, Clean up), shown as done until checked; a page with no tagged text and either no textbox or no stroke is quiet (`domain/quietPage.ts`) and shows as done from its elements alone; `usePageChecks.ts` checks the cached pages again and probes every other page in the background (a probe never runs the analysis, so a page that needs it stays "?"); timings are `utils/perf.ts`, summarized in the report of `actions/problemReport.ts`), `screens/tools/` (the lasso screen),
 `screens/import/` (Import with the page drawing) and `screens/export/` (Export), both opened as
 sub-screens from the Manuscript card's Files tab. Every sub-screen (Settings, Import, Export) is
 local state of its screen, whose hooks stay mounted underneath, so going back keeps the preview;
@@ -131,7 +139,8 @@ The marks are read in two pure passes (`domain/marks/`, technical-design-mark-di
   Insert right here), the place type (`place.ts`) and `marks/pass2.ts`: `placeReading` for one
   reading, `resolvePage` for a page in the review's order of consumption, where a reading that
   doesn't place leaves its strokes free for the later families. `marks/drafts.ts` turns the
-  result into the review's drafts and ignored rows.
+  result into the review's drafts and ignored rows. `marks/markNames.ts` holds the one name of each
+  kind of mark and `changeLabel`; the help (`domain/markHelp.ts`), To decide and the review use it.
 
 **Linked marks and To decide.** A linked mark (its text has a number) is kept out of pass 1; its
 stored reading (`marks/storedMark.ts` `readingOfStoredMark`, on its strokes as they are now) is
@@ -274,22 +283,27 @@ inserts it with `supernote/noteImage.ts` (`actions/cheatSheet.ts`), or copies it
 ### Text import (`actions/textImport.ts`)
 
 Import of a UTF-8 text file from any folder, chosen with the Supernote file selector
-(`supernote/fileSelector.ts`, `.txt` only, opening in the note's folder, else the last file's, else `INBOX`), into textboxes:
-paragraphs split by blank lines (by default), markdown headings detected and set in larger bold
-text, the text paginated over the current page and new pages as needed. Settings and paths are
-in `domain/importSettings.ts`, parsing in `domain/importParsing.ts`, the page plan in
-`domain/importPlan.ts`, the pagination in `domain/*Pagination.ts` (the height measurement is
-passed in, so it is tested without the device). The preview carries the first planned pages, which
-the Import screen draws to scale; it runs by itself 500 ms after a settings change.
+(`supernote/fileSelector.ts`, `.txt` only, opening in the note's folder, else the last file's, else `INBOX`), into textboxes.
+Every import reads the file with one reader, `domain/sourceBlocks.ts` `parseSourceBlocks`: it
+splits the file into frontmatter, headings, paragraphs, lists and protected blocks (code, math,
+tables, quotes, HTML, comments, embeds, rules), each with its span in the original text. A
+paragraph ends at a blank line, or with "Each line" (`lines: 'each'`) at every line; headings,
+lists and protected blocks keep their extent either way. `domain/importParsing.ts`
+`sourceImportBlocks` makes one textbox per block, headings in their level's style; the blocks are
+paginated over the current page and new pages as needed (`domain/blockPagination.ts`, the height
+measurement passed in, so it is tested without the device). An import that isn't linked brings a
+protected block in as an ordinary paragraph with its text. Settings and paths are in
+`domain/importSettings.ts`, the page plan in `domain/importPlan.ts`. The preview carries the first
+planned pages, which the Import screen draws to scale; it runs by itself 500 ms after a settings
+change.
 
-**Linked import** (`technical-design-source-link.md`): in the Paragraph boxes layout with "Link to
-file", `domain/sourceBlocks.ts` splits the file into frontmatter, headings, paragraphs, lists and
-protected blocks (code, math, tables, quotes, HTML, comments, embeds, rules), each with its span in
-the original text. Every block becomes one textbox (protected ones a framed placeholder) with a
+**Linked import** (`technical-design-source-link.md`): with "Link to file", every block becomes
+one textbox (protected ones a framed placeholder) with a
 block tag (`domain/blockTag.ts`: source, block, piece, placeholder). The file's record - path,
-original text, blocks - is written first to `<plugin folder>/sources/<id>.json`
-(`storage/sourceStore.ts`). `domain/sourceExport.ts` regenerates the file from the note's
-textboxes and the original. A block too tall for a page is cut at line breaks and sentence ends,
+original text, blocks, and `lines: 'each'` for a file read line by line - is written first to
+`<plugin folder>/sources/<id>.json` (`storage/sourceStore.ts`). `domain/sourceExport.ts`
+regenerates the file from the note's textboxes and the original; a new or moved block is separated
+by a blank line, or by one line break in a file read line by line. A block too tall for a page is cut at line breaks and sentence ends,
 each piece keeping its own line breaks; on write-back its pieces are joined (a list item on a new
 line) and the file's whitespace is put back wherever the words are unchanged
 (`domain/textWhitespace.ts`), so an untouched cut block writes its original span.
@@ -357,6 +371,16 @@ handwriting or nothing stay) and the covered textboxes' marked tags; `actions/ti
 `takeOverTitles` puts the marks into the elements read, so every write after carries them, and
 the caller deletes the titles with its other removals; `syncTitles` then puts ours on. The
 removed titles go into the backup (`OutlineBackupPayload.titles`).
+
+### Import from URL (`actions/urlImport.ts`, `domain/urlImport.ts`, `supernote/httpFetch.ts`)
+
+A sub-screen of the Files tab downloads one text or Markdown file and hands it to the normal
+import. `httpFetch.ts` is the only network code (ESLint refuses the network globals elsewhere):
+one GET of the typed address after `ensureInternetPermission`, nothing sent beyond the request.
+`domain/urlImport.ts` checks the type (text and Markdown in UTF-8 only), names the file (from the
+server, the frontmatter title, the first heading or the address) and keeps the last five
+addresses; the file is saved as a new `.txt` in the chosen folder (INBOX by default, EXPORT when
+the folder can't be written), never over an existing file, and the Import screen opens on it.
 
 ### DOCX export (`actions/textboxScan.ts`, `storage/docxExport.ts`)
 

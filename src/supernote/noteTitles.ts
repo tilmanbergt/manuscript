@@ -1,7 +1,8 @@
 import {PluginCommAPI, PluginFileAPI, type Element} from 'sn-plugin-lib';
 import type {Rect} from '../domain/textboxModel';
 import {ELEMENT_TYPE_TITLE} from '../domain/textboxModel';
-import {assertApiSuccess, assertBooleanSuccess, type SdkResponse} from './sdkResult';
+import {titleRect} from '../domain/noteTitlesPlan';
+import {assertApiSuccess, assertBooleanSuccess, tryApiResult, type SdkResponse} from './sdkResult';
 import {recycleByUuid} from './sdkElements';
 
 /**
@@ -55,4 +56,22 @@ export async function insertTitles(notePath: string, page: number, inserts: Titl
   } finally {
     recycleByUuid(elements);
   }
+}
+
+type RawTitle = {X?: number; Y?: number; width?: number; height?: number};
+
+/**
+ * The rects of the NOTE titles on a page (`getTitles`), or an empty list when the host doesn't
+ * answer: the scan then treats no textbox as under a title.
+ */
+export async function readTitleRects(notePath: string, page: number): Promise<Rect[]> {
+  const titles = tryApiResult<RawTitle[]>(await PluginFileAPI.getTitles(notePath, [page]));
+  if (titles === null) {
+    console.log('[NoteTitles] titleAreas:unavailable', JSON.stringify({page: page + 1}));
+    return [];
+  }
+  return titles
+    .map(title => ({X: Number(title.X ?? 0), Y: Number(title.Y ?? 0), width: Number(title.width ?? 0), height: Number(title.height ?? 0)}))
+    .filter(title => title.width > 0 && title.height > 0)
+    .map(titleRect);
 }

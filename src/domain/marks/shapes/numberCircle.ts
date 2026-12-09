@@ -4,9 +4,9 @@
  * The writing order says it belongs to the mark, so its place can be free; a stroke written later
  * (another mark, a letter) is never taken. Pure.
  */
-import {rectHeight, rectWidth} from '../../geometry';
+import {rectHeight, rectWidth, unionRects} from '../../geometry';
 import type {Rect} from '../../textboxModel';
-import {unionRect, type MarkStroke} from '../markStroke';
+import type {MarkStroke} from '../markStroke';
 import {REPLACE_LOOP_MAX_SIZE, REPLACE_LOOP_MIN_SIZE} from './strike';
 
 /** A circle may be this far from the mark, or its own size if that is more. */
@@ -63,7 +63,7 @@ export function numberCircleAfter(mark: MarkStroke[], candidates: MarkStroke[]):
   if (!next || !isNumberCircleShape(next)) {
     return null;
   }
-  const markRect = mark.map(stroke => stroke.rect).reduce((all, rect) => unionRect(all, rect));
+  const markRect = unionRects(mark.map(stroke => stroke.rect)) as Rect;
   const size = Math.max(rectWidth(next.rect), rectHeight(next.rect));
   return gapBetween(markRect, next.rect) <= Math.max(NUMBER_CIRCLE_REACH_PX, size) ? next : null;
 }

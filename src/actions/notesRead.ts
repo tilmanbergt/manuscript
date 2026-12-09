@@ -7,7 +7,8 @@ import {isNoteKind} from '../domain/penEditTags';
 import {isNormalTextElement, sortTextElements} from '../domain/textboxEditPlan';
 import type {Rect} from '../domain/textboxModel';
 import {changePenEditIndex, penEditPictureUri, readPenEditIndex} from '../storage/penEditStore';
-import {readNotePageCount, readPageElements, recycleElements} from '../supernote/noteElements';
+import {readNotePageCount, readPageElements} from '../supernote/noteElements';
+import {recycleElements} from '../supernote/sdkElements';
 
 /**
  * A page's comments and images in the Review (technical-design-comments-images.md §5.1): their
@@ -53,7 +54,7 @@ async function findBlockElsewhere(notePath: string, page: number, blockId: strin
   for (const other of order) {
     let elements: Element[] = [];
     try {
-      elements = await readPageElements(notePath, other, `Could not read page ${other + 1}.`);
+      elements = await readPageElements(notePath, other);
       const {paragraphs} = pageParagraphs(other, elements);
       if (paragraphs.some(item => item.blockId === blockId)) {
         return paragraphs;

@@ -1,8 +1,8 @@
 /**
  * A row of choices drawn as text (technical-design-outline-sections.md §3.1, §7.2): the chosen one
  * bold with a 2 dp line under it, the others plain, dots between them, an optional caption in
- * front. Lighter than a segmented control, for choices that sit next to text: the Outline's Show,
- * a block's Level and Status. Each choice is a 40 dp high tap target. A thin rule instead of a dot
+ * front. The one control for a choice of a few options: the Outline's Show, a block's Level and
+ * Status, Import, Export, the folder setup and the export rules (Any · Yes · No). Each choice is a 40 dp high tap target. A thin rule instead of a dot
  * sets a choice apart from the ones before it (`ruleBefore`): the Outline's Set aside, which shows
  * a different part of the note than All, With edits and Not final.
  */
@@ -26,6 +26,8 @@ interface Props<K extends string | number> {
   size?: 'small' | 'medium';
   /** A rule instead of a dot before this choice. */
   ruleBefore?: K;
+  /** The group's name for screen readers when it has no caption. */
+  accessibilityLabel?: string;
 }
 
 export default function TextChoices<K extends string | number>({
@@ -36,10 +38,11 @@ export default function TextChoices<K extends string | number>({
   disabled = false,
   size = 'medium',
   ruleBefore,
+  accessibilityLabel,
 }: Props<K>): React.JSX.Element {
   const fontSize = size === 'small' ? FONT.small : FONT.medium;
   return (
-    <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel={caption}>
+    <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel={caption ?? accessibilityLabel}>
       {caption ? <Text style={styles.caption}>{caption}</Text> : null}
       {choices.map((choice, index) => {
         const chosen = choice.key === value;

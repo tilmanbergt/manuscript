@@ -1,3 +1,4 @@
+import {createStore} from '../domain/store';
 import type {Element} from 'sn-plugin-lib';
 import {recognizeInBackground} from './backgroundRecognition';
 import {findMark} from './markFromRecord';
@@ -77,43 +78,16 @@ export type PenEditTagOutcome =
   | {kind: 'busy'}
   | {kind: 'failed'; detail: string};
 
-let outcome: PenEditTagOutcome | null = null;
-const listeners = new Set<() => void>();
+const outcomeStore = createStore<PenEditTagOutcome | null>(null);
+const focusStore = createStore<ReviewFocus | null>(null);
 
-export function getPenEditOutcome(): PenEditTagOutcome | null {
-  return outcome;
-}
+export const getPenEditOutcome = outcomeStore.get;
+export const setPenEditOutcome = outcomeStore.set;
+export const subscribePenEditOutcome = outcomeStore.subscribe;
 
-export function setPenEditOutcome(next: PenEditTagOutcome | null): void {
-  outcome = next;
-  Array.from(listeners).forEach(listener => listener());
-}
-
-export function subscribePenEditOutcome(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-let reviewFocus: ReviewFocus | null = null;
-const focusListeners = new Set<() => void>();
-
-export function getReviewFocus(): ReviewFocus | null {
-  return reviewFocus;
-}
-
-export function setReviewFocus(next: ReviewFocus | null): void {
-  reviewFocus = next;
-  Array.from(focusListeners).forEach(listener => listener());
-}
-
-export function subscribeReviewFocus(listener: () => void): () => void {
-  focusListeners.add(listener);
-  return () => {
-    focusListeners.delete(listener);
-  };
-}
+export const getReviewFocus = focusStore.get;
+export const setReviewFocus = focusStore.set;
+export const subscribeReviewFocus = focusStore.subscribe;
 
 /**
  * The card for a tag whose search found no mark, shown while the tag is still being stored. Its

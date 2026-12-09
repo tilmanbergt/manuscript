@@ -146,6 +146,10 @@ Library: `sn-plugin-lib` 0.2.3.
 - **Inserting text boxes is slow.** Two number text boxes took 1.9–2.7 s to insert, two geometry
   polygons 0.6–1.1 s (A5 X, one `insertPageElements` each). Strokes written during an insert
   and the save after it are dropped by NOTE's reload.
+- **`saveCurrentNote` can answer `success: true` with `result: false`.** The SDK documents
+  `result` as "true = saved, false = save failed", so the plugin treats `result: false` as a
+  failed save and stops the apply (`saveSucceeded` in `supernote/sdkResult.ts`). An answer without
+  `result` counts as saved and is logged once per session (`[SdkResult] save: no result`).
 - **The plugin's own file calls hold up its calls to NOTE.** While the plugin wrote its index
   (8 file calls, 1.5–2 s) a `getCurrentPageNum` took up to 1.8 s and the insert ran late; after
   it, the same call took under 20 ms. Plugin file work belongs outside a tag.

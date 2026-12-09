@@ -5,6 +5,7 @@
  * user's text is in it only when they tick "Include the text of this page": otherwise every text
  * preview in the marker diagnostics is emptied and note paths are cut to the note's file name.
  */
+import {fileName} from './devicePath';
 import type {DiagnosticSnapshot} from './diagnosticLog';
 import type {ErrorEntry} from './errorRing';
 import type {PageSyncLogEntry} from './penEditSync';
@@ -134,11 +135,6 @@ function emptyLike(value: unknown): unknown {
     return value ? `[${value.length} characters]` : '';
   }
   return (value as unknown[]).map(v => (typeof v === 'string' ? `[${v.length} characters]` : redactText(v)));
-}
-
-export function fileName(path: string): string {
-  const parts = path.split('/');
-  return parts[parts.length - 1] || path;
 }
 
 /** "Manuscript 0.3.0-alpha+a1b2c3d · build 473462 · Supernote A5 X · Android 8.1". */

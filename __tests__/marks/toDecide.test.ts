@@ -38,31 +38,31 @@ const CASES: Case[] = [
   {
     name: 'a handwritten word over the text is one item (§13.3 Q7)',
     strokes: [hand('ok', x(12), 214)],
-    items: [{summary: 'Strokes over the text', strokes: [2, 3], words: 'car'}],
+    items: [{summary: 'Unclear strokes', strokes: [2, 3], words: 'car'}],
   },
   {
     name: 'two scribbles far apart on one line are two items',
     strokes: [strike(x(0) + 2, x(0) + 20, MID), strike(x(25) + 2, x(25) + 20, MID)],
     items: [
-      {summary: 'Strokes over the text', strokes: [2], words: 'the', reason: 'too short'},
-      {summary: 'Strokes over the text', strokes: [3], words: 'words', reason: 'too short'},
+      {summary: 'Unclear strokes', strokes: [2], words: 'the', reason: 'too short'},
+      {summary: 'Unclear strokes', strokes: [3], words: 'words', reason: 'too short'},
     ],
   },
   {
     name: 'a slash through a space: its reading is offered',
     strokes: [slash(x(19) + 9, MID, 60, 40)],
-    items: [{summary: 'Slash', strokes: [2], reason: 'marks one letter'}],
+    items: [{summary: 'One letter', strokes: [2], reason: 'marks one letter'}],
   },
   {
     name: 'a loop without text is one item with its strike (one problem, one item)',
     strokes: [strike(x(12) + 2, x(15) - 2, MID), loop(x(15) + 20, MID)],
-    items: [{summary: 'Strike with a loop', strokes: [2, 3], words: 'car and', reason: 'without new text'}],
+    items: [{summary: 'Replace', strokes: [2, 3], words: 'car and', reason: 'without new text'}],
   },
   {
     name: 'a > in the margin that points at no break is listed: it reads as a mark',
     box: W,
     strokes: [sideways('right', {x: W.rect.left - 6, y: W.lines[0].top - 2})],
-    items: [{summary: 'Paragraph mark', strokes: [2], reason: 'already a paragraph break'}],
+    items: [{summary: 'Paragraph break', strokes: [2], reason: 'already a paragraph break'}],
   },
   {
     name: 'a caret away from the text is handwriting',
@@ -73,7 +73,7 @@ const CASES: Case[] = [
     name: 'a bare step over the text is listed',
     box: W,
     strokes: [step(at(W, 65).x - 9, at(W, 65).mid)],
-    items: [{summary: 'Strokes over the text', strokes: [2], reason: 'A swap middle piece (or a step)'}],
+    items: [{summary: 'Unclear strokes', strokes: [2], reason: 'A swap middle piece (or a step)'}],
   },
 ];
 
@@ -204,7 +204,7 @@ describe('what To decide offers (§5.3)', () => {
     const views = [view(A)];
     const [item] = unclearItems(resolvePage(strokes, views).refused, strokesById(strokes), views);
     const [option] = decideOptions(item.readings, views, new Map([['s1', 1]]));
-    expect(option).toMatchObject({label: 'Slash', reason: expect.stringContaining('one letter'), at: {start: 18, end: 19}, text: TEXT});
+    expect(option).toMatchObject({label: 'One letter', reason: expect.stringContaining('one letter'), at: {start: 18, end: 19}, text: TEXT});
     expect(option.draft?.range).toEqual({kind: 'delete', start: 18, end: 19});
   });
 

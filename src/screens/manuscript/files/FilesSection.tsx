@@ -12,29 +12,34 @@ import {FILE_STATE_GLYPH, FILE_STATE_LABEL} from '../../../domain/fileState';
 import {plural} from '../../../domain/plural';
 import {sourceFileName, sourceFolder} from '../../../domain/sourceRecord';
 import PillButton from '../../../ui/PillButton';
-import Segmented from '../../../ui/Segmented';
-import {COLORS, FONT, SPACING} from '../../../ui/theme';
+import TextChoices from '../../../ui/TextChoices';
+import PagedSection from '../../../ui/PagedSection';
+import {COLORS, FONT, LINE_HEIGHT, SPACING} from '../../../ui/theme';
 import type {LinkedFiles} from '../useLinkedFiles';
 
+/** At most this many file rows show at once; more page with ‹ › in the header. */
 const ROWS = 4;
+/** One file row: its border, padding and one line of text. */
+const ROW_HEIGHT = 2 * 2 + 2 * SPACING.xs + LINE_HEIGHT.medium;
 
 export default function FilesSection({source}: {source: LinkedFiles}): React.JSX.Element | null {
   const files = source.note?.files ?? [];
   const [chosenId, setChosenId] = useState<string | null>(null);
-  const [page, setPage] = useState(0);
   if (files.length === 0 && !source.note?.folder) {
     return null;
   }
   const chosen = files.find(file => file.record.sourceId === chosenId) ?? files[0];
-  const pages = Math.ceil(files.length / ROWS);
-  const shown = files.slice(page * ROWS, page * ROWS + ROWS);
   const orphans = source.note?.orphans ?? 0;
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{files.length === 1 ? 'Linked file' : `Linked files · ${files.length}`}</Text>
-      {files.length > 1 && (
-        <View>
-          {shown.map(file => (
+      {files.length > 1 ? (
+        <PagedSection<LinkedFile>
+          header={`Linked files · ${files.length}`}
+          rows={files}
+          rowHeight={() => ROW_HEIGHT}
+          viewportHeight={Math.min(files.length, ROWS) * ROW_HEIGHT}
+          resetKey={files.length}
+          renderRow={file => (
             <Pressable
               key={file.record.sourceId}
               accessibilityRole="button"
@@ -46,17 +51,10 @@ export default function FilesSection({source}: {source: LinkedFiles}): React.JSX
               </Text>
               <Text style={styles.hint}>{FILE_STATE_LABEL[file.state]}</Text>
             </Pressable>
-          ))}
-          {pages > 1 && (
-            <View style={styles.buttons}>
-              <PillButton size="small" label="‹" accessibilityLabel="Previous files" disabled={page === 0} onPress={() => setPage(page - 1)} />
-              <Text style={styles.hint}>
-                {page + 1} / {pages}
-              </Text>
-              <PillButton size="small" label="›" accessibilityLabel="Next files" disabled={page >= pages - 1} onPress={() => setPage(page + 1)} />
-            </View>
           )}
-        </View>
+        />
+      ) : (
+        <Text style={styles.sectionTitle}>{files.length === 1 ? 'Linked file' : `Linked files · ${files.length}`}</Text>
       )}
       {orphans > 0 && (
         <Text style={styles.hint}>⚠ {plural(orphans, 'textbox', 'textboxes')} before the first file title belong to no linked file.</Text>
@@ -89,13 +87,14 @@ function FolderPart({source}: {source: LinkedFiles}): React.JSX.Element | null {
     <View style={styles.file}>
       <View style={styles.buttons}>
         <Text style={styles.line}>Folder {state.name}</Text>
-        <Segmented
-          options={[
+        <TextChoices
+          accessibilityLabel="Order"
+          choices={[
             {key: 'ordered', label: 'Ordered'},
             {key: 'unordered', label: 'Unordered'},
           ]}
           value={folder.ordered ? 'ordered' : 'unordered'}
-          onChange={value => value !== (folder.ordered ? 'ordered' : 'unordered') && source.setOrdered(value === 'ordered')}
+          onChange={value => source.setOrdered(value === 'ordered')}
         />
       </View>
       {state.problem && <Text style={styles.hint}>⚠ {state.problem}</Text>}
@@ -219,6 +218,7 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.xs,
   },
   row: {
+    height: ROW_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
@@ -238,6 +238,7 @@ const styles = StyleSheet.create({
   rowName: {
     flex: 1,
     fontSize: FONT.medium,
+    lineHeight: LINE_HEIGHT.medium,
     color: COLORS.text,
   },
   file: {

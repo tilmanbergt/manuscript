@@ -1,9 +1,11 @@
 import type {RecognizedEditOperation} from '../markerTypes';
 import type {Rect} from '../textboxModel';
-import {boundsOf, intersects, pathLength, type MarkStroke} from './markStroke';
+import {boundsOfFlatLists, boundsOfPoints, unionRects} from '../geometry';
+import {intersects, pathLength, type MarkStroke} from './markStroke';
 import type {PlaceAt} from './place';
 import type {Refusal, StrokeRef} from './pass2';
-import type {MarkKind, Reading} from './reading';
+import {MARK_NAME, UNCLEAR_NAME} from './markNames';
+import type {Reading} from './reading';
 import {STROKES_NO_MARK} from './reasons';
 import type {TextboxView} from './textboxView';
 import type {DecideOption} from './decide';
@@ -64,24 +66,9 @@ export type ToDecideItem = {
   options?: DecideOption[];
 };
 
-const KIND_NAMES: Record<MarkKind, string> = {
-  strike: 'Strike',
-  strikeVerticals: 'Strike with two lines',
-  replaceVerticals: 'Strike with two lines and a circle',
-  replaceLoop: 'Strike with a loop',
-  slash: 'Slash',
-  caret: 'Caret',
-  step: 'Paragraph mark',
-  sideways: 'Paragraph mark',
-  space: 'Space mark',
-  swap: 'Swap',
-  closeUp: 'Close-up arc',
-  punct: 'Punctuation',
-};
-
 /** What an unclear item may be, for its row: the first reading's name, else plain strokes. */
 export function unclearSummary(readings: Reading[]): string {
-  return readings[0] ? KIND_NAMES[readings[0].kind] : 'Strokes over the text';
+  return readings[0] ? MARK_NAME[readings[0].kind] : UNCLEAR_NAME;
 }
 
 /** The largest prime below 2^32: the hash stays a whole number well within a double's range. */
@@ -112,15 +99,6 @@ export function isIgnored(key: IgnoreKey, ignored: IgnoreKey[]): boolean {
       near(item.rect.right, key.rect.right) &&
       near(item.rect.bottom, key.rect.bottom),
   );
-}
-
-function union(rects: Rect[]): Rect {
-  return rects.reduce((all, rect) => ({
-    left: Math.min(all.left, rect.left),
-    top: Math.min(all.top, rect.top),
-    right: Math.max(all.right, rect.right),
-    bottom: Math.max(all.bottom, rect.bottom),
-  }));
 }
 
 /** The words of the textboxes under a rect: on the lines it overlaps, the words it reaches. */
@@ -206,7 +184,7 @@ export function isSpeck(stroke: MarkStroke): boolean {
   if (stroke.straightLine) {
     return false;
   }
-  const box = (stroke.points ? boundsOf(stroke.points) : null) ?? stroke.rect;
+  const box = (stroke.points ? boundsOfPoints(stroke.points) : null) ?? stroke.rect;
   if (box.right - box.left > SPECK_MAX_PX || box.bottom - box.top > SPECK_MAX_PX) {
     return false;
   }
@@ -241,9 +219,9 @@ export function unclearItems(
     if (parts.length === 0 || parts.every(isSpeck) || !onOrBeside(parts, refusal, views)) {
       continue;
     }
-    const rect = union(parts.map(part => part.rect));
+    const rect = unionRects(parts.map(part => part.rect)) as Rect;
     const joinable = refusal.strike
-      ? groups.find(group => group.refusals.every(item => item.strike) && together(union(group.parts.map(part => part.rect)), rect, letterGap(rect, views)))
+      ? groups.find(group => group.refusals.every(item => item.strike) && together(unionRects(group.parts.map(part => part.rect)) as Rect, rect, letterGap(rect, views)))
       : undefined;
     if (joinable) {
       joinable.refusals.push(refusal);
@@ -253,7 +231,7 @@ export function unclearItems(
     }
   }
   return groups.map(group => {
-    const rect = union(group.parts.map(part => part.rect));
+    const rect = unionRects(group.parts.map(part => part.rect)) as Rect;
     const pictures = group.parts.map(flat);
     const reasons = [...new Set(group.refusals.map(item => item.reason))];
     const readings = group.refusals.flatMap(item => item.readings);
@@ -282,7 +260,7 @@ export function leftOutItem(
   points: Record<number, number[]>,
 ): ToDecideItem {
   const strokes = operation.consumedMarkerNums.map(num => points[num]).filter((item): item is number[] => !!item && item.length >= 2);
-  const rect = strokes.length > 0 ? boundsOfFlat(strokes) : null;
+  const rect = boundsOfFlatLists(strokes);
   const place: PlaceAt = {
     uuid: operation.targetTextboxUuid,
     numInPage: operation.targetTextboxNumInPage,
@@ -317,13 +295,6 @@ export function leftOutItem(
         ...(operation.consumedMarkerNums.length > 0 ? {removableNums: operation.consumedMarkerNums} : {}),
         ...(rect ? {ignore: {rect, hash: strokeHash(strokes)}} : {}),
       };
-}
-
-/** Bounds of flat x,y point lists. */
-export function boundsOfFlat(strokes: number[][]): Rect {
-  const xs = strokes.flatMap(points => points.filter((_, index) => index % 2 === 0));
-  const ys = strokes.flatMap(points => points.filter((_, index) => index % 2 === 1));
-  return {left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys)};
 }
 
 /** The strokes of a page by id, for the pictures. */

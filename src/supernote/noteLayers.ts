@@ -1,6 +1,6 @@
 import {PluginFileAPI} from 'sn-plugin-lib';
 import type {PageLayer} from '../domain/layerNames';
-import {assertApiSuccess, withTimeout} from './sdkResult';
+import {assertApiSuccess, withTimeout, type SdkResponse} from './sdkResult';
 
 /**
  * A note page's layers through the SDK, for Write Diagnostic Data (technical-design-page-shift-fix.md
@@ -31,6 +31,6 @@ export async function getPageLayers(notePath: string, page: number): Promise<Pag
     LAYER_TIMEOUT_MS,
     `Timeout reading the layers of page ${page + 1}`,
   );
-  const result = assertApiSuccess(response as any, `Could not read the layers of page ${page + 1}.`);
+  const result = assertApiSuccess(response as SdkResponse<unknown>, `Could not read the layers of page ${page + 1}.`);
   return (Array.isArray(result) ? result : []).map(toPageLayer).filter((layer): layer is PageLayer => layer !== null);
 }

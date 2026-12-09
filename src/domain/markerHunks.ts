@@ -1,6 +1,7 @@
 import {buildDiffSegments} from './markerDiff';
 import type {ChangeHunk, RecognizedEditOperation, TextMutationRange} from './markerTypes';
 import type {TextSegment} from './textPages';
+import {changeLabel} from './marks/markNames';
 import type {SwapZones} from './marks/place/swap';
 
 /**
@@ -12,32 +13,6 @@ import type {SwapZones} from './marks/place/swap';
 
 /** A line break inside a hunk reads as a paragraph sign, so a hunk stays one flowing text. */
 const flat = (text: string) => text.replace(/ ?¶?\n/g, ' ¶ ');
-
-export function changeLabel(operation: RecognizedEditOperation): string {
-  const number = operation.penEditNumber;
-  switch (operation.kind) {
-    case 'insert':
-      return operation.targetTextboxUuid.startsWith('new:')
-        ? `New paragraph ${number ?? ''}`.trim()
-        : `Insert ${number ?? ''}`.trim();
-    case 'split':
-      return 'Paragraph break';
-    case 'space':
-      return 'Space';
-    case 'swap':
-      return 'Swap';
-    case 'closeUp':
-      return 'Close up';
-    case 'join':
-      return 'Join paragraphs';
-    case 'punct':
-      return operation.punct?.char ? `Insert "${operation.punct.char}"` : 'Insert punctuation';
-    case 'replace':
-      return typeof number === 'number' ? `Replace ${number}` : 'Replace';
-    default:
-      return 'Delete';
-  }
-}
 
 export function changeMeta(operation: RecognizedEditOperation): string {
   const place =

@@ -23,8 +23,14 @@ or code comment) and why. Silent exceptions are not allowed.
    where the cause is testable, then fix it. No fixes based on guesses. If diagnosis needs more
    data, add logging first.
 3. **Small, verified steps.** Every step ends with the checks in §6 passing.
-4. **Ideas that come up on the way** go to the internal backlog (the claude.ai project document
-   `claude/next-improvements.md`), not into the current change.
+4. **Ideas that come up on the way** become a GitHub issue (§5), not part of the current change.
+5. **Every piece of serious work starts from a GitHub issue.** A feature has its `enhancement`
+   issue before requirements are written down; a bug has its `bug` issue with the steps to
+   reproduce before the fix; technical debt that is not fixed at once has its `tech-debt` issue.
+   Only an early idea in exploration may stay in conversation until it becomes a feature. Small
+   chores (typos, doc touch-ups, dependency bumps) and release steps need no issue. Every commit
+   and pull request of issue work names its issue (`Fixes #12` when it finishes it, `Refs #12`
+   otherwise).
 
 ## 2. Product principles
 
@@ -67,10 +73,16 @@ The architecture as built is described in `design-overview.md`. These rules are 
 - **Reuse the shared textbox core** (`domain/geometry.ts`, `hitTesting.ts`, `textboxLayout.ts`,
   the pagination) instead of adding local helpers. Textbox height has one source of truth:
   `supernote/textboxMetrics.ts` with the native `TextboxMetrics` module. SDK calls go through
-  `src/supernote/` (`noteElements.ts`, `sdkResult.ts`) rather than being repeated in flows.
-- **Device paths** are joined with `/` only. The plugin writes only to its own folder
-  (`PluginManager.getPluginDirPath()`: backups, `settings.json`, `pen-edits/`), the app's document folder
-  (`RNFS.DocumentDirectoryPath`: temporary files) and the EXPORT folder
+  `src/supernote/` (`noteElements.ts`, `sdkResult.ts`, `sdkElements.ts`) rather than being
+  repeated in flows: `actions/` imports only types from `sn-plugin-lib` (ESLint enforces it).
+- **Page-size pixels everywhere.** Coordinates are the page's pixels: no EMR, no `PointUtils`, no
+  `Element.maxX/maxY`. The one exception is the pen-up record, which converts EMR points itself
+  (`domain/penCoordinates.ts`). An `sn-plugin-lib` upgrade is a deliberate step with a device test.
+- **Device paths** are joined with `/` only, and taken apart and put together with
+  `domain/devicePath.ts` (`fileName`, `folderOf`, `joinPath`, `withoutExtension`, `shownFolder`).
+  The plugin writes only to its own folder (`PluginManager.getPluginDirPath()`: backups,
+  `settings.json`, `pen-edits/`), the app's document folder (`RNFS.DocumentDirectoryPath`:
+  temporary files) and the EXPORT folder
   (`FileUtils.getExportPath()`: DOCX and JSON exports). It reads text files from the folders
   the Supernote grants plugins (chosen with the Supernote file selector) and writes a linked file
   back where it is - only after the user's Apply or Update, and only when the file didn't change
@@ -135,9 +147,20 @@ A change is not done while the docs describe the old behavior.
     section, and are then left alone.
 - **Host facts**: when the Supernote or its plugin host behaves in a way the SDK docs don't say,
   add it to `supernote-host-facts.md` in the same change.
-- **Open work lives in one place**: ideas, bugs, technical debt and housekeeping go to the
-  internal backlog (`claude/next-improvements.md` in the claude.ai project), never into the
-  repository's documents.
+- **Open work lives in one place: GitHub issues, for features and bugs.** A feature is an
+  `enhancement` issue named after what the user gets, with its phase (`phase: exploration`,
+  `requirements`, `ui design`, `tech design`, `build`, `test`, `release` - release meaning
+  published); follow-ups of a released feature become a new feature with its own name, not a list
+  on the old one. Its description opens with one or two plain sentences on when the feature is
+  needed and what it lets the user do, then **Scope** and **Docs**; when it reaches the Test phase
+  it gets a **Device test** section with the steps (a bug: **Steps to reproduce**, and **Status**
+  saying whether it is confirmed). Related features can be sub-issues of an `epic` issue. Issues
+  are written in English. A bug is a `bug` issue with `severity: high|medium|low`. Important
+  technical debt that can't be fixed right away is a `tech-debt` issue (`code quality` when it
+  changes code). Small chores are done at once, not filed; device tests and release steps are no
+  issues. A release's planned work has its milestone. The issue's phase is updated when it
+  changes, and the issue is closed when the work is done (`Fixes #n` in the commit). Issues are
+  never text in the repository's documents.
 
 ## 6. Checks and tests
 
@@ -157,6 +180,7 @@ A change is not done while the docs describe the old behavior.
 
 ## 7. Definition of done - checklist for every change
 
+- [ ] The work has its GitHub issue (unless it is a small chore), and commits name it - §1
 - [ ] Requirements/design agreed (features) or root cause found (bugs) - §1
 - [ ] Fits the product principles - §2
 - [ ] Architecture rules kept - §3
@@ -164,10 +188,11 @@ A change is not done while the docs describe the old behavior.
 - [ ] CHANGELOG `[Unreleased]`, README, dev docs, host facts updated as needed - §5
 - [ ] `npm run check` passes with zero warnings; new logic has tests - §6
 - [ ] Device test done, or explicitly listed as still open - §6
-- [ ] Every commit with an effect on the device ends its message with a **"Device test:" block**
-      (numbered steps, expected results after `->`), or `Device test: none - <reason>`
-      (format: `RELEASING.md` §3)
-- [ ] Ideas found on the way are on the backlog, not half-built - §1
+- [ ] The issue of the feature or bug has a **Device test** section (numbered steps, expected
+      results after `->`); every commit with an effect on the device ends with a "Device test:"
+      block that names the issue (`Device test: #12`), holds the steps when there is no issue, or
+      says `Device test: none - <reason>` (format: `RELEASING.md` §3)
+- [ ] Ideas found on the way are issues, not half-built; touched issues have their phase label updated - §1, §5
 - [ ] Step-by-step guide for Tilman given - §9
 
 ## 8. Release checklist

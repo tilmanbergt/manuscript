@@ -1,6 +1,7 @@
 import type {PenEditMark} from '../penEditModel';
 import type {Rect} from '../textboxModel';
-import {unionRect, type MarkStroke} from './markStroke';
+import {unionRects} from '../geometry';
+import type {MarkStroke} from './markStroke';
 import {caretReading, loopReading, replaceVerticalsReading, slashReading, strikeReading, verticalsReading} from './pass1';
 import {rectsWithRole, type Reading} from './reading';
 import {analyzeSlash, type SlashShape} from './shapes/slash';
@@ -48,7 +49,7 @@ export function storedMarkOf(reading: Reading): PenEditMark | null {
       }
       return {
         kind: 'caret',
-        caretRect: marks.reduce<Rect>((all, rect) => unionRect(all, rect), {...marks[0]}),
+        caretRect: unionRects(marks) as Rect,
         tip: {...shape.tip},
         direction: shape.direction,
       };
@@ -100,7 +101,7 @@ export function readingOfStoredMark(mark: PenEditMark, strokes: MarkStroke[]): R
   }
   const left = [...strokes];
   if (mark.kind === 'caret') {
-    const rect = strokes.map(stroke => stroke.rect).reduce((all, item) => unionRect(all, item));
+    const rect = unionRects(strokes.map(stroke => stroke.rect)) as Rect;
     const dx = rect.left - mark.caretRect.left;
     const dy = rect.top - mark.caretRect.top;
     const tip = {x: mark.tip.x + dx, y: mark.tip.y + dy};

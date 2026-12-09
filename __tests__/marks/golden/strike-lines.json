@@ -19,7 +19,7 @@
   "toDecide": [
     {
       "kind": "unclear",
-      "summary": "Strike",
+      "summary": "Delete",
       "reason": "The marker crosses multiple rendered lines or does not align with a single line.",
       "strokes": [
         2
@@ -34,7 +34,7 @@
     },
     {
       "kind": "unclear",
-      "summary": "Strokes over the text",
+      "summary": "Unclear strokes",
       "reason": "The marker is too tall relative to its width.",
       "strokes": [
         4

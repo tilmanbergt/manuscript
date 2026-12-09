@@ -1,3 +1,4 @@
+import {fileName} from './devicePath';
 /**
  * Where the measurement finds a readable copy of a textbox font, and the warning shown when it
  * finds none.
@@ -21,9 +22,9 @@ export const USER_FONT_DIR = '/storage/emulated/0/MyStyle/fonts';
 export const PLUGIN_FONT_DIR = '/storage/emulated/0/MyStyle/Manuscript/fonts';
 export const PLUGIN_FONT_DIR_LABEL = 'MyStyle/Manuscript/fonts';
 
-/** The file name of a font path, e.g. "851tegakizatsu.ttf". */
+/** The file name of a font path, e.g. "851tegakizatsu.ttf"; "" for a folder (ends with `/`). */
 export function fontFileName(fontPath: string): string {
-  return fontPath.split('/').pop() || '';
+  return fontPath.endsWith('/') ? '' : fileName(fontPath);
 }
 
 /** Readable places to try, in order, when the textbox's own font path can't be loaded. */

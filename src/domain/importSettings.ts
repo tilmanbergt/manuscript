@@ -1,9 +1,11 @@
+import {folderOf} from './devicePath';
 import {NOTE_SYSTEM_FONT_PATH} from './fontPaths';
+import type {SourceLines} from './sourceBlocks';
 
 /**
- * Settings of the text import: the chosen file, layout, paragraph separator, the styles of
- * paragraphs and headings, insert mode, whether the import is linked to its file, and their
- * defaults. The styles are also what the Outline's level changes and Clean up layout give a block,
+ * Settings of the text import: the chosen file, where paragraphs end, the styles of paragraphs and
+ * headings, insert mode, whether the import is linked to its file, and their defaults. Every
+ * import makes one textbox per block of the file (`sourceBlocks.ts`). The styles are also what the Outline's level changes and Clean up layout give a block,
  * one text font for every level (`styleForLevel`, technical-design-fonts-layout.md §3.2); the
  * margins are the page layout's (`domain/pageLayout.ts`).
  *
@@ -12,10 +14,7 @@ import {NOTE_SYSTEM_FONT_PATH} from './fontPaths';
  * `filePath` is the absolute path. An empty `filePath` means no file is chosen yet.
  */
 
-export type TextboxImportLayoutMode =
-  | 'continuous'
-  | 'paragraphTextboxes';
-
+/** Paragraphs: "Blank line between" (`blankLine`) or "Each line" (`line`). */
 export type TextboxImportParagraphSeparator =
   | 'blankLine'
   | 'line';
@@ -26,9 +25,7 @@ export type TextboxImportRoleStyle = {
 };
 
 export type TextboxImportStructureSettings = {
-  layoutMode: TextboxImportLayoutMode;
   paragraphSeparator: TextboxImportParagraphSeparator;
-  detectMarkdownHeadings: boolean;
   paragraph: TextboxImportRoleStyle;
   heading1: TextboxImportRoleStyle;
   heading2: TextboxImportRoleStyle;
@@ -45,17 +42,13 @@ export type TextboxImportInsertMode =
 export type TextboxImportSettings = {
   /** Absolute path of the text file; '' = no file chosen. */
   filePath: string;
-  /**
-   * In the Paragraph boxes layout: link the textboxes to the file, so changes can be written back
-   * (technical-design-source-link.md §3).
-   */
+  /** Link the textboxes to the file, so changes can be written back (technical-design-source-link.md §3). */
   linkToFile: boolean;
   /**
    * The NOTE title style over a linked file's name (technical-design-linked-files.md §1.5):
    * 1 black, 2 light grey, 3 dark grey, 4 shadow.
    */
   fileTitleStyle: number;
-  fontSize: number;
   structure: TextboxImportStructureSettings;
   insertMode: TextboxImportInsertMode;
 };
@@ -64,11 +57,8 @@ export const DEFAULT_TEXTBOX_IMPORT_SETTINGS: TextboxImportSettings = {
   filePath: '',
   linkToFile: true,
   fileTitleStyle: 1,
-  fontSize: 36,
   structure: {
-    layoutMode: 'continuous',
     paragraphSeparator: 'blankLine',
-    detectMarkdownHeadings: true,
     paragraph: {
       fontSize: 36,
       bold: false,
@@ -100,9 +90,14 @@ export function resolveTextboxImportPath(settings: TextboxImportSettings): strin
   return path;
 }
 
-/** Whether the import is linked to its file: only paragraph boxes map back to the file's blocks. */
+/** Whether the import is linked to its file. */
 export function isLinkedImport(settings: TextboxImportSettings): boolean {
-  return settings.linkToFile && settings.structure.layoutMode === 'paragraphTextboxes';
+  return settings.linkToFile;
+}
+
+/** The reader's paragraph mode for the settings' "Paragraphs" choice (`parseSourceBlocks`). */
+export function sourceLinesOf(structure: TextboxImportStructureSettings): SourceLines {
+  return structure.paragraphSeparator === 'line' ? 'each' : 'blank';
 }
 
 /**
@@ -119,8 +114,7 @@ export function chosenTextFilePath(path: string): string | null {
 
 /** The folder the file selector opens in: the last file's folder, else INBOX. */
 export function importStartFolder(filePath: string): string {
-  const slash = filePath.lastIndexOf('/');
-  return slash > 0 ? filePath.slice(0, slash) : IMPORT_FOLDER;
+  return folderOf(filePath) || IMPORT_FOLDER;
 }
 
 /** The import setting's path from an older settings file, where it was relative to INBOX. */
@@ -130,21 +124,9 @@ export function pathFromInboxRelative(filename: string): string {
 }
 
 export type HeadingStyleKey = 'heading1' | 'heading2' | 'heading3';
+export type StyleKey = 'paragraph' | HeadingStyleKey;
 
-/** The paragraph font size is kept in two places (continuous text, paragraph style); both change. */
-export function withParagraphFontSize(settings: TextboxImportSettings, fontSize: number): TextboxImportSettings {
-  return {
-    ...settings,
-    fontSize,
-    structure: {...settings.structure, paragraph: {...settings.structure.paragraph, fontSize}},
-  };
-}
-
-export function withHeadingFontSize(
-  settings: TextboxImportSettings,
-  key: HeadingStyleKey,
-  fontSize: number,
-): TextboxImportSettings {
+export function withStyleFontSize(settings: TextboxImportSettings, key: StyleKey, fontSize: number): TextboxImportSettings {
   return {...settings, structure: {...settings.structure, [key]: {...settings.structure[key], fontSize}}};
 }
 
@@ -192,11 +174,10 @@ export function withTextFont(settings: TextboxImportSettings, fontPath: string):
 /** The styles reset by "Reset to defaults" in Settings → Layout, the text font included. */
 export function withDefaultStyles(settings: TextboxImportSettings): TextboxImportSettings {
   const d = DEFAULT_TEXTBOX_IMPORT_SETTINGS;
-  const reset = withParagraphFontSize(settings, d.fontSize);
   return {
-    ...reset,
+    ...settings,
     structure: {
-      ...reset.structure,
+      ...settings.structure,
       paragraph: d.structure.paragraph,
       heading1: d.structure.heading1,
       heading2: d.structure.heading2,

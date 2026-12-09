@@ -1,3 +1,5 @@
+import {boundedLog} from './boundedLog';
+
 /**
  * The errors of this plugin session, for Write Diagnostic Data (technical-design-release-readiness.md
  * §4.2): a ring of the newest entries in memory, never written to disk by itself. Entries carry
@@ -26,19 +28,8 @@ export const MAX_MESSAGE = 500;
 export const MAX_STACK = 1500;
 
 export function createErrorRing(size = 50): ErrorRing {
-  const ring: ErrorEntry[] = [];
-  let dropped = 0;
-  return {
-    add(entry) {
-      ring.push(entry);
-      if (ring.length > size) {
-        ring.shift();
-        dropped += 1;
-      }
-    },
-    entries: () => [...ring],
-    droppedCount: () => dropped,
-  };
+  const log = boundedLog<ErrorEntry>(size, 'newest');
+  return {add: log.add, entries: log.entries, droppedCount: log.droppedCount};
 }
 
 /** A log call's arguments as one entry: "[Module] text" first, the rest joined. Never throws. */

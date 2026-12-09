@@ -19,8 +19,9 @@ import {plural} from '../../domain/plural';
 import {fileNameOf, userMessage} from '../../domain/userMessage';
 import {exportScannedDocx, MAX_EXPORT_ITEM_COUNT} from '../../storage/docxExport';
 import {getSettings, updateSettings} from '../../storage/settingsFile';
-import {refreshExportNoteContext, type ExportNoteContext} from '../../supernote/exportNoteContext';
+import {refreshExportNoteContext, type ExportNoteContext} from '../../supernote/noteElements';
 import type {FrameStatus} from '../../ui/ScreenFrame';
+import {useBusyAction} from '../../ui/useBusyAction';
 
 const SCAN_DELAY_MS = 500;
 
@@ -53,8 +54,7 @@ export function useExportScan(): ExportScan {
   const [scan, setScan] = useState<ScanSummary | null>(null);
   const [scanning, setScanning] = useState(true);
   const [scanError, setScanError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<FrameStatus | null>(null);
+  const {busy, status, setStatus, run: runBusy} = useBusyAction();
   const runRef = useRef(0);
 
   const remember = useCallback((next: Partial<typeof saved>) => {
@@ -158,18 +158,13 @@ export function useExportScan(): ExportScan {
     if (!scan || busy) {
       return;
     }
-    setBusy(true);
-    setStatus({text: 'Exporting…'});
-    exportScannedDocx({scan, includeComments, onProgress: message => setStatus({text: message})})
-      .then(result =>
+    runBusy('Exporting…', report => exportScannedDocx({scan, includeComments, onProgress: report}), {
+      fallback: 'The export failed.',
+      log: '[Export] export failed',
+      onDone: result =>
         setStatus({text: `Exported ${plural(result.exportedItemCount, 'textbox', 'textboxes')} to EXPORT: ${fileNameOf(result.exportPath)}`}),
-      )
-      .catch(error => {
-        console.warn('[Export] export failed', String(error));
-        setStatus({kind: 'error', text: userMessage(error, 'The export failed.')});
-      })
-      .finally(() => setBusy(false));
-  }, [busy, includeComments, scan]);
+    });
+  }, [busy, includeComments, runBusy, scan, setStatus]);
 
   return {
     note,

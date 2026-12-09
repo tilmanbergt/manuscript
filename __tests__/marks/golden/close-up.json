@@ -54,7 +54,7 @@
   "toDecide": [
     {
       "kind": "unclear",
-      "summary": "Strike",
+      "summary": "Delete",
       "reason": "The marker does not land clearly inside exactly one main-layer textbox.",
       "strokes": [
         10

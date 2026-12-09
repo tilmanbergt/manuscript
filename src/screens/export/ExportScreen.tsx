@@ -14,7 +14,7 @@ import {GLYPH} from '../../ui/glyphs';
 import NumberField from '../../ui/NumberField';
 import PagedSection from '../../ui/PagedSection';
 import ScreenFrame from '../../ui/ScreenFrame';
-import Segmented from '../../ui/Segmented';
+import TextChoices from '../../ui/TextChoices';
 import {COLORS, FONT, SPACING} from '../../ui/theme';
 import {useExportScan} from './useExportScan';
 
@@ -72,11 +72,11 @@ export default function ExportScreen({onClose, onBack, onOpenRules}: Props): Rea
       <View style={styles.columns}>
         <View style={styles.left}>
           <Text style={[styles.label, styles.firstLabel]}>Pages</Text>
-          <Segmented<ExportScope>
-            direction="column"
-            options={[
+          <TextChoices<ExportScope>
+            accessibilityLabel="Pages"
+            choices={[
               {key: 'currentPage', label: 'This page'},
-              {key: 'wholeNote', label: totalPages ? `Whole note · ${totalPages} pages` : 'Whole note'},
+              {key: 'wholeNote', label: totalPages ? `Whole note (${totalPages})` : 'Whole note'},
               {key: 'pageRange', label: 'Page range'},
             ]}
             value={flow.scope}

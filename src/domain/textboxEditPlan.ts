@@ -308,9 +308,13 @@ function computeActionOutputs(textElements: TextElementData[]): {
     }
     if (outputs.clean[0] === sourceText) {
       reasons.clean = 'nothing to clean';
+    } else if (!outputs.clean[0]) {
+      reasons.clean = 'no text would be left';
     }
     if (outputs.unwrap[0] === sourceText) {
       reasons.unwrap = 'no line breaks';
+    } else if (!outputs.unwrap[0]) {
+      reasons.unwrap = 'no text would be left';
     }
   } else {
     for (const action of single) {

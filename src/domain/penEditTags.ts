@@ -1,3 +1,4 @@
+import {unionRects} from './geometry';
 import type {Point, Rect} from './textboxModel';
 
 /**
@@ -160,16 +161,7 @@ const SNIPPET_BADGE_GAP_PX = 8;
  * (technical-design-mark-number-circles.md §10). `fallback` when no stroke has a rect.
  */
 export function handwritingBounds(strokeRects: Rect[], fallback: Rect): Rect {
-  const rects = strokeRects.filter(rect => rect.right > rect.left || rect.bottom > rect.top);
-  if (rects.length === 0) {
-    return fallback;
-  }
-  return {
-    left: Math.min(...rects.map(rect => rect.left)),
-    top: Math.min(...rects.map(rect => rect.top)),
-    right: Math.max(...rects.map(rect => rect.right)),
-    bottom: Math.max(...rects.map(rect => rect.bottom)),
-  };
+  return unionRects(strokeRects.filter(rect => rect.right > rect.left || rect.bottom > rect.top)) ?? fallback;
 }
 
 /**
@@ -354,15 +346,3 @@ export function snippetSign(
   return {points: snippetBadgePolygon(box), text, textRect: badgeTextRect(box, text, SNIPPET_NUMBER_FONT_SIZE), textIn: box};
 }
 
-/** Bounds of a polygon's points (a badge's current place on the page). */
-export function boundsOfPoints(points: Point[]): Rect | null {
-  if (points.length === 0) {
-    return null;
-  }
-  return {
-    left: Math.min(...points.map(p => p.x)),
-    top: Math.min(...points.map(p => p.y)),
-    right: Math.max(...points.map(p => p.x)),
-    bottom: Math.max(...points.map(p => p.y)),
-  };
-}

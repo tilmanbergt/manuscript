@@ -5,14 +5,14 @@ import {
   headingsAreBold,
   importStartFolder,
   isLinkedImport,
+  sourceLinesOf,
   pathFromInboxRelative,
   resolveTextboxImportPath,
   styleForLevel,
   withDefaultStyles,
   withTextFont,
-  withHeadingFontSize,
   withHeadingsBold,
-  withParagraphFontSize,
+  withStyleFontSize,
 } from '../../src/domain/importSettings';
 
 describe('import file', () => {
@@ -49,35 +49,29 @@ describe('import file', () => {
     expect(pathFromInboxRelative('  ')).toBe('');
   });
 
-  it('links only paragraph boxes', () => {
+  it('links when Link to file is on, and reads paragraphs as chosen', () => {
     const d = DEFAULT_TEXTBOX_IMPORT_SETTINGS;
-    const boxes = {...d, structure: {...d.structure, layoutMode: 'paragraphTextboxes' as const}};
     expect(d.linkToFile).toBe(true);
-    expect(isLinkedImport(d)).toBe(false);
-    expect(isLinkedImport(boxes)).toBe(true);
-    expect(isLinkedImport({...boxes, linkToFile: false})).toBe(false);
+    expect(isLinkedImport(d)).toBe(true);
+    expect(isLinkedImport({...d, linkToFile: false})).toBe(false);
+    expect(sourceLinesOf(d.structure)).toBe('blank');
+    expect(sourceLinesOf({...d.structure, paragraphSeparator: 'line'})).toBe('each');
   });
 });
 
 describe('import setting changes', () => {
   const d = DEFAULT_TEXTBOX_IMPORT_SETTINGS;
 
-  it('keeps both paragraph font sizes in step', () => {
-    const next = withParagraphFontSize(d, 30);
-    expect(next.fontSize).toBe(30);
-    expect(next.structure.paragraph.fontSize).toBe(30);
-  });
-
-  it('sets one heading size and all heading weights', () => {
-    expect(withHeadingFontSize(d, 'heading2', 44).structure.heading2.fontSize).toBe(44);
+  it('sets the paragraph size, one heading size and all heading weights', () => {
+    expect(withStyleFontSize(d, 'paragraph', 30).structure.paragraph.fontSize).toBe(30);
+    expect(withStyleFontSize(d, 'heading2', 44).structure.heading2.fontSize).toBe(44);
     expect(headingsAreBold(d)).toBe(true);
     expect(headingsAreBold(withHeadingsBold(d, false))).toBe(false);
   });
 
   it('resets the styles but keeps the file', () => {
-    const changed = {...withHeadingsBold(withParagraphFontSize(d, 20), false), filePath: '/x/a.txt'};
+    const changed = {...withHeadingsBold(withStyleFontSize(d, 'paragraph', 20), false), filePath: '/x/a.txt'};
     const reset = withDefaultStyles(changed);
-    expect(reset.fontSize).toBe(d.fontSize);
     expect(reset.structure).toEqual(d.structure);
     expect(reset.filePath).toBe('/x/a.txt');
   });

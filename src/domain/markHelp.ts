@@ -65,7 +65,7 @@ export const MARK_HELP: MarkHelpEntry[] = [
   },
   {
     id: 'space',
-    name: 'Space',
+    name: 'Add space',
     glance: '∧ or V with a small cross',
     needsText: false,
     draw: 'A ∧ under the gap (or a V over it) with a small cross (+, × or #) at its tip. Nothing to write.',
@@ -76,7 +76,7 @@ export const MARK_HELP: MarkHelpEntry[] = [
   },
   {
     id: 'delete-letters',
-    name: 'Delete letters',
+    name: 'Delete exactly',
     glance: 'Strike with two short lines',
     needsText: false,
     draw: 'Strike the letters and draw a short line across each end of the strike, exactly where the deletion starts and ends. Nothing to write: exactly what is between the lines goes.',
@@ -120,7 +120,7 @@ export const MARK_HELP: MarkHelpEntry[] = [
   },
   {
     id: 'close-up-wrap',
-    name: 'Close up at a line end, join',
+    name: 'Join',
     glance: 'Two arcs, end and start',
     needsText: false,
     draw: 'The same arc twice, as if the words were on one line: one after the last word of the line, one before the first word of the next.',
@@ -139,7 +139,7 @@ export const MARK_HELP: MarkHelpEntry[] = [
   },
   {
     id: 'paragraph-step',
-    name: 'Break at a word',
+    name: 'Paragraph break at a word',
     glance: 'Step mark with a second line',
     needsText: false,
     draw: 'Under the line, straight up at the gap, on above the next word (or falling), plus a second short line next to the upright (_||‾).',
@@ -150,7 +150,7 @@ export const MARK_HELP: MarkHelpEntry[] = [
   },
   {
     id: 'paragraph-sideways',
-    name: 'Break between lines',
+    name: 'Paragraph break between lines',
     glance: '< or > beside the text',
     needsText: false,
     draw: 'A < or > beside the text, its tip between two lines: one stroke, or two lines meeting at the tip.',

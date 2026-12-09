@@ -19,7 +19,7 @@
   "toDecide": [
     {
       "kind": "unclear",
-      "summary": "Strike",
+      "summary": "Delete",
       "reason": "The font locked.ttf can't be read by plugins, so marks on this textbox can't be placed. Copy the font file to MyStyle/Manuscript/fonts and open the review again.",
       "strokes": [
         3

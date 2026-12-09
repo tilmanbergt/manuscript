@@ -2,19 +2,20 @@
  * Binding a whole folder (technical-design-linked-files.md §2.1): the folder's text files, all
  * chosen at first (a file left out isn't offered again later unless taken back), and whether the
  * folder is ordered — then the note's order of the files is kept in the folder's index.txt, which
- * the plugin writes. A folder that has an index.txt is ordered by it. Ten files a page, no
- * scrolling.
+ * the plugin writes. A folder that has an index.txt is ordered by it. The files page in the room
+ * left below the order (no scrolling).
  */
-import React, {useState} from 'react';
+import {fileName, withoutExtension} from '../../domain/devicePath';
+import React from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 import type {ImportFolder} from '../../actions/folderLink';
 import {startOrder} from '../../domain/noteLinks';
 import {plural} from '../../domain/plural';
 import Checkbox from '../../ui/Checkbox';
-import PillButton from '../../ui/PillButton';
+import PagedSection from '../../ui/PagedSection';
 import ScreenFrame, {type FrameStatus} from '../../ui/ScreenFrame';
-import Segmented from '../../ui/Segmented';
-import {COLORS, FONT, SPACING} from '../../ui/theme';
+import TextChoices from '../../ui/TextChoices';
+import {COLORS, FONT, LINE_HEIGHT, SPACING} from '../../ui/theme';
 import type {FolderSetup} from './useTextImport';
 
 interface Props {
@@ -26,20 +27,18 @@ interface Props {
   onClose: () => void;
 }
 
-const ROWS = 10;
+/** One file row: a checkbox line. */
+const ROW_HEIGHT = LINE_HEIGHT.medium + 2 * SPACING.sm;
 
 function kilobytes(size: number): string {
   return size < 1024 ? `${size} B` : `${Math.round(size / 1024)} KB`;
 }
 
 export default function FolderSetupScreen({folder, setup, onChange, status, onBack, onClose}: Props): React.JSX.Element {
-  const [page, setPage] = useState(0);
   const files = startOrder(folder.files, setup.ordered ? folder.index : null, setup.orderBy);
-  const pages = Math.max(1, Math.ceil(files.length / ROWS));
-  const shown = files.slice(page * ROWS, page * ROWS + ROWS);
   const skipped = new Set(setup.skipped);
   const chosen = files.length - files.filter(file => skipped.has(file.name)).length;
-  const name = folder.path.split('/').filter(Boolean).slice(-1)[0] ?? folder.path;
+  const name = fileName(folder.path);
   const toggle = (file: string, on: boolean) =>
     onChange({...setup, skipped: on ? setup.skipped.filter(item => item !== file) : [...setup.skipped, file]});
 
@@ -51,7 +50,7 @@ export default function FolderSetupScreen({folder, setup, onChange, status, onBa
       onClose={onClose}
       status={status ?? {text: 'The note is bound to this folder: its new files can be added later.'}}
       primary={{label: 'Done', onPress: onBack}}
-      screenKey={`import-folder-${page}`}>
+      screenKey="import-folder">
       <View style={styles.body}>
         <View style={styles.section}>
           <Text style={styles.title}>Order</Text>
@@ -62,8 +61,9 @@ export default function FolderSetupScreen({folder, setup, onChange, status, onBa
             </Text>
           ) : (
             <>
-              <Segmented
-                options={[
+              <TextChoices
+                accessibilityLabel="Order"
+                choices={[
                   {key: 'unordered', label: 'Unordered (a collection)'},
                   {key: 'ordered', label: 'Ordered (chapters, steps)'},
                 ]}
@@ -76,8 +76,9 @@ export default function FolderSetupScreen({folder, setup, onChange, status, onBa
                   : 'Files by name; their order on the note is not written anywhere.'}
               </Text>
               {setup.ordered && (
-                <Segmented
-                  options={[
+                <TextChoices
+                  accessibilityLabel="Start order"
+                  choices={[
                     {key: 'name', label: 'Start by name'},
                     {key: 'date', label: 'Start by date'},
                   ]}
@@ -88,30 +89,26 @@ export default function FolderSetupScreen({folder, setup, onChange, status, onBa
             </>
           )}
         </View>
-        <View style={styles.section}>
-          <Text style={styles.title}>Files</Text>
-          {files.length === 0 && <Text style={styles.hint}>The folder has no .txt files.</Text>}
-          {shown.map(file => (
-            <View key={file.name} style={styles.row}>
-              <View style={styles.check}>
-                <Checkbox
-                  label={file.name.replace(/\.txt$/i, '')}
-                  checked={!skipped.has(file.name)}
-                  onChange={on => toggle(file.name, on)}
-                />
+        <View style={styles.files}>
+          <PagedSection
+            header="Files"
+            rows={files}
+            rowHeight={() => ROW_HEIGHT}
+            resetKey={`${setup.ordered}-${setup.orderBy}-${files.length}`}
+            emptyHint="The folder has no .txt files."
+            renderRow={file => (
+              <View key={file.name} style={[styles.row, styles.fileRow]}>
+                <View style={styles.check}>
+                  <Checkbox
+                    label={withoutExtension(file.name, '.txt')}
+                    checked={!skipped.has(file.name)}
+                    onChange={on => toggle(file.name, on)}
+                  />
+                </View>
+                <Text style={styles.hint}>{kilobytes(file.size)}</Text>
               </View>
-              <Text style={styles.hint}>{kilobytes(file.size)}</Text>
-            </View>
-          ))}
-          {pages > 1 && (
-            <View style={styles.row}>
-              <PillButton size="small" label="‹" accessibilityLabel="Previous files" disabled={page === 0} onPress={() => setPage(page - 1)} />
-              <Text style={styles.hint}>
-                {page + 1} / {pages}
-              </Text>
-              <PillButton size="small" label="›" accessibilityLabel="Next files" disabled={page >= pages - 1} onPress={() => setPage(page + 1)} />
-            </View>
-          )}
+            )}
+          />
         </View>
       </View>
     </ScreenFrame>
@@ -148,5 +145,11 @@ const styles = StyleSheet.create({
   },
   check: {
     flex: 1,
+  },
+  files: {
+    flex: 1,
+  },
+  fileRow: {
+    height: ROW_HEIGHT,
   },
 });

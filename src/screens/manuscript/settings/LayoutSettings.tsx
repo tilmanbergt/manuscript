@@ -11,9 +11,8 @@ import {HEADING_LEVELS} from '../../../domain/headingText';
 import {
   headingsAreBold,
   withDefaultStyles,
-  withHeadingFontSize,
   withHeadingsBold,
-  withParagraphFontSize,
+  withStyleFontSize,
   withTextFont,
   type TextboxImportSettings,
 } from '../../../domain/importSettings';
@@ -45,7 +44,7 @@ export default function LayoutSettings({cleanup}: Props): React.JSX.Element {
     setLayout(next);
   };
   const changeStyles = (next: TextboxImportSettings) => {
-    updateSettings(current => ({...current, import: {...current.import, fontSize: next.fontSize, structure: next.structure}}));
+    updateSettings(current => ({...current, import: {...current.import, structure: next.structure}}));
     setStyles(next);
   };
   const chooseFont = useCallback((fontPath: string) => {
@@ -70,7 +69,7 @@ export default function LayoutSettings({cleanup}: Props): React.JSX.Element {
       min={MIN_FONT}
       max={MAX_FONT}
       width={96}
-      onChange={n => changeStyles(withHeadingFontSize(styles, key, n))}
+      onChange={n => changeStyles(withStyleFontSize(styles, key, n))}
     />
   );
 
@@ -130,11 +129,11 @@ export default function LayoutSettings({cleanup}: Props): React.JSX.Element {
           <Row>
             <NumberField
               label="Paragraph"
-              value={styles.fontSize}
+              value={styles.structure.paragraph.fontSize}
               min={MIN_FONT}
               max={MAX_FONT}
               width={96}
-              onChange={n => changeStyles(withParagraphFontSize(styles, n))}
+              onChange={n => changeStyles(withStyleFontSize(styles, 'paragraph', n))}
             />
             {size('heading1', '# size')}
             {size('heading2', '## size')}

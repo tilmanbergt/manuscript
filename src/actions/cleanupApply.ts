@@ -23,15 +23,8 @@ import {planTakeover, takeoverNote} from '../domain/noteTitlesPlan';
 import {ELEMENT_TYPE_TITLE, type PageElementData, type Rect, type TextboxData} from '../domain/textboxModel';
 import {writeBackupFile} from '../storage/backupFile';
 import {getSettings} from '../storage/settingsFile';
-import {
-  deletePageElements,
-  modifyPageElements,
-  readPageElements,
-  readNotePageCount,
-  readPageSizeForDiagnostics,
-  recycleElements,
-  saveCurrentNoteForConsistency,
-} from '../supernote/noteElements';
+import {deletePageElements, modifyPageElements, readPageElements, readNotePageCount, readPageSizeForDiagnostics, saveNote} from '../supernote/noteElements';
+import {recycleElements} from '../supernote/sdkElements';
 import {rememberWrittenPages} from './manuscriptCache';
 import {
   appendNotePages,
@@ -174,7 +167,7 @@ export async function checkCleanup(
     if (pending > 0) {
       blockers.push({page, kind: 'edits', reason: `${plural(pending, 'edit')} waiting: apply or drop them first`});
     }
-    const elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
+    const elements = await readPageElements(notePath, page);
     try {
       takeover += planTakeover(elements as unknown as PageElementData[], new Date()).titles.length;
       if (!rangePages.includes(page)) {
@@ -277,13 +270,13 @@ export async function applyCleanup(
   );
 
   onProgress('Saving the note…');
-  await saveCurrentNoteForConsistency('cleaning up the layout');
+  await saveNote('cleaning up the layout');
 
   const read = new Map<number, Element[]>();
   try {
     onProgress('Reading the pages again…');
     for (const page of check.pages) {
-      read.set(page, await readPageElements(notePath, page, `Could not read page ${page + 1}.`));
+      read.set(page, await readPageElements(notePath, page));
     }
     const elementOf = new Map<string, TextElement>();
     for (const block of touched) {

@@ -5,7 +5,9 @@
  * with dividers but without this record (a copied note, a lost record) is read as files mode.
  * Pure: building, reading and writing the JSON.
  */
+import {fileName, withoutExtension} from './devicePath';
 import {fingerprint} from './fingerprint';
+import type {SourceLines} from './sourceBlocks';
 
 /** Files mode: files added one by one from any folder. Folder mode: one folder as a whole. */
 export type LinkMode = 'files' | 'folder';
@@ -21,6 +23,8 @@ export type LinkedFolder = {
   indexText: string | null;
   /** `index.txt` as last written or read, to notice a change made in Obsidian. */
   indexFingerprint: string | null;
+  /** Where paragraphs end in its files (`parseSourceBlocks`), for files added later; absent: at blank lines. */
+  lines?: 'each';
 };
 
 export type NoteLinks = {
@@ -44,8 +48,9 @@ export function newNoteLinks(notePath: string, mode: LinkMode, folder?: LinkedFo
   return folder ? {version: 1, notePath, mode, sources: [], folder} : {version: 1, notePath, mode, sources: []};
 }
 
-export function newLinkedFolder(path: string, ordered: boolean, skipped: string[]): LinkedFolder {
-  return {path, ordered, skipped, indexText: null, indexFingerprint: null};
+export function newLinkedFolder(path: string, ordered: boolean, skipped: string[], lines: SourceLines = 'blank'): LinkedFolder {
+  const folder: LinkedFolder = {path, ordered, skipped, indexText: null, indexFingerprint: null};
+  return lines === 'each' ? {...folder, lines} : folder;
 }
 
 /** The record with `sourceIds` added (each once, in order). */
@@ -96,12 +101,13 @@ function parseFolder(value: unknown): LinkedFolder | null {
     skipped: strings(raw.skipped),
     indexText: typeof raw.indexText === 'string' ? raw.indexText : null,
     indexFingerprint: typeof raw.indexFingerprint === 'string' ? raw.indexFingerprint : null,
+    ...(raw.lines === 'each' ? {lines: 'each' as const} : {}),
   };
 }
 
 /** The file name of a `.txt` without its extension: how the index and the divider name a file. */
-export function baseName(fileName: string): string {
-  return fileName.replace(/\.txt$/i, '');
+export function baseName(name: string): string {
+  return withoutExtension(name, '.txt');
 }
 
 /** `index.txt` for the files in this order: one `[[name]]` per line, nothing else. */
@@ -117,7 +123,7 @@ export function indexLinks(text: string): string[] {
   const names: string[] = [];
   for (const match of text.matchAll(/\[\[([^\]]+)\]\]/g)) {
     const target = match[1].split('|')[0].split('#')[0].trim();
-    const name = target.split('/').slice(-1)[0].replace(/\.md$/i, '').trim();
+    const name = withoutExtension(fileName(target), '.md').trim();
     if (name && !names.includes(name)) {
       names.push(name);
     }

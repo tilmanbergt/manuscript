@@ -17,7 +17,8 @@
  *   A protected block whose placeholder is gone is kept near its old place until the user confirms
  *   its removal (`removedProtected`); the write asks first (`pendingRemoval`).
  * - Between two blocks that were neighbours in the file, edited or not, the original text between
- *   them is kept; elsewhere one blank line.
+ *   them is kept; elsewhere one blank line, or one line break in a file whose paragraphs are its
+ *   lines (`lines: 'each'`), so the file keeps its style.
  * - A block in the aside area (technical-design-aside-area.md) is not in the segment; it counts as
  *   set aside, not as missing (`CrossingOptions.aside`).
  * - A textbox of another linked file in this file's segment is held back until the user confirms
@@ -70,7 +71,7 @@ export type SourceRegeneration = {
   identical: boolean;
 };
 
-type RecordPart = Pick<SourceRecord, 'sourceId' | 'original' | 'eol' | 'frontmatterEnd' | 'blocks' | 'removedProtected'> &
+type RecordPart = Pick<SourceRecord, 'sourceId' | 'original' | 'eol' | 'lines' | 'frontmatterEnd' | 'blocks' | 'removedProtected'> &
   Pick<SourceRecord, 'adopted'>;
 
 /** A textbox of another linked file in this file's segment, not (yet) confirmed to move here. */
@@ -345,6 +346,7 @@ function insertNearOldPlace(entries: Entry[], entry: Entry): void {
 
 function assemble(record: RecordPart, entries: Entry[]): string {
   const {blocks, original, eol, frontmatterEnd} = record;
+  const between = record.lines === 'each' ? eol : `${eol}${eol}`;
   const firstStart = blocks.length > 0 ? blocks[0].start : original.length;
   const lastEnd = blocks.length > 0 ? blocks[blocks.length - 1].end : original.length;
   const head = original.slice(0, Math.max(frontmatterEnd, firstStart));
@@ -360,7 +362,7 @@ function assemble(record: RecordPart, entries: Entry[]): string {
       const neighbours = before.index !== null && entry.index === before.index + 1;
       text += neighbours
         ? original.slice(blocks[before.index as number].end, blocks[entry.index as number].start)
-        : `${eol}${eol}`;
+        : between;
     }
     text += entry.original ? entry.text : withEol(entry.text);
   });

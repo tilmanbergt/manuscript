@@ -4,7 +4,7 @@
   "toDecide": [
     {
       "kind": "unclear",
-      "summary": "Strokes over the text",
+      "summary": "Unclear strokes",
       "reason": "The marker is too short to classify reliably.",
       "strokes": [
         11,

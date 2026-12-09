@@ -1,5 +1,5 @@
 import RNFS from 'react-native-fs';
-import {PluginManager} from 'sn-plugin-lib';
+import {pluginPath} from './pluginFiles';
 import {
   ignoredInNote,
   parseIgnoredMarks,
@@ -16,8 +16,7 @@ import {writeTextAtomic} from './jsonFile';
  */
 
 async function filePath(): Promise<string | null> {
-  const pluginDir = await PluginManager.getPluginDirPath();
-  return pluginDir ? `${pluginDir}/ignored-marks.json` : null;
+  return pluginPath('ignored-marks.json').catch(() => null);
 }
 
 async function readFile() {

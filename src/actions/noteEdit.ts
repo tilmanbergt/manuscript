@@ -5,7 +5,8 @@ import {isNoteKind, parsePenEditUserData} from '../domain/penEditTags';
 import {checkOrder} from '../domain/manuscriptPages';
 import {changePenEditIndex, readPenEditIndex, replacePenEditStrokes} from '../storage/penEditStore';
 import {readStoredStroke} from '../supernote/lassoRead';
-import {readNotePageCount, readPageElements, recycleElements} from '../supernote/noteElements';
+import {readNotePageCount, readPageElements} from '../supernote/noteElements';
+import {recycleElements} from '../supernote/sdkElements';
 import {removeSidemarkTags} from '../supernote/penEditElements';
 import {ensureBlockId} from './blockStatus';
 import {pageParagraphs} from './notesRead';
@@ -75,7 +76,7 @@ export async function findBadgePage(entry: PenEditEntry): Promise<number> {
   for (const page of checkOrder(entry.page, Array.from({length: pageCount}, (_, index) => index))) {
     let elements: Element[] = [];
     try {
-      elements = await readPageElements(entry.notePath, page, `Could not read page ${page + 1}.`);
+      elements = await readPageElements(entry.notePath, page);
       const found = elements.some(element => {
         const badge = parsePenEditUserData(element.userData);
         return badge?.role === 'snippet' && badge.id === tag;
@@ -118,7 +119,7 @@ export async function updateNoteImage(id: string): Promise<void> {
   const entry = {...found, page: await findBadgePage(found)};
   let elements: Element[] = [];
   try {
-    elements = await readPageElements(entry.notePath, entry.page, `Could not read page ${entry.page + 1}.`);
+    elements = await readPageElements(entry.notePath, entry.page);
     const {strokes} = resolvePenEdit(entry, elements);
     const read = (await Promise.all(strokes.map(readStoredStroke))).filter((stroke): stroke is StoredStroke => !!stroke && stroke.points.length >= 4);
     if (read.length === 0) {
@@ -141,7 +142,7 @@ export async function updateNoteImage(id: string): Promise<void> {
 export async function readPageParagraphs(notePath: string, page: number): Promise<PageParagraph[]> {
   let elements: Element[] = [];
   try {
-    elements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
+    elements = await readPageElements(notePath, page);
     return pageParagraphs(page, elements).paragraphs;
   } finally {
     await recycleElements(elements);

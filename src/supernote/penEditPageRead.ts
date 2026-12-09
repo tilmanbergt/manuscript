@@ -1,6 +1,7 @@
 import {PluginFileAPI, type Element} from 'sn-plugin-lib';
 import {buildRecognizeRect, isStraightLineGeometryElement, isSupportedEditMarkerElement} from '../domain/markerStrokes';
-import {boundsOf, type MarkStroke, type Point} from '../domain/marks/markStroke';
+import {boundsOfPoints} from '../domain/geometry';
+import type {MarkStroke, Point} from '../domain/marks/markStroke';
 import {lookBackPointsWanted, type TakenMarks} from '../domain/marks/pass1';
 import {LOOK_BACK_WINDOW} from '../domain/penEditPairing';
 import {isPenEditDecoration, parsePenEditUserData} from '../domain/penEditTags';
@@ -24,7 +25,7 @@ function windowStroke(element: Element): MarkStroke | null {
     const points = (element.geometry?.points ?? []).filter(
       (point): point is Point => typeof point?.x === 'number' && typeof point?.y === 'number',
     );
-    const rect = points.length >= 2 ? boundsOf(points) : null;
+    const rect = points.length >= 2 ? boundsOfPoints(points) : null;
     return rect ? {id: element.uuid, numInPage: element.numInPage, rect, points: null, straightLine: true} : null;
   }
   const rect = buildRecognizeRect(element.recognizeResult);

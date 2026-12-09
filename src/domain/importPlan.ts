@@ -4,8 +4,8 @@ import type {TextboxImportInsertMode} from './importSettings';
 import {MAIN_LAYER, TEXT_TYPE_NORMAL, type PageElementData, type Rect} from './textboxModel';
 
 /**
- * Planning a text import without the device: the cleaned-up text and its preview, whether the current page is free there, the insert mode, and how the
- * paginated chunks become pages.
+ * Planning a text import without the device: the cleaned-up text and its preview, whether the
+ * current page is free there, the insert mode, and how the paginated blocks become pages.
  */
 
 export type Size = {
@@ -56,13 +56,6 @@ export function normalizeImportedText(text: string): string {
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{4,}/g, '\n\n\n')
     .trim();
-}
-
-export function countParagraphs(text: string): number {
-  return text
-    .split(/\n{2,}/)
-    .map(paragraph => paragraph.trim())
-    .filter(Boolean).length;
 }
 
 function trimToPreviewCharacterLimit(text: string, fromStart: boolean): string {
@@ -170,24 +163,6 @@ export function countPlannedTextboxes(pages: PlannedTextboxPage[]): number {
   return pages.reduce((total, page) => total + page.chunks.length, 0);
 }
 
-export function wrapContinuousChunks(params: {
-  chunks: Array<{text: string; rect: Rect}>;
-  fontSize: number;
-  fontPath?: string;
-}): PlannedTextboxPage[] {
-  return params.chunks.map(chunk => ({
-    chunks: [
-      {
-        text: chunk.text,
-        rect: chunk.rect,
-        fontSize: params.fontSize,
-        ...(params.fontPath ? {fontPath: params.fontPath} : {}),
-        bold: false,
-      },
-    ],
-  }));
-}
-
 export function buildInsertPages(params: {
   pages: PlannedTextboxPage[];
   currentPage: number;
@@ -215,15 +190,4 @@ export function buildInsertPages(params: {
       createPage: shouldCreatePlannedPage && chunkIndex === 0,
     }));
   });
-}
-
-export function emptyBlockSummaryForContinuousMode(text: string): TextboxImportBlockSummary {
-  return {
-    blockCount: countParagraphs(text),
-    paragraphCount: countParagraphs(text),
-    headingCount: 0,
-    h1Count: 0,
-    h2Count: 0,
-    h3Count: 0,
-  };
 }

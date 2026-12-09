@@ -1,3 +1,4 @@
+import {fileName} from '../domain/devicePath';
 import {fingerprint} from '../domain/fingerprint';
 import {
   baseName,
@@ -63,7 +64,7 @@ export type FolderState = {
 };
 
 export function folderName(path: string): string {
-  return path.split('/').filter(Boolean).slice(-1)[0] ?? path;
+  return fileName(path);
 }
 
 /**
@@ -118,5 +119,5 @@ export async function writeIndexFile(links: NoteLinks, text: string): Promise<No
 
 /** The names of linked files for the index: their file names, in note order. */
 export function linkedFileNames(filePaths: string[]): string[] {
-  return filePaths.map(path => `${baseName(path.split('/').slice(-1)[0] ?? path)}.txt`);
+  return filePaths.map(path => `${baseName(fileName(path))}.txt`);
 }

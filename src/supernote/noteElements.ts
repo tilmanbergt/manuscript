@@ -7,143 +7,94 @@ import {
 } from 'sn-plugin-lib';
 import type {Size} from '../domain/importPlan';
 import type {PreparedTextInsert} from '../domain/textboxEditPlan';
-import {assertApiSuccess, assertBooleanSuccess} from './sdkResult';
+import {assertApiSuccess, assertBooleanSuccess, saveSucceeded, type SdkResponse} from './sdkResult';
 
 /**
  * Reading and changing the current page through the SDK: note path, page, page size, page and
  * lasso elements, inserting, changing and deleting textboxes and other elements, saving the note,
- * and hiding the lasso box.
+ * and hiding the lasso box. Every read of "the open note" starts at `readCurrentNote`.
  */
 
-export async function getCurrentPageElementsContext(): Promise<{
-  notePath: string;
-  page: number;
-  pageElements: Element[];
-}> {
-  const fileResponse = await PluginCommAPI.getCurrentFilePath();
-  const pageResponse = await PluginCommAPI.getCurrentPageNum();
+/** The open note and the page NOTE shows (0-based). */
+export type CurrentNote = {notePath: string; page: number};
 
+/** The open note and its page; throws when NOTE doesn't say. */
+export async function readCurrentNote(): Promise<CurrentNote> {
   const notePath = assertApiSuccess(
-    fileResponse as {success?: boolean; result?: string; error?: {message?: string}},
+    (await PluginCommAPI.getCurrentFilePath()) as SdkResponse<string>,
     'Could not determine the current note path.',
   );
   const page = assertApiSuccess(
-    pageResponse as {success?: boolean; result?: number; error?: {message?: string}},
+    (await PluginCommAPI.getCurrentPageNum()) as SdkResponse<number>,
     'Could not determine the current page.',
   );
-
-  const pageElementsResponse = await PluginFileAPI.getElements(page, notePath);
-  const pageElements = assertApiSuccess(
-    pageElementsResponse as {success?: boolean; result?: Element[]; error?: {message?: string}},
-    'Could not read page elements.',
-  );
-
-  return {
-    notePath,
-    page,
-    pageElements,
-  };
+  return {notePath, page};
 }
 
-export async function modifySelectedTextbox(textBox: TextBox): Promise<void> {
-  const response = await PluginNoteAPI.modifyLassoText(textBox);
-  assertApiSuccess(
-    response as {success?: boolean; error?: {message?: string}},
-    'modifyLassoText failed',
-  );
-}
-
-export async function getPageContext(): Promise<{
-  notePath: string;
-  page: number;
-  pageWidth: number;
-  pageHeight: number;
-  lassoElements: Element[];
-  pageElements: Element[];
-}> {
-  const fileResponse = await PluginCommAPI.getCurrentFilePath();
-  const pageResponse = await PluginCommAPI.getCurrentPageNum();
-
-  const notePath = assertApiSuccess(
-    fileResponse as {success?: boolean; result?: string; error?: {message?: string}},
-    'Could not determine the current note path.',
-  );
-  const page = assertApiSuccess(
-    pageResponse as {success?: boolean; result?: number; error?: {message?: string}},
-    'Could not determine the current page.',
-  );
-
-  const pageSizeResponse = await PluginFileAPI.getPageSize(notePath, page);
-  const pageSize = assertApiSuccess(
-    pageSizeResponse as {
-      success?: boolean;
-      result?: {width: number; height: number};
-      error?: {message?: string};
-    },
-    'Could not determine the current page size.',
-  );
-
-  const lassoResponse = await PluginCommAPI.getLassoElements();
-  const lassoElements = assertApiSuccess(
-    lassoResponse as {success?: boolean; result?: Element[]; error?: {message?: string}},
-    'Could not read the current lasso selection.',
-  );
-
-  const pageElementsResponse = await PluginFileAPI.getElements(page, notePath);
-  const pageElements = assertApiSuccess(
-    pageElementsResponse as {success?: boolean; result?: Element[]; error?: {message?: string}},
-    'Could not read page elements for layout validation.',
-  );
-
-  return {
-    notePath,
-    page,
-    pageWidth: pageSize.width,
-    pageHeight: pageSize.height,
-    lassoElements,
-    pageElements,
-  };
-}
-
-export async function recycleElements(elements: Element[]): Promise<void> {
-  await Promise.all(
-    elements.map(element =>
-      typeof element.recycle === 'function'
-        ? element.recycle().catch(() => undefined)
-        : Promise.resolve(undefined),
-    ),
-  );
-}
-
-export async function insertTextboxElement(insert: PreparedTextInsert): Promise<void> {
-  const response = await PluginNoteAPI.insertText(insert);
-  assertApiSuccess(response as {success?: boolean; error?: {message?: string}}, 'insertText failed');
-}
-
-export async function deleteLassoElements(): Promise<void> {
-  const deleteResponse = await PluginCommAPI.deleteLassoElements();
-  assertApiSuccess(
-    deleteResponse as {success?: boolean; error?: {message?: string}},
-    'Could not delete the selected textboxes.',
-  );
-}
-
-/** Hides the lasso box after a change; a failure is only logged, under the caller's tag. */
-export async function hideLassoBox(logTag = '[TextboxActions]'): Promise<void> {
-  const hideResponse = await PluginCommAPI.setLassoBoxState(2);
-  if (!hideResponse?.success) {
-    console.log(
-      `${logTag} setLassoBoxState failed`,
-      JSON.stringify(hideResponse),
-    );
+/** The open note's path, or null; never throws (the pen-up record asks between strokes). */
+export async function readCurrentNotePath(): Promise<string | null> {
+  try {
+    const response = (await PluginCommAPI.getCurrentFilePath()) as SdkResponse<string>;
+    return response?.success && typeof response.result === 'string' ? response.result : null;
+  } catch {
+    return null;
   }
 }
 
-export async function getLassoElements(): Promise<Element[]> {
-  const lassoResponse = await PluginCommAPI.getLassoElements();
+/** How many pages a note has. */
+export async function readNotePageCount(notePath: string): Promise<number> {
   return assertApiSuccess(
-    lassoResponse as {success?: boolean; result?: Element[]; error?: {message?: string}},
-    'Could not read the current lasso selection.',
+    (await PluginFileAPI.getNoteTotalPageNum(notePath)) as SdkResponse<number>,
+    'Could not determine the note page count.',
+  );
+}
+
+/** The open note: its path, the page shown, and how many pages it has. */
+export type NoteInfo = {notePath: string; currentPage: number; pageCount: number};
+
+export async function readNoteInfo(): Promise<NoteInfo> {
+  const {notePath, page} = await readCurrentNote();
+  const pageCount = await readNotePageCount(notePath);
+  return {notePath, currentPage: page, pageCount};
+}
+
+/** The open note as the Export screen shows it; the page count is left out when it can't be read. */
+export type ExportNoteContext = {
+  filePath: string;
+  page: number | null;
+  totalPages: number | null;
+  pageInfo: string;
+};
+
+export async function refreshExportNoteContext(): Promise<ExportNoteContext> {
+  const {notePath: filePath, page} = await readCurrentNote();
+  let totalPages: number | null = null;
+  try {
+    totalPages = await readNotePageCount(filePath);
+  } catch (error) {
+    console.log('[DocxExport] noteContext:totalPagesUnavailable', JSON.stringify({error: String(error)}));
+  }
+  return {
+    filePath,
+    page,
+    totalPages,
+    pageInfo: page < 0 ? filePath : `${filePath}\nCurrent page: ${page + 1}${totalPages ? ` of ${totalPages}` : ''}`,
+  };
+}
+
+/** A page's elements; `failureMessage` defaults to "Could not read page {page + 1}.". */
+export async function readPageElements(notePath: string, page: number, failureMessage?: string): Promise<Element[]> {
+  const elements = assertApiSuccess(
+    (await PluginFileAPI.getElements(page, notePath)) as SdkResponse<Element[]>,
+    failureMessage ?? `Could not read page ${page + 1}.`,
+  );
+  return elements ?? [];
+}
+
+async function readPageSize(notePath: string, page: number): Promise<Size> {
+  return assertApiSuccess(
+    (await PluginFileAPI.getPageSize(notePath, page)) as SdkResponse<Size>,
+    'Could not read the current page size.',
   );
 }
 
@@ -155,122 +106,8 @@ export type PageContext = {
 };
 
 export async function readPageContext(notePath: string, page: number): Promise<PageContext> {
-  const pageElements = await readPageElements(notePath, page, `Could not read page ${page + 1}.`);
-  return {notePath, page, pageElements};
+  return {notePath, page, pageElements: await readPageElements(notePath, page)};
 }
-
-/** The open note: its path, the page shown, and how many pages it has. */
-export type NoteInfo = {notePath: string; currentPage: number; pageCount: number};
-
-/** Shows `page` (0-based) of the open note in NOTE, under the plugin view. */
-export async function jumpToNotePage(page: number): Promise<void> {
-  assertBooleanSuccess(
-    (await PluginCommAPI.jumpToPage(page)) as {success?: boolean; result?: boolean; error?: {message?: string}},
-    `Could not go to page ${page + 1}.`,
-  );
-}
-
-/** How many pages a note has. */
-export async function readNotePageCount(notePath: string): Promise<number> {
-  return assertApiSuccess(
-    (await PluginFileAPI.getNoteTotalPageNum(notePath)) as {success?: boolean; result?: number; error?: {message?: string}},
-    'Could not determine the note page count.',
-  );
-}
-
-export async function readNoteInfo(): Promise<NoteInfo> {
-  const notePath = assertApiSuccess(
-    (await PluginCommAPI.getCurrentFilePath()) as {success?: boolean; result?: string; error?: {message?: string}},
-    'Could not determine the current note path.',
-  );
-  const currentPage = assertApiSuccess(
-    (await PluginCommAPI.getCurrentPageNum()) as {success?: boolean; result?: number; error?: {message?: string}},
-    'Could not determine the current page.',
-  );
-  const pageCount = await readNotePageCount(notePath);
-  return {notePath, currentPage, pageCount};
-}
-
-export async function saveCurrentNoteForConsistency(reason: string): Promise<void> {
-  const response = await PluginNoteAPI.saveCurrentNote();
-  assertApiSuccess(
-    response as {success?: boolean; error?: {message?: string}},
-    `Could not save the current note before ${reason}.`,
-  );
-}
-
-export async function modifyPageElements(
-  notePath: string,
-  page: number,
-  elements: Element[],
-): Promise<void> {
-  if (elements.length === 0) {
-    return;
-  }
-
-  const response = await PluginFileAPI.modifyElements(
-    notePath,
-    page,
-    elements as unknown as Object[],
-  );
-  assertApiSuccess(
-    response as {success?: boolean; error?: {message?: string}},
-    `Could not modify page ${page} elements.`,
-  );
-}
-
-export async function deletePageElements(
-  notePath: string,
-  page: number,
-  numsInPage: number[],
-): Promise<void> {
-  const uniqueNums = [...new Set(numsInPage)].filter(num => Number.isInteger(num) && num >= 0);
-  if (uniqueNums.length === 0) {
-    return;
-  }
-
-  const response = await PluginFileAPI.deleteElements(notePath, page, uniqueNums);
-  assertApiSuccess(
-    response as {success?: boolean; error?: {message?: string}},
-    `Could not delete page ${page} elements ${uniqueNums.join(', ')}.`,
-  );
-}
-
-export async function readPageSizeForDiagnostics(
-  notePath: string,
-  page: number,
-): Promise<{width: number; height: number} | string> {
-  try {
-    const response = (await PluginFileAPI.getPageSize(notePath, page)) as {
-      success?: boolean;
-      result?: {width: number; height: number};
-      error?: {message?: string};
-    };
-    return response?.success && response.result
-      ? response.result
-      : `unavailable: ${response?.error?.message || 'no result'}`;
-  } catch (error) {
-    return `unavailable: ${String(error)}`;
-  }
-}
-
-export async function readPageElements(
-  notePath: string,
-  page: number,
-  failureMessage: string,
-): Promise<Element[]> {
-  const pageElementsResponse = await PluginFileAPI.getElements(page, notePath);
-  return assertApiSuccess(
-    pageElementsResponse as {success?: boolean; result?: Element[]; error?: {message?: string}},
-    failureMessage,
-  );
-}
-
-type ApiResponse<T> = {
-  success?: boolean;
-  result?: T;
-  error?: {message?: string};
-};
 
 export type CurrentNoteContext = {
   notePath: string;
@@ -279,31 +116,119 @@ export type CurrentNoteContext = {
   pageElements: Element[];
 };
 
+/** The open note, its page, the page's size and its elements. */
 export async function getCurrentNoteContext(): Promise<CurrentNoteContext> {
-  const notePath = assertApiSuccess<string>(
-    (await PluginCommAPI.getCurrentFilePath()) as ApiResponse<string>,
-    'Could not determine the current note path.',
-  );
+  const {notePath, page} = await readCurrentNote();
+  const pageSize = await readPageSize(notePath, page);
+  const {pageElements} = await readPageContext(notePath, page);
+  return {notePath, currentPage: page, pageSize, pageElements};
+}
 
-  const currentPage = assertApiSuccess<number>(
-    (await PluginCommAPI.getCurrentPageNum()) as ApiResponse<number>,
-    'Could not determine the current page.',
-  );
-
-  const pageSize = assertApiSuccess<Size>(
-    (await PluginFileAPI.getPageSize(notePath, currentPage)) as ApiResponse<Size>,
-    'Could not read the current page size.',
-  );
-
-  const pageElements = assertApiSuccess<Element[]>(
-    (await PluginFileAPI.getElements(currentPage, notePath)) as ApiResponse<Element[]>,
-    'Could not read current page elements.',
-  );
-
+/** The open page with the lasso's elements, for the lasso panel's actions. */
+export async function getPageContext(): Promise<{
+  notePath: string;
+  page: number;
+  pageWidth: number;
+  pageHeight: number;
+  lassoElements: Element[];
+  pageElements: Element[];
+}> {
+  const context = await getCurrentNoteContext();
+  const lassoElements = await getLassoElements();
   return {
-    notePath,
-    currentPage,
-    pageSize,
-    pageElements,
+    notePath: context.notePath,
+    page: context.currentPage,
+    pageWidth: context.pageSize.width,
+    pageHeight: context.pageSize.height,
+    lassoElements,
+    pageElements: context.pageElements,
   };
+}
+
+export async function getLassoElements(): Promise<Element[]> {
+  return assertApiSuccess(
+    (await PluginCommAPI.getLassoElements()) as SdkResponse<Element[]>,
+    'Could not read the current lasso selection.',
+  );
+}
+
+export async function readPageSizeForDiagnostics(
+  notePath: string,
+  page: number,
+): Promise<{width: number; height: number} | string> {
+  try {
+    const response = (await PluginFileAPI.getPageSize(notePath, page)) as SdkResponse<Size>;
+    return response?.success && response.result
+      ? response.result
+      : `unavailable: ${response?.error?.message || 'no result'}`;
+  } catch (error) {
+    return `unavailable: ${String(error)}`;
+  }
+}
+
+/** Shows `page` (0-based) of the open note in NOTE, under the plugin view. */
+export async function jumpToNotePage(page: number): Promise<void> {
+  assertBooleanSuccess((await PluginCommAPI.jumpToPage(page)) as SdkResponse<boolean>, `Could not go to page ${page + 1}.`);
+}
+
+/**
+ * Saves the open note so the file API reads and writes what NOTE shows; throws "Could not save
+ * the note before {reason}." when NOTE reports a failure (`saveSucceeded`), so nothing is changed
+ * on a page that didn't save.
+ */
+export async function saveNote(reason: string): Promise<void> {
+  const response = (await PluginNoteAPI.saveCurrentNote()) as SdkResponse<boolean>;
+  if (!saveSucceeded(response)) {
+    throw new Error(response?.error?.message || `Could not save the note before ${reason}.`);
+  }
+}
+
+/** Saves the open note; false when NOTE reports a failure or the call throws. Never throws. */
+export async function trySaveNote(): Promise<boolean> {
+  try {
+    return saveSucceeded((await PluginNoteAPI.saveCurrentNote()) as SdkResponse<boolean>);
+  } catch (error) {
+    console.warn('[NoteElements] saveCurrentNote threw', String(error));
+    return false;
+  }
+}
+
+export async function modifySelectedTextbox(textBox: TextBox): Promise<void> {
+  assertApiSuccess((await PluginNoteAPI.modifyLassoText(textBox)) as SdkResponse<unknown>, 'modifyLassoText failed');
+}
+
+export async function insertTextboxElement(insert: PreparedTextInsert): Promise<void> {
+  assertApiSuccess((await PluginNoteAPI.insertText(insert)) as SdkResponse<unknown>, 'insertText failed');
+}
+
+export async function deleteLassoElements(): Promise<void> {
+  assertApiSuccess(
+    (await PluginCommAPI.deleteLassoElements()) as SdkResponse<unknown>,
+    'Could not delete the selected textboxes.',
+  );
+}
+
+/** Hides the lasso box after a change; a failure is only logged, under the caller's tag. */
+export async function hideLassoBox(logTag = '[TextboxActions]'): Promise<void> {
+  const hideResponse = await PluginCommAPI.setLassoBoxState(2);
+  if (!hideResponse?.success) {
+    console.log(`${logTag} setLassoBoxState failed`, JSON.stringify(hideResponse));
+  }
+}
+
+export async function modifyPageElements(notePath: string, page: number, elements: Element[]): Promise<void> {
+  if (elements.length === 0) {
+    return;
+  }
+  const response = await PluginFileAPI.modifyElements(notePath, page, elements as unknown as Object[]);
+  assertApiSuccess(response as SdkResponse<unknown>, `Could not modify page ${page} elements.`);
+}
+
+export async function deletePageElements(notePath: string, page: number, numsInPage: number[]): Promise<void> {
+  const uniqueNums = [...new Set(numsInPage)].filter(num => Number.isInteger(num) && num >= 0);
+  if (uniqueNums.length === 0) {
+    return;
+  }
+  const response = await PluginFileAPI.deleteElements(notePath, page, uniqueNums);
+  assertApiSuccess(response as SdkResponse<unknown>, `Could not delete page ${page} elements ${uniqueNums.join(', ')}.`);
 }

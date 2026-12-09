@@ -1,5 +1,5 @@
 import RNFS from 'react-native-fs';
-import {PluginManager} from 'sn-plugin-lib';
+import {pluginPath} from './pluginFiles';
 import {lastLines, TAG_LOG_KEEP_LINES, TAG_LOG_MAX_BYTES} from '../domain/tagStepLog';
 
 /**
@@ -9,25 +9,12 @@ import {lastLines, TAG_LOG_KEEP_LINES, TAG_LOG_MAX_BYTES} from '../domain/tagSte
  */
 const FILE_NAME = 'tag-steps.jsonl';
 
-let knownPath: string | null = null;
-
-async function logPath(): Promise<string> {
-  if (!knownPath) {
-    const dir = await PluginManager.getPluginDirPath();
-    if (!dir) {
-      throw new Error('Could not find the plugin folder.');
-    }
-    knownPath = `${dir}/${FILE_NAME}`;
-  }
-  return knownPath;
-}
-
 export async function appendTagStepLines(lines: string[]): Promise<void> {
   if (lines.length === 0) {
     return;
   }
   try {
-    await RNFS.appendFile(await logPath(), lines.map(line => `${line}\n`).join(''), 'utf8');
+    await RNFS.appendFile(await pluginPath(FILE_NAME), lines.map(line => `${line}\n`).join(''), 'utf8');
   } catch (error) {
     console.warn('[TagStepLog] lines not written', String(error));
   }
@@ -36,7 +23,7 @@ export async function appendTagStepLines(lines: string[]): Promise<void> {
 /** Cuts the file back to its newest lines once it is too big; called when an action starts. */
 export async function trimTagStepLog(): Promise<void> {
   try {
-    const path = await logPath();
+    const path = await pluginPath(FILE_NAME);
     if (!(await RNFS.exists(path)) || Number((await RNFS.stat(path)).size) <= TAG_LOG_MAX_BYTES) {
       return;
     }
@@ -50,7 +37,7 @@ export async function trimTagStepLog(): Promise<void> {
 /** The newest lines, for a diagnostic export; empty when there is no file. */
 export async function readTagStepLines(count: number): Promise<string[]> {
   try {
-    const path = await logPath();
+    const path = await pluginPath(FILE_NAME);
     return (await RNFS.exists(path)) ? lastLines(await RNFS.readFile(path, 'utf8'), count) : [];
   } catch (error) {
     console.warn('[TagStepLog] not read', String(error));

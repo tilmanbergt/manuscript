@@ -13,7 +13,7 @@ import {plural} from '../domain/plural';
 import type {ParsedSource} from '../domain/sourceBlocks';
 import {newSourceId, sourceFileName, type SourceRecord} from '../domain/sourceRecord';
 import {readSourceRecord, writeNoteLinks, writeSourceRecord} from '../storage/sourceStore';
-import {saveCurrentNoteForConsistency} from '../supernote/noteElements';
+import {saveNote} from '../supernote/noteElements';
 import {syncTitles} from './titleSync';
 import {folderName, linkedFileNames, writeIndexFile} from './folderLink';
 
@@ -74,7 +74,7 @@ export async function writeFirstIndex(links: NoteLinks, filePaths: string[]): Pr
 export async function addTitles(notePath: string, pages: {pageNumber: number}[]): Promise<string> {
   try {
     await syncTitles(notePath, pages.map(page => page.pageNumber));
-    await saveCurrentNoteForConsistency('adding the titles');
+    await saveNote('adding the titles');
     return '';
   } catch (error) {
     console.warn('[TextImport] titles not added', String(error));
@@ -103,6 +103,7 @@ export async function linkImport(params: {
     importedAt: now.toISOString(),
     original: file.raw,
     eol: file.parsed.eol,
+    ...(file.parsed.lines === 'each' ? {lines: 'each' as const} : {}),
     frontmatterEnd: file.parsed.frontmatterEnd,
     blocks: file.parsed.blocks,
     removedProtected: [],
@@ -140,7 +141,7 @@ export async function linkImport(params: {
   const links = withSources(
     params.links ??
       (folder
-        ? newNoteLinks(params.notePath, 'folder', newLinkedFolder(folder.path, folder.ordered, folder.skipped))
+        ? newNoteLinks(params.notePath, 'folder', newLinkedFolder(folder.path, folder.ordered, folder.skipped, params.files[0]?.parsed.lines))
         : newNoteLinks(params.notePath, 'files')),
     records.map(record => record.sourceId),
   );

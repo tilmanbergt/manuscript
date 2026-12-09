@@ -68,7 +68,18 @@ module.exports = {
     },
     {
       files: ['src/actions/**'],
-      rules: layer(['**/ui/**', '**/screens/**'], 'actions/ never imports from ui/ or screens/.'),
+      rules: {
+        ...layer(['**/ui/**', '**/screens/**'], 'actions/ never imports from ui/ or screens/.'),
+        // SDK calls go through supernote/ (DEVELOPMENT-POLICY §3); actions use its types only.
+        'no-restricted-syntax': [
+          'error',
+          ...NO_CLIPBOARD,
+          {
+            selector: "ImportDeclaration[source.value='sn-plugin-lib'][importKind!='type'] ImportSpecifier[importKind!='type']",
+            message: 'Call the SDK through src/supernote/; actions/ may import sn-plugin-lib types only.',
+          },
+        ],
+      },
     },
     {
       files: ['src/ui/**'],

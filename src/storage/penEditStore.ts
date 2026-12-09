@@ -1,5 +1,5 @@
 import RNFS from 'react-native-fs';
-import {PluginManager} from 'sn-plugin-lib';
+import {pluginFolder} from './pluginFiles';
 import {
   buildBrokenPenEditIndexPath,
   buildPenEditDir,
@@ -28,20 +28,6 @@ import {
 
 const STROKES_FILE = 'strokes.json';
 const PICTURE_FILE = 'picture.png';
-
-let knownPluginDir: string | null = null;
-
-async function pluginDir(): Promise<string> {
-  if (knownPluginDir) {
-    return knownPluginDir;
-  }
-  const dir = await PluginManager.getPluginDirPath();
-  if (!dir) {
-    throw new Error('Could not find the plugin folder.');
-  }
-  knownPluginDir = dir;
-  return dir;
-}
 
 type Stamp = {mtime: number; size: number};
 
@@ -205,12 +191,12 @@ export function setIndexFlushGate(isHeld: () => boolean): void {
 
 /** Writes the changes in memory to the file now (Write Diagnostic Data, tests of the file). */
 export function flushPenEditIndex(): Promise<void> {
-  return serial(async () => flushUnqueued(await pluginDir()));
+  return serial(async () => flushUnqueued(await pluginFolder()));
 }
 
 /** The current index; `warning` is set when a broken file had to be set aside. */
 export function readPenEditIndex(): Promise<{index: PenEditIndex; warning: string | null}> {
-  return serial(async () => loadUnqueued(await pluginDir()));
+  return serial(async () => loadUnqueued(await pluginFolder()));
 }
 
 /**
@@ -229,7 +215,7 @@ export async function peekPenEditIndex(): Promise<PenEditIndex> {
  */
 export function changePenEditIndex(change: (index: PenEditIndex) => PenEditIndex): Promise<PenEditIndex> {
   return serial(async () => {
-    const {index} = await loadUnqueued(await pluginDir());
+    const {index} = await loadUnqueued(await pluginFolder());
     const next = change(index);
     if (next === index || !memory) {
       return index;
@@ -247,7 +233,7 @@ export function changePenEditIndex(change: (index: PenEditIndex) => PenEditIndex
  */
 export function writePendingEntry(entry: PenEditEntry): Promise<void> {
   return serial(async () => {
-    const dir = await pluginDir();
+    const dir = await pluginFolder();
     pending = withPending(pending, entry);
     try {
       if (!dirReady) {
@@ -265,7 +251,7 @@ export function writePendingEntry(entry: PenEditEntry): Promise<void> {
 /** Takes a tag's pending entry back (its insert failed). */
 export function dropPendingEntry(id: string): Promise<void> {
   return serial(async () => {
-    const dir = await pluginDir();
+    const dir = await pluginFolder();
     pending = pending.filter(entry => entry.id !== id);
     const path = buildPenEditPendingPath(dir);
     if (pending.length === 0) {
@@ -295,7 +281,7 @@ export async function savePenEditData(
   data: PenEditStrokeData,
   temporaryPicture: string | null,
 ): Promise<{kept: boolean; error: string | null}> {
-  const dir = buildPenEditEntryDir(await pluginDir(), data.id);
+  const dir = buildPenEditEntryDir(await pluginFolder(), data.id);
   await RNFS.mkdir(dir);
   await RNFS.writeFile(`${dir}/${STROKES_FILE}`, JSON.stringify(data), 'utf8');
   if (!temporaryPicture) {
@@ -317,7 +303,7 @@ export async function savePenEditData(
 
 /** Removes an entry's stored handwriting (a tag that didn't make it onto the page). */
 export async function deletePenEditData(id: string): Promise<void> {
-  const dir = buildPenEditEntryDir(await pluginDir(), id);
+  const dir = buildPenEditEntryDir(await pluginFolder(), id);
   if (await RNFS.exists(dir)) {
     await RNFS.unlink(dir);
   }
@@ -326,7 +312,7 @@ export async function deletePenEditData(id: string): Promise<void> {
 /** An entry's stored strokes, or null when the file is missing or unreadable. */
 export async function readPenEditStrokes(id: string): Promise<PenEditStrokeData | null> {
   try {
-    const path = `${buildPenEditEntryDir(await pluginDir(), id)}/${STROKES_FILE}`;
+    const path = `${buildPenEditEntryDir(await pluginFolder(), id)}/${STROKES_FILE}`;
     if (!(await RNFS.exists(path))) {
       return null;
     }
@@ -343,7 +329,7 @@ export async function readPenEditStrokes(id: string): Promise<PenEditStrokeData 
  * strokes as they are now are drawn in its place.
  */
 export async function replacePenEditStrokes(data: PenEditStrokeData): Promise<void> {
-  const dir = buildPenEditEntryDir(await pluginDir(), data.id);
+  const dir = buildPenEditEntryDir(await pluginFolder(), data.id);
   await RNFS.mkdir(dir);
   await RNFS.writeFile(`${dir}/${STROKES_FILE}`, JSON.stringify(data), 'utf8');
   const picture = `${dir}/${PICTURE_FILE}`;
@@ -354,7 +340,7 @@ export async function replacePenEditStrokes(data: PenEditStrokeData): Promise<vo
 
 /** The picture's path for an `Image` (`file://…`). */
 export async function penEditPictureUri(id: string): Promise<string> {
-  return `file://${buildPenEditEntryDir(await pluginDir(), id)}/${PICTURE_FILE}`;
+  return `file://${buildPenEditEntryDir(await pluginFolder(), id)}/${PICTURE_FILE}`;
 }
 
 /**
@@ -363,7 +349,7 @@ export async function penEditPictureUri(id: string): Promise<string> {
  */
 export async function temporaryPicturePath(id: string): Promise<string | undefined> {
   try {
-    const dir = `${buildPenEditDir(await pluginDir())}/tmp`;
+    const dir = `${buildPenEditDir(await pluginFolder())}/tmp`;
     await RNFS.mkdir(dir);
     return `${dir}/${id}.png`;
   } catch (error) {

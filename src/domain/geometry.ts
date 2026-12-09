@@ -1,4 +1,4 @@
-import type {Rect} from './textboxModel';
+import type {Point, Rect} from './textboxModel';
 
 /**
  * Shared geometry helpers for Supernote textbox-aware plugins.
@@ -83,6 +83,66 @@ export function intersectionRect(left: Rect, right: Rect): Rect | null {
   }
 
   return rect;
+}
+
+/*
+ * Bounds and unions are plain loops, not `Math.min(...list)`: the spread fails on very long point
+ * lists. Each returns null when there is nothing to bound.
+ */
+
+/** Bounds of points; null for none. */
+export function boundsOfPoints(points: Point[]): Rect | null {
+  if (points.length === 0) {
+    return null;
+  }
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const point of points) {
+    left = Math.min(left, point.x);
+    right = Math.max(right, point.x);
+    top = Math.min(top, point.y);
+    bottom = Math.max(bottom, point.y);
+  }
+  return {left, top, right, bottom};
+}
+
+/** Bounds of a flat x, y list (as the SDK stores stroke points); null for fewer than one pair. */
+export function boundsOfFlat(flat: number[]): Rect | null {
+  return boundsOfFlatLists([flat]);
+}
+
+/** Bounds of several flat x, y lists together; null when none holds a pair. */
+export function boundsOfFlatLists(lists: number[][]): Rect | null {
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const flat of lists) {
+    for (let index = 0; index + 1 < flat.length; index += 2) {
+      left = Math.min(left, flat[index]);
+      right = Math.max(right, flat[index]);
+      top = Math.min(top, flat[index + 1]);
+      bottom = Math.max(bottom, flat[index + 1]);
+    }
+  }
+  return Number.isFinite(left) ? {left, top, right, bottom} : null;
+}
+
+/** The smallest rect holding all rects; null for none. */
+export function unionRects(rects: Rect[]): Rect | null {
+  if (rects.length === 0) {
+    return null;
+  }
+  let {left, top, right, bottom} = rects[0];
+  for (const rect of rects) {
+    left = Math.min(left, rect.left);
+    top = Math.min(top, rect.top);
+    right = Math.max(right, rect.right);
+    bottom = Math.max(bottom, rect.bottom);
+  }
+  return {left, top, right, bottom};
 }
 
 /**

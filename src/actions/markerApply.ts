@@ -16,13 +16,8 @@ import {plural} from '../domain/plural';
 import {isNormalTextElement} from '../domain/textboxEditPlan';
 import {DEFAULT_FONT_SIZE, type Rect, type TextboxData} from '../domain/textboxModel';
 import {writeBackupFile} from '../storage/backupFile';
-import {
-  deletePageElements,
-  modifyPageElements,
-  readPageElements,
-  recycleElements,
-  saveCurrentNoteForConsistency,
-} from '../supernote/noteElements';
+import {deletePageElements, modifyPageElements, readPageElements, saveNote} from '../supernote/noteElements';
+import {recycleElements} from '../supernote/sdkElements';
 import {insertTextboxesIntoFile, textboxStyle} from '../supernote/noteTextInsertion';
 import {buildResizedTextboxRect, estimateTextboxHeight} from '../supernote/textboxMetrics';
 import {logEditMarker} from '../utils/editMarkerLog';
@@ -98,7 +93,7 @@ export async function applyMarkerPlans(
     const {backupPath} = await writeBackupFile(backupPayload);
 
     reportProgress(options, 'Saving the note…', false);
-    await saveCurrentNoteForConsistency('applying edit markers');
+    await saveNote('applying edit markers');
 
     let movedCount = 0;
     for (const page of prepared) {
@@ -141,11 +136,7 @@ async function preparePage(
   plan: EditMarkerApplyPlan,
   calibration: ReturnType<typeof getEditMarkerCalibration>,
 ): Promise<PreparedPage> {
-  const pageElements = await readPageElements(
-    plan.notePath,
-    plan.page,
-    `Could not read page ${plan.page} elements before applying edit markers.`,
-  );
+  const pageElements = await readPageElements(plan.notePath, plan.page);
 
   const pageTextboxByNum = new Map(
     pageElements

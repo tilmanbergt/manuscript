@@ -1,3 +1,4 @@
+import {unionRects} from '../geometry';
 import {firstWords} from '../markerHunks';
 import {shiftRect} from '../penEditMatching';
 import type {NoteInfo, PenEditEntry} from '../penEditModel';
@@ -62,18 +63,6 @@ export function noteRowTitle(row: Pick<NoteRow, 'kind' | 'page' | 'at' | 'note'>
   return row.at ? `Image · ${row.note.place === 'before' ? 'before' : 'after'} ${where}` : `Image · ${where}`;
 }
 
-/** Bounds of rects; null for none. */
-function union(rects: Rect[]): Rect | null {
-  return rects.length === 0
-    ? null
-    : {
-        left: Math.min(...rects.map(rect => rect.left)),
-        top: Math.min(...rects.map(rect => rect.top)),
-        right: Math.max(...rects.map(rect => rect.right)),
-        bottom: Math.max(...rects.map(rect => rect.bottom)),
-      };
-}
-
 /** A move smaller than this (pixels) is reading noise, not a move. */
 const MOVE_SLACK_PX = 2;
 
@@ -83,7 +72,7 @@ const MOVE_SLACK_PX = 2;
  * §6) find it where it is now. Null when it didn't move. `now`: its strokes' bounds on the page.
  */
 export function movedNote(entry: PenEditEntry, now: Rect): PenEditEntry | null {
-  const then = union(entry.strokeRects);
+  const then = unionRects(entry.strokeRects);
   if (!then) {
     return null;
   }

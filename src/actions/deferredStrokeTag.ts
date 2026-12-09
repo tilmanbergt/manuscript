@@ -9,7 +9,7 @@ import {lossLine} from '../domain/penUpRecord';
 import type {Rect} from '../domain/textboxModel';
 import {changePenEditIndex} from '../storage/penEditStore';
 import {tagStrokesByPlace} from '../supernote/penEditElements';
-import {readCurrentNotePath} from '../supernote/penUpStrokeRead';
+import {readCurrentNotePath} from '../supernote/noteElements';
 import {queueHostWork} from './hostWork';
 import {beginPageWrite} from './pageWrites';
 import {lastPenUp, recordStrokesSince} from './penUpRecord';
