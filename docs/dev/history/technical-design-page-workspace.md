@@ -1,6 +1,6 @@
 # Technical design: Work on the page (edit in place, arrange in place)
 
-Status: **proposed**, waiting for Tilman's go. Issues #70 "Fix a change right on the page" and
+Status: **approved** (§12, §13); build follows the order of §5. Issues #70 "Fix a change right on the page" and
 #73 "Arrange the text right in the page view", built together in one feature branch. Screens:
 design canvas "Manuscript – Page review" (https://claude.ai/artifact/7Jghxi8niDibnvkrN61fRc),
 rows C (C1–C23), D1 and E1–E5; the sticky "Agreed" lists the decisions. Basis: the page view of
@@ -67,7 +67,7 @@ Arrange (#73)
 |---|---|---|
 | G1 | **Taps on words vs §16.** The page view only knows line breaks exactly; positions inside a line are estimated (the UI font is not the note's). §16 therefore moved all taps into the margins. "Link it" (C20/C21) needs taps on words. | Tap selects the **line** (exact by y). The panel then shows that line's words as tappable text (exact, from the text, not from drawn x); one word = insert before/after, two = range. Same interaction as Adjust's edge rows. No tap on drawn word positions anywhere. |
 | G2 | **Stepping.** §18 removed stepping change by change ("no stepping through single changes"); C11 adds ‹ › in the panel. | Not a conflict: the footer steps pages (‹ Edits ›), the open panel steps the page's changes. `nextItem` (deleted in §18) comes back in a simpler form: within one page, then `pageWithEdits`. |
-| G3 | **Unsure place and Apply page.** C23 says decisions are not applied with Apply page, but the unsure place stays inline. | The unsure place **is applied as shown** (the page is the preview; the dashed sign asks for a look). Today's "Here" button disappears. Needs Tilman's yes (§13 O1). |
+| G3 | **Unsure place and Apply page.** C23 says decisions are not applied with Apply page, but the unsure place stays inline. | The unsure place **is applied as shown** (the page is the preview; the dashed sign asks for a look). Today's "Here" button disappears. Agreed (§13 O1). |
 | G4 | **Policy "preview and confirmation" vs immediate moves.** | Kept: the target page preview *is* the preview, **Move here** the confirmation, a backup of the touched pages before writing (as `applyOutlinePlan` does). ↑/↓ nudges only move the preview; nothing is written before Move here. |
 | G5 | **What the Outline offered and the page does not yet.** Filters (With edits · Not final · Set aside), statuses at a glance, bring back from Set aside, linked-file sections, Clean up. | Contents rows carry the marks the Outline had (status glyph, "n edits"); Set aside is the contents' last entry (its paragraphs bring back by Move). Filters go: the contents is short, ‹ Edits › finds edits. Clean up stays in Settings → Layout. |
 | G6 | **Unsaved input on page turn or Apply.** A "Read as" field or Adjust can be open when the user taps ‹ ›, Apply page or a tab. | While a field or Adjust is open, footer and tabs are disabled; Done / Cancel first. One rule, in the panel container. |
@@ -278,9 +278,9 @@ All points of §1 (Tilman, 2026-12-09, canvas sticky "Agreed", C9–C23, D1, E1�
 Release (Tilman): both issues are 0.5.0 "Work on the page"; the Obsidian round trip moves to
 0.6.0, marks and tagging to 0.7.0.
 
-## 13. Open points for Tilman
+## 13. Decided after review
 
-- **O1** Unsure exact place: applied as shown with Apply page (G3)? Proposal: yes.
-- **O2** Outline filters (With edits, Not final) go without replacement; the contents rows show
-  status and edits instead (G5)? Proposal: yes.
-- **O4** Settings tab "Outline" renamed "Structure"? Proposal: yes.
+Tilman (2026-12-09) agreed to all proposals:
+- **O1** An unsure exact place is applied as the page shows it with Apply page (G3).
+- **O2** The Outline filters (With edits, Not final) go; the contents rows show status and edits (G5).
+- **O4** The Settings tab "Outline" is called **Structure**.
