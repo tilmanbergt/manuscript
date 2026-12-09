@@ -69,6 +69,8 @@ export default function ChangePanel({
     nudges.current = [];
   }, [operation.id]);
   useEffect(() => onAdjusting(adjusting), [adjusting, onAdjusting]);
+  // A panel that goes (another subject, the page redrawn) leaves nothing waiting on it.
+  useEffect(() => () => onAdjusting(false), [onAdjusting]);
 
   const removable = operation.join?.hyphen
     ? {text: operation.join.hyphen, checked: operation.join.removeHyphen, label: `Also remove "${operation.join.hyphen}" (no space between)`}

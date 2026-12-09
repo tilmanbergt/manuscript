@@ -184,25 +184,31 @@ function DrawnPage({
   const bodySize = useMemo(() => bodySizeOf(paragraphs), [paragraphs]);
   // A full page shrinks once to fit, down to FLOW.minScale.
   const [scale, setScale] = useState(1);
+  // What the text layout last reported per paragraph. It reports only when a paragraph's size or
+  // place changes, so a reading stays until a new one comes: a text that changes in place (Adjust
+  // by a letter) is laid out at once with the places known.
   const [flowed, setFlowed] = useState<Map<string, Flowed> | null>(null);
-  const pending = useRef(new Map<string, Partial<Flowed>>());
-  const resetKey = `${paragraphs.map(paragraph => `${paragraph.id}:${viewText(paragraph)}`).join('|')}#${frame.textWidth}#${scale}`;
-  useEffect(() => {
-    pending.current = new Map();
-    setFlowed(null);
-  }, [resetKey]);
-  const report = (id: string, part: Partial<Flowed>) => {
-    const next = {...pending.current.get(id), ...part};
-    pending.current.set(id, next);
-    const done = paragraphs.every(paragraph => {
-      const item = pending.current.get(paragraph.id);
+  const known = useRef(new Map<string, Partial<Flowed>>());
+  const complete = (items: Map<string, Partial<Flowed>>) =>
+    paragraphs.every(paragraph => {
+      const item = items.get(paragraph.id);
       return item?.y !== undefined && item.lines !== undefined;
     });
-    if (done) {
-      setFlowed(new Map(pending.current as Map<string, Flowed>));
+  const report = (id: string, part: Partial<Flowed>) => {
+    known.current.set(id, {...known.current.get(id), ...part});
+    if (complete(known.current)) {
+      setFlowed(new Map(known.current as Map<string, Flowed>));
       requestEinkRefresh();
     }
   };
+  // A new text: laid out again with what is known, if every paragraph is known.
+  useEffect(() => {
+    if (complete(known.current)) {
+      setFlowed(new Map(known.current as Map<string, Flowed>));
+    }
+    // Only when the paragraphs change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paragraphs]);
 
   const layout = useMemo(() => {
     if (!flowed) {

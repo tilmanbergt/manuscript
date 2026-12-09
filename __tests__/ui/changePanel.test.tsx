@@ -85,6 +85,14 @@ describe('ChangePanel', () => {
     expect(calls.adjusting).toHaveBeenLastCalledWith(false);
   });
 
+  it('leaves nothing waiting when it goes while Adjust… is open', () => {
+    const {tree, calls} = render();
+    press(tree, 'Adjust…');
+    expect(calls.adjusting).toHaveBeenLastCalledWith(true);
+    act(() => tree.unmount());
+    expect(calls.adjusting).toHaveBeenLastCalledWith(false);
+  });
+
   it('Apply in Adjust… keeps the nudges', () => {
     const {tree, calls} = render();
     press(tree, 'Adjust…');

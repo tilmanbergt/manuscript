@@ -40,8 +40,8 @@ type Options = {
   /** A write runs (set here, read by the other parts of the Review). */
   busy: boolean;
   setBusy: (busy: boolean) => void;
-  /** An apply was done: the card writes the linked files and forgets the outline. */
-  onApplied: () => void;
+  /** An apply was done on these pages: the card writes the linked files and forgets the outline. */
+  onApplied: (pages: number[]) => void;
   setStatus: (status: FrameStatus | null) => void;
   stop: () => Promise<void>;
   /** Reads these pages again, keeping the status line. */
@@ -92,7 +92,7 @@ export function useReviewWrites({
             forgetPages(path, appliedPages);
           }
           // The Review stays as it is: the pages are read again and the next can be applied.
-          onApplied();
+          onApplied(appliedPages);
           setStatus({text: `${result.message} Backup: ${fileNameOf(result.backupPath)}`});
           await rereadAll();
         })

@@ -17,6 +17,8 @@ import {
   setEditMarkerCalibration,
 } from '../../actions/markerCalibration';
 import {openCachedNote} from '../../actions/manuscriptCache';
+import {forgetChoices, keepChoice, keptChoices} from '../../actions/reviewChoices';
+import {choiceKeys, choicesToRestore} from '../../domain/reviewChoiceKeys';
 import {currentPenStates, forgetPageSizes, readMarkerPage, type MarkerPageRead} from '../../actions/markerPageAnalysis';
 import type {EdgeShift} from '../../domain/edgeShift';
 import {
@@ -295,6 +297,42 @@ export function useManuscriptReview(): ManuscriptReview {
   }, [analyses, chosen, penStates, plainShifts, rowOptions]);
   const view = useMemo(() => combinePages(pages), [pages]);
 
+  // Choices on plain marks outlive the card and a new reading (`actions/reviewChoices.ts`): each
+  // one made is kept by its key, and a page read again gets its marks' kept choices back.
+  const keys = useMemo(
+    () =>
+      choiceKeys(
+        Object.entries(analyses).flatMap(([page, review]) =>
+          review.state === 'read' && review.preview.base ? [{page: Number(page), drafts: review.preview.base.drafts}] : [],
+        ),
+      ),
+    [analyses],
+  );
+  const notePathNow = note?.notePath ?? null;
+  useEffect(() => {
+    if (!notePathNow) {
+      return;
+    }
+    keys.forEach((key, operationId) => {
+      const shift = plainShifts[operationId];
+      const row = rowOptions[operationId];
+      if (shift || row) {
+        keepChoice(notePathNow, key, {shift, row});
+      }
+    });
+  }, [keys, notePathNow, plainShifts, rowOptions]);
+  const {restore} = options;
+  useEffect(() => {
+    if (!notePathNow) {
+      return;
+    }
+    choicesToRestore(keys, keptChoices(notePathNow), {shifts: plainShifts, rows: rowOptions}).forEach(item =>
+      restore(item.operationId, item.choice),
+    );
+    // Only when the pages read change: a choice made meanwhile is kept by the effect above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keys, notePathNow]);
+
   // Status: the font warning of a page read, unless something else is said.
   const shownStatus = status ?? (view.fontWarning ? {text: view.fontWarning} : null);
 
@@ -413,7 +451,13 @@ export function useManuscriptReview(): ManuscriptReview {
     loading,
     busy,
     setBusy,
-    onApplied: useCallback(() => setAppliedRound(round => round + 1), []),
+    onApplied: useCallback((applied: number[]) => {
+      const path = noteRef.current?.notePath;
+      if (path) {
+        forgetChoices(path, applied);
+      }
+      setAppliedRound(round => round + 1);
+    }, []),
     setStatus,
     stop,
     reread: useCallback((list: number[]) => read(list, true), [read]),

@@ -212,6 +212,19 @@ describe('PageBody', () => {
     expect(JSON.stringify(paragraph.props.style)).not.toContain('700');
   });
 
+  it('keeps its signs when the text changes but the layout reports nothing new (Adjust by a letter)', async () => {
+    const {tree} = await draw();
+    const moved = {
+      ...preview,
+      results: {a: {segments: [{text: 'The '}, {text: 'slower', style: 'inserted', op: 'op1'}, {text: ' fox'}], at: {op1: 4}, changes: 1}},
+    } as unknown as EditMarkerPreview;
+    await act(async () => {
+      tree.update(<PageBody page={0} preview={moved} current={null} onOpen={jest.fn()} />);
+    });
+    expect(texts(tree.root)).toContain('slower');
+    expect(texts(tree.root)).toContain('4');
+  });
+
   it('says a page is being read while it has no reading', async () => {
     const {tree} = await draw({preview: null, page: 3});
     expect(texts(tree.root)).toContain('Reading page 4…');
