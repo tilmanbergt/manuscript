@@ -312,7 +312,7 @@ function DecideBlock({
   onOpen: (key: string) => void;
 }): React.JSX.Element {
   return (
-    <View style={[styles.decide, {top, left: FRAME.textLeft, right: 0}]}>
+    <View style={[styles.decide, {top, left: FRAME.textLeft}]}>
       <Text style={[styles.decideHead, {width}]}>To decide on this page · not applied with Apply page</Text>
       {decide.rows.map((row, index) => {
         const last = index === decide.rows.length - 1 && decide.more > 0;
@@ -432,6 +432,7 @@ const styles = StyleSheet.create({
   },
   decide: {
     position: 'absolute',
+    right: 0,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
   },
