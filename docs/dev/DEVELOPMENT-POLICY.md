@@ -68,9 +68,11 @@ The architecture as built is described in `design-overview.md`. These rules are 
   the pagination) instead of adding local helpers. Textbox height has one source of truth:
   `supernote/textboxMetrics.ts` with the native `TextboxMetrics` module. SDK calls go through
   `src/supernote/` (`noteElements.ts`, `sdkResult.ts`) rather than being repeated in flows.
-- **Device paths** are joined with `/` only. The plugin writes only to its own folder
-  (`PluginManager.getPluginDirPath()`: backups, `settings.json`, `pen-edits/`), the app's document folder
-  (`RNFS.DocumentDirectoryPath`: temporary files) and the EXPORT folder
+- **Device paths** are joined with `/` only, and taken apart and put together with
+  `domain/devicePath.ts` (`fileName`, `folderOf`, `joinPath`, `withoutExtension`, `shownFolder`).
+  The plugin writes only to its own folder (`PluginManager.getPluginDirPath()`: backups,
+  `settings.json`, `pen-edits/`), the app's document folder (`RNFS.DocumentDirectoryPath`:
+  temporary files) and the EXPORT folder
   (`FileUtils.getExportPath()`: DOCX and JSON exports). It reads text files from the folders
   the Supernote grants plugins (chosen with the Supernote file selector) and writes a linked file
   back where it is - only after the user's Apply or Update, and only when the file didn't change

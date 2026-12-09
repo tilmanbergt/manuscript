@@ -1,3 +1,4 @@
+import {fileName} from '../domain/devicePath';
 import {paginateTextboxBlocksIntoPages, type TextboxBlockPage} from '../domain/blockPagination';
 import {appendFontWarning} from '../domain/fontPaths';
 import {
@@ -321,13 +322,13 @@ async function readImportText(
     const raw = await readUtf8TextFile(path);
     const text = normalizeImportedText(raw);
     if (!text) {
-      throw new Error(`${fileNameOf(path)} is empty.`);
+      throw new Error(`${fileName(path)} is empty.`);
     }
     texts.push(text);
     if (linked) {
       const parsed = parseSourceBlocks(raw);
       if (parsed.blocks.length === 0) {
-        throw new Error(`${fileNameOf(path)} has no text outside its frontmatter.`);
+        throw new Error(`${fileName(path)} has no text outside its frontmatter.`);
       }
       files.push({path, raw, parsed});
     }
@@ -339,10 +340,6 @@ async function readImportText(
     sourceImportBlocks(file.parsed.blocks, settings.structure, {index, divider: dividerText(file.path)}),
   );
   return {text: texts.join('\n\n'), files, linkedBlocks};
-}
-
-function fileNameOf(path: string): string {
-  return path.split('/').slice(-1)[0] || path;
 }
 
 export async function getTextboxImportPreview(

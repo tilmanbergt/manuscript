@@ -7,6 +7,7 @@
  * its file (technical-design-source-link.md §3): then blank lines separate the blocks and headings
  * are always recognized, and the header says what the file holds that is kept as is.
  */
+import {fileName, folderOf, shownFolder} from '../../domain/devicePath';
 import React, {useEffect, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {GLYPH} from '../../ui/glyphs';
@@ -75,8 +76,8 @@ export default function ImportScreen({onClose, onBack, wholeFolder = false, onOp
   const linked = isLinkedImport(settings) || !!adding || whole;
   const headings = linked || settings.structure.detectMarkdownHeadings;
   const filePath = settings.filePath;
-  const fileName = filePath ? filePath.split('/').slice(-1)[0] : '';
-  const folder = filePath ? filePath.slice(0, filePath.lastIndexOf('/')).replace(/^\/storage\/emulated\/0\//, '') : '';
+  const chosenName = filePath ? fileName(filePath) : '';
+  const folder = filePath ? shownFolder(folderOf(filePath)) : '';
 
   const context = preview
     ? adding
@@ -114,8 +115,8 @@ export default function ImportScreen({onClose, onBack, wholeFolder = false, onOp
         <View style={styles.left}>
           <Text style={[styles.label, styles.firstLabel]}>File</Text>
           <View style={styles.fileRow}>
-            <Text style={[styles.fileName, !fileName && styles.muted]} numberOfLines={1}>
-              {fileName || 'No file chosen'}
+            <Text style={[styles.fileName, !chosenName && styles.muted]} numberOfLines={1}>
+              {chosenName || 'No file chosen'}
             </Text>
             <PillButton size="small" label="Choose ›" disabled={busy} onPress={flow.chooseFile} />
           </View>
@@ -251,7 +252,7 @@ export default function ImportScreen({onClose, onBack, wholeFolder = false, onOp
               {preview.source && (
                 <Text style={styles.caption} numberOfLines={2}>
                   {[
-                    `Linked to ${fileName}: changes can be written back.`,
+                    `Linked to ${chosenName}: changes can be written back.`,
                     protectedSummaryText(preview.source),
                     'Links and formatting stay as text.',
                   ]

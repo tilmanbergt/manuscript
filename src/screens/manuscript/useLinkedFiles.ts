@@ -5,6 +5,7 @@
  * after an Apply or from "Update"; the question before protected blocks leave their files; and
  * what the Files tab offers per file (Save as copy, Save to EXPORT, Unlink) and for the note (Restore titles).
  */
+import {fileName} from '../../domain/devicePath';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {
   filesToWrite,
@@ -76,7 +77,7 @@ function dryRunWarnings(note: LinkedNote | null): string[] {
   const files = note?.files ?? [];
   return files.flatMap(file =>
     file.regeneration.warnings.map(warning =>
-      files.length > 1 ? `${file.record.filePath.split('/').slice(-1)[0]}: ${warning}` : warning,
+      files.length > 1 ? `${fileName(file.record.filePath)}: ${warning}` : warning,
     ),
   );
 }

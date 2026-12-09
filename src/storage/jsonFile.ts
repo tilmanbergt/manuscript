@@ -1,3 +1,4 @@
+import {folderOf} from '../domain/devicePath';
 import RNFS from 'react-native-fs';
 
 /**
@@ -5,7 +6,7 @@ import RNFS from 'react-native-fs';
  * temporary file next to it, then replace the old one. Creates the folder when it is missing.
  */
 export async function writeTextAtomic(path: string, text: string): Promise<void> {
-  const folder = path.slice(0, path.lastIndexOf('/'));
+  const folder = folderOf(path);
   if (folder && !(await RNFS.exists(folder))) {
     await RNFS.mkdir(folder);
   }

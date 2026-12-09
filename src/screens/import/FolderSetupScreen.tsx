@@ -5,6 +5,7 @@
  * the plugin writes. A folder that has an index.txt is ordered by it. Ten files a page, no
  * scrolling.
  */
+import {fileName} from '../../domain/devicePath';
 import React, {useState} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 import type {ImportFolder} from '../../actions/folderLink';
@@ -39,7 +40,7 @@ export default function FolderSetupScreen({folder, setup, onChange, status, onBa
   const shown = files.slice(page * ROWS, page * ROWS + ROWS);
   const skipped = new Set(setup.skipped);
   const chosen = files.length - files.filter(file => skipped.has(file.name)).length;
-  const name = folder.path.split('/').filter(Boolean).slice(-1)[0] ?? folder.path;
+  const name = fileName(folder.path);
   const toggle = (file: string, on: boolean) =>
     onChange({...setup, skipped: on ? setup.skipped.filter(item => item !== file) : [...setup.skipped, file]});
 

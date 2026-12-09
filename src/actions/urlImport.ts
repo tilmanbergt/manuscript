@@ -4,6 +4,7 @@
  * `.txt` in the chosen folder - or in EXPORT when that folder can't be written. The note is not
  * touched: the Import screen then opens on the saved file and runs its own preview and import.
  */
+import {fileName} from '../domain/devicePath';
 import RNFS from 'react-native-fs';
 import {FileUtils} from 'sn-plugin-lib';
 import {IMPORT_FOLDER} from '../domain/importSettings';
@@ -58,7 +59,7 @@ async function save(folder: string, name: string, text: string, now: Date): Prom
   } catch (error) {
     console.warn(`[UrlImport] ${folder} not writable, saving to EXPORT:`, String(error));
   }
-  const exportName = (await freePath(await exportFolder(), name, now)).split('/').pop() ?? name;
+  const exportName = fileName(await freePath(await exportFolder(), name, now));
   return {path: await writeTextToExport(exportName, text), savedIn: 'export'};
 }
 
@@ -108,7 +109,7 @@ export async function downloadToFile(rawUrl: string, folder: string, signal?: Ab
     ok: true,
     file: {
       path: saved.path,
-      name: saved.path.split('/').pop() ?? name,
+      name: fileName(saved.path),
       host: address.host,
       savedIn: saved.savedIn,
       bytes,

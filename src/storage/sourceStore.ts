@@ -1,3 +1,4 @@
+import {folderOf} from '../domain/devicePath';
 import RNFS from 'react-native-fs';
 import {PluginManager} from 'sn-plugin-lib';
 import {
@@ -26,7 +27,7 @@ async function pluginDir(): Promise<string> {
 }
 
 async function ensureFolder(path: string): Promise<void> {
-  const folder = path.slice(0, path.lastIndexOf('/'));
+  const folder = folderOf(path);
   if (!(await RNFS.exists(folder))) {
     await RNFS.mkdir(folder);
   }

@@ -5,6 +5,7 @@
  * with dividers but without this record (a copied note, a lost record) is read as files mode.
  * Pure: building, reading and writing the JSON.
  */
+import {fileName, withoutExtension} from './devicePath';
 import {fingerprint} from './fingerprint';
 
 /** Files mode: files added one by one from any folder. Folder mode: one folder as a whole. */
@@ -100,8 +101,8 @@ function parseFolder(value: unknown): LinkedFolder | null {
 }
 
 /** The file name of a `.txt` without its extension: how the index and the divider name a file. */
-export function baseName(fileName: string): string {
-  return fileName.replace(/\.txt$/i, '');
+export function baseName(name: string): string {
+  return withoutExtension(name, '.txt');
 }
 
 /** `index.txt` for the files in this order: one `[[name]]` per line, nothing else. */
@@ -117,7 +118,7 @@ export function indexLinks(text: string): string[] {
   const names: string[] = [];
   for (const match of text.matchAll(/\[\[([^\]]+)\]\]/g)) {
     const target = match[1].split('|')[0].split('#')[0].trim();
-    const name = target.split('/').slice(-1)[0].replace(/\.md$/i, '').trim();
+    const name = withoutExtension(fileName(target), '.md').trim();
     if (name && !names.includes(name)) {
       names.push(name);
     }

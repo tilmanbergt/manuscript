@@ -16,8 +16,5 @@ export function userMessage(error: unknown, fallback: string): string {
   return message.replace(/^Error:\s*/, '');
 }
 
-/** The file name of a device path, for status lines ("Backup: page-3-….json"). */
-export function fileNameOf(path: string): string {
-  const parts = path.split('/');
-  return parts[parts.length - 1] || path;
-}
+/** A path's file name, for messages. */
+export {fileName as fileNameOf} from './devicePath';

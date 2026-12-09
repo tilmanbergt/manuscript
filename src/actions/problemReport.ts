@@ -6,13 +6,13 @@
  * current page's text only when `includeText`. Reading the note may fail (no note
  * open, a host error): the report is written anyway and says why.
  */
+import {fileName} from '../domain/devicePath';
 import {calmTaggingSnapshot} from './calmTagging';
 import {Dimensions, Platform} from 'react-native';
 import {BUILD_INFO} from '../generated/buildInfo';
 import {countEvents, summarizePerf} from '../domain/perfLog';
 import {
   buildProblemReport,
-  fileName,
   reportFileName,
   versionLine,
   type ReportBuild,
