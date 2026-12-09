@@ -1,8 +1,8 @@
 # Technical design: Page view in the Review (reading mode)
 
 Status: **built** (R1–R6, §15 As built); checked against the consolidated code, adjustments in
-§14. Device check of the page mode done by Tilman (P1–P3 looked right); the navigation and the
-Outline links wait for theirs. Requirements: `claude/requirements-page-review.md`
+§14. The page mode passed Tilman's device check; the measured time (P1) was not reported yet.
+The navigation and the Outline links wait for their device check. Requirements: `claude/requirements-page-review.md`
 (D1–D11), GitHub issue #6. Screens: design canvas
 "Manuscript – Page review" (https://claude.ai/artifact/7Jghxi8niDibnvkrN61fRc). Basis: `main`
 485c676, read for this design; §14 brings it up to the consolidated `main`. Builds on consolidation packages 1 and 2
