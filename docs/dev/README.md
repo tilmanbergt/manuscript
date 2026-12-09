@@ -114,5 +114,5 @@ workflows, the issue forms and the pull request template.
 requirements, design, as built) and device test records. They are written once and not updated
 afterwards; if one disagrees with a living document, the living document is right.
 
-Open work - ideas, bugs, technical debt - is not kept in the repository but in the internal
-backlog (the claude.ai project document `claude/next-improvements.md`).
+Open work - features, bugs, technical debt, device tests - is not kept in these documents but in
+GitHub issues, labelled as `DEVELOPMENT-POLICY.md` §5 says.

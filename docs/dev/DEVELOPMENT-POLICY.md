@@ -23,8 +23,7 @@ or code comment) and why. Silent exceptions are not allowed.
    where the cause is testable, then fix it. No fixes based on guesses. If diagnosis needs more
    data, add logging first.
 3. **Small, verified steps.** Every step ends with the checks in §6 passing.
-4. **Ideas that come up on the way** go to the internal backlog (the claude.ai project document
-   `claude/next-improvements.md`), not into the current change.
+4. **Ideas that come up on the way** become a GitHub issue (§5), not part of the current change.
 
 ## 2. Product principles
 
@@ -135,9 +134,13 @@ A change is not done while the docs describe the old behavior.
     section, and are then left alone.
 - **Host facts**: when the Supernote or its plugin host behaves in a way the SDK docs don't say,
   add it to `supernote-host-facts.md` in the same change.
-- **Open work lives in one place**: ideas, bugs, technical debt and housekeeping go to the
-  internal backlog (`claude/next-improvements.md` in the claude.ai project), never into the
-  repository's documents.
+- **Open work lives in one place: GitHub issues.** Every feature topic, bug, piece of technical
+  debt and open device test is an issue, never text in the repository's documents. Labels say
+  what it is (`enhancement`, `bug`, `tech-debt`, `device-test`, `documentation`), where a topic
+  stands (`phase: exploration`, `requirements`, `ui design`, `tech design`, `build`, `test`,
+  `release` - release meaning published, the issue then collects follow-ups) and how bad a bug is
+  (`severity: high|medium|low`). A release's planned work has its milestone. The issue is updated
+  when its phase changes, and closed when the work is done (`Fixes #n` in the commit).
 
 ## 6. Checks and tests
 
@@ -167,7 +170,7 @@ A change is not done while the docs describe the old behavior.
 - [ ] Every commit with an effect on the device ends its message with a **"Device test:" block**
       (numbered steps, expected results after `->`), or `Device test: none - <reason>`
       (format: `RELEASING.md` §3)
-- [ ] Ideas found on the way are on the backlog, not half-built - §1
+- [ ] Ideas found on the way are issues, not half-built; touched issues have their phase label updated - §1, §5
 - [ ] Step-by-step guide for Tilman given - §9
 
 ## 8. Release checklist
