@@ -1,5 +1,5 @@
 import RNFS from 'react-native-fs';
-import {PluginManager} from 'sn-plugin-lib';
+import {pluginFolder} from './pluginFiles';
 import {buildBlockStatusPath} from '../domain/backupPaths';
 import {writeTextAtomic} from './jsonFile';
 import {
@@ -15,11 +15,7 @@ import {
  */
 
 async function statusPath(): Promise<string> {
-  const pluginDir = await PluginManager.getPluginDirPath();
-  if (!pluginDir) {
-    throw new Error('Could not find the plugin folder.');
-  }
-  return buildBlockStatusPath(pluginDir);
+  return buildBlockStatusPath(await pluginFolder());
 }
 
 export async function readBlockStatuses(): Promise<Record<string, BlockStatus>> {

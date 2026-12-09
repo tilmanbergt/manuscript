@@ -7,7 +7,8 @@
  * the defaults; a failed write is logged and the settings stay in memory for this session.
  */
 import RNFS from 'react-native-fs';
-import {PluginManager} from 'sn-plugin-lib';
+import {writeTextAtomic} from './jsonFile';
+import {pluginFolder} from './pluginFiles';
 import {buildSettingsPath} from '../domain/backupPaths';
 import {
   DEFAULT_PLUGIN_SETTINGS,
@@ -23,8 +24,7 @@ let loading: Promise<PluginSettings> | null = null;
 let writeTimer: ReturnType<typeof setTimeout> | null = null;
 
 async function settingsPath(): Promise<string | null> {
-  const pluginDir = await PluginManager.getPluginDirPath();
-  return pluginDir ? buildSettingsPath(pluginDir) : null;
+  return pluginFolder().then(buildSettingsPath, () => null);
 }
 
 export function loadSettings(): Promise<PluginSettings> {
@@ -67,7 +67,7 @@ async function writeSettings(settings: PluginSettings): Promise<void> {
     if (!path) {
       throw new Error('no plugin folder');
     }
-    await RNFS.writeFile(path, serializeSettings(settings), 'utf8');
+    await writeTextAtomic(path, serializeSettings(settings));
   } catch (error) {
     console.warn('[Settings] could not save the settings file', String(error));
   }

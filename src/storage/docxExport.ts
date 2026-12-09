@@ -1,6 +1,5 @@
 import {Document, HeadingLevel, Packer, Paragraph, TextRun} from 'docx';
-import RNFS from 'react-native-fs';
-import {FileUtils} from 'sn-plugin-lib';
+import {writeExportFile} from './exportFile';
 import {getIncludedScanItems, type ScanSummary} from '../domain/exportClassification';
 import {headingTitleOf} from '../domain/headingText';
 
@@ -58,14 +57,7 @@ export async function exportScannedDocx(params: {
     );
   }
 
-  const exportDir = await FileUtils.getExportPath();
   const fileName = `notedraft-export-${buildTimestamp()}.docx`;
-  const tempPath = `${RNFS.DocumentDirectoryPath}/${fileName}`;
-  const exportPath = `${exportDir}/${fileName}`;
-
-  onProgress?.('Preparing export directory...');
-  logExport('filesystem:prepareDir', {exportDir, tempPath, exportPath});
-  await FileUtils.makeDir(exportDir);
 
   onProgress?.('Building DOCX document...');
   const children = includedItems.map(item => {
@@ -112,21 +104,13 @@ export async function exportScannedDocx(params: {
   const base64Length = base64.length;
   logExport('packer:done', {base64Length});
 
-  onProgress?.('Writing temporary DOCX file...');
-  logExport('filesystem:writeTemp:start', {tempPath});
-  await RNFS.writeFile(tempPath, base64, 'base64');
-  logExport('filesystem:writeTemp:done', {tempPath});
-
-  onProgress?.('Copying DOCX into EXPORT...');
-  logExport('filesystem:copyToExport:start', {tempPath, exportPath});
-  const copied = await FileUtils.copyFile(tempPath, exportPath).finally(() =>
-    RNFS.unlink(tempPath).catch(() => undefined),
-  );
-  if (!copied) {
-    logExport('filesystem:copyToExport:failed', {tempPath, exportPath});
-    throw new Error('Could not copy the DOCX file into EXPORT.');
-  }
-  logExport('filesystem:copyToExport:done', {exportPath});
+  onProgress?.('Writing DOCX into EXPORT...');
+  logExport('filesystem:write:start', {fileName});
+  const exportPath = await writeExportFile(fileName, base64, 'base64', 'the DOCX file').catch(error => {
+    logExport('filesystem:write:failed', {fileName, error: String(error)});
+    throw error;
+  });
+  logExport('filesystem:write:done', {exportPath});
 
   return {
     exportPath,

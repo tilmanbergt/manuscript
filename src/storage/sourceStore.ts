@@ -1,6 +1,6 @@
 import {folderOf} from '../domain/devicePath';
 import RNFS from 'react-native-fs';
-import {PluginManager} from 'sn-plugin-lib';
+import {pluginFolder} from './pluginFiles';
 import {
   buildNoteLinksPath,
   buildSourceOriginalPath,
@@ -18,14 +18,6 @@ import {writeTextAtomic} from './jsonFile';
  * first write-back, and its text before the latest write.
  */
 
-async function pluginDir(): Promise<string> {
-  const dir = await PluginManager.getPluginDirPath();
-  if (!dir) {
-    throw new Error('Could not find the plugin folder.');
-  }
-  return dir;
-}
-
 async function ensureFolder(path: string): Promise<void> {
   const folder = folderOf(path);
   if (!(await RNFS.exists(folder))) {
@@ -34,13 +26,13 @@ async function ensureFolder(path: string): Promise<void> {
 }
 
 export async function writeSourceRecord(record: SourceRecord): Promise<void> {
-  await writeTextAtomic(buildSourceRecordPath(await pluginDir(), record.sourceId), serializeSourceRecord(record));
+  await writeTextAtomic(buildSourceRecordPath(await pluginFolder(), record.sourceId), serializeSourceRecord(record));
 }
 
 /** The record, or null when there is none or it can't be read. */
 export async function readSourceRecord(sourceId: string): Promise<SourceRecord | null> {
   try {
-    const path = buildSourceRecordPath(await pluginDir(), sourceId);
+    const path = buildSourceRecordPath(await pluginFolder(), sourceId);
     if (!(await RNFS.exists(path))) {
       return null;
     }
@@ -57,7 +49,7 @@ export async function readSourceRecord(sourceId: string): Promise<SourceRecord |
 
 /** Removes the record and the two copies of the file's text kept with it. */
 export async function deleteSourceRecord(sourceId: string): Promise<void> {
-  const dir = await pluginDir();
+  const dir = await pluginFolder();
   for (const path of [
     buildSourceRecordPath(dir, sourceId),
     buildSourceOriginalPath(dir, sourceId),
@@ -71,7 +63,7 @@ export async function deleteSourceRecord(sourceId: string): Promise<void> {
 
 /** Keeps the file's original text once, before the plugin writes the file for the first time. */
 export async function keepOriginalCopy(record: SourceRecord): Promise<void> {
-  const path = buildSourceOriginalPath(await pluginDir(), record.sourceId);
+  const path = buildSourceOriginalPath(await pluginFolder(), record.sourceId);
   if (await RNFS.exists(path)) {
     return;
   }
@@ -81,7 +73,7 @@ export async function keepOriginalCopy(record: SourceRecord): Promise<void> {
 
 /** Keeps the file's text as it was before this write (replacing the copy of the write before). */
 export async function keepPreviousCopy(record: SourceRecord, text: string): Promise<void> {
-  const path = buildSourcePreviousPath(await pluginDir(), record.sourceId);
+  const path = buildSourcePreviousPath(await pluginFolder(), record.sourceId);
   await ensureFolder(path);
   await RNFS.writeFile(path, text, 'utf8');
 }
@@ -89,7 +81,7 @@ export async function keepPreviousCopy(record: SourceRecord, text: string): Prom
 /** The linked files of a note (technical-design-linked-files.md §1.3), or null when it has none. */
 export async function readNoteLinks(notePath: string): Promise<NoteLinks | null> {
   try {
-    const path = buildNoteLinksPath(await pluginDir(), noteKey(notePath));
+    const path = buildNoteLinksPath(await pluginFolder(), noteKey(notePath));
     if (!(await RNFS.exists(path))) {
       return null;
     }
@@ -105,5 +97,5 @@ export async function readNoteLinks(notePath: string): Promise<NoteLinks | null>
 }
 
 export async function writeNoteLinks(links: NoteLinks): Promise<void> {
-  await writeTextAtomic(buildNoteLinksPath(await pluginDir(), noteKey(links.notePath)), serializeNoteLinks(links));
+  await writeTextAtomic(buildNoteLinksPath(await pluginFolder(), noteKey(links.notePath)), serializeNoteLinks(links));
 }
