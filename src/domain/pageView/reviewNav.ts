@@ -79,3 +79,21 @@ export function navItemsOf(
   notes.forEach(note => items.push({list: 'note', key: note.key, page: note.page, y: note.rect.top}));
   return items;
 }
+
+/**
+ * The panel's ‹ ›: the item before or after `key` on its page, top to bottom (changes, To decide
+ * items and notes alike); null at the page's first or last item.
+ */
+export function stepOnPage(items: NavItem[], key: string, direction: 1 | -1): NavItem | null {
+  const current = items.find(item => item.key === key);
+  if (!current) {
+    return null;
+  }
+  const onPage = items.filter(item => item.page === current.page).sort(byPlace);
+  return onPage[onPage.indexOf(current) + direction] ?? null;
+}
+
+/** The first item of a page, top to bottom, whatever its kind (the panel opens it). */
+export function topItemOfPage(items: NavItem[], page: number): NavItem | null {
+  return items.filter(item => item.page === page).sort(byPlace)[0] ?? null;
+}

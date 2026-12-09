@@ -1,0 +1,422 @@
+/**
+ * The Manuscript card's Review (technical-design-page-workspace.md §1, §4): the page as it will
+ * read after Apply (`PageBody`), and a panel over the sign column for what was tapped - a change
+ * (`ChangeSide`), a To decide item (`ToDecideSide`) or a comment or image (`NoteSide`). The
+ * panel's ‹ › step through the page's items; × closes it. Above the page one quiet line: "Reading
+ * page n…" while ‹ Edits › waits, and the links "Read n ›", "Outline ›" and "Note ›". While a text
+ * is being corrected or Drop asks, Apply and the page turns wait (`onBlockedChange`).
+ */
+import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {dropItemOfOperation, dropItemOfToDecide, type DropItem} from '../../../actions/editMarkerDrop';
+import {unreadPages} from '../../../domain/manuscriptPages';
+import type {PenTextState} from '../../../domain/markerTypes';
+import type {PageFrame} from '../../../domain/pageView/pageFrame';
+import type {Hit} from '../../../domain/pageView/pageViewHits';
+import {plural} from '../../../domain/plural';
+import EmptyState from '../../../ui/EmptyState';
+import TextLink from '../../../ui/TextLink';
+import {COLORS, FONT, SPACING} from '../../../ui/theme';
+import ChangeSide, {DropConfirm, type PenDetail} from '../ChangeSide';
+import NoteSide, {NoteDropConfirm} from '../NoteSide';
+import ToDecideSide, {penOf} from '../ToDecideSide';
+import type {ManuscriptReview} from '../useManuscriptReview';
+import {useNotes} from '../useNotes';
+import PageBody from './PageBody';
+import type {ReviewNav} from './useReviewNav';
+
+type PendingDrop = {title: string; page: number; items: DropItem[]; withHandwriting: boolean; forAttention: boolean};
+
+interface Props {
+  review: ManuscriptReview;
+  /** The page and the panel's subject, shared with the footer's ‹ Page › ‹ Edits ›. */
+  nav: ReviewNav;
+  onClose: () => void;
+  /** The pen edit whose mark was just selected (Select mark): opened first. */
+  focusPenEditId: string | null;
+  /** True while a text is being corrected or Drop asks: Apply waits. */
+  onBlockedChange: (blocked: boolean) => void;
+  /** Close the card and show a page of the note in NOTE. */
+  onGoToPage: (page: number) => void;
+  /** The Outline with this paragraph in its panel. */
+  onShowInOutline: (page: number, numInPage: number) => void;
+}
+
+export default function ReviewTab({
+  review,
+  nav,
+  onClose,
+  focusPenEditId,
+  onBlockedChange,
+  onGoToPage,
+  onShowInOutline,
+}: Props): React.JSX.Element {
+  const {note, pages, view, loading, busy, applied} = review;
+  const [editing, setEditing] = useState(false);
+  const [pendingDrop, setPendingDrop] = useState<PendingDrop | null>(null);
+  const [droppingNote, setDroppingNote] = useState(false);
+  const notes = useNotes(review);
+  const {page, subject, open, showPage} = nav;
+
+  useEffect(() => onBlockedChange(editing || !!pendingDrop || droppingNote), [droppingNote, editing, onBlockedChange, pendingDrop]);
+  // A new subject or a new reading ends a question or a correction.
+  const leave = () => {
+    setEditing(false);
+    setPendingDrop(null);
+    setDroppingNote(false);
+  };
+  useEffect(() => {
+    setPendingDrop(null);
+    setDroppingNote(false);
+  }, [view]);
+  useEffect(() => {
+    setEditing(false);
+    setPendingDrop(null);
+    setDroppingNote(false);
+  }, [subject?.key]);
+
+  const selected = subject?.kind === 'change' ? view.entries.find(entry => entry.key === subject.key) ?? null : null;
+  const decided = subject?.kind === 'decide' ? view.toDecide.find(entry => entry.key === subject.key) ?? null : null;
+  const noted = subject?.kind === 'note' ? view.notes.find(entry => entry.key === subject.key) ?? null : null;
+
+  // After Select mark: the text whose mark was selected opens, as a change or as To decide.
+  const focused = useMemo(() => {
+    if (!focusPenEditId) {
+      return null;
+    }
+    const entry = view.entries.find(item => item.operation.penEditId === focusPenEditId);
+    if (entry) {
+      return {page: entry.page, subject: {kind: 'change' as const, key: entry.key}};
+    }
+    const decide = view.toDecide.find(item => item.item.penEditId === focusPenEditId);
+    return decide ? {page: decide.page, subject: {kind: 'decide' as const, key: decide.key}} : null;
+  }, [focusPenEditId, view.entries, view.toDecide]);
+  const focusedKey = focused?.subject.key ?? null;
+  useEffect(() => {
+    if (focused) {
+      showPage(focused.page);
+      open(focused.subject);
+    }
+    // Once per text found.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusedKey]);
+
+  const selectedPreview = selected ? pages[selected.page] : undefined;
+  const selectedPen =
+    selected?.operation.penEditId && selectedPreview?.state === 'read'
+      ? selectedPreview.preview.penEdits.find(penEdit => penEdit.id === selected.operation.penEditId) ?? null
+      : null;
+  const decidedReview = decided ? pages[decided.page] : undefined;
+  const decidedPen =
+    decided && decidedReview?.state === 'read' ? penOf(decidedReview.preview.penEdits, decided.item.penEditId) : null;
+  const {setSelectedPenEdit} = review;
+  // The open pen edit is recognized first.
+  useEffect(() => {
+    setSelectedPenEdit(selected?.operation.penEditId ?? decidedPen?.id ?? null);
+  }, [decidedPen?.id, selected?.operation.penEditId, setSelectedPenEdit]);
+
+  const askDrop = (title: string, at: number, items: DropItem[], forAttention: boolean) => {
+    setEditing(false);
+    setPendingDrop({title, page: at, items, withHandwriting: items.some(item => !!item.penEditId), forAttention});
+  };
+  const dropConfirm = pendingDrop ? (
+    <DropConfirm
+      title={pendingDrop.title}
+      withHandwriting={pendingDrop.withHandwriting}
+      busy={busy}
+      onDrop={erase => {
+        const {page: at, items} = pendingDrop;
+        setPendingDrop(null);
+        review.drop(at, items, erase);
+      }}
+      onCancel={() => setPendingDrop(null)}
+    />
+  ) : null;
+
+  const pageCount = note?.pageCount ?? 0;
+  const unread = unreadPages(pageCount, pages);
+  // A page read before is checked again in the background when it is shown.
+  const {recheckPage, readPages} = review;
+  useEffect(() => {
+    if (pages[page]?.state === 'read') {
+      recheckPage(page);
+    }
+    // Only when the page shown changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page]);
+
+  const viewReview = pages[page];
+  // A page not read, or read without its text (a page the plugin wrote): read once for the view.
+  const askedText = useRef(new Set<number>());
+  useEffect(() => {
+    if (page >= pageCount || loading || busy) {
+      return;
+    }
+    if (!viewReview || viewReview.state === 'unread') {
+      readPages([page]);
+    } else if (viewReview.state === 'read' && !viewReview.preview.pageText && !askedText.current.has(page)) {
+      askedText.current.add(page);
+      readPages([page]);
+    }
+  }, [busy, loading, page, pageCount, readPages, viewReview]);
+
+  // The open item's sign is filled on the page.
+  const current: {kind: Hit['kind']; id: string} | null = selected
+    ? {kind: 'change', id: selected.operation.id}
+    : decided
+    ? {kind: 'decide', id: decided.item.key}
+    : noted
+    ? {kind: 'note', id: noted.row.id}
+    : null;
+  // "Outline ›": the open change's paragraph, else the page's first paragraph.
+  const outlineAt =
+    selected && selected.page === page
+      ? selected.operation.targetTextboxNumInPage
+      : viewReview?.state === 'read'
+      ? viewReview.preview.pageText?.textboxes[0]?.numInPage ?? null
+      : null;
+  const disabled = busy || loading;
+
+  const side = selected ? (
+    <ChangeSide
+      operation={selected.operation}
+      hunk={selected.hunk}
+      result={selectedPreview?.state === 'read' ? selectedPreview.preview.results[selected.operation.targetTextboxUuid] ?? null : null}
+      pen={
+        selectedPen
+          ? {view: selectedPen, status: selected.operation.penStatus ?? 'recognizing', text: penTextNow(review.penStates[selectedPen.id])}
+          : null
+      }
+      editing={editing && !!selectedPen}
+      onEditing={setEditing}
+      busy={busy || applied}
+      onSaveText={text => selectedPen && review.correct(selectedPen.id, text)}
+      onRecognizeAgain={() => selectedPen && review.recognizeAgain(selectedPen.id)}
+      onNudge={(edge, delta) => review.nudge(selected.operation, edge, delta)}
+      onFixCase={fixCase => review.setFixCase(selected.operation.id, fixCase)}
+      onRemovePunct={removePunct => review.setRemovePunct(selected.operation.id, removePunct)}
+      onPunctChar={char => review.setPunctChar(selected.operation.id, char)}
+      onDrop={
+        !applied && dropItemOfOperation(selected.operation)
+          ? () =>
+              askDrop(`Drop ${selected.hunk.label.toLowerCase()}?`, selected.page, [dropItemOfOperation(selected.operation) as DropItem], false)
+          : null
+      }
+      dropConfirm={dropConfirm}
+    />
+  ) : decided ? (
+    <ToDecideSide
+      entry={decided}
+      pageRects={decidedReview?.state === 'read' ? decidedReview.preview.base?.pageRects ?? [] : []}
+      pen={
+        decidedPen
+          ? {view: decidedPen, status: penStatusOf(review.penStates[decidedPen.id]), text: penTextNow(review.penStates[decidedPen.id])}
+          : null
+      }
+      insert={decidedPen ? penTextNow(review.penStates[decidedPen.id]) : ''}
+      busy={busy || loading || applied}
+      editing={editing && !!decidedPen}
+      onEditing={setEditing}
+      onSaveText={text => decidedPen && review.correct(decidedPen.id, text)}
+      onHere={(edges, option) => review.here(decided.page, decided.item, edges, option)}
+      onSelectMark={() => decided.item.penEditId && review.selectMark(decided.item.penEditId, onClose)}
+      onPlaceHere={() => decided.item.penEditId && review.placeHere(decided.page, decided.item.penEditId)}
+      onKeepAs={kind => decided.item.penEditId && review.convert(decided.page, decided.item.penEditId, kind)}
+      onStepParagraph={direction => decided.item.penEditId && notes.step({id: decided.item.penEditId, page: decided.page, at: null}, direction)}
+      onIgnore={() => review.ignore(decided.page, decided.item)}
+      onDrop={
+        decided.item.kind === 'noParagraph'
+          ? () => setDroppingNote(true)
+          : !applied && dropItemOfToDecide(decided.item)
+          ? () =>
+              askDrop(
+                decided.item.kind === 'unclear' ? 'Remove these strokes from the page?' : `Drop ${decided.item.summary.toLowerCase()}?`,
+                decided.page,
+                [dropItemOfToDecide(decided.item) as DropItem],
+                true,
+              )
+          : null
+      }
+      dropConfirm={
+        decided.item.kind === 'noParagraph' && droppingNote ? (
+          <NoteDropConfirm
+            kind={decided.item.summary === 'Image' ? 'image' : 'comment'}
+            busy={busy}
+            onDrop={() => {
+              setDroppingNote(false);
+              if (decided.item.penEditId) {
+                notes.drop({id: decided.item.penEditId, page: decided.page, at: null});
+              }
+            }}
+            onCancel={() => setDroppingNote(false)}
+          />
+        ) : pendingDrop?.forAttention ? (
+          dropConfirm
+        ) : null
+      }
+    />
+  ) : noted ? (
+    <NoteSide
+      entry={noted}
+      pageRects={notes.paragraphs(noted.page).map(item => item.rect)}
+      penState={review.penStates[noted.row.id] ?? null}
+      busy={busy || loading || applied}
+      editing={editing}
+      onEditing={setEditing}
+      onRead={() => review.readNote(noted.row.id, noted.page)}
+      onSaveText={text => review.correct(noted.row.id, text)}
+      onStep={direction => notes.step(noted.row, direction)}
+      onDone={done => notes.setDone(noted.row, done)}
+      onPlace={place => notes.setPlace(noted.row, place)}
+      onUseAsText={() => notes.useAsText(noted.row)}
+      onUpdateImage={() => notes.updateImage(noted.row)}
+      onDrop={() => notes.drop(noted.row)}
+    />
+  ) : null;
+
+  const locked = editing || !!pendingDrop || droppingNote;
+  const renderPanel = (frame: PageFrame) =>
+    side ? (
+      <View style={[styles.panel, {left: frame.panelX, width: frame.panelWidth}]}>
+        <View style={styles.panelBody}>{side}</View>
+        <View style={styles.panelFoot}>
+          <StepButton label="‹" accessibilityLabel="Previous on this page" onPress={() => nav.stepItem(-1)} disabled={disabled || locked || !nav.canStepItem(-1)} />
+          <View style={styles.spacer} />
+          <StepButton label="×" accessibilityLabel="Close" onPress={() => nav.close()} disabled={locked} />
+          <View style={styles.spacer} />
+          <StepButton label="›" accessibilityLabel="Next" onPress={() => nav.stepItem(1)} disabled={disabled || locked || !nav.canStepItem(1)} />
+        </View>
+      </View>
+    ) : null;
+
+  return (
+    <View style={styles.tab}>
+      <View style={styles.links}>
+        {nav.readingFor !== null ? <Text style={styles.linkText}>{`Reading page ${nav.readingFor + 1}…`}</Text> : null}
+        <View style={styles.spacer} />
+        {unread.length > 0 ? <TextLink label={`Read ${unread.length} ›`} accessibilityLabel={`Read ${plural(unread.length, 'page')}`} onPress={() => readPages(unread)} disabled={disabled} /> : null}
+        {outlineAt !== null ? <TextLink label="Outline ›" onPress={() => onShowInOutline(page, outlineAt)} disabled={disabled} /> : null}
+        {pageCount > 0 ? <TextLink label="Note ›" accessibilityLabel="Open this page in the note" onPress={() => onGoToPage(page)} disabled={disabled} /> : null}
+      </View>
+      <View style={styles.page}>
+        {viewReview?.state === 'failed' ? (
+          <EmptyState title={`Page ${page + 1} could not be read`} text={viewReview.message} />
+        ) : (
+          <PageBody
+            notePath={note?.notePath ?? ''}
+            page={page}
+            preview={viewReview?.state === 'read' ? viewReview.preview : null}
+            current={current}
+            onOpen={hit => {
+              if (!locked) {
+                leave();
+                nav.openHit(hit);
+              }
+            }}
+            renderPanel={renderPanel}
+          />
+        )}
+      </View>
+    </View>
+  );
+}
+
+function StepButton({
+  label,
+  accessibilityLabel,
+  onPress,
+  disabled,
+}: {
+  label: string;
+  accessibilityLabel: string;
+  onPress: () => void;
+  disabled: boolean;
+}): React.JSX.Element {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} disabled={disabled} style={styles.step}>
+      <Text style={[styles.stepText, disabled ? styles.off : null]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** The title line's rough overview of the note: pages, edits, and what is still to decide. */
+export function reviewContext(review: ManuscriptReview): string {
+  const {note, view, loading} = review;
+  return [
+    note && note.pageCount > 1 ? plural(note.pageCount, 'page') : note ? `Page ${note.currentPage + 1}` : null,
+    loading && view.entries.length === 0 ? null : plural(view.entries.length, 'edit'),
+    view.toDecide.length > 0 ? `${view.toDecide.length} to decide` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** A To decide text's state for its pen text: being recognized until its text is known. */
+function penStatusOf(state: PenTextState | undefined): PenDetail['status'] {
+  if (!state || state.status === 'recognizing' || state.status === 'waiting') {
+    return 'recognizing';
+  }
+  return state.status === 'done' ? 'ready' : state.status;
+}
+
+/** The text a snippet has now: the correction, else the recognition. */
+function penTextNow(state: PenTextState | undefined): string {
+  return state ? (state.correctedText ?? state.text).trim() : '';
+}
+
+const styles = StyleSheet.create({
+  tab: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  links: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    marginHorizontal: SPACING.xl,
+    minHeight: 40,
+  },
+  linkText: {
+    fontSize: FONT.small,
+    color: COLORS.text,
+  },
+  spacer: {
+    flex: 1,
+  },
+  page: {
+    flex: 1,
+  },
+  panel: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    backgroundColor: COLORS.background,
+    borderLeftWidth: 1,
+    borderLeftColor: COLORS.text,
+    paddingLeft: SPACING.base,
+    paddingRight: SPACING.sm,
+  },
+  panelBody: {
+    flex: 1,
+    paddingTop: SPACING.sm,
+  },
+  panelFoot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  step: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepText: {
+    fontSize: FONT.large,
+    color: COLORS.text,
+  },
+  off: {
+    color: COLORS.muted,
+  },
+});

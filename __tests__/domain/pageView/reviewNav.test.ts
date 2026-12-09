@@ -1,4 +1,13 @@
-import {firstItemOfPage, navItemsOf, nextPageWithChanges, pageWithEdits, pagesWithEdits, type NavItem} from '../../../src/domain/pageView/reviewNav';
+import {
+  firstItemOfPage,
+  navItemsOf,
+  nextPageWithChanges,
+  pageWithEdits,
+  pagesWithEdits,
+  stepOnPage,
+  topItemOfPage,
+  type NavItem,
+} from '../../../src/domain/pageView/reviewNav';
 
 const items: NavItem[] = [
   {list: 'change', key: 'c1', page: 0, y: 100},
@@ -68,5 +77,26 @@ describe('navItemsOf', () => {
       {list: 'decide', key: 'd1', page: 0, y: 120},
       {list: 'note', key: 'n1', page: 1, y: 300},
     ]);
+  });
+});
+
+describe('stepOnPage and topItemOfPage', () => {
+  const onPages: NavItem[] = [
+    {list: 'change', key: 'c2', page: 1, y: 50},
+    {list: 'decide', key: 'd1', page: 1, y: 30},
+    {list: 'change', key: 'c1', page: 1, y: 10},
+    {list: 'note', key: 'n1', page: 2, y: 5},
+  ];
+  it('steps through a page top to bottom and stops at its ends', () => {
+    expect(stepOnPage(onPages, 'c1', 1)?.key).toBe('d1');
+    expect(stepOnPage(onPages, 'd1', 1)?.key).toBe('c2');
+    expect(stepOnPage(onPages, 'c2', 1)).toBeNull();
+    expect(stepOnPage(onPages, 'c1', -1)).toBeNull();
+    expect(stepOnPage(onPages, 'unknown', 1)).toBeNull();
+  });
+  it('opens the top item of a page', () => {
+    expect(topItemOfPage(onPages, 1)?.key).toBe('c1');
+    expect(topItemOfPage(onPages, 2)?.key).toBe('n1');
+    expect(topItemOfPage(onPages, 3)).toBeNull();
   });
 });

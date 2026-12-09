@@ -1,23 +1,24 @@
 /**
- * The Review's page view (technical-design-page-review.md §5.2, §5.3, §16): the page as it will
- * read after Apply, drawn by the plugin. Each paragraph is measured in NOTE's own text layout and
- * each measured line drawn as its own one-line `Text` at its measured place, so line breaks are
- * NOTE's. New text bold, swapped words italic, handwriting not read yet as a grey placeholder.
- * Nothing is drawn over the text but underlines beside removed text: each change has a sign in
- * the left margin of its line (§17), left to right as on the line - the pen edit's number for
- * tagged text, else a small shape of the mark, at most three and "+n"; the current change's sign
- * is filled. "?" for To decide items and the note signs sit in the right margin. Only the margins
- * are tapped: a change's sign opens it, a sign on the right its item.
+ * The Review's page (technical-design-page-review.md §5.2, §17; technical-design-page-workspace.md
+ * §4.4): the page as it will read after Apply, drawn by the plugin. Each paragraph is measured in
+ * NOTE's own text layout and each measured line drawn as its own one-line `Text` at its measured
+ * place, so line breaks are NOTE's. New text bold, swapped words italic, handwriting not read yet
+ * as a grey placeholder, underlines beside removed text. No page frame: the text starts a fixed
+ * distance from the left edge, and every sign - the changes (the pen edit's number or the mark's
+ * shape, at most three and "+n"), "?" and the note signs - sits in one column right after the
+ * text, where the panel opens over them (`renderPanel`). A tap on a sign opens it; a tap on a
+ * line opens the line's first change. The open item's sign is filled.
  */
 import React, {useEffect, useMemo, useState} from 'react';
 import {Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent} from 'react-native';
 import {getEditMarkerCalibration} from '../../../actions/markerCalibration';
 import {measurePageView, notePageSize, type MeasuredParagraph} from '../../../actions/pageViewMeasure';
 import type {EditMarkerPreview} from '../../../domain/markerTypes';
+import {columnSigns, FRAME, lineHit, pageFrame, type ColumnSign, type FrameLine, type PageFrame} from '../../../domain/pageView/pageFrame';
 import {hitTest, type Hit, type PlacedSign} from '../../../domain/pageView/pageViewHits';
 import {pageViewInputOf} from '../../../domain/pageView/pageViewInput';
 import {lineChanges, scaleLine, toLines, type ViewLine} from '../../../domain/pageView/pageViewLines';
-import {gapUnderlines, lineSigns, underlineSegments, type DrawnSegment, type MarginSign, type TextRange} from '../../../domain/pageView/marginSigns';
+import {gapUnderlines, underlineSegments, type DrawnSegment, type TextRange} from '../../../domain/pageView/marginSigns';
 import {buildPageView, placeMarginSigns, placePageView, viewText, type ViewParagraph} from '../../../domain/pageView/pageViewModel';
 import {getSettings} from '../../../storage/settingsFile';
 import MarkSign from '../../../ui/MarkSign';
@@ -27,14 +28,7 @@ import {requestEinkRefresh} from '../../../utils/screenRefresh';
 import {startTiming} from '../../../utils/perf';
 
 const MIN_FONT = 6;
-/** Room left of the page box for the change signs (three and "+n"), right of it for "?" and the note signs, in dp. */
-const LEFT = 112;
-const RIGHT = 40;
-/** A change sign's size, the step from one to the next, and the room between the last and the page. */
-const SIGN = 22;
-const STEP = 26;
-const EDGE = 6;
-/** Half the side of a margin target's tap square, in dp (requirements §2.4: ~44 dp). */
+/** Half the side of a sign's tap square, in dp (requirements §2.4: ~44 dp). */
 const TOLERANCE = {sign: 22, line: 0, gap: 0};
 
 interface Props {
@@ -42,14 +36,16 @@ interface Props {
   page: number;
   /** The page's reading; null while it is read. */
   preview: EditMarkerPreview | null;
-  /** The change (op id), To decide item or note (key) to frame. */
+  /** The open change (op id), To decide item or note (their keys on the page): its sign is filled. */
   current: {kind: Hit['kind']; id: string} | null;
   onOpen: (hit: Hit) => void;
+  /** The panel, drawn over the sign column once the page's frame is known. */
+  renderPanel?: (frame: PageFrame) => React.ReactNode;
 }
 
 type Measured = {page: number; size: {width: number; height: number}; byId: Map<string, MeasuredParagraph>};
 
-export default function PageBody({notePath, page, preview, current, onOpen}: Props): React.JSX.Element {
+export default function PageBody({notePath, page, preview, current, onOpen, renderPanel}: Props): React.JSX.Element {
   const [room, setRoom] = useState<{width: number; height: number} | null>(null);
   const [measured, setMeasured] = useState<Measured | null>(null);
   const data = useMemo(() => (preview ? pageViewInputOf(preview) : null), [preview]);
@@ -98,6 +94,7 @@ export default function PageBody({notePath, page, preview, current, onOpen}: Pro
           room={room}
           current={current}
           onOpen={onOpen}
+          renderPanel={renderPanel}
         />
       ) : null}
     </View>
@@ -112,20 +109,16 @@ function Centered({text, onLayout}: {text: string; onLayout: (event: LayoutChang
   );
 }
 
-/** A change sign: what it opens, the changes it stands for ("+n": several), where, and how it looks. */
-type Marker = {key: string; opId: string; opIds: string[]; x: number; y: number; sign: MarginSign};
-
 type Layout = {
-  scale: number;
-  pageWidth: number;
-  pageHeight: number;
+  frame: PageFrame;
   /** Each paragraph's lines in dp, relative to the paragraph's origin. */
   lines: Map<string, ViewLine[]>;
   origins: Map<string, {x: number; y: number; height: number}>;
   /** The words underlined beside removed text, per paragraph, in its text. */
   underlines: Map<string, TextRange[]>;
-  markers: Marker[];
-  signs: PlacedSign[];
+  /** Every drawn line on the screen with its changes (for taps on a line). */
+  frameLines: FrameLine[];
+  signs: ColumnSign[];
 };
 
 function layoutOf(
@@ -136,28 +129,25 @@ function layoutOf(
 ): Layout {
   const heights = new Map([...measured.byId].map(([id, item]) => [id, item.height]));
   const placed = placePageView(paragraphs, heights, getSettings().layout, measured.size);
-  const scale = Math.min((room.width - LEFT - RIGHT) / measured.size.width, room.height / placed.height);
+  const topOf = (paragraph: ViewParagraph) => placed.tops.get(paragraph.id) ?? paragraph.rect.top;
+  const bounds = {
+    left: Math.min(...paragraphs.map(paragraph => paragraph.rect.left)),
+    right: Math.max(...paragraphs.map(paragraph => paragraph.rect.right)),
+    top: Math.min(...paragraphs.map(topOf)),
+    bottom: Math.max(...paragraphs.map(paragraph => topOf(paragraph) + (heights.get(paragraph.id) ?? 0))),
+  };
+  const frame = pageFrame(bounds, room);
+  const {scale} = frame;
   const lines = new Map<string, ViewLine[]>();
   const origins = new Map<string, {x: number; y: number; height: number}>();
   const underlines = new Map<string, TextRange[]>();
-  const markers: Marker[] = [];
-  const addSigns = (key: string, opIds: string[], y: number) => {
-    const {shown, hidden} = lineSigns(opIds);
-    const count = shown.length + (hidden.length > 0 ? 1 : 0);
-    const xOf = (index: number) => -(EDGE + (count - index - 0.5) * STEP);
-    shown.forEach((opId, index) => {
-      markers.push({key: `${key}:${opId}`, opId, opIds: [opId], x: xOf(index), y, sign: data.signs[opId] ?? {type: 'number', label: '?'}});
-    });
-    if (hidden.length > 0) {
-      markers.push({key: `${key}:more`, opId: hidden[0], opIds: hidden, x: xOf(shown.length), y, sign: {type: 'number', label: `+${hidden.length}`}});
-    }
-  };
+  const frameLines: FrameLine[] = [];
   paragraphs.forEach(paragraph => {
     const measurement = measured.byId.get(paragraph.id)?.measurement;
     const scaled = measurement ? toLines(paragraph, measurement).map(line => scaleLine(line, scale)) : [];
     const origin = {
-      x: paragraph.rect.left * scale,
-      y: (placed.tops.get(paragraph.id) ?? paragraph.rect.top) * scale,
+      x: frame.offsetX + paragraph.rect.left * scale,
+      y: frame.offsetY + topOf(paragraph) * scale,
       height: (heights.get(paragraph.id) ?? 0) * scale,
     };
     lines.set(paragraph.id, scaled);
@@ -167,11 +157,9 @@ function layoutOf(
       underlines.set(paragraph.id, paragraph.gaps.flatMap(gap => gapUnderlines(text, gap.index)));
     }
     if (scaled.length === 0) {
-      // Not measured: the signs beside the paragraph's first line, its changes in text order.
+      // Not measured: its signs beside its first line, its changes in text order.
       const opIds = [...new Set([...paragraph.segments.map(segment => segment.op), ...paragraph.gaps.map(gap => gap.opId)].filter((op): op is string => !!op))];
-      if (opIds.length > 0) {
-        addSigns(paragraph.id, opIds, origin.y + SIGN / 2);
-      }
+      frameLines.push({top: origin.y, bottom: origin.y + Math.max(FRAME.sign, origin.height), opIds});
       return;
     }
     // A change over several lines has its sign beside its first line only.
@@ -179,22 +167,15 @@ function layoutOf(
     scaled.forEach(line => {
       const opIds = lineChanges(line).filter(opId => !signed.has(opId));
       opIds.forEach(opId => signed.add(opId));
-      if (opIds.length > 0) {
-        addSigns(`${paragraph.id}:${line.index}`, opIds, origin.y + (line.top + line.bottom) / 2);
-      }
+      frameLines.push({top: origin.y + line.top, bottom: origin.y + line.bottom, opIds});
     });
   });
-  const pageWidth = measured.size.width * scale;
-  const signs: PlacedSign[] = [
-    ...markers.map(marker => ({kind: 'change' as const, key: marker.opId, x: marker.x, y: marker.y})),
-    ...placeMarginSigns(paragraphs, placed, heights, data.toDecide, data.notes).map(sign => ({
-      kind: sign.kind,
-      key: sign.key,
-      x: pageWidth + RIGHT / 2,
-      y: sign.y * scale,
-    })),
-  ];
-  return {scale, pageWidth, pageHeight: placed.height * scale, lines, origins, underlines, markers, signs};
+  const others = placeMarginSigns(paragraphs, placed, heights, data.toDecide, data.notes).map(sign => ({
+    kind: sign.kind,
+    key: sign.key,
+    y: frame.offsetY + sign.y * scale,
+  }));
+  return {frame, lines, origins, underlines, frameLines, signs: columnSigns(frameLines, others, frame.columnX)};
 }
 
 function DrawnPage({
@@ -204,6 +185,7 @@ function DrawnPage({
   room,
   current,
   onOpen,
+  renderPanel,
 }: {
   paragraphs: ViewParagraph[];
   data: NonNullable<ReturnType<typeof pageViewInputOf>>;
@@ -211,6 +193,7 @@ function DrawnPage({
   room: {width: number; height: number};
   current: Props['current'];
   onOpen: (hit: Hit) => void;
+  renderPanel: Props['renderPanel'];
 }): React.JSX.Element {
   const layout = useMemo(() => {
     const end = startTiming('pageView.layout', {paragraphs: paragraphs.length});
@@ -218,55 +201,66 @@ function DrawnPage({
     end();
     return result;
   }, [paragraphs, data, measured, room]);
+  const targets: PlacedSign[] = layout.signs.map(sign => ({
+    kind: sign.kind === 'more' ? 'change' : sign.kind,
+    key: sign.key,
+    x: sign.x,
+    y: sign.y,
+  }));
   const onPress = (event: GestureResponderEvent) => {
-    // The page box's own coordinates: everything inside ignores touches.
-    const point = {x: event.nativeEvent.locationX - LEFT, y: event.nativeEvent.locationY};
-    const hit = hitTest([], layout.signs, point, TOLERANCE);
+    const point = {x: event.nativeEvent.locationX, y: event.nativeEvent.locationY};
+    const hit = hitTest([], targets, point, TOLERANCE);
     if (hit) {
       onOpen(hit);
+      return;
+    }
+    const opId = point.x < layout.frame.columnX - FRAME.sign / 2 ? lineHit(layout.frameLines, point.y) : null;
+    if (opId) {
+      onOpen({kind: 'change', opId});
     }
   };
-  const currentOp = current?.kind === 'change' ? current.id : null;
+  const filled = (sign: ColumnSign): boolean => {
+    if (!current) {
+      return false;
+    }
+    if (sign.kind === 'change' || sign.kind === 'more') {
+      return current.kind === 'change' && (sign.key === current.id || !!sign.opIds?.includes(current.id));
+    }
+    return current.kind !== 'change' && sign.key === current.id;
+  };
   return (
-    <Pressable
-      onPress={onPress}
-      style={{width: layout.pageWidth + LEFT + RIGHT, height: layout.pageHeight}}
-      accessibilityLabel="The page as it will read">
-      <View pointerEvents="none" style={[styles.page, {left: LEFT, width: layout.pageWidth, height: layout.pageHeight}]}>
-        {paragraphs.map(paragraph => (
-          <Paragraph
-            key={paragraph.id}
-            paragraph={paragraph}
-            lines={layout.lines.get(paragraph.id) ?? []}
-            origin={layout.origins.get(paragraph.id) as {x: number; y: number; height: number}}
-            scale={layout.scale}
-            underlines={layout.underlines.get(paragraph.id) ?? []}
-          />
-        ))}
-      </View>
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        {layout.markers.map(marker => (
-          <View key={`marker:${marker.key}`} style={[styles.abs, {left: LEFT + marker.x - SIGN / 2, top: marker.y - SIGN / 2}]}>
-            <MarkSign sign={marker.sign} size={SIGN} filled={currentOp !== null && marker.opIds.includes(currentOp)} />
-          </View>
-        ))}
-        {layout.signs
-          .filter(sign => sign.kind !== 'change')
-          .map(sign => {
-            const framed = current && current.kind !== 'change' && current.id === sign.key;
-            const at = {left: LEFT + sign.x - 16, top: sign.y - 16};
-            return sign.kind === 'decide' ? (
-              <Text key={`decide:${sign.key}`} style={[styles.sign, at, framed ? styles.signCurrent : null]}>
-                ?
-              </Text>
-            ) : (
-              <View key={`note:${sign.key}`} style={[styles.noteSign, at, framed ? styles.signCurrent : null]}>
-                <NoteSign kind={sign.kind as 'comment' | 'image'} />
-              </View>
-            );
-          })}
-      </View>
-    </Pressable>
+    <View style={StyleSheet.absoluteFill}>
+      <Pressable onPress={onPress} style={StyleSheet.absoluteFill} accessibilityLabel="The page as it will read">
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          {paragraphs.map(paragraph => (
+            <Paragraph
+              key={paragraph.id}
+              paragraph={paragraph}
+              lines={layout.lines.get(paragraph.id) ?? []}
+              origin={layout.origins.get(paragraph.id) as {x: number; y: number; height: number}}
+              scale={layout.frame.scale}
+              underlines={layout.underlines.get(paragraph.id) ?? []}
+            />
+          ))}
+          {layout.signs.map(sign => (
+            <View key={`${sign.kind}:${sign.key}`} style={[styles.abs, {left: sign.x - FRAME.sign / 2, top: sign.y - FRAME.sign / 2}]}>
+              {sign.kind === 'change' ? (
+                <MarkSign sign={data.signs[sign.key] ?? {type: 'number', label: '?'}} size={FRAME.sign} filled={filled(sign)} />
+              ) : sign.kind === 'more' ? (
+                <MarkSign sign={{type: 'number', label: `+${sign.opIds?.length ?? 0}`}} size={FRAME.sign} filled={filled(sign)} />
+              ) : sign.kind === 'decide' ? (
+                <MarkSign sign={{type: 'number', label: '?'}} size={FRAME.sign} filled={filled(sign)} />
+              ) : (
+                <View style={[styles.noteSign, filled(sign) ? styles.signCurrent : null]}>
+                  <NoteSign kind={sign.kind} />
+                </View>
+              )}
+            </View>
+          ))}
+        </View>
+      </Pressable>
+      {renderPanel ? renderPanel(layout.frame) : null}
+    </View>
   );
 }
 
@@ -331,7 +325,7 @@ export function pageViewText(paragraphs: ViewParagraph[]): string {
 const styles = StyleSheet.create({
   body: {
     flex: 1,
-    alignItems: 'center',
+    backgroundColor: COLORS.background,
   },
   centered: {
     justifyContent: 'center',
@@ -339,13 +333,6 @@ const styles = StyleSheet.create({
   hint: {
     fontSize: FONT.medium,
     color: COLORS.muted,
-  },
-  page: {
-    position: 'absolute',
-    top: 0,
-    backgroundColor: COLORS.background,
-    borderWidth: 1,
-    borderColor: COLORS.border,
   },
   abs: {
     position: 'absolute',
@@ -370,18 +357,7 @@ const styles = StyleSheet.create({
   underline: {
     textDecorationLine: 'underline',
   },
-  sign: {
-    position: 'absolute',
-    width: 32,
-    height: 32,
-    textAlign: 'center',
-    lineHeight: 32,
-    fontSize: FONT.small,
-    fontWeight: '700',
-    color: COLORS.text,
-  },
   noteSign: {
-    position: 'absolute',
     transform: [{scale: 0.75}],
   },
   signCurrent: {

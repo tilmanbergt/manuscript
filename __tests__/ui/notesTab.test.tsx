@@ -1,4 +1,4 @@
-// Renders the Notes tab's rows and sides (src/screens/manuscript/NotesList.tsx, NoteSide.tsx,
+// Renders the note sides (src/screens/manuscript/NoteSide.tsx,
 // technical-design-comments-images.md §5.2): comment side (Read, Correct, ‹ ›, Done ✓, Use as
 // text ›, Drop with its question) and image side (‹ ›, Place Before/After, Update image, Drop).
 import React from 'react';
@@ -7,7 +7,6 @@ import renderer, {act, type ReactTestInstance} from 'react-test-renderer';
 import type {NoteEntry} from '../../src/domain/manuscriptPages';
 import type {NoteRow} from '../../src/domain/notes/noteRows';
 import NoteSide from '../../src/screens/manuscript/NoteSide';
-import NotesList from '../../src/screens/manuscript/NotesList';
 
 jest.mock('sn-plugin-lib', () => ({}));
 jest.mock('react-native-fs', () => ({}));
@@ -129,26 +128,5 @@ describe('Notes tab', () => {
     press(tree, 'Update image');
     expect(calls.place).toHaveBeenCalledWith('before');
     expect(calls.updateImage).toHaveBeenCalled();
-  });
-
-  it.each([
-    ['a done comment: its text, "done"', entry('comment', {note: {done: true}}), ['Comment · ¶ 2', '"check"', 'done']],
-    ['an image', entry('image'), ['Image · after ¶ 2', 'image']],
-  ] as const)('row: %s', (_name, item, expected) => {
-    let tree!: renderer.ReactTestRenderer;
-    act(() => {
-      tree = renderer.create(
-        <NotesList
-          entries={[item]}
-          selectedKey={null}
-          onSelect={() => undefined}
-          penStates={{'pe-comment': {status: 'done', text: 'check', correctedText: null, edges: null}}}
-          severalPages={false}
-          resetKey="k"
-        />,
-      );
-    });
-    mounted.push(tree);
-    expect(labels(tree)).toEqual(expect.arrayContaining([...expected]));
   });
 });

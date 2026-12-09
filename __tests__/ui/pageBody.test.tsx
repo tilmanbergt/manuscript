@@ -1,11 +1,12 @@
 // Renders the Review's page view (src/screens/manuscript/review/PageBody.tsx) with a measured
-// page: the lines are drawn with the change in bold, its margin sign (the pen edit's number or the
-// mark's shape) opens it, the text itself opens nothing, removed text underlines the words beside
-// it, and a page not read yet says so.
+// page: the lines are drawn with the change in bold, its sign right of the text (the pen edit's
+// number or the mark's shape) opens it, a tap on the line opens the line's first change, removed
+// text underlines the words beside it, and a page not read yet says so.
 import React from 'react';
 import {Pressable, Text} from 'react-native';
 import renderer, {act, type ReactTestInstance} from 'react-test-renderer';
 import type {EditMarkerPreview} from '../../src/domain/markerTypes';
+import {FRAME, pageFrame} from '../../src/domain/pageView/pageFrame';
 import PageBody from '../../src/screens/manuscript/review/PageBody';
 
 jest.mock('sn-plugin-lib', () => ({}));
@@ -86,6 +87,12 @@ async function draw(props: Partial<React.ComponentProps<typeof PageBody>> = {}) 
   return {tree, onOpen};
 }
 
+// The one-line paragraph of 800 × 40 px at (100, 100) in a 612 × 800 dp body: the first sign's
+// centre and the line's middle.
+const frame = pageFrame({left: 100, top: 100, right: 900, bottom: 140}, {width: 612, height: 800});
+const SIGN_X = frame.columnX;
+const LINE_Y = frame.offsetY + 120 * frame.scale;
+
 describe('PageBody', () => {
   it('draws the page as it will read, the change in bold', async () => {
     const {tree} = await draw();
@@ -94,16 +101,17 @@ describe('PageBody', () => {
     expect(JSON.stringify(bold.props.style)).toContain('700');
   });
 
-  it("shows the pen edit's number in the margin; the sign opens the change, the text itself nothing", async () => {
+  it("shows the pen edit's number right of the text; the sign and the line open the change", async () => {
     const {tree, onOpen} = await draw();
     expect(texts(tree.root)).toContain('4');
     const page = tree.root.findByType(Pressable);
-    // Scale 0.46 (460 dp for 1000 px, 112 dp left and 40 dp right margin), the paragraph's line at
-    // 46–64 dp: its one sign sits 19 dp left of the page box at the line's middle.
-    act(() => page.props.onPress({nativeEvent: {locationX: 112 - 19, locationY: 55}}));
+    act(() => page.props.onPress({nativeEvent: {locationX: SIGN_X, locationY: LINE_Y}}));
     expect(onOpen).toHaveBeenCalledWith({kind: 'change', opId: 'op1'});
     onOpen.mockClear();
-    act(() => page.props.onPress({nativeEvent: {locationX: 112 + 46 + 30, locationY: 55}}));
+    act(() => page.props.onPress({nativeEvent: {locationX: FRAME.textLeft + 30, locationY: LINE_Y}}));
+    expect(onOpen).toHaveBeenCalledWith({kind: 'change', opId: 'op1'});
+    onOpen.mockClear();
+    act(() => page.props.onPress({nativeEvent: {locationX: FRAME.textLeft + 30, locationY: LINE_Y + 200}}));
     expect(onOpen).not.toHaveBeenCalled();
   });
 
@@ -119,10 +127,9 @@ describe('PageBody', () => {
     const {tree, onOpen} = await draw({preview: two});
     expect(texts(tree.root)).toContain('2');
     const page = tree.root.findByType(Pressable);
-    // Signs every 26 dp, the last 19 dp left of the page: "2" at -45, the swap at -19.
-    act(() => page.props.onPress({nativeEvent: {locationX: 112 - 45, locationY: 55}}));
+    act(() => page.props.onPress({nativeEvent: {locationX: SIGN_X, locationY: LINE_Y}}));
     expect(onOpen).toHaveBeenLastCalledWith({kind: 'change', opId: 'x'});
-    act(() => page.props.onPress({nativeEvent: {locationX: 112 - 19, locationY: 55}}));
+    act(() => page.props.onPress({nativeEvent: {locationX: SIGN_X + FRAME.step, locationY: LINE_Y}}));
     expect(onOpen).toHaveBeenLastCalledWith({kind: 'change', opId: 'y'});
   });
 
@@ -136,7 +143,7 @@ describe('PageBody', () => {
     const {tree, onOpen} = await draw({preview: four});
     expect(texts(tree.root)).toContain('+1');
     const page = tree.root.findByType(Pressable);
-    act(() => page.props.onPress({nativeEvent: {locationX: 112 - 19, locationY: 55}}));
+    act(() => page.props.onPress({nativeEvent: {locationX: SIGN_X + 3 * FRAME.step, locationY: LINE_Y}}));
     expect(onOpen).toHaveBeenLastCalledWith({kind: 'change', opId: 's'});
   });
 
@@ -157,7 +164,7 @@ describe('PageBody', () => {
       results: {a: {segments: [{text: 'the red'}, {text: ' ', style: 'inserted', op: 's'}, {text: 'car'}], at: {s: 7}, changes: 1}},
     } as unknown as EditMarkerPreview;
     const {tree, onOpen} = await draw({preview: spaced});
-    act(() => tree.root.findByType(Pressable).props.onPress({nativeEvent: {locationX: 112 - 19, locationY: 55}}));
+    act(() => tree.root.findByType(Pressable).props.onPress({nativeEvent: {locationX: SIGN_X, locationY: LINE_Y}}));
     expect(onOpen).toHaveBeenCalledWith({kind: 'change', opId: 's'});
     const underlined = tree.root
       .findAll(node => node.type === Text && JSON.stringify(node.props.style ?? '').includes('underline'))

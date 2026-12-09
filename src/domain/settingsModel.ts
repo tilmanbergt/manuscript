@@ -63,8 +63,6 @@ export type PluginSettings = {
   urlImport: UrlImportSettings;
   /** Getting started has been shown once on the first start (technical-design-release-readiness.md §5.2). */
   onboarding: {seen: boolean};
-  /** The Review's mode last used: the lists, or the page as it will read (technical-design-page-review.md §6). */
-  review: {mode: ReviewMode};
   /**
    * Settings → Diagnostics: the tagging step log (technical-design-mark-number-circles.md §10), on
    * unless switched off; kept in memory during a tag and written after it, or written before each
@@ -77,8 +75,6 @@ export type PluginSettings = {
    */
   experimental: ExperimentalSettings;
 };
-
-export type ReviewMode = 'list' | 'page';
 
 export type ExperimentalSettings = {
   /** The pen-up record: fast lasso read, Number first, the loss counter. */
@@ -108,7 +104,6 @@ export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = {
   outline: DEFAULT_OUTLINE_SETTINGS,
   urlImport: {recentUrls: [], targetFolder: IMPORT_FOLDER},
   onboarding: {seen: false},
-  review: {mode: 'list'},
   diagnostics: {logTagSteps: true, tagStepsAtOnce: false},
   experimental: {penUpRecord: true, markFromRecord: true, backgroundRecognition: true, drawnNumbers: true},
 };
@@ -308,7 +303,6 @@ export function parseSettings(json: string | null): PluginSettings {
     outline: parseOutline(raw.outline),
     urlImport: parseUrlImport(raw.urlImport),
     onboarding: {seen: asObject(raw.onboarding).seen === true},
-    review: {mode: asObject(raw.review).mode === 'page' ? 'page' : 'list'},
     diagnostics: {
       logTagSteps: asObject(raw.diagnostics).logTagSteps !== false,
       tagStepsAtOnce: asObject(raw.diagnostics).tagStepsAtOnce === true,

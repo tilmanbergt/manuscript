@@ -39,7 +39,7 @@ import type {Downloaded} from '../../actions/urlImport';
 import FilesTab from './files/FilesTab';
 import SettingsScreen, {type SettingsTab} from './settings/SettingsScreen';
 import OutlineTab from './outline/OutlineTab';
-import ReviewTab, {reviewContext} from './ReviewTab';
+import ReviewTab, {reviewContext} from './review/ReviewTab';
 import {useManuscriptReview} from './useManuscriptReview';
 import {useOutline, type Outline} from './outline/useOutline';
 import {useLinkedFiles, type LinkedFiles} from './useLinkedFiles';
