@@ -15,7 +15,7 @@ jest.mock('../../src/storage/settingsFile', () => ({
   getSettings: () => ({layout: {margins: {left: 100, top: 100, right: 280, bottom: 625}, breakBefore: [], blockGap: 18, headingGap: 48}}),
 }));
 jest.mock('../../src/actions/markerCalibration', () => ({getEditMarkerCalibration: () => ({offsetX: 0, offsetY: 0, widthAdjustment: 30})}));
-// 10 px per character, lines as the text's words fit 40 characters.
+// 10 px per character; a text longer than 40 characters breaks after the 40th.
 jest.mock('../../src/actions/pageViewMeasure', () => ({
   notePageSize: async () => ({width: 1000, height: 1000}),
   measurePageView: async (paragraphs: Array<{id: string; segments: Array<{text: string}>}>) =>
@@ -26,10 +26,20 @@ jest.mock('../../src/actions/pageViewMeasure', () => ({
         const pattern = /\S+/g;
         let match: RegExpExecArray | null;
         while ((match = pattern.exec(text))) {
-          words.push({start: match.index, end: match.index + match[0].length, lineIndex: 0, left: match.index * 10, right: (match.index + match[0].length) * 10});
+          // A word starting at or after character 40 goes on the second line.
+          const second = match.index >= 40;
+          const left = (match.index - (second ? 40 : 0)) * 10;
+          words.push({start: match.index, end: match.index + match[0].length, lineIndex: second ? 1 : 0, left, right: left + match[0].length * 10});
         }
-        const lines = [{start: 0, end: text.length, top: 0, bottom: 40, left: 0, right: text.length * 10}];
-        return [paragraph.id, {measurement: {lines, words, layoutHeight: 40}, height: 40}];
+        const lines =
+          text.length > 40
+            ? [
+                {start: 0, end: 40, top: 0, bottom: 40, left: 0, right: 400},
+                {start: 40, end: text.length, top: 40, bottom: 80, left: 0, right: (text.length - 40) * 10},
+              ]
+            : [{start: 0, end: text.length, top: 0, bottom: 40, left: 0, right: text.length * 10}];
+        const height = lines.length * 40;
+        return [paragraph.id, {measurement: {lines, words, layoutHeight: height}, height}];
       }),
     ),
 }));
@@ -128,6 +138,31 @@ describe('PageBody', () => {
     const page = tree.root.findByType(Pressable);
     act(() => page.props.onPress({nativeEvent: {locationX: 112 - 19, locationY: 55}}));
     expect(onOpen).toHaveBeenLastCalledWith({kind: 'change', opId: 's'});
+  });
+
+  it('puts the sign of a change over two lines only beside its first line', async () => {
+    const long = {
+      ...preview,
+      operations: [{id: 'i', kind: 'insert', penEditId: 'pe7', penEditNumber: 7}],
+      results: {a: {segments: [{text: 'Start '}, {text: 'a long piece of new text that runs on to the next line', style: 'inserted', op: 'i'}], at: {i: 6}, changes: 1}},
+    } as unknown as EditMarkerPreview;
+    const {tree} = await draw({preview: long});
+    expect(texts(tree.root).filter(text => text === '7')).toHaveLength(1);
+  });
+
+  it('gives a change that only puts in a space its sign and underlines the words beside it', async () => {
+    const spaced = {
+      ...preview,
+      operations: [{id: 's', kind: 'space'}],
+      results: {a: {segments: [{text: 'the red'}, {text: ' ', style: 'inserted', op: 's'}, {text: 'car'}], at: {s: 7}, changes: 1}},
+    } as unknown as EditMarkerPreview;
+    const {tree, onOpen} = await draw({preview: spaced});
+    act(() => tree.root.findByType(Pressable).props.onPress({nativeEvent: {locationX: 112 - 19, locationY: 55}}));
+    expect(onOpen).toHaveBeenCalledWith({kind: 'change', opId: 's'});
+    const underlined = tree.root
+      .findAll(node => node.type === Text && JSON.stringify(node.props.style ?? '').includes('underline'))
+      .map(node => node.props.children);
+    expect(underlined).toEqual(['red', 'car']);
   });
 
   it('underlines the words on both sides of removed text', async () => {

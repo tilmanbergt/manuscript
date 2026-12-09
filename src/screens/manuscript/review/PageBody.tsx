@@ -174,8 +174,11 @@ function layoutOf(
       }
       return;
     }
+    // A change over several lines has its sign beside its first line only.
+    const signed = new Set<string>();
     scaled.forEach(line => {
-      const opIds = lineChanges(line);
+      const opIds = lineChanges(line).filter(opId => !signed.has(opId));
+      opIds.forEach(opId => signed.add(opId));
       if (opIds.length > 0) {
         addSigns(`${paragraph.id}:${line.index}`, opIds, origin.y + (line.top + line.bottom) / 2);
       }

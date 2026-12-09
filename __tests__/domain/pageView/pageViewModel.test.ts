@@ -52,6 +52,14 @@ describe('buildPageView', () => {
     expect(paragraph.changed).toBe(true);
   });
 
+  it('shows a change that only puts in a space as a place between words, like a removal', () => {
+    const text = 'the redcar is fast';
+    const result = buildParagraphResult(text, [{kind: 'replace', start: 7, end: 7, replacementText: ' ', opId: 's1'}]);
+    const [paragraph] = buildPageView(input({textboxes: [box('a', text, 100)], results: {a: result}, kindOf: {s1: 'space'}}));
+    expect(viewText(paragraph)).toBe('the red car is fast');
+    expect(paragraph.gaps).toEqual([{opId: 's1', index: 7}]);
+  });
+
   it('shows a swap italic', () => {
     const result = {segments: [{text: 'b a', style: 'inserted' as const, op: 's1'}, {text: ' c'}], at: {s1: 0}};
     const [paragraph] = buildPageView(input({textboxes: [box('a', 'a b c', 100)], results: {a: result}, kindOf: {s1: 'swap'}}));

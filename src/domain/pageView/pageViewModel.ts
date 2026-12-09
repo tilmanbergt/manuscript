@@ -94,9 +94,12 @@ function viewSegments(segments: ResultSegment[], input: PageViewInput): ViewSegm
   return result;
 }
 
-/** The changes of a result that put no text of their own in: removals, shown as gap marks. */
+/**
+ * The changes of a result that put no visible text of their own in - removals, and a space put in
+ * (Add space): shown as gap marks, a place between words.
+ */
 function gapMarks(result: ParagraphResult, segments: ViewSegment[]): GapMark[] {
-  const withText = new Set(segments.map(segment => segment.op).filter(Boolean));
+  const withText = new Set(segments.filter(segment => segment.text.trim().length > 0).map(segment => segment.op).filter(Boolean));
   return Object.entries(result.at)
     .filter(([opId]) => !withText.has(opId))
     .map(([opId, index]) => ({opId, index}))

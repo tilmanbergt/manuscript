@@ -349,6 +349,9 @@ the bar and its circles 1, 2, 3 become one sign per change that says what the ch
 - **A change that only removes text** (a gap mark) underlines the word on each side of its place;
   a place inside a word (a close-up) underlines that word once. At a paragraph's start or end
   only the one word there.
+- A change that only puts in a space (Add space) counts as a place between words too: its sign
+  and the underlined words beside it (the space itself takes no room on a line).
+- A change over several lines has its sign beside its first line only.
 - "?" for To decide and the note signs stay in the right margin; taps work only in the margins.
 
 ### 17.2 Code
