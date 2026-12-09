@@ -195,7 +195,8 @@ function EdgeRow({edge, disabled, onMove}: {edge: EdgePoint; disabled: boolean; 
       <Text style={styles.edgeLabel}>{edge.label}</Text>
       <Step label="‹" accessibilityLabel={`${edge.label} one character earlier`} onPress={() => onMove(-1)} disabled={disabled} />
       <View style={styles.edgeText}>
-        <Text style={styles.edgeChars} numberOfLines={1}>
+        {/* Cut at the far end if ever too long: the characters next to the bar always show. */}
+        <Text style={styles.edgeChars} numberOfLines={1} ellipsizeMode="head">
           {edge.before}
         </Text>
         <View style={styles.bar} />

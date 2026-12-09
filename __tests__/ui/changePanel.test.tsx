@@ -118,4 +118,13 @@ describe('ChangePanel', () => {
     press(tree, 'Correct the text of 4');
     expect(onEditing).toHaveBeenCalledWith(true);
   });
+
+  it('cuts the text before an edge at its start and after it at its end, never next to the bar', () => {
+    const {tree} = render();
+    press(tree, 'Adjust…');
+    const before = tree.root.findAll(node => node.type === Text && node.props.children === 'big')[0];
+    const after = tree.root.findAll(node => node.type === Text && node.props.children === 'red')[0];
+    expect(before.props.ellipsizeMode).toBe('head');
+    expect(after.props.ellipsizeMode ?? 'tail').toBe('tail');
+  });
 });

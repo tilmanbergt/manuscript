@@ -50,6 +50,10 @@ describe('edgeContext', () => {
     expect(edgeContext('This can feel humble,\nbut not', 21, 6)).toEqual({before: 'umble,', after: '¶but n'});
     expect(edgeContext('abc', 0)).toEqual({before: '', after: 'abc'});
   });
+
+  it('shows only the four characters next to the edge by default, so a narrow panel shows them whole', () => {
+    expect(edgeContext('a gateway to understand what: the nature', 24)).toEqual({before: 'and ', after: 'what'});
+  });
 });
 
 describe('coveredSpan', () => {
@@ -152,7 +156,7 @@ describe('assembly with edge nudges', () => {
     const preview = assembleMarkerPreview(base([deleteDraft]), {}, null, {d: [-1, 0]});
     expect(preview.applyPlan?.textMutations[0].nextText).toBe('This can feel but not because');
     expect(preview.operations[0].edgeView?.edges.map(edge => edge.label)).toEqual(['Start', 'End']);
-    expect(preview.operations[0].edgeView?.edges[0]).toEqual({label: 'Start', before: 's can feel', after: ' humble bu'});
+    expect(preview.operations[0].edgeView?.edges[0]).toEqual({label: 'Start', before: 'feel', after: ' hum'});
     expect(preview.operations[0].textStart).toBe(13);
   });
 

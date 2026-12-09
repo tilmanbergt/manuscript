@@ -28,6 +28,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Fixed
 
+- Adjust… shows the four characters on each side of the edge it moves; before, the panel cut the text right next to the bar with "…", so the edge couldn't be seen. The same in To decide's Place.
 - A page that shrank to fit grows back to full size once it is read again with less text. A comment or image whose paragraph is not on the page gets its sign beside the nearest paragraph instead of far below the text.
 - A level chosen for a paragraph but not applied is forgotten when its panel closes; before, it waited unseen and was applied with the next level change. When edits on a page are in the way, the panel offers "Review page n ›".
 - Apply page is quicker: only the page applied is read again, the other pages are checked in the background and keep what you chose there (Adjust, Here on an unclear mark) when they didn't change. The same after a level change or Clean up.
