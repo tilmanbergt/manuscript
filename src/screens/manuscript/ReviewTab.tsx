@@ -61,7 +61,7 @@ type PendingDrop = {title: string; page: number; items: DropItem[]; withHandwrit
 
 interface Props {
   review: ManuscriptReview;
-  /** The page, mode and current items, shared with the footer's ‹ Page › ‹ Change ›. */
+  /** The page, mode and current items, shared with the footer's ‹ Page › ‹ Edits ›. */
   nav: ReviewNav;
   onClose: () => void;
   /** The pen edit whose mark was just selected (Select mark): shown first. */

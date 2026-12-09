@@ -365,3 +365,15 @@ the bar and its circles 1, 2, 3 become one sign per change that says what the ch
   per drawn line, from the paragraph's gap marks.
 - Tests: `__tests__/domain/pageView/marginSigns.test.ts` (sign per kind, order and "+n",
   underline ranges, segment cutting), `pageBody.test.tsx` adjusted.
+
+## 18. ‹ Edits › instead of ‹ Change ›
+
+Tilman: stepping through the changes of one page isn't needed once every change has its own
+sign; what helps is getting to the previous or next page that needs a look. So the footer's
+second pair is **‹ Edits ›**: the previous or next page with changes or To decide items (notes
+alone don't count), in both modes. An unread page on the way is read first; when it has nothing
+the step goes on (`pageWithEdits` in `domain/pageView/reviewNav.ts`, the waiting step in
+`useReviewNav`). In the List the new page's first item becomes current, as with ‹ Page ›; a
+change is chosen by tapping its row, and its sign on the page stays filled. ‹ Change › and its
+step logic (`nextItem`) are gone. The primary "Next page with edits: p ›" on a page without ready
+edits stays: without it the main button there would apply all pages.

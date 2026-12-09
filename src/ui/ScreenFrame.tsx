@@ -67,7 +67,7 @@ interface Props {
   primary?: FramePrimary;
   /** Shown right before the primary button. */
   accessory?: React.ReactNode;
-  /** Shown at the footer's start, before the status (the Review's ‹ Page › ‹ Change ›). */
+  /** Shown at the footer's start, before the status (the Review's ‹ Page › ‹ Edits ›). */
   footerStart?: React.ReactNode;
   screenKey?: string;
   children: React.ReactNode;

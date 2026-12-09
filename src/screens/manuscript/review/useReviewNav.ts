@@ -1,13 +1,13 @@
 /**
  * One navigation for both Review modes (technical-design-page-review.md §6): the page shown, the
  * mode (List or Page, remembered), the List's tab and its current item per list, and whether the
- * List was opened by a tap on the page. ‹ Page › turns pages (in the List the new page's first
- * item becomes current); ‹ Change › steps through the changes and To decide items of the read
- * pages in reading order, reading an unread page on the way and then stepping on.
+ * List was opened by a tap on the page. ‹ Page › turns pages, ‹ Edits › goes to the previous or
+ * next page with changes or To decide items (§18), reading an unread page on the way and going
+ * on when it has none; in the List the new page's first item becomes current.
  */
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import type {Hit} from '../../../domain/pageView/pageViewHits';
-import {firstItemOfPage, navItemsOf, nextItem, type NavItem} from '../../../domain/pageView/reviewNav';
+import {firstItemOfPage, navItemsOf, pageWithEdits, type NavItem} from '../../../domain/pageView/reviewNav';
 import {unreadPages} from '../../../domain/manuscriptPages';
 import type {ReviewMode} from '../../../domain/settingsModel';
 import {getSettings, updateSettings} from '../../../storage/settingsFile';
@@ -27,7 +27,7 @@ export type ReviewNav = {
   decideKey: string | null;
   noteKey: string | null;
   fromTap: boolean;
-  /** A step waits for this page to be read. */
+  /** ‹ Edits › waits for this page to be read. */
   readingFor: number | null;
   setMode: (mode: ReviewMode) => void;
   setList: (list: ReviewList) => void;
@@ -38,8 +38,9 @@ export type ReviewNav = {
   turnPage: (direction: 1 | -1) => void;
   /** Turns to a page; in the List its first item becomes current. */
   turnTo: (page: number) => void;
-  stepChange: (direction: 1 | -1) => void;
-  canStep: (direction: 1 | -1) => boolean;
+  /** ‹ Edits ›: the previous or next page with changes or To decide items. */
+  stepEdits: (direction: 1 | -1) => void;
+  canStepEdits: (direction: 1 | -1) => boolean;
   openHit: (hit: Hit) => void;
   backToPage: () => void;
 };
@@ -111,16 +112,6 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
     [listOfChange],
   );
 
-  const current = useMemo((): {list: NavItem['list']; key: string} | null => {
-    if (list === 'decide') {
-      return decideKey ? {list: 'decide', key: decideKey} : null;
-    }
-    if (list === 'notes') {
-      return noteKey ? {list: 'note', key: noteKey} : null;
-    }
-    return changeKey ? {list: 'change', key: changeKey} : null;
-  }, [changeKey, decideKey, list, noteKey]);
-
   const read = useCallback((at: number) => readPages([at]), [readPages]);
 
   const showPage = useCallback(
@@ -156,7 +147,7 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
 
   const step = useCallback(
     (direction: 1 | -1) => {
-      const next = nextItem(items, current, page, direction, unread);
+      const next = pageWithEdits(items, page, direction, unread);
       if (!next) {
         return;
       }
@@ -168,38 +159,33 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
         return;
       }
       setPending(null);
-      setPage(next.item.page);
-      makeCurrent(next.item);
-      requestEinkRefresh();
+      turnTo(next.page);
     },
-    [current, items, makeCurrent, page, read, unread],
+    [items, page, read, turnTo, unread],
   );
 
-  // A step that waited for a page goes on once the page is read: to its first item, else onwards.
+  // ‹ Edits › that waited for a page goes on once the page is read: it stays when the page has
+  // changes or To decide items, else it goes on from there.
   const pendingState = pending ? pages[pending.page]?.state : undefined;
   useEffect(() => {
     if (!pending || pendingState === 'reading' || pendingState === 'unread' || pendingState === undefined) {
       return;
     }
     setPending(null);
-    const onPage = items.filter(item => item.page === pending.page && item.list !== 'note').sort((a, b) => a.y - b.y);
-    const first = pending.direction === 1 ? onPage[0] : onPage[onPage.length - 1];
-    if (first) {
-      makeCurrent(first);
-    } else {
-      // Nothing here: step on from this page.
-      const next = nextItem(items, null, pending.page + (pending.direction === 1 ? 1 : 0), pending.direction, unread);
-      if (next?.kind === 'item') {
-        setPage(next.item.page);
-        makeCurrent(next.item);
-      } else if (next?.kind === 'read') {
-        setPending({direction: pending.direction, page: next.page});
-        setPage(next.page);
-        read(next.page);
-      }
+    if (items.some(item => item.page === pending.page && item.list !== 'note')) {
+      turnTo(pending.page);
+      return;
     }
-    requestEinkRefresh();
-  }, [items, makeCurrent, pending, pendingState, read, unread]);
+    const next = pageWithEdits(items, pending.page, pending.direction, unread);
+    if (next?.kind === 'page') {
+      turnTo(next.page);
+    } else if (next?.kind === 'read') {
+      setPending({direction: pending.direction, page: next.page});
+      setPage(next.page);
+      read(next.page);
+      requestEinkRefresh();
+    }
+  }, [items, pending, pendingState, read, turnTo, unread]);
 
   const showParagraph = useCallback(
     (at: number, numInPage: number) => {
@@ -226,9 +212,9 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
     makeCurrent(first ?? null);
   }, [items, makeCurrent, target, targetReview, view.entries]);
 
-  const canStep = useCallback(
-    (direction: 1 | -1) => nextItem(items, current, page, direction, unread) !== null,
-    [current, items, page, unread],
+  const canStepEdits = useCallback(
+    (direction: 1 | -1) => pageWithEdits(items, page, direction, unread) !== null,
+    [items, page, unread],
   );
 
   const setMode = useCallback((next: ReviewMode) => {
@@ -294,8 +280,8 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
     showParagraph,
     turnPage,
     turnTo,
-    stepChange: step,
-    canStep,
+    stepEdits: step,
+    canStepEdits,
     openHit,
     backToPage,
   };

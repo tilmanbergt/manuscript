@@ -1,6 +1,7 @@
 /**
  * The footer's navigation in the Review, the same in both modes (technical-design-page-review.md
- * §6): ‹ Page › turns pages, ‹ Change › steps through the changes and To decide items.
+ * §6, §18): ‹ Page › turns every page, ‹ Edits › goes to the previous or next page with changes or
+ * To decide items.
  */
 import React from 'react';
 import {StyleSheet, Text, View} from 'react-native';
@@ -19,11 +20,11 @@ export default function ReviewNavBar({nav, disabled}: {nav: ReviewNav; disabled:
         nextOff={disabled || nav.page >= nav.pageCount - 1}
       />
       <Pair
-        label="Change"
-        onPrevious={() => nav.stepChange(-1)}
-        onNext={() => nav.stepChange(1)}
-        previousOff={disabled || !nav.canStep(-1)}
-        nextOff={disabled || !nav.canStep(1)}
+        label="Edits"
+        onPrevious={() => nav.stepEdits(-1)}
+        onNext={() => nav.stepEdits(1)}
+        previousOff={disabled || !nav.canStepEdits(-1)}
+        nextOff={disabled || !nav.canStepEdits(1)}
       />
     </View>
   );
@@ -44,9 +45,9 @@ function Pair({
 }): React.JSX.Element {
   return (
     <View style={styles.pair}>
-      <PillButton size="small" label="‹" accessibilityLabel={`Previous ${label.toLowerCase()}`} onPress={onPrevious} disabled={previousOff} />
+      <PillButton size="small" label="‹" accessibilityLabel={`Previous ${label === 'Page' ? 'page' : 'page with edits'}`} onPress={onPrevious} disabled={previousOff} />
       <Text style={styles.label}>{label}</Text>
-      <PillButton size="small" label="›" accessibilityLabel={`Next ${label.toLowerCase()}`} onPress={onNext} disabled={nextOff} />
+      <PillButton size="small" label="›" accessibilityLabel={`Next ${label === 'Page' ? 'page' : 'page with edits'}`} onPress={onNext} disabled={nextOff} />
     </View>
   );
 }

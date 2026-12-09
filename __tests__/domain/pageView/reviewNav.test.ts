@@ -1,4 +1,4 @@
-import {firstItemOfPage, navItemsOf, nextItem, nextPageWithChanges, type NavItem} from '../../../src/domain/pageView/reviewNav';
+import {firstItemOfPage, navItemsOf, nextPageWithChanges, pageWithEdits, pagesWithEdits, type NavItem} from '../../../src/domain/pageView/reviewNav';
 
 const items: NavItem[] = [
   {list: 'change', key: 'c1', page: 0, y: 100},
@@ -9,32 +9,29 @@ const items: NavItem[] = [
   {list: 'change', key: 'c3', page: 3, y: 200},
 ];
 
-describe('nextItem', () => {
-  it('steps through changes and To decide items in place order, skipping notes', () => {
-    expect(nextItem(items, {list: 'change', key: 'c1'}, 0, 1, [])).toEqual({kind: 'item', item: items[1]});
-    expect(nextItem(items, {list: 'decide', key: 'd1'}, 0, 1, [])).toEqual({kind: 'item', item: items[2]});
+describe('pagesWithEdits', () => {
+  it('lists the pages with changes or To decide items; notes alone do not count', () => {
+    expect(pagesWithEdits(items)).toEqual([0, 3]);
+    expect(pagesWithEdits([items[4]])).toEqual([]);
+  });
+});
+
+describe('pageWithEdits', () => {
+  it('goes to the next or previous page with edits, past pages without', () => {
+    expect(pageWithEdits(items, 0, 1, [])).toEqual({kind: 'page', page: 3});
+    expect(pageWithEdits(items, 3, -1, [])).toEqual({kind: 'page', page: 0});
+    expect(pageWithEdits(items, 1, 1, [])).toEqual({kind: 'page', page: 3});
   });
 
-  it('crosses pages, reading an unread page on the way first', () => {
-    expect(nextItem(items, {list: 'change', key: 'c2'}, 0, 1, [])).toEqual({kind: 'item', item: items[5]});
-    expect(nextItem(items, {list: 'change', key: 'c2'}, 0, 1, [2, 5])).toEqual({kind: 'read', page: 2});
-    expect(nextItem(items, {list: 'change', key: 'c3'}, 3, -1, [1, 2])).toEqual({kind: 'read', page: 2});
+  it('reads an unread page on the way first', () => {
+    expect(pageWithEdits(items, 0, 1, [2, 5])).toEqual({kind: 'read', page: 2});
+    expect(pageWithEdits(items, 3, -1, [1, 2])).toEqual({kind: 'read', page: 2});
   });
 
-  it('reads on past the last item while pages are unread, then stops', () => {
-    expect(nextItem(items, {list: 'change', key: 'c3'}, 3, 1, [5])).toEqual({kind: 'read', page: 5});
-    expect(nextItem(items, {list: 'change', key: 'c3'}, 3, 1, [])).toBeNull();
-    expect(nextItem(items, {list: 'change', key: 'c1'}, 0, -1, [])).toBeNull();
-  });
-
-  it('without a current item, starts from the page', () => {
-    expect(nextItem(items, null, 1, 1, [])).toEqual({kind: 'item', item: items[5]});
-    expect(nextItem(items, null, 1, 1, [1])).toEqual({kind: 'read', page: 1});
-    expect(nextItem(items, null, 3, -1, [])).toEqual({kind: 'item', item: items[2]});
-  });
-
-  it('an item gone after a drop: starts from its page', () => {
-    expect(nextItem(items, {list: 'change', key: 'gone'}, 3, 1, [])).toEqual({kind: 'item', item: items[5]});
+  it('reads on past the last page with edits while pages are unread, then stops', () => {
+    expect(pageWithEdits(items, 3, 1, [5])).toEqual({kind: 'read', page: 5});
+    expect(pageWithEdits(items, 3, 1, [])).toBeNull();
+    expect(pageWithEdits(items, 0, -1, [])).toBeNull();
   });
 });
 

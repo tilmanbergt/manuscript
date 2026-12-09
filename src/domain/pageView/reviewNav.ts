@@ -1,56 +1,38 @@
 /**
- * One navigation for both Review modes (technical-design-page-review.md §6): ‹ Change › steps
- * through the changes and To decide items of the read pages in reading order (by page, then by
- * place on the page); notes are not stepped through. An unread page on the way is read first.
- * ‹ Page › in the List makes the new page's first item current. Pure.
+ * One navigation for both Review modes (technical-design-page-review.md §6, §18): ‹ Page › turns
+ * every page, ‹ Edits › goes to the previous or next page with changes or To decide items, reading
+ * an unread page on the way first. In the List the new page's first item becomes current. Pure.
  */
 
 export type NavList = 'change' | 'decide' | 'note';
 
 export type NavItem = {list: NavList; key: string; page: number; /** Its place on the page, top to bottom. */ y: number};
 
-export type NavStep = {kind: 'item'; item: NavItem} | {kind: 'read'; page: number} | null;
+export type NavStep = {kind: 'page'; page: number} | {kind: 'read'; page: number} | null;
 
 function byPlace(a: NavItem, b: NavItem): number {
   return a.page - b.page || a.y - b.y;
 }
 
-/** The items ‹ Change › steps through, in order. */
-export function steppable(items: NavItem[]): NavItem[] {
-  return items.filter(item => item.list !== 'note').sort(byPlace);
+/** The pages with changes or To decide items, in order (notes don't count). */
+export function pagesWithEdits(items: NavItem[]): number[] {
+  return [...new Set(items.filter(item => item.list !== 'note').map(item => item.page))].sort((a, b) => a - b);
 }
 
 /**
- * The next (or previous) item from `current` (or from the start of `page` when there is none):
- * the item, a page to read first when an unread page lies before it, or null at the end.
+ * ‹ Edits ›: the next (or previous) page from `page` with changes or To decide items; an unread
+ * page on the way is read first, since it may have some; null when there is none.
  */
-export function nextItem(
-  items: NavItem[],
-  current: {list: NavList; key: string} | null,
-  page: number,
-  direction: 1 | -1,
-  unread: number[],
-): NavStep {
-  const ordered = steppable(items);
-  const at = current ? ordered.findIndex(item => item.list === current.list && item.key === current.key) : -1;
-  let candidate: NavItem | undefined;
-  let from = page;
-  if (at >= 0) {
-    candidate = ordered[at + direction];
-    from = ordered[at].page;
-  } else if (direction === 1) {
-    candidate = ordered.find(item => item.page >= page);
-  } else {
-    candidate = [...ordered].reverse().find(item => item.page < page);
-  }
-  // An unread page between here and the next item (or beyond, when there is none) is read first.
-  const lower = direction === 1 ? (at >= 0 ? from + 1 : page) : candidate ? candidate.page + 1 : -Infinity;
-  const upper = direction === 1 ? (candidate ? candidate.page - 1 : Infinity) : from - 1;
+export function pageWithEdits(items: NavItem[], page: number, direction: 1 | -1, unread: number[]): NavStep {
+  const pages = pagesWithEdits(items);
+  const candidate = direction === 1 ? pages.find(number => number > page) : [...pages].reverse().find(number => number < page);
+  const lower = direction === 1 ? page + 1 : candidate !== undefined ? candidate + 1 : -Infinity;
+  const upper = direction === 1 ? (candidate !== undefined ? candidate - 1 : Infinity) : page - 1;
   const between = unread.filter(number => number >= lower && number <= upper).sort((a, b) => (a - b) * direction);
   if (between.length > 0) {
     return {kind: 'read', page: between[0]};
   }
-  return candidate ? {kind: 'item', item: candidate} : null;
+  return candidate !== undefined ? {kind: 'page', page: candidate} : null;
 }
 
 /** The first item of a page for the List: its first change, else To decide item, else note. */
