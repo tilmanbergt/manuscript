@@ -9,6 +9,7 @@ import {ACTION_ORDER, ACTION_PROGRESS_LABELS, type TextboxActionKind} from '../.
 import type {TextboxActionPreview} from '../../domain/textboxEditPlan';
 import {fileNameOf, userMessage} from '../../domain/userMessage';
 import type {FrameStatus} from '../../ui/ScreenFrame';
+import {useBusyAction} from '../../ui/useBusyAction';
 
 export type ScreenAction = (typeof ACTION_ORDER)[number];
 
@@ -33,10 +34,9 @@ export function choosableActions(preview: TextboxActionPreview | null): ScreenAc
 export function useTextboxTools(): TextboxTools {
   const [preview, setPreview] = useState<TextboxActionPreview | null>(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
   const [applied, setApplied] = useState(false);
   const [action, setAction] = useState<ScreenAction | null>(null);
-  const [status, setStatus] = useState<FrameStatus | null>({text: 'Reading the lasso selection…'});
+  const {busy, status, setStatus, run: runBusy} = useBusyAction({text: 'Reading the lasso selection…'});
 
   useEffect(() => {
     let active = true;
@@ -60,7 +60,7 @@ export function useTextboxTools(): TextboxTools {
     return () => {
       active = false;
     };
-  }, []);
+  }, [setStatus]);
 
   const select = useCallback(
     (next: ScreenAction) => {
@@ -72,20 +72,13 @@ export function useTextboxTools(): TextboxTools {
   );
 
   const run = useCallback(
-    (kind: TextboxActionKind, onDone: (message: string, backupPath: string) => void) => {
-      setBusy(true);
-      setStatus({text: ACTION_PROGRESS_LABELS[kind]});
-      performTextboxAction(kind, {
-        onProgress: update => setStatus({text: update.message}),
-      })
-        .then(result => onDone(result.message, result.backupPath))
-        .catch(error => {
-          console.warn('[TextboxTools] action failed', kind, String(error));
-          setStatus({kind: 'error', text: userMessage(error, 'The action could not be applied.')});
-        })
-        .finally(() => setBusy(false));
-    },
-    [],
+    (kind: TextboxActionKind, onDone: (message: string, backupPath: string) => void) =>
+      runBusy(ACTION_PROGRESS_LABELS[kind], report => performTextboxAction(kind, {onProgress: update => report(update.message)}), {
+        fallback: 'The action could not be applied.',
+        log: `[TextboxTools] action failed ${kind}`,
+        onDone: result => onDone(result.message, result.backupPath),
+      }),
+    [runBusy],
   );
 
   const apply = useCallback(() => {
@@ -96,7 +89,7 @@ export function useTextboxTools(): TextboxTools {
       setApplied(true);
       setStatus({text: backupPath ? `${message} Backup: ${fileNameOf(backupPath)}` : message});
     });
-  }, [action, applied, busy, run]);
+  }, [action, applied, busy, run, setStatus]);
 
   return {preview, loading, busy, applied, action, status, select, apply};
 }

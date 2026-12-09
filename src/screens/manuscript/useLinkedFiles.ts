@@ -26,6 +26,7 @@ import {addLinkedFiles} from '../../actions/textImport';
 import {userMessage} from '../../domain/userMessage';
 import type {NoteInfo} from '../../supernote/noteElements';
 import type {FrameStatus} from '../../ui/ScreenFrame';
+import {useBusyAction} from '../../ui/useBusyAction';
 import {restoreTitles as restoreNoteTitles} from '../../actions/titleSync';
 
 export interface LinkedFiles {
@@ -85,8 +86,7 @@ function dryRunWarnings(note: LinkedNote | null): string[] {
 export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFiles {
   const [note, setNote] = useState<LinkedNote | null>(null);
   const [finding, setFinding] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<FrameStatus | null>(null);
+  const {busy, status, setStatus, run: runBusy} = useBusyAction();
   const [warnings, setWarnings] = useState<string[]>([]);
   const [alsoUpdate, setAlsoUpdate] = useState(true);
   const [confirm, setConfirm] = useState<Question | null>(null);
@@ -113,7 +113,7 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
         })
         .finally(() => setFinding(false));
     },
-    [info],
+    [info, setStatus],
   );
 
   // Once the current page shows, quietly in the background. Always a fresh scan: the Outline's
@@ -135,26 +135,19 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
       if (busy) {
         return;
       }
-      setBusy(true);
-      setStatus({text: label});
-      work()
-        .then(async text => {
+      runBusy(label, work, {
+        fallback: failure,
+        log: '[SourceLink] step failed',
+        onDone: async text => {
           if (text !== null) {
             setStatus({text});
           }
           await find(true);
-        })
-        .catch(error => {
-          console.warn('[SourceLink] step failed', String(error));
-          const message = userMessage(error, failure);
-          setStatus({
-            kind: 'error',
-            text: message.startsWith("Can't write") ? `${message} Files → Save to EXPORT.` : message,
-          });
-        })
-        .finally(() => setBusy(false));
+        },
+        errorText: message => (message.startsWith("Can't write") ? `${message} Files → Save to EXPORT.` : message),
+      });
     },
-    [busy, find],
+    [busy, find, runBusy, setStatus],
   );
 
   const run = useCallback(

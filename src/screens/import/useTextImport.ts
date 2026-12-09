@@ -20,6 +20,7 @@ import {getSettings, updateSettings} from '../../storage/settingsFile';
 import {chooseImportFile} from '../../supernote/fileSelector';
 import {readNoteInfo} from '../../supernote/noteElements';
 import type {FrameStatus} from '../../ui/ScreenFrame';
+import {useBusyAction} from '../../ui/useBusyAction';
 
 const PREVIEW_DELAY_MS = 500;
 
@@ -59,9 +60,8 @@ export function useTextImport(initialWholeFolder = false): TextImport {
   const [preview, setPreview] = useState<TextboxImportPreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [imported, setImported] = useState(false);
-  const [status, setStatus] = useState<FrameStatus | null>(null);
+  const {busy, status, setStatus, run: runBusy} = useBusyAction();
   const runRef = useRef(0);
   const [wholeFolder, setWholeFolder] = useState(initialWholeFolder);
   const [folder, setFolder] = useState<ImportFolder | null>(null);
@@ -89,7 +89,7 @@ export function useTextImport(initialWholeFolder = false): TextImport {
     return () => {
       current = false;
     };
-  }, [settings.filePath, wholeFolder]);
+  }, [setStatus, settings.filePath, wholeFolder]);
 
   const folderImport = useMemo((): FolderImport | null => {
     if (!wholeFolder || !folder) {
@@ -168,25 +168,21 @@ export function useTextImport(initialWholeFolder = false): TextImport {
         console.warn('[TextImport] file selector failed', String(error));
         setStatus({kind: 'error', text: userMessage(error, 'The file selector could not be opened.')});
       });
-  }, [busy, change, settings]);
+  }, [busy, change, setStatus, settings]);
 
   const runImport = useCallback(() => {
     if (busy || !preview) {
       return;
     }
-    setBusy(true);
-    setStatus({text: 'Importing…'});
-    performTextboxImport(settings, {onProgress: update => setStatus({text: update.message})}, folderImport ?? undefined)
-      .then(result => {
+    runBusy('Importing…', report => performTextboxImport(settings, {onProgress: update => report(update.message)}, folderImport ?? undefined), {
+      fallback: 'The import failed.',
+      log: '[TextImport] import failed',
+      onDone: result => {
         setImported(true);
         setStatus({text: result.message});
-      })
-      .catch(error => {
-        console.warn('[TextImport] import failed', String(error));
-        setStatus({kind: 'error', text: userMessage(error, 'The import failed.')});
-      })
-      .finally(() => setBusy(false));
-  }, [busy, folderImport, preview, settings]);
+      },
+    });
+  }, [busy, folderImport, preview, runBusy, setStatus, settings]);
 
   return {
     settings,
