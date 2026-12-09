@@ -11,6 +11,9 @@ and release ends with its checklists (§7 for changes, §8 for releases).
 
 Short version:
 
+- Serious work starts from a GitHub issue: every feature (from requirements on), every bug, and
+  tech debt that isn't fixed at once. Only early explorations, small chores and release steps
+  go without one. Commits and PRs name the issue (`Fixes #12`, `Refs #12`).
 - Features: clarify requirements, then a technical design in `docs/dev/history/`, then implement.
   Bugs: exact failure, then root cause, then a test that fails for it, then the fix.
 - The user's text is never lost: every action that changes a note shows a preview first and

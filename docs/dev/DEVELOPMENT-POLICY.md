@@ -24,6 +24,13 @@ or code comment) and why. Silent exceptions are not allowed.
    data, add logging first.
 3. **Small, verified steps.** Every step ends with the checks in §6 passing.
 4. **Ideas that come up on the way** become a GitHub issue (§5), not part of the current change.
+5. **Every piece of serious work starts from a GitHub issue.** A feature has its `enhancement`
+   issue before requirements are written down; a bug has its `bug` issue with the steps to
+   reproduce before the fix; technical debt that is not fixed at once has its `tech-debt` issue.
+   Only an early idea in exploration may stay in conversation until it becomes a feature. Small
+   chores (typos, doc touch-ups, dependency bumps) and release steps need no issue. Every commit
+   and pull request of issue work names its issue (`Fixes #12` when it finishes it, `Refs #12`
+   otherwise).
 
 ## 2. Product principles
 
@@ -173,6 +180,7 @@ A change is not done while the docs describe the old behavior.
 
 ## 7. Definition of done - checklist for every change
 
+- [ ] The work has its GitHub issue (unless it is a small chore), and commits name it - §1
 - [ ] Requirements/design agreed (features) or root cause found (bugs) - §1
 - [ ] Fits the product principles - §2
 - [ ] Architecture rules kept - §3
