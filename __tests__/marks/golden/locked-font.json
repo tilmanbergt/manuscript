@@ -3,19 +3,24 @@
   "changes": [
     {
       "kind": "delete",
-      "summary": "Delete \"big\"",
-      "detail": "Textbox 1, line 1 - 1 word",
+      "label": "Delete",
       "textbox": 1,
       "line": 0,
       "textStart": 4,
-      "words": [
-        "big"
-      ],
       "strokes": [
         8
       ]
     }
   ],
+  "results": [
+    {
+      "textbox": 1,
+      "text": "the red car and more words here",
+      "changes": 1
+    }
+  ],
+  "newParagraphs": [],
+  "joins": [],
   "toDecide": [
     {
       "kind": "unclear",
@@ -40,13 +45,21 @@
       "canPlaceHere": true
     }
   ],
-  "after": [
-    {
-      "textbox": 1,
-      "text": "the red car and more words here"
-    }
-  ],
-  "newParagraphs": [],
+  "applyPlan": {
+    "changes": 1,
+    "strokes": [
+      8
+    ],
+    "penEdits": 0,
+    "after": [
+      {
+        "textbox": 1,
+        "text": "the red car and more words here"
+      }
+    ],
+    "newParagraphs": []
+  },
+  "pendingCount": 0,
   "fontWarning": "Marks on 1 textbox was ignored: the font can't be read by plugins (locked.ttf). Copy the font file to MyStyle/Manuscript/fonts and open the review again. See Ignored.",
   "canApply": true
 }

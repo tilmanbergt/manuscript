@@ -3,19 +3,24 @@
   "changes": [
     {
       "kind": "delete",
-      "summary": "Delete \"six\"",
-      "detail": "Textbox 1, line 2 - 1 word",
+      "label": "Delete",
       "textbox": 1,
       "line": 1,
       "textStart": 24,
-      "words": [
-        "six"
-      ],
       "strokes": [
         3
       ]
     }
   ],
+  "results": [
+    {
+      "textbox": 1,
+      "text": "one two three four five seven eight nine ten eleven twelve thirteen",
+      "changes": 1
+    }
+  ],
+  "newParagraphs": [],
+  "joins": [],
   "toDecide": [
     {
       "kind": "unclear",
@@ -45,13 +50,21 @@
       "words": "nine"
     }
   ],
-  "after": [
-    {
-      "textbox": 1,
-      "text": "one two three four five seven eight nine ten eleven twelve thirteen"
-    }
-  ],
-  "newParagraphs": [],
+  "applyPlan": {
+    "changes": 1,
+    "strokes": [
+      3
+    ],
+    "penEdits": 0,
+    "after": [
+      {
+        "textbox": 1,
+        "text": "one two three four five seven eight nine ten eleven twelve thirteen"
+      }
+    ],
+    "newParagraphs": []
+  },
+  "pendingCount": 0,
   "fontWarning": null,
   "canApply": true
 }

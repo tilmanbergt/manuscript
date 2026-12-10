@@ -3,29 +3,44 @@
   "changes": [
     {
       "kind": "replace",
-      "summary": "Replace \"[r]ed\" -> \"b\"",
-      "detail": "Textbox 1, line 1 - 1 letter",
+      "label": "Replace letter 1",
       "textbox": 1,
       "line": 0,
       "textStart": 8,
-      "words": [
-        "[r]ed"
-      ],
       "strokes": [
         2,
         3
       ],
-      "penEdit": 1
+      "penEdit": 1,
+      "penStatus": "ready"
     }
   ],
-  "toDecide": [],
-  "after": [
+  "results": [
     {
       "textbox": 1,
-      "text": "the big bed car and more words here"
+      "text": "the big [+b]ed car and more words here",
+      "changes": 1
     }
   ],
   "newParagraphs": [],
+  "joins": [],
+  "toDecide": [],
+  "applyPlan": {
+    "changes": 1,
+    "strokes": [
+      2,
+      3
+    ],
+    "penEdits": 1,
+    "after": [
+      {
+        "textbox": 1,
+        "text": "the big bed car and more words here"
+      }
+    ],
+    "newParagraphs": []
+  },
+  "pendingCount": 0,
   "fontWarning": null,
   "canApply": true
 }

@@ -3,63 +3,82 @@
   "changes": [
     {
       "kind": "insert",
-      "summary": "Insert \"very\"",
-      "detail": "Textbox 1 · between words",
+      "label": "New paragraph 7",
+      "textbox": 1,
+      "line": 0,
+      "textStart": 0,
+      "strokes": [],
+      "penEdit": 7,
+      "penStatus": "ready"
+    },
+    {
+      "kind": "insert",
+      "label": "Insert 1",
       "textbox": 1,
       "line": 0,
       "textStart": 7,
-      "words": [],
       "strokes": [],
       "penEdit": 1,
+      "penStatus": "ready",
       "insertMode": "betweenWords"
     },
     {
       "kind": "insert",
-      "summary": "Insert \"X\"",
-      "detail": "Textbox 1 · inside a word",
+      "label": "Insert 3",
+      "textbox": 1,
+      "line": 0,
+      "textStart": 15,
+      "strokes": [],
+      "penEdit": 3,
+      "penStatus": "ready",
+      "insertMode": "betweenWords"
+    },
+    {
+      "kind": "insert",
+      "label": "Insert 2",
       "textbox": 1,
       "line": 0,
       "textStart": 22,
-      "words": [],
       "strokes": [],
       "penEdit": 2,
+      "penStatus": "ready",
       "insertMode": "inWord"
     },
     {
       "kind": "insert",
-      "summary": "Insert \"old\"",
-      "detail": "Textbox 1 · between words",
-      "textbox": 1,
-      "line": 0,
-      "textStart": 15,
-      "words": [],
-      "strokes": [],
-      "penEdit": 3,
-      "insertMode": "betweenWords"
-    },
-    {
-      "kind": "insert",
-      "summary": "New paragraph \"Here it goes.\"",
-      "detail": "After textbox 2",
+      "label": "New paragraph 6",
       "textbox": 2,
       "line": 0,
       "textStart": 0,
-      "words": [],
       "strokes": [],
-      "penEdit": 6
-    },
-    {
-      "kind": "insert",
-      "summary": "New paragraph \"Between.\"",
-      "detail": "After textbox 1",
-      "textbox": 1,
-      "line": 0,
-      "textStart": 0,
-      "words": [],
-      "strokes": [],
-      "penEdit": 7
+      "penEdit": 6,
+      "penStatus": "ready"
     }
   ],
+  "results": [
+    {
+      "textbox": 1,
+      "text": "the big[+ very] red car[+ old] and mo[+X]re words here",
+      "changes": 3
+    }
+  ],
+  "newParagraphs": [
+    {
+      "text": "[+Here it goes.]",
+      "above": 2,
+      "below": null,
+      "left": 100,
+      "width": 1000
+    },
+    {
+      "text": "[+Between.]",
+      "above": 1,
+      "below": 2,
+      "left": 100,
+      "width": 1000
+    }
+  ],
+  "joins": [],
   "toDecide": [
     {
       "kind": "noMark",
@@ -76,43 +95,49 @@
       "canPlaceHere": true
     }
   ],
-  "after": [
-    {
-      "textbox": 1,
-      "text": "the big very red car old and moXre words here"
-    }
-  ],
-  "newParagraphs": [
-    {
-      "text": "Here it goes.",
-      "left": 100,
-      "width": 1000,
-      "above": {
-        "left": 100,
-        "top": 400,
-        "right": 1100,
-        "bottom": 448
-      },
-      "below": null
-    },
-    {
-      "text": "Between.",
-      "left": 100,
-      "width": 1000,
-      "above": {
-        "left": 100,
-        "top": 200,
-        "right": 1100,
-        "bottom": 248
-      },
-      "below": {
-        "left": 100,
-        "top": 400,
-        "right": 1100,
-        "bottom": 448
+  "applyPlan": {
+    "changes": 5,
+    "strokes": [],
+    "penEdits": 5,
+    "after": [
+      {
+        "textbox": 1,
+        "text": "the big very red car old and moXre words here"
       }
-    }
-  ],
+    ],
+    "newParagraphs": [
+      {
+        "text": "Here it goes.",
+        "left": 100,
+        "width": 1000,
+        "above": {
+          "left": 100,
+          "top": 400,
+          "right": 1100,
+          "bottom": 448
+        },
+        "below": null
+      },
+      {
+        "text": "Between.",
+        "left": 100,
+        "width": 1000,
+        "above": {
+          "left": 100,
+          "top": 200,
+          "right": 1100,
+          "bottom": 248
+        },
+        "below": {
+          "left": 100,
+          "top": 400,
+          "right": 1100,
+          "bottom": 448
+        }
+      }
+    ]
+  },
+  "pendingCount": 0,
   "fontWarning": null,
   "canApply": true
 }

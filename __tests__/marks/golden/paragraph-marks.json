@@ -3,30 +3,35 @@
   "changes": [
     {
       "kind": "split",
-      "summary": "Paragraph break",
-      "detail": "Textbox 1 · between two lines",
+      "label": "Paragraph break",
       "textbox": 1,
       "line": 0,
       "textStart": 19,
-      "words": [],
       "strokes": [
         2
       ]
     },
     {
       "kind": "split",
-      "summary": "Paragraph break",
-      "detail": "Textbox 1 · at a word gap",
+      "label": "Paragraph break",
       "textbox": 1,
       "line": 0,
       "textStart": 40,
-      "words": [],
       "strokes": [
         3,
         4
       ]
     }
   ],
+  "results": [
+    {
+      "textbox": 1,
+      "text": "one two three four [+¶\n]five six seven eight [+¶\n]nine ten eleven twelve thirteen",
+      "changes": 2
+    }
+  ],
+  "newParagraphs": [],
+  "joins": [],
   "toDecide": [
     {
       "kind": "unclear",
@@ -55,13 +60,23 @@
       "words": "thirteen"
     }
   ],
-  "after": [
-    {
-      "textbox": 1,
-      "text": "one two three four five six seven eight nine ten eleven twelve thirteen"
-    }
-  ],
-  "newParagraphs": [],
+  "applyPlan": {
+    "changes": 2,
+    "strokes": [
+      2,
+      3,
+      4
+    ],
+    "penEdits": 0,
+    "after": [
+      {
+        "textbox": 1,
+        "text": "one two three four five six seven eight nine ten eleven twelve thirteen"
+      }
+    ],
+    "newParagraphs": []
+  },
+  "pendingCount": 0,
   "fontWarning": null,
   "canApply": true
 }

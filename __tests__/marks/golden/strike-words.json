@@ -3,34 +3,34 @@
   "changes": [
     {
       "kind": "delete",
-      "summary": "Delete \"big\"",
-      "detail": "Textbox 1, line 1 - 1 word",
+      "label": "Delete",
       "textbox": 1,
       "line": 0,
       "textStart": 4,
-      "words": [
-        "big"
-      ],
       "strokes": [
         2
       ]
     },
     {
       "kind": "delete",
-      "summary": "Delete \"more words\"",
-      "detail": "Textbox 1, line 1 - 2 words",
+      "label": "Delete",
       "textbox": 1,
       "line": 0,
       "textStart": 20,
-      "words": [
-        "more",
-        "words"
-      ],
       "strokes": [
         3
       ]
     }
   ],
+  "results": [
+    {
+      "textbox": 1,
+      "text": "the red car and here",
+      "changes": 2
+    }
+  ],
+  "newParagraphs": [],
+  "joins": [],
   "toDecide": [
     {
       "kind": "unclear",
@@ -45,13 +45,22 @@
       "words": "the"
     }
   ],
-  "after": [
-    {
-      "textbox": 1,
-      "text": "the red car and here"
-    }
-  ],
-  "newParagraphs": [],
+  "applyPlan": {
+    "changes": 2,
+    "strokes": [
+      2,
+      3
+    ],
+    "penEdits": 0,
+    "after": [
+      {
+        "textbox": 1,
+        "text": "the red car and here"
+      }
+    ],
+    "newParagraphs": []
+  },
+  "pendingCount": 0,
   "fontWarning": null,
   "canApply": true
 }

@@ -3,12 +3,10 @@
   "changes": [
     {
       "kind": "space",
-      "summary": "Add space · he big|red ca",
-      "detail": "Textbox 1 · he big|red ca",
+      "label": "Add space",
       "textbox": 1,
       "line": 0,
       "textStart": 7,
-      "words": [],
       "strokes": [
         2,
         3,
@@ -17,12 +15,10 @@
     },
     {
       "kind": "punct",
-      "summary": "Insert \",\" · ed car| and m",
-      "detail": "Textbox 1",
+      "label": "Insert \",\"",
       "textbox": 1,
       "line": 0,
       "textStart": 14,
-      "words": [],
       "strokes": [
         5,
         6,
@@ -38,6 +34,15 @@
       }
     }
   ],
+  "results": [
+    {
+      "textbox": 1,
+      "text": "the big[+ ]red car[+,] and more words here",
+      "changes": 2
+    }
+  ],
+  "newParagraphs": [],
+  "joins": [],
   "toDecide": [
     {
       "kind": "unclear",
@@ -49,13 +54,26 @@
       "words": "more words"
     }
   ],
-  "after": [
-    {
-      "textbox": 1,
-      "text": "the big red car, and more words here"
-    }
-  ],
-  "newParagraphs": [],
+  "applyPlan": {
+    "changes": 2,
+    "strokes": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "penEdits": 0,
+    "after": [
+      {
+        "textbox": 1,
+        "text": "the big red car, and more words here"
+      }
+    ],
+    "newParagraphs": []
+  },
+  "pendingCount": 0,
   "fontWarning": null,
   "canApply": true
 }

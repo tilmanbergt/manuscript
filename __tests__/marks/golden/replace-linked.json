@@ -3,53 +3,53 @@
   "changes": [
     {
       "kind": "replace",
-      "summary": "Replace \"big\" -> \"small\"",
-      "detail": "Textbox 1, line 1 - 1 word",
+      "label": "Replace 1",
       "textbox": 1,
       "line": 0,
       "textStart": 4,
-      "words": [
-        "big"
-      ],
       "strokes": [
         2,
         3,
         4
       ],
-      "penEdit": 1
+      "penEdit": 1,
+      "penStatus": "ready"
     },
     {
       "kind": "replace",
-      "summary": "Replace \"car\" -> \"bus\"",
-      "detail": "Textbox 1, line 1 - 1 word",
+      "label": "Replace 2",
       "textbox": 1,
       "line": 0,
       "textStart": 12,
-      "words": [
-        "car"
-      ],
       "strokes": [
         10,
         11
       ],
-      "penEdit": 2
+      "penEdit": 2,
+      "penStatus": "ready"
     },
     {
       "kind": "replace",
-      "summary": "Replace \"more\" -> \"less\"",
-      "detail": "Textbox 1, line 1 - 1 word",
+      "label": "Replace 5",
       "textbox": 1,
       "line": 0,
       "textStart": 20,
-      "words": [
-        "more"
-      ],
       "strokes": [
         17
       ],
-      "penEdit": 5
+      "penEdit": 5,
+      "penStatus": "ready"
     }
   ],
+  "results": [
+    {
+      "textbox": 1,
+      "text": "the [+small] red [+bus] and [+less] words here",
+      "changes": 3
+    }
+  ],
+  "newParagraphs": [],
+  "joins": [],
   "toDecide": [
     {
       "kind": "unclear",
@@ -75,13 +75,26 @@
       "penEdit": 4
     }
   ],
-  "after": [
-    {
-      "textbox": 1,
-      "text": "the small red bus and less words here"
-    }
-  ],
-  "newParagraphs": [],
+  "applyPlan": {
+    "changes": 3,
+    "strokes": [
+      2,
+      3,
+      4,
+      10,
+      11,
+      17
+    ],
+    "penEdits": 3,
+    "after": [
+      {
+        "textbox": 1,
+        "text": "the small red bus and less words here"
+      }
+    ],
+    "newParagraphs": []
+  },
+  "pendingCount": 0,
   "fontWarning": null,
   "canApply": true
 }

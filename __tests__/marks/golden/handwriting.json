@@ -1,6 +1,9 @@
 {
   "about": "Handwriting in the margin and below the text, and a word written over the text: none of it is a mark.",
   "changes": [],
+  "results": [],
+  "newParagraphs": [],
+  "joins": [],
   "toDecide": [
     {
       "kind": "unclear",
@@ -17,8 +20,8 @@
       "words": "car"
     }
   ],
-  "after": [],
-  "newParagraphs": [],
+  "applyPlan": null,
+  "pendingCount": 0,
   "fontWarning": null,
   "canApply": false
 }
