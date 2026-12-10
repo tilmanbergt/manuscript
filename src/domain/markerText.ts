@@ -182,7 +182,6 @@ export function applyTextMutationRanges(
 /** The preview of a page without edit marks or pen edits. */
 export function createEmptyPreview(): EditMarkerPreview {
   return {
-    hunks: [],
     fontWarning: null,
     operations: [],
     toDecide: [],
@@ -243,4 +242,10 @@ export function countElementTypes(elements: PageElementData[]): Record<string, n
     counts[key] = (counts[key] || 0) + 1;
   });
   return counts;
+}
+
+/** The first `count` words of a text, with "…" when it is cut (a note's paragraph in its row). */
+export function firstWords(text: string, count: number): string {
+  const words = text.match(/\s*\S+/g) ?? [];
+  return words.length <= count ? text : `${words.slice(0, count).join('')} …`;
 }

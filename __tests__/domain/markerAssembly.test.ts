@@ -1,6 +1,7 @@
 import {SPLIT_SIGN} from '../../src/domain/paragraphMarks';
 import {assembleMarkerPreview, penOperationStatus} from '../../src/domain/markerAssembly';
-import type {MarkerPreviewBase, OperationDraft, PenTextState} from '../../src/domain/markerTypes';
+import type {EditMarkerPreview, MarkerPreviewBase, OperationDraft, PenTextState} from '../../src/domain/markerTypes';
+import {changeLabel} from '../../src/domain/marks/markNames';
 
 const TEXT = 'This can feel humble, but not because';
 
@@ -63,6 +64,13 @@ const state = (overrides: Partial<PenTextState> = {}): PenTextState => ({
   ...overrides,
 });
 
+/** A changed paragraph as it will read: new text in [+ ], text still waiting in [~ ]. */
+function resultText(preview: EditMarkerPreview, uuid: string): string {
+  return (preview.results[uuid]?.segments ?? [])
+    .map(segment => (segment.style === 'inserted' ? `[+${segment.text}]` : segment.style === 'muted' ? `[~${segment.text}]` : segment.text))
+    .join('');
+}
+
 describe('penOperationStatus', () => {
   it('follows recognition and correction', () => {
     expect(penOperationStatus(undefined)).toBe('recognizing');
@@ -78,15 +86,8 @@ describe('assembleMarkerPreview', () => {
   it('shows a placeholder and applies nothing while a replacement is recognized', () => {
     const preview = assembleMarkerPreview(base(), {pe1: state({status: 'recognizing', text: ''})});
     expect(preview.operations[0].penStatus).toBe('recognizing');
-    expect(preview.hunks[0]).toMatchObject({
-      label: 'Replace 1',
-      before: 'This can feel ',
-      segments: [
-        {text: 'humble,', style: 'removed'},
-        {text: ' ‹replacement 1 being recognized…›', style: 'muted'},
-      ],
-      after: ' but not because',
-    });
+    expect(changeLabel(preview.operations[0])).toBe('Replace 1');
+    expect(resultText(preview, 'tb')).toBe('This can feel [~‹replacement 1 being recognized…›] but not because');
     expect(preview.applyPlan).toBeNull();
     expect(preview.pendingCount).toBe(1);
   });
@@ -96,7 +97,7 @@ describe('assembleMarkerPreview', () => {
     expect(preview.applyPlan?.textMutations[0].nextText).toBe('This can feel proud but not because');
     expect(preview.applyPlan?.recognizedMarkerNums).toEqual([4, 5, 6]);
     expect(preview.applyPlan?.penEditIds).toEqual(['pe1']);
-    expect(preview.hunks[0].segments).toContainEqual({text: ' proud', style: 'inserted'});
+    expect(resultText(preview, 'tb')).toContain('[+proud');
   });
 
   it('takes the correction over the recognized text', () => {
@@ -135,7 +136,8 @@ describe('assembleMarkerPreview', () => {
     });
     const waiting = assembleMarkerPreview(insertionBase, {});
     expect(waiting.operations[0]).toMatchObject({kind: 'insert', penStatus: 'recognizing'});
-    expect(waiting.hunks[0]).toMatchObject({label: 'New paragraph 2', meta: 'After textbox 2'});
+    expect(changeLabel(waiting.operations[0])).toBe('New paragraph 2');
+    expect(waiting.newParagraphs?.[0]).toMatchObject({aboveNumInPage: 2, segments: [{style: 'muted'}]});
     expect(waiting.applyPlan).toBeNull();
 
     const ready = assembleMarkerPreview(insertionBase, {pe2: state({text: 'A new thought.'})});
@@ -171,7 +173,7 @@ describe('assembleMarkerPreview', () => {
 
     const waiting = assembleMarkerPreview(caretBase, {});
     expect(waiting.applyPlan).toBeNull();
-    expect(waiting.hunks[0].segments.some(segment => segment.style === 'muted')).toBe(true);
+    expect(resultText(waiting, 'tb')).toContain('[~');
 
     const ready = assembleMarkerPreview(caretBase, {pe3: state({text: 'even proud'})});
     expect(ready.applyPlan?.textMutations[0].nextText).toBe('This can feel humble, even proud but not because');
@@ -196,7 +198,7 @@ describe('assembleMarkerPreview', () => {
     const preview = assembleMarkerPreview(base({drafts: [split]}), {});
     expect(preview.applyPlan?.textMutations[0].nextText).toBe(`This can feel humble, ${SPLIT_SIGN}but not because`);
     expect(preview.applyPlan?.recognizedMarkerNums).toEqual([41]);
-    expect(preview.hunks[0].segments.map(segment => segment.text).join('')).toContain('¶');
+    expect(resultText(preview, 'tb')).toContain('¶');
   });
 
   it('puts an insertion at a paragraph caret between two split signs', () => {
@@ -333,39 +335,24 @@ describe('swaps and spaces in the assembly', () => {
     expect(nudged.operations[0].swap?.zones).toEqual({a0: 5, a1: 8, b0: 9, b1: 21});
   });
 
-  it('lists the swap with A struck, B as it is and A in bold at its new place', () => {
+  it('shows the swapped parts in bold', () => {
     const plain: OperationDraft = {
       ...swapDraft,
       operation: {...swapDraft.operation, swap: {zones: {a0: 5, a1: 8, b0: 9, b1: 13}, fixCase: false, capsAvailable: false}},
     };
     const preview = assembleMarkerPreview(base({drafts: [plain], penEdits: []}), {});
-    expect(preview.hunks[0]).toMatchObject({
-      label: 'Swap',
-      before: 'This ',
-      segments: [
-        {text: 'can', style: 'removed'},
-        {text: ' feel'},
-        {text: ' can', style: 'inserted'},
-      ],
-      after: ' humble, but not because',
-    });
+    expect(changeLabel(preview.operations[0])).toBe('Swap');
+    expect(resultText(preview, 'tb')).toBe('This [+feel can] humble, but not because');
   });
 });
 
-describe('hunks', () => {
+describe('reading order', () => {
   it('lists changes in reading order, also when drafts come out of order', () => {
     const preview = assembleMarkerPreview(
       base({drafts: [draft('late', 26, 29, {consumedMarkerNums: [9]}), draft('early', 5, 8, {consumedMarkerNums: [8]})], penEdits: []}),
       {},
     );
-    expect(preview.hunks.map(hunk => hunk.operationId)).toEqual(['early', 'late']);
-    expect(preview.hunks[1]).toMatchObject({
-      label: 'Delete',
-      before: 'This can feel humble, but ',
-      segments: [{text: 'not', style: 'removed'}],
-      after: ' because',
-      meta: 'Textbox 2 · line 1',
-    });
+    expect(preview.operations.map(operation => operation.id)).toEqual(['early', 'late']);
   });
 
   it('puts a new paragraph right after the textbox above it', () => {
@@ -394,7 +381,7 @@ describe('hunks', () => {
       }),
       {pe2: state({text: 'A new thought.'})},
     );
-    expect(preview.hunks.map(hunk => hunk.label)).toEqual(['Delete', 'New paragraph 2', 'Delete']);
-    expect(preview.hunks[1].segments).toEqual([{text: 'A new thought.', style: 'inserted'}]);
+    expect(preview.operations.map(changeLabel)).toEqual(['Delete', 'New paragraph 2', 'Delete']);
+    expect(preview.newParagraphs?.[0].segments).toEqual([{text: 'A new thought.', style: 'inserted'}]);
   });
 });

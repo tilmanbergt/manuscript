@@ -8,7 +8,8 @@
  */
 import React, {useEffect, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
-import type {ChangeHunk, RecognizedEditOperation} from '../../../../domain/markerTypes';
+import type {RecognizedEditOperation} from '../../../../domain/markerTypes';
+import {changeLabel} from '../../../../domain/marks/markNames';
 import type {MarginSign} from '../../../../domain/pageView/marginSigns';
 import type {PunctuationChar} from '../../../../domain/marks/shapes/punct';
 import Checkbox from '../../../../ui/Checkbox';
@@ -19,7 +20,6 @@ import {EdgeControl, PenText, QuickPicks, partStyles, type PenDetail} from './ch
 
 interface Props {
   operation: RecognizedEditOperation;
-  hunk: ChangeHunk;
   /** The changes on the same line with their signs, this one among them (switches when several). */
   siblings: Array<{opId: string; sign: MarginSign}>;
   onSwitch: (opId: string) => void;
@@ -43,7 +43,6 @@ interface Props {
 
 export default function ChangePanel({
   operation,
-  hunk,
   siblings,
   onSwitch,
   pen,
@@ -116,7 +115,7 @@ export default function ChangePanel({
           ))}
         </View>
       ) : null}
-      <Text style={styles.title}>{hunk.label}</Text>
+      <Text style={styles.title}>{changeLabel(operation)}</Text>
       {adjusting ? (
         <View style={styles.adjust}>
           {operation.edgeView ? (

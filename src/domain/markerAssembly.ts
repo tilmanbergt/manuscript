@@ -1,9 +1,7 @@
 import {buildParagraphResult} from './markerDiff';
 import {penEditNumberText} from './penEditTags';
-import {buildHunk, buildSwapHunk} from './markerHunks';
 import {applyTextMutationRanges, formatOperationSnippet} from './markerText';
 import type {
-  ChangeHunk,
   EditMarkerApplyPlan,
   EditMarkerPreview,
   EdgePoint,
@@ -224,8 +222,6 @@ export function assembleMarkerPreview(
   const readyOperations: RecognizedEditOperation[] = [];
   const readyPenIds: string[] = [];
   let pendingCount = 0;
-  // What the review shows of each change, for its hunk (the swap's composed range included).
-  const shownByOp = new Map<string, TextMutationRange[]>();
 
   let currentOpId = '';
   const add = (
@@ -234,9 +230,6 @@ export function assembleMarkerPreview(
     range: TextMutationRange,
   ) => {
     map.set(uuid, [...(map.get(uuid) ?? []), {...range, opId: currentOpId}]);
-    if (map === displayRanges) {
-      shownByOp.set(currentOpId, [...(shownByOp.get(currentOpId) ?? []), range]);
-    }
   };
 
   const originalTextOf = new Map(
@@ -459,7 +452,6 @@ export function assembleMarkerPreview(
   // Swaps: the changes inside each part first, then the parts change places (§6.2). Their three
   // edges move with the user's nudges (technical-design-manuscript.md §4.4).
   const insideSwap = new Map<string, string>();
-  const swapHunks = new Map<string, ChangeHunk>();
   const swapZones = new Map(
     swapDrafts
       .filter(({operation}) => operation.swap)
@@ -527,7 +519,6 @@ export function assembleMarkerPreview(
         edgeView: swapEdges,
       };
       operations.push(waiting);
-      swapHunks.set(operation.id, buildSwapHunk(waiting, original, zones, null));
       continue;
     }
     const inner = new Set(result.innerIds);
@@ -556,7 +547,6 @@ export function assembleMarkerPreview(
     };
     operations.push(assembled);
     readyOperations.push(assembled);
-    swapHunks.set(operation.id, buildSwapHunk(assembled, original, zones, result.text));
   }
   if (insideSwap.size > 0) {
     operations.forEach((operation, index) => {
@@ -575,7 +565,6 @@ export function assembleMarkerPreview(
       nextTexts.set(textbox.uuid, applyTextMutationRanges(textbox.originalText, applyRanges.get(textbox.uuid) ?? []));
     }
   }
-  const joinHunks = new Map<string, ChangeHunk>();
   const joinsDone: NonNullable<EditMarkerPreview['joins']> = [];
   if (joinDrafts.length > 0) {
     const order = new Map(base.textboxes.map((textbox, index) => [textbox.uuid, index]));
@@ -621,18 +610,6 @@ export function assembleMarkerPreview(
       const assembled: RecognizedEditOperation = {...operation, join: {...info, removeHyphen}};
       operations.push(assembled);
       readyOperations.push(assembled);
-      const tail = upperText.trimEnd();
-      joinHunks.set(operation.id, {
-        operationId: operation.id,
-        label: 'Join paragraphs',
-        before: removeHyphen ? tail.slice(0, -1) : tail,
-        segments: [
-          ...(removeHyphen ? [{text: info.hyphen, style: 'removed' as const}] : []),
-          {text: ' ¶ ', style: 'removed' as const},
-        ],
-        after: lowerText.trimStart(),
-        meta: operation.detail,
-      });
     }
   }
 
@@ -653,7 +630,7 @@ export function assembleMarkerPreview(
   }
 
   const insertions: InsertionPlan[] = [];
-  const newParagraphs = new Map<string, {order: number; segments: ChangeHunk['segments']}>();
+  const newParagraphOrders = new Map<string, number>();
   const newParagraphDrafts: NewParagraphDraft[] = [];
   for (const insertion of base.insertions) {
     const state = penStates[insertion.penEditId];
@@ -687,10 +664,7 @@ export function assembleMarkerPreview(
       penStatus: status,
     };
     operations.push(operation);
-    newParagraphs.set(operation.id, {
-      order: newParagraphOrder(base, insertion),
-      segments: [{text: shown, style: text ? 'inserted' : 'muted'}],
-    });
+    newParagraphOrders.set(operation.id, newParagraphOrder(base, insertion));
     newParagraphDrafts.push({
       opId: operation.id,
       segments: [{text: shown, style: text ? 'inserted' : 'muted'}],
@@ -749,31 +723,22 @@ export function assembleMarkerPreview(
       }
     : null;
 
-  // The list in reading order: by textbox (in the order the analysis read them), then by place.
+  // The changes in reading order: by textbox (in the order the analysis read them), then by place.
   const textboxOrder = new Map(base.textboxes.map((textbox, index) => [textbox.uuid, index]));
-  const hunks = operations
-    .map(operation => {
-      const paragraph = newParagraphs.get(operation.id);
-      if (paragraph) {
-        return {
-          order: paragraph.order,
-          at: 0,
-          hunk: {...buildHunk(operation, '', []), segments: paragraph.segments},
-        };
-      }
-      const original = originalTextOf.get(operation.targetTextboxUuid) ?? '';
-      const hunk =
-        swapHunks.get(operation.id) ??
-        joinHunks.get(operation.id) ??
-        buildHunk(operation, original, shownByOp.get(operation.id) ?? []);
-      return {
-        order: textboxOrder.get(operation.targetTextboxUuid) ?? base.textboxes.length,
-        at: operation.swap ? operation.swap.zones.a0 : operation.join ? original.length : operation.textStart,
-        hunk,
-      };
-    })
+  const placeOf = (operation: RecognizedEditOperation) => ({
+    order: newParagraphOrders.get(operation.id) ?? textboxOrder.get(operation.targetTextboxUuid) ?? base.textboxes.length,
+    at: operation.swap
+      ? operation.swap.zones.a0
+      : operation.join
+      ? (originalTextOf.get(operation.targetTextboxUuid) ?? '').length
+      : newParagraphOrders.has(operation.id)
+      ? 0
+      : operation.textStart,
+  });
+  const inReadingOrder = operations
+    .map(operation => ({operation, ...placeOf(operation)}))
     .sort((left, right) => left.order - right.order || left.at - right.at)
-    .map(entry => entry.hunk);
+    .map(entry => entry.operation);
 
   // Each changed paragraph as it will read, for the side bar (technical-design-mark-dialogue.md §5.5).
   const results: EditMarkerPreview['results'] = {};
@@ -785,9 +750,8 @@ export function assembleMarkerPreview(
   });
 
   return {
-    hunks,
     fontWarning,
-    operations,
+    operations: inReadingOrder,
     toDecide,
     results,
     newParagraphs: newParagraphDrafts,
@@ -801,7 +765,7 @@ export function assembleMarkerPreview(
 }
 
 /**
- * Where a new paragraph comes in the list: right after the textbox above it (or before the one
+ * Where a new paragraph comes in reading order: right after the textbox above it (or before the one
  * below it) when that textbox has changes too, else between the changed textboxes by height.
  */
 function newParagraphOrder(base: MarkerPreviewBase, insertion: MarkerPreviewBase['insertions'][number]): number {

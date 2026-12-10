@@ -1,6 +1,7 @@
 import {assembleMarkerPreview} from '../../src/domain/markerAssembly';
 import type {MarkerPreviewBase, OperationDraft} from '../../src/domain/markerTypes';
 import {punctuationAtGap} from '../../src/domain/marks/place/closeUp';
+import {changeLabel} from '../../src/domain/marks/markNames';
 
 const textboxOf = (text: string) => ({
   uuid: 'tb',
@@ -68,7 +69,7 @@ describe('close-up in the review (§6)', () => {
     const preview = assembleMarkerPreview(base(text, [closeUp(text, 5, 6)]), {}, null, {}, {c: {removePunct: true}});
     expect(nextText(preview)).toBe('notebook');
     expect(preview.operations[0]).toMatchObject({closeUp: {removePunct: true}, summary: 'Close up · note|book'});
-    expect(preview.hunks[0].label).toBe('Close up');
+    expect(changeLabel(preview.operations[0])).toBe('Close up');
   });
 
   it('yields to another change at its gap, and contradicts a space mark', () => {
@@ -107,7 +108,7 @@ describe('punctuation circle in the review (§9)', () => {
     const waiting = assembleMarkerPreview(base('Yes I know', [punct(3, null)]), {});
     expect(waiting.applyPlan).toBeNull();
     expect(waiting.pendingCount).toBe(1);
-    expect(waiting.hunks[0].meta).toContain('Check');
+    expect(waiting.operations[0].uncertain).toContain('tap the one');
     const picked = assembleMarkerPreview(base('Yes I know', [punct(3, null)]), {}, null, {}, {p: {char: ';'}});
     expect(nextText(picked)).toBe('Yes; I know');
     expect(picked.operations[0].uncertain).toBeUndefined();
@@ -170,7 +171,8 @@ describe('joining two paragraphs (§7)', () => {
     const byUuid = new Map(preview.applyPlan?.textMutations.map(mutation => [mutation.uuid, mutation.nextText]));
     expect(byUuid.get('tb')).toBe('It is a note book is here.');
     expect(byUuid.get('tb2')).toBe('');
-    expect(preview.hunks[0]).toMatchObject({label: 'Join paragraphs', meta: 'Textboxes 2 + 3'});
+    expect(changeLabel(preview.operations[0])).toBe('Join paragraphs');
+    expect(preview.joins).toEqual([expect.objectContaining({upperUuid: 'tb', lowerUuid: 'tb2'})]);
   });
 
   it('takes the dash and the space away when asked, and makes edits in both first', () => {

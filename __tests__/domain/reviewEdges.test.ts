@@ -1,14 +1,12 @@
-import {firstWords, lastWords} from '../../src/domain/markerHunks';
+import {firstWords} from '../../src/domain/markerText';
 import {nudgeShift, shiftSwapZones} from '../../src/domain/edgeShift';
 import {parsePenEditEntry} from '../../src/domain/penEditModel';
 
 describe('context words', () => {
-  it('keeps the last and first words of a context, marking a cut', () => {
-    expect(lastWords('one two three four', 2)).toBe('…three four');
-    expect(lastWords('one two ', 5)).toBe('one two ');
+  it('keeps the first words of a context, marking a cut', () => {
     expect(firstWords(' five six seven', 2)).toBe(' five six …');
     expect(firstWords(' five', 3)).toBe(' five');
-    expect(lastWords('', 3)).toBe('');
+    expect(firstWords('', 3)).toBe('');
   });
 });
 

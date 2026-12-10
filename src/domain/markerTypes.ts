@@ -138,28 +138,10 @@ export type RecognizedEditOperation = {
   letter?: boolean;
 };
 
-/**
- * One change as the review lists it (technical-design-manuscript.md §4.3): the changed text in
- * full, with the text before and after it in its textbox as context.
- */
-export type ChangeHunk = {
-  operationId: string;
-  /** Its name from `changeLabel`: "Delete", "Replace 2", "Insert 3", "Add space", "New paragraph 4". */
-  label: string;
-  /** The textbox's text before the change, from its start (the list shows its last words). */
-  before: string;
-  segments: TextSegment[];
-  /** The textbox's text after the change, to its end. */
-  after: string;
-  /** Where it is: "Textbox 4 · line 3", "After textbox 6", with notes like "Check place". */
-  meta: string;
-};
-
 export type EditMarkerPreview = {
-  /** Every change in reading order (domain/markerHunks.ts). */
-  hunks: ChangeHunk[];
   /** Set when a textbox font couldn't be read and word positions were measured in a standard font. */
   fontWarning: string | null;
+  /** Every change, in reading order: by textbox, then by place. */
   operations: RecognizedEditOperation[];
   /** What the review can't make a change of on its own (technical-design-mark-dialogue.md §5.2). */
   toDecide: ToDecideItem[];

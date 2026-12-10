@@ -30,7 +30,6 @@ const operation = (id: string, num: number, target = 'tb'): RecognizedEditOperat
 const preview = (ops: RecognizedEditOperation[], extra: Partial<EditMarkerPreview> = {}): EditMarkerPreview => ({
   ...createEmptyPreview(),
   operations: ops,
-  hunks: ops.map(op => ({operationId: op.id, label: 'Delete', before: '', segments: [], after: '', meta: ''})),
   ...extra,
 });
 

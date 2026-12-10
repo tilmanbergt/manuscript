@@ -164,10 +164,8 @@ carets and builds the preview in named steps; `actions/markerApply.ts` applies t
 `domain/markerTypes.ts`, `domain/markerAssembly.ts`, `domain/swapText.ts` (a swap makes the changes
 inside its parts first) and `domain/edgeShift.ts` (one to three edges per change). The analysis
 runs once; the preview is assembled from it, the tagged texts and the user's edge nudges (one
-character at a time), so the review updates without measuring again. It lists every change as a
-hunk in reading order (`domain/markerHunks.ts`): the changed text with the removed ranges struck
-through and new text in bold (`domain/markerDiff.ts`), and the rest of its textbox as context, built
-from the same ranges the apply step uses, so the review shows exactly what will change. Each
+character at a time), so the review updates without measuring again. It gives every change in
+reading order (by textbox, then by place); the panel names it with `changeLabel`. Each
 textbox's paragraph after all its changes (`buildParagraphResult`, with the apply step's space
 cleanup and where each change is in it) is in the preview's `results`; a test holds its plain text
 equal to the plan's text. The side shows it paged, at the selected change (`focusResult`). Apply

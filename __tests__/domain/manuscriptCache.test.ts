@@ -111,23 +111,25 @@ describe('check order and list changes', () => {
     expect(openingQueue(0, 4, [], 0, [3]).map(item => item.page)).toEqual([3, 1, 2]);
   });
 
-  const preview = (labels: string[]): EditMarkerPreview =>
+  const preview = (kinds: string[], result = 'a b'): EditMarkerPreview =>
     ({
-      hunks: labels.map(label => ({operationId: label, label, before: 'a', segments: [], after: 'b', meta: ''})),
+      operations: kinds.map((kind, index) => ({id: `op${index}`, kind, targetTextboxUuid: 'tb'})),
+      results: {tb: {segments: [{text: result}], at: {}, changes: kinds.length}},
       toDecide: [],
     } as unknown as EditMarkerPreview);
 
   it('tells when a page shows a different list', () => {
-    const before = {state: 'read' as const, preview: preview(['Delete'])};
-    expect(listChanged(before, preview(['Delete']))).toBe(false);
-    expect(listChanged(before, preview(['Delete', 'Insert 2']))).toBe(true);
+    const before = {state: 'read' as const, preview: preview(['delete'])};
+    expect(listChanged(before, preview(['delete']))).toBe(false);
+    expect(listChanged(before, preview(['delete', 'space']))).toBe(true);
+    expect(listChanged(before, preview(['delete'], 'a c'))).toBe(true);
     expect(listChanged(undefined, preview([]))).toBe(true);
   });
 });
 
 describe('manuscript cache', () => {
   beforeEach(clearCacheForTests);
-  const preview = {hunks: []} as unknown as EditMarkerPreview;
+  const preview = {operations: []} as unknown as EditMarkerPreview;
 
   it('keeps pages per note; a page-count change forgets the page numbers, not the pool', () => {
     expect(openCachedNote('/n.note', 5).pages.size).toBe(0);

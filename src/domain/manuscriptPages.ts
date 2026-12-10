@@ -1,11 +1,11 @@
 import type {
-  ChangeHunk,
   EditMarkerApplyPlan,
   EditMarkerPreview,
   RecognizedEditOperation,
 } from './markerTypes';
 import type {ToDecideItem} from './marks/toDecide';
 import {assembleMarkerPreview} from './markerAssembly';
+import {changeLabel} from './marks/markNames';
 import type {NoteRow} from './notes/noteRows';
 
 /**
@@ -24,7 +24,6 @@ export type PageReview =
 export type ManuscriptEntry = {
   key: string;
   page: number;
-  hunk: ChangeHunk;
   operation: RecognizedEditOperation;
 };
 
@@ -65,12 +64,8 @@ export function combinePages(pages: Record<number, PageReview>): ManuscriptView 
       continue;
     }
     const {preview} = review;
-    const operations = new Map(preview.operations.map(operation => [operation.id, operation]));
-    preview.hunks.forEach(hunk => {
-      const operation = operations.get(hunk.operationId);
-      if (operation) {
-        view.entries.push({key: entryKey(page, hunk.operationId), page, hunk, operation});
-      }
+    preview.operations.forEach(operation => {
+      view.entries.push({key: entryKey(page, operation.id), page, operation});
     });
     preview.toDecide.forEach(item => {
       view.toDecide.push({key: `${page}:${item.key}`, page, item});
@@ -178,7 +173,9 @@ export function listChanged(before: PageReview | undefined, after: EditMarkerPre
   }
   const keys = (preview: EditMarkerPreview) =>
     JSON.stringify([
-      preview.hunks.map(hunk => [hunk.label, hunk.before, hunk.after, hunk.segments]),
+      preview.operations.map(operation => [operation.kind, changeLabel(operation)]),
+      Object.entries(preview.results).map(([uuid, result]) => [uuid, result.segments]),
+      (preview.newParagraphs ?? []).map(draft => [draft.opId, draft.segments]),
       preview.toDecide.map(item => [item.kind, item.reason]),
       (preview.base?.notes ?? []).map(row => [row.id, row.kind, row.at?.uuid ?? null]),
     ]);

@@ -16,6 +16,7 @@ import {unreadPages} from '../../../domain/manuscriptPages';
 import type {PenTextState} from '../../../domain/markerTypes';
 import type {PageFrame} from '../../../domain/pageView/pageFrame';
 import {marginSignOf} from '../../../domain/pageView/marginSigns';
+import {changeLabel} from '../../../domain/marks/markNames';
 import type {Hit} from '../../../domain/pageView/pageViewHits';
 import {plural} from '../../../domain/plural';
 import EmptyState from '../../../ui/EmptyState';
@@ -218,7 +219,6 @@ export default function ReviewTab({
   const side = selected ? (
     <ChangePanel
       operation={selected.operation}
-      hunk={selected.hunk}
       siblings={siblings}
       onSwitch={opId => nav.openHit({kind: 'change', opId})}
       pen={
@@ -239,7 +239,7 @@ export default function ReviewTab({
       onDrop={
         dropItemOfOperation(selected.operation)
           ? () =>
-              askDrop(`Drop ${selected.hunk.label.toLowerCase()}?`, selected.page, [dropItemOfOperation(selected.operation) as DropItem], false)
+              askDrop(`Drop ${changeLabel(selected.operation).toLowerCase()}?`, selected.page, [dropItemOfOperation(selected.operation) as DropItem], false)
           : null
       }
       dropConfirm={dropConfirm}
