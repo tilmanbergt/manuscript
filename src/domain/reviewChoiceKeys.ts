@@ -5,26 +5,23 @@
  * instead - its page, kind, textbox, line and where in the original text it starts. Pure.
  */
 import type {EdgeShift} from './edgeShift';
-import type {RowOptions} from './markerAssembly';
-import type {OperationDraft} from './markerTypes';
+import type {RowOptions} from './marks/assemble';
+import type {Change} from './markerTypes';
 
 /** A plain mark's choices, kept by key. */
 export type KeptChoice = {shift?: EdgeShift; row?: RowOptions[string]};
 
-export function choiceKeyOf(
-  page: number,
-  operation: Pick<OperationDraft['operation'], 'kind' | 'targetTextboxNumInPage' | 'lineIndex' | 'textStart'>,
-): string {
-  return [page, operation.kind, operation.targetTextboxNumInPage, operation.lineIndex, operation.textStart].join('|');
+export function choiceKeyOf(page: number, change: Pick<Change, 'kind' | 'numInPage' | 'lineIndex' | 'range'>): string {
+  return [page, change.kind, change.numInPage, change.lineIndex, change.range.start].join('|');
 }
 
-/** Every plain mark's operation id on the pages read, with its key (tagged text keeps its own). */
-export function choiceKeys(pages: Array<{page: number; drafts: OperationDraft[]}>): Map<string, string> {
+/** Every plain mark's change id on the pages read, with its key (tagged text keeps its own). */
+export function choiceKeys(pages: Array<{page: number; changes: Change[]}>): Map<string, string> {
   const keys = new Map<string, string>();
-  pages.forEach(({page, drafts}) =>
-    drafts.forEach(({operation}) => {
-      if (!operation.penEditId) {
-        keys.set(operation.id, choiceKeyOf(page, operation));
+  pages.forEach(({page, changes}) =>
+    changes.forEach(change => {
+      if (!change.owner) {
+        keys.set(change.id, choiceKeyOf(page, change));
       }
     }),
   );

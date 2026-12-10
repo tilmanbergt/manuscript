@@ -3,7 +3,8 @@
  * circle with the pen edit's number for tagged text, else a small shape of the mark; at most three
  * per line and "+n"; and the words underlined beside a change that only removes text. Pure.
  */
-import type {RecognizedEditOperation} from '../markerTypes';
+import type {Change} from '../markerTypes';
+import {KINDS} from '../marks/kinds';
 import type {ViewSegment} from './pageViewModel';
 
 export type SignShape = 'strike' | 'slash' | 'caretCross' | 'caretDot' | 'arc' | 'arcs' | 'swap' | 'step';
@@ -16,32 +17,9 @@ export const SIGN_UNITS = 22;
 /** Signs shown beside one line before "+n". */
 export const MAX_LINE_SIGNS = 3;
 
-type SignSource = Pick<RecognizedEditOperation, 'kind' | 'penEditId' | 'penEditNumber' | 'penEditHere' | 'letter'>;
-
-export function marginSignOf(operation: SignSource): MarginSign {
-  if (operation.penEditId !== undefined || operation.kind === 'insert') {
-    const number = operation.penEditNumber;
-    const label = number !== null && number !== undefined ? String(number) : operation.penEditHere ? '•' : '?';
-    return {type: 'number', label};
-  }
-  switch (operation.kind) {
-    case 'space':
-      return {type: 'shape', shape: 'caretCross'};
-    case 'punct':
-      return {type: 'shape', shape: 'caretDot'};
-    case 'closeUp':
-      return {type: 'shape', shape: 'arc'};
-    case 'join':
-      return {type: 'shape', shape: 'arcs'};
-    case 'swap':
-      return {type: 'shape', shape: 'swap'};
-    case 'split':
-      return {type: 'shape', shape: 'step'};
-    case 'replace':
-      return {type: 'number', label: '?'};
-    default:
-      return {type: 'shape', shape: operation.letter ? 'slash' : 'strike'};
-  }
+/** A change's sign: its pen edit's number, else its kind's shape (`marks/kinds`). */
+export function marginSignOf(change: Change): MarginSign {
+  return KINDS[change.kind].sign(change);
 }
 
 export type SignDrawing = {lines: number[][]; dots: Array<{x: number; y: number; r: number}>};

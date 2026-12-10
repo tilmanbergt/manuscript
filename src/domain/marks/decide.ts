@@ -1,6 +1,6 @@
 import {edgeContext, type EdgeShift} from '../edgeShift';
-import type {EdgePoint, EdgeView, OperationDraft} from '../markerTypes';
-import {draftOf} from './drafts';
+import type {Change, EdgePoint, EdgeView} from '../markerTypes';
+import {changeOf} from './changes';
 import {guessLetter, guessPart, wordsIn} from './linked';
 import type {PlaceAt} from './place';
 import type {CaretInsertMode} from './place/point';
@@ -26,11 +26,11 @@ export type DecideOption = {
   /** The textbox's text there. */
   text: string;
   /** The change it makes at `at` (plain marks: never text); null when the reading takes none. */
-  draft: OperationDraft | null;
+  change: Change | null;
 };
 
-/** The change a reading makes at a place, as the review's draft; null for one that takes text. */
-function draftAt(reading: Reading, at: PlaceAt, view: TextboxView, strokes: StrokeRef[]): OperationDraft | null {
+/** The change a reading makes at a place; null for one that takes text. */
+function changeAt(reading: Reading, at: PlaceAt, view: TextboxView, strokes: StrokeRef[]): Change | null {
   const consumed = strokes.map(ref => ref.numInPage);
   let mark: PageMark | null = null;
   switch (reading.kind) {
@@ -59,7 +59,7 @@ function draftAt(reading: Reading, at: PlaceAt, view: TextboxView, strokes: Stro
     default:
       mark = null;
   }
-  return mark ? draftOf(mark) : null;
+  return mark ? changeOf(mark) : null;
 }
 
 /** The options of an unclear mark: each reading placed, or its nearest place with why. */
@@ -81,7 +81,7 @@ export function decideOptions(readings: Reading[], views: TextboxView[], numbers
       reason: place.ok ? null : place.reason,
       at: at && view ? {uuid: at.uuid, numInPage: at.numInPage, lineIndex: at.lineIndex, start: at.start, end: at.end, ...(at.mode ? {mode: at.mode} : {})} : null,
       text: view?.text ?? '',
-      draft: at && view ? draftAt(reading, at, view, strokes) : null,
+      change: at && view ? changeAt(reading, at, view, strokes) : null,
     };
   });
 }

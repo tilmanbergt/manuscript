@@ -74,7 +74,7 @@ export function useReviewWrites({
       setBusy(true);
       const appliedPages = plans.map(plan => plan.page);
       const path = notePath();
-      const edits = plans.reduce((sum, plan) => sum + plan.operations.length, 0);
+      const edits = plans.reduce((sum, plan) => sum + plan.changes.length, 0);
       stop()
         .then(() =>
           timed(
@@ -196,9 +196,9 @@ export function useReviewWrites({
         );
         return;
       }
-      const draft = option === undefined ? null : item.options?.[option]?.draft;
-      if (draft && option !== undefined) {
-        choose(page, item.key, option, draft.operation.id, edges);
+      const change = option === undefined ? null : item.options?.[option]?.change;
+      if (change && option !== undefined) {
+        choose(page, item.key, option, change.id, edges);
       }
     },
     [choose, storeAndReread],

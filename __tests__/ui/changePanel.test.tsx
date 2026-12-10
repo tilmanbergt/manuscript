@@ -4,7 +4,7 @@
 import React from 'react';
 import {Text} from 'react-native';
 import renderer, {act, type ReactTestInstance} from 'react-test-renderer';
-import type {RecognizedEditOperation} from '../../src/domain/markerTypes';
+import type {ReviewChange} from '../../src/domain/markerTypes';
 import ChangePanel from '../../src/screens/manuscript/review/panel/ChangePanel';
 
 jest.mock('sn-plugin-lib', () => ({}));
@@ -29,7 +29,7 @@ const operation = {
   id: 'op1',
   kind: 'delete',
   edgeView: {edges: [{label: 'Start', before: 'big', after: 'red'}], result: null},
-} as unknown as RecognizedEditOperation;
+} as unknown as ReviewChange;
 
 function render(props: Partial<React.ComponentProps<typeof ChangePanel>> = {}) {
   const calls = {nudge: jest.fn(), drop: jest.fn(), switchTo: jest.fn(), adjusting: jest.fn()};
@@ -37,7 +37,7 @@ function render(props: Partial<React.ComponentProps<typeof ChangePanel>> = {}) {
   act(() => {
     tree = renderer.create(
       <ChangePanel
-        operation={operation}
+        change={operation}
         siblings={[{opId: 'op1', sign: {type: 'shape', shape: 'strike'}}, {opId: 'op2', sign: {type: 'number', label: '3'}}]}
         onSwitch={calls.switchTo}
         pen={null}

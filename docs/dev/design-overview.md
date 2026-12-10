@@ -137,9 +137,19 @@ The marks are read in two pure passes (`domain/marks/`, technical-design-mark-di
   `slash.ts`, `closeUp.ts`, `swap.ts` - a swap piece is read against a line - and `here.ts` for
   Insert right here), the place type (`place.ts`) and `marks/pass2.ts`: `placeReading` for one
   reading, `resolvePage` for a page in the review's order of consumption, where a reading that
-  doesn't place leaves its strokes free for the later families. `marks/drafts.ts` turns the
-  result into the review's drafts and ignored rows. `marks/markNames.ts` holds the one name of each
-  kind of mark and `changeLabel`; the help (`domain/markHelp.ts`), To decide and the review use it.
+  doesn't place leaves its strokes free for the later families.
+- **Changes**, from pass 2's marks: `marks/changes.ts` makes one `Change` per placed mark (kind,
+  textbox, range, strokes, the pen edit giving its text, the kind's own data) and one per insertion
+  placed at its caret. `marks/kinds/` is the catalogue of kinds of change (`index.ts` `KINDS`): for
+  each, its name (`changeLabel`), its margin sign, whether it is a place or a range, and how it is
+  resolved inside its textbox (one file per family: `textRange`, `insert`, `split`, `space`,
+  `punct`, `closeUp`, `swap`, `join`). `marks/assemble.ts` puts the page together: the ranges
+  after the nudges, each change by its kind, then swaps, then joins, then the paragraphs as they
+  will read, the new paragraphs, the apply plan and To decide; its output holds each
+  `ReviewChange` (the change with its pen text, status and edges) in reading order. A new kind of
+  mark touches pass 1, pass 2, `changes.ts`, its kind file and its line in `KINDS`.
+  `marks/markNames.ts` holds the one name of each kind of mark; the help (`domain/markHelp.ts`),
+  To decide and the review use it.
 
 **Linked marks and To decide.** A linked mark (its text has a number) is kept out of pass 1; its
 stored reading (`marks/storedMark.ts` `readingOfStoredMark`, on its strokes as they are now) is
@@ -161,7 +171,7 @@ locks textboxes whose font can't be read (their marks are ignored) - places inse
 carets and builds the preview in named steps; `actions/markerApply.ts` applies the plan;
 `actions/markerCalibration.ts` keeps the calibration and the pages in the diagnostics trace (pass
 2's trace is logged there). The other pure parts are in `domain/markerStrokes.ts`, `domain/markerText.ts`,
-`domain/markerTypes.ts`, `domain/markerAssembly.ts`, `domain/swapText.ts` (a swap makes the changes
+`domain/markerTypes.ts`, `domain/swapText.ts` (a swap makes the changes
 inside its parts first) and `domain/edgeShift.ts` (one to three edges per change). The analysis
 runs once; the preview is assembled from it, the tagged texts and the user's edge nudges (one
 character at a time), so the review updates without measuring again. It gives every change in

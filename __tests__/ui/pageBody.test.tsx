@@ -13,9 +13,8 @@ jest.mock('sn-plugin-lib', () => ({}));
 jest.mock('react-native-fs', () => ({}));
 jest.mock('../../src/utils/screenRefresh', () => ({requestEinkRefresh: jest.fn()}));
 const preview = {
-  hunks: [],
   fontWarning: null,
-  operations: [{id: 'op1', kind: 'replace', penEditId: 'pe1', penEditNumber: 4}],
+  changes: [{id: 'op1', kind: 'replace', owner: {penEditId: 'pe1', number: 4}}],
   toDecide: [],
   canApply: true,
   applyPlan: null,
@@ -109,8 +108,8 @@ describe('PageBody', () => {
   it('puts one sign per change on the line, left to right; a shape for a mark without text', async () => {
     const two = {
       ...preview,
-      operations: [
-        {id: 'x', kind: 'insert', penEditId: 'pe2', penEditNumber: 2},
+      changes: [
+        {id: 'x', kind: 'insert', owner: {penEditId: 'pe2', number: 2}},
         {id: 'y', kind: 'swap'},
       ],
       results: {a: {segments: [{text: 'A', style: 'inserted', op: 'x'}, {text: ' quick '}, {text: 'B', style: 'inserted', op: 'y'}], at: {x: 0, y: 8}, changes: 2}},
@@ -128,7 +127,7 @@ describe('PageBody', () => {
     const segments = ['p', 'q', 'r', 's'].flatMap(op => [{text: op.toUpperCase(), style: 'inserted', op}, {text: ' '}]);
     const four = {
       ...preview,
-      operations: ['p', 'q', 'r', 's'].map(op => ({id: op, kind: 'swap'})),
+      changes: ['p', 'q', 'r', 's'].map(op => ({id: op, kind: 'swap'})),
       results: {a: {segments, at: {p: 0, q: 2, r: 4, s: 6}, changes: 4}},
     } as unknown as EditMarkerPreview;
     const {tree, onOpen} = await draw({preview: four});
@@ -141,7 +140,7 @@ describe('PageBody', () => {
   it('puts the sign of a change over two lines only beside its first line', async () => {
     const long = {
       ...preview,
-      operations: [{id: 'i', kind: 'insert', penEditId: 'pe7', penEditNumber: 7}],
+      changes: [{id: 'i', kind: 'insert', owner: {penEditId: 'pe7', number: 7}}],
       results: {a: {segments: [{text: 'Start '}, {text: 'a long piece of new text that runs on to the next line', style: 'inserted', op: 'i'}], at: {i: 6}, changes: 1}},
     } as unknown as EditMarkerPreview;
     const {tree} = await draw({preview: long});
@@ -151,7 +150,7 @@ describe('PageBody', () => {
   it('gives a change that only puts in a space its sign and underlines the words beside it', async () => {
     const spaced = {
       ...preview,
-      operations: [{id: 's', kind: 'space'}],
+      changes: [{id: 's', kind: 'space'}],
       results: {a: {segments: [{text: 'the red'}, {text: ' ', style: 'inserted', op: 's'}, {text: 'car'}], at: {s: 7}, changes: 1}},
     } as unknown as EditMarkerPreview;
     const {tree, onOpen} = await draw({preview: spaced});
@@ -166,7 +165,7 @@ describe('PageBody', () => {
   it('underlines the words on both sides of removed text', async () => {
     const removed = {
       ...preview,
-      operations: [{id: 'd', kind: 'delete'}],
+      changes: [{id: 'd', kind: 'delete'}],
       results: {a: {segments: [{text: 'The red car'}], at: {d: 8}, changes: 1}},
     } as unknown as EditMarkerPreview;
     const {tree} = await draw({preview: removed});
@@ -228,7 +227,7 @@ describe('PageBody', () => {
   it('lists what waits for a decision on a page without text and opens the panel there', async () => {
     const empty = {
       ...preview,
-      operations: [],
+      changes: [],
       results: {},
       pageText: {textboxes: []},
       toDecide: [
@@ -249,7 +248,7 @@ describe('PageBody', () => {
   });
 
   it('says only "No text on this page." when a page without text has nothing to decide', async () => {
-    const empty = {...preview, operations: [], results: {}, pageText: {textboxes: []}} as unknown as EditMarkerPreview;
+    const empty = {...preview, changes: [], results: {}, pageText: {textboxes: []}} as unknown as EditMarkerPreview;
     const {tree} = await draw({preview: empty});
     expect(texts(tree.root)).toEqual(['No text on this page.']);
   });
@@ -259,8 +258,8 @@ describe('PageBody', () => {
       ...preview,
       base: {id: 'first'},
       results: {},
-      pageText: {textboxes: Array.from({length: 30}, (_, index) => ({...(preview.pageText as {textboxes: object[]}).textboxes[0], uuid: `p${index}`, numInPage: index, operations: []}))},
-      operations: [],
+      pageText: {textboxes: Array.from({length: 30}, (_, index) => ({...(preview.pageText as {textboxes: object[]}).textboxes[0], uuid: `p${index}`, numInPage: index, changes: []}))},
+      changes: [],
     } as unknown as EditMarkerPreview;
     const {tree} = await draw({preview: long});
     const size = () => {

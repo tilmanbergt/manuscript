@@ -2,7 +2,7 @@ import {formatBlockTag, newBlockId, parseBlockTag, pieceTag, withHeadingMark} fr
 import type {ScannedTextBox} from '../../src/domain/exportClassification';
 import {combinePages, readPages, unreadPages, type PageReview} from '../../src/domain/manuscriptPages';
 import {createEmptyPreview} from '../../src/domain/markerText';
-import type {EditMarkerPreview, RecognizedEditOperation} from '../../src/domain/markerTypes';
+import type {EditMarkerPreview, ReviewChange} from '../../src/domain/markerTypes';
 import {
   buildOutline,
   matchesFilter,
@@ -12,32 +12,28 @@ import {
   serializeBlockStatuses,
 } from '../../src/domain/outlineModel';
 
-const operation = (id: string, num: number, target = 'tb'): RecognizedEditOperation => ({
+const change = (id: string, num: number, target = 'tb'): ReviewChange => ({
   id,
-  kind: 'delete',
-  markerUuid: id,
-  markerNumInPage: 1,
-  consumedMarkerNums: [1],
-  targetTextboxUuid: target,
-  targetTextboxNumInPage: num,
+  kind: target.startsWith('new:') ? 'newParagraph' : 'delete',
+  uuid: target,
+  numInPage: num,
   lineIndex: 0,
-  summary: '',
-  detail: '',
-  words: [],
+  range: {kind: 'delete', start: 0, end: 0},
+  strokes: [1],
   textStart: 0,
 });
 
-const preview = (ops: RecognizedEditOperation[], extra: Partial<EditMarkerPreview> = {}): EditMarkerPreview => ({
+const preview = (ops: ReviewChange[], extra: Partial<EditMarkerPreview> = {}): EditMarkerPreview => ({
   ...createEmptyPreview(),
-  operations: ops,
+  changes: ops,
   ...extra,
 });
 
 describe('manuscript pages', () => {
-  const plan = (page: number) => ({notePath: '/n', page, operations: [operation(`p${page}`, 3)], recognizedMarkerNums: [1], textMutations: [], penEditIds: [], insertions: []});
+  const plan = (page: number) => ({notePath: '/n', page, changes: [change(`p${page}`, 3)], recognizedMarkerNums: [1], textMutations: [], penEditIds: [], insertions: []});
   const pages: Record<number, PageReview> = {
-    2: {state: 'read', preview: preview([operation('b', 4)], {canApply: true, applyPlan: plan(2), pendingCount: 1})},
-    0: {state: 'read', preview: preview([operation('a', 3)], {canApply: true, applyPlan: plan(0)})},
+    2: {state: 'read', preview: preview([change('b', 4)], {canApply: true, applyPlan: plan(2), pendingCount: 1})},
+    0: {state: 'read', preview: preview([change('a', 3)], {canApply: true, applyPlan: plan(0)})},
     1: {state: 'reading'},
     3: {state: 'failed', message: 'x'},
   };
@@ -119,7 +115,7 @@ describe('outline', () => {
     const blocks = buildOutline(
       [item(0, 3, 'Rest', {role: 'heading', userData: tag}), item(0, 5, long), item(1, 2, 'Other page')],
       {'b-1': 'final'},
-      {0: {state: 'read', preview: preview([operation('x', 5), operation('y', 5), operation('z', 0, 'new:pe')])}},
+      {0: {state: 'read', preview: preview([change('x', 5), change('y', 5), change('z', 0, 'new:pe')])}},
     );
     expect(blocks.map(block => [block.key, block.kind, block.status, block.pendingEdits])).toEqual([
       ['b-1', 'paragraph', 'final', 0],

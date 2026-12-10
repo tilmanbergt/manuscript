@@ -165,12 +165,3 @@ export function composeSwap(
     capsAvailable: capsAvailable(a, b, sentenceStart),
   };
 }
-
-/** "big" ⇄ "red": the two parts for the review's row, shortened. */
-export function swapSummary(a: string, b: string, limit = 24): string {
-  const short = (part: string) => {
-    const clean = part.replace(/\s+/g, ' ').trim();
-    return clean.length > limit ? `${clean.slice(0, limit - 1)}…` : clean;
-  };
-  return `"${short(a)}" ⇄ "${short(b)}"`;
-}

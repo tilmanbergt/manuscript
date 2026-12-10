@@ -66,20 +66,3 @@ export function characterAt(words: WordWithEdges[], x: number): number | null {
   }
   return null;
 }
-
-/**
- * "bigg[er]": the word(s) around a letter-level range with the marked part in brackets, for the
- * review's rows. Shortened to `limit` characters around the range.
- */
-export function bracketSnippet(text: string, start: number, end: number, limit = 12): string {
-  let from = start;
-  while (from > 0 && !/\s/.test(text.charAt(from - 1)) && start - from < limit) {
-    from -= 1;
-  }
-  let to = end;
-  while (to < text.length && !/\s/.test(text.charAt(to)) && to - end < limit) {
-    to += 1;
-  }
-  const marked = text.slice(start, end).replace(/\s+/g, ' ');
-  return `${text.slice(from, start)}[${marked}]${text.slice(end, to)}`;
-}

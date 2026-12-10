@@ -93,14 +93,14 @@ describe('To decide sides', () => {
   });
 
   it('unclear: a reading offered, its place, then Here; Ignore; Remove strokes', () => {
-    const draft = {range: {kind: 'delete' as const, start: 4, end: 5}, operation: {id: 'op'} as never};
+    const change = {id: 'op', range: {kind: 'delete' as const, start: 4, end: 5}} as never;
     const {tree, calls} = render({
       ...base,
       summary: 'Slash',
       words: 'big',
       ignore: {rect: base.rect as NonNullable<typeof base.rect>, hash: 'a'},
       removableNums: [5],
-      options: [{label: 'Slash', reason: null, at: {...at, end: 5}, text: TEXT, draft}],
+      options: [{label: 'Slash', reason: null, at: {...at, end: 5}, text: TEXT, change}],
     });
     expect(JSON.stringify(tree.toJSON())).toContain('Under it');
     expect(JSON.stringify(tree.toJSON())).toContain('the ig red');

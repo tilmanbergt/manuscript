@@ -6,7 +6,7 @@
  */
 import {useCallback, useState} from 'react';
 import {nudgeShift, type EdgeShift} from '../../../domain/edgeShift';
-import type {RowOptions} from '../../../domain/markerAssembly';
+import type {RowOptions} from '../../../domain/marks/assemble';
 import type {PunctuationChar} from '../../../domain/marks/shapes/punct';
 import type {KeptChoice} from '../../../domain/reviewChoiceKeys';
 

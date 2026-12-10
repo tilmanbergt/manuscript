@@ -144,7 +144,7 @@ export default function ToDecideSide({
           {item.kind === 'placeOpen' ? (
             <PillButton size="small" primary label="Here" onPress={() => onHere(edges)} disabled={busy || !item.guess} />
           ) : null}
-          {item.kind === 'unclear' && chosen?.draft ? (
+          {item.kind === 'unclear' && chosen?.change ? (
             <PillButton size="small" primary label="Here" onPress={() => onHere(edges, option ?? undefined)} disabled={busy} />
           ) : null}
           {item.kind === 'noMark' ? (

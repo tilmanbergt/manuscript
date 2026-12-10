@@ -20,10 +20,10 @@ jest.mock('../../src/screens/manuscript/review/PageBody', () => ({
   default: ({renderPanel}: {renderPanel: (frame: object) => React.ReactNode}) => renderPanel({panelX: 600, panelWidth: 300}),
 }));
 
-const operation = (nums: number[]) => ({id: 'op1', kind: 'delete', consumedMarkerNums: nums, edgeView: null});
+const change = (nums: number[]) => ({id: 'op1', kind: 'delete', strokes: nums, edgeView: null});
 const viewWith = (nums: number[]): ManuscriptView =>
   ({
-    entries: [{key: '0:op1', page: 0, hunk: {label: 'Delete', meta: ''}, operation: operation(nums)}],
+    entries: [{key: '0:op1', page: 0, change: change(nums)}],
     toDecide: [],
     notes: [],
     plans: [],

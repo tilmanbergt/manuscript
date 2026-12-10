@@ -1,7 +1,8 @@
 import {SPLIT_SIGN} from '../../src/domain/paragraphMarks';
-import {assembleMarkerPreview, penOperationStatus} from '../../src/domain/markerAssembly';
-import type {EditMarkerPreview, MarkerPreviewBase, OperationDraft, PenTextState} from '../../src/domain/markerTypes';
-import {changeLabel} from '../../src/domain/marks/markNames';
+import {assembleMarkerPreview} from '../../src/domain/marks/assemble';
+import {penOperationStatus} from '../../src/domain/marks/kinds/common';
+import type {Change, EditMarkerPreview, MarkerPreviewBase, PenTextState} from '../../src/domain/markerTypes';
+import {changeLabel} from '../../src/domain/marks/kinds';
 
 const TEXT = 'This can feel humble, but not because';
 
@@ -21,31 +22,33 @@ const textbox = {
   textEditable: 0,
 };
 
-const draft = (id: string, start: number, end: number, extra: Partial<OperationDraft['operation']> = {}): OperationDraft => ({
-  range: {kind: extra.penEditId ? 'replace' : 'delete', start, end},
-  operation: {
-    id,
-    kind: extra.penEditId ? 'replace' : 'delete',
-    markerUuid: id,
-    markerNumInPage: extra.markerNumInPage ?? 4,
-    consumedMarkerNums: extra.consumedMarkerNums ?? [4],
-    targetTextboxUuid: 'tb',
-    targetTextboxNumInPage: 2,
-    lineIndex: 0,
-    summary: '',
-    detail: '',
-    words: [TEXT.slice(start, end)],
-    textStart: start,
-    ...extra,
-  },
+/** A strike over [start, end) in textbox 2; with an owner, a replacement by its text. */
+const change = (id: string, start: number, end: number, extra: Partial<Change> = {}): Change => ({
+  id,
+  kind: extra.owner ? 'replace' : 'delete',
+  uuid: 'tb',
+  numInPage: 2,
+  lineIndex: 0,
+  range: {kind: extra.owner ? 'replace' : 'delete', start, end},
+  strokes: [4],
+  ...extra,
 });
 
-const replaceDraft = draft('r', 14, 21, {penEditId: 'pe1', penEditNumber: 1, consumedMarkerNums: [4, 5, 6]});
+/** A pen edit's text put in at a caret at `offset`. */
+const insertion = (penEditId: string, number: number, offset: number, insertMode: Change['insertMode']): Change => ({
+  ...change(`insert:${penEditId}`, offset, offset, {strokes: []}),
+  kind: 'insert',
+  range: {kind: 'replace', start: offset, end: offset},
+  owner: {penEditId, number},
+  insertMode,
+});
+
+const replaceChange = change('r', 14, 21, {owner: {penEditId: 'pe1', number: 1}, strokes: [4, 5, 6]});
 
 const base = (overrides: Partial<MarkerPreviewBase> = {}): MarkerPreviewBase => ({
   notePath: '/n.note',
   page: 17,
-  drafts: [replaceDraft],
+  changes: [replaceChange],
   toDecide: [],
   markPoints: {},
   pageRects: [],
@@ -85,8 +88,8 @@ describe('penOperationStatus', () => {
 describe('assembleMarkerPreview', () => {
   it('shows a placeholder and applies nothing while a replacement is recognized', () => {
     const preview = assembleMarkerPreview(base(), {pe1: state({status: 'recognizing', text: ''})});
-    expect(preview.operations[0].penStatus).toBe('recognizing');
-    expect(changeLabel(preview.operations[0])).toBe('Replace 1');
+    expect(preview.changes[0].penStatus).toBe('recognizing');
+    expect(changeLabel(preview.changes[0])).toBe('Replace 1');
     expect(resultText(preview, 'tb')).toBe('This can feel [~‹replacement 1 being recognized…›] but not because');
     expect(preview.applyPlan).toBeNull();
     expect(preview.pendingCount).toBe(1);
@@ -106,7 +109,7 @@ describe('assembleMarkerPreview', () => {
   });
 
   it('keeps a replacement without text and its marks for later, but applies the rest', () => {
-    const preview = assembleMarkerPreview(base({drafts: [replaceDraft, draft('d', 26, 29, {consumedMarkerNums: [9]})]}), {
+    const preview = assembleMarkerPreview(base({changes: [replaceChange, change('d', 26, 29, {strokes: [9]})]}), {
       pe1: state({status: 'failed', text: ''}),
     });
     expect(preview.applyPlan?.textMutations[0].nextText).toBe('This can feel humble, but because');
@@ -117,7 +120,7 @@ describe('assembleMarkerPreview', () => {
 
   it('adds a ready gap insertion as a new paragraph', () => {
     const insertionBase = base({
-      drafts: [],
+      changes: [],
       textboxes: [],
       insertions: [
         {
@@ -135,8 +138,8 @@ describe('assembleMarkerPreview', () => {
       penEdits: [{id: 'pe2', kind: 'insertion', number: 2, pictureUri: null}],
     });
     const waiting = assembleMarkerPreview(insertionBase, {});
-    expect(waiting.operations[0]).toMatchObject({kind: 'insert', penStatus: 'recognizing'});
-    expect(changeLabel(waiting.operations[0])).toBe('New paragraph 2');
+    expect(waiting.changes[0]).toMatchObject({kind: 'newParagraph', penStatus: 'recognizing'});
+    expect(changeLabel(waiting.changes[0])).toBe('New paragraph 2');
     expect(waiting.newParagraphs?.[0]).toMatchObject({aboveNumInPage: 2, segments: [{style: 'muted'}]});
     expect(waiting.applyPlan).toBeNull();
 
@@ -149,27 +152,8 @@ describe('assembleMarkerPreview', () => {
 
   it('puts a caret insertion into the paragraph with the spaces it needs', () => {
     // Caret after "humble," (offset 21): the text goes in before " but".
-    const caretDraft: OperationDraft = {
-      range: {kind: 'replace', start: 21, end: 21},
-      operation: {
-        id: 'insert:pe3',
-        kind: 'insert',
-        markerUuid: 'pe3',
-        markerNumInPage: 0,
-        consumedMarkerNums: [],
-        targetTextboxUuid: 'tb',
-        targetTextboxNumInPage: 2,
-        lineIndex: 0,
-        summary: '',
-        detail: '',
-        words: [],
-        textStart: 21,
-        penEditId: 'pe3',
-        penEditNumber: 3,
-        insertMode: 'betweenWords',
-      },
-    };
-    const caretBase = base({drafts: [caretDraft], penEdits: [{id: 'pe3', kind: 'insertion', number: 3, pictureUri: null}]});
+    const caretChange = insertion('pe3', 3, 21, 'betweenWords');
+    const caretBase = base({changes: [caretChange], penEdits: [{id: 'pe3', kind: 'insertion', number: 3, pictureUri: null}]});
 
     const waiting = assembleMarkerPreview(caretBase, {});
     expect(waiting.applyPlan).toBeNull();
@@ -178,47 +162,30 @@ describe('assembleMarkerPreview', () => {
     const ready = assembleMarkerPreview(caretBase, {pe3: state({text: 'even proud'})});
     expect(ready.applyPlan?.textMutations[0].nextText).toBe('This can feel humble, even proud but not because');
     expect(ready.applyPlan?.penEditIds).toEqual(['pe3']);
-    expect(ready.operations[0].summary).toBe('Insert "even proud"');
+    expect(ready.changes[0]).toMatchObject({replacementText: 'even proud', penStatus: 'ready'});
   });
 
   it('puts a caret insertion inside a word as written', () => {
-    const inWord: OperationDraft = {
-      range: {kind: 'replace', start: 18, end: 18},
-      operation: {...draft('i', 18, 18).operation, kind: 'insert', id: 'insert:pe4', penEditId: 'pe4', penEditNumber: 4, consumedMarkerNums: [], insertMode: 'inWord'},
-    };
-    const ready = assembleMarkerPreview(base({drafts: [inWord]}), {pe4: state({text: 'b'})});
+    const inWord = insertion('pe4', 4, 18, 'inWord');
+    const ready = assembleMarkerPreview(base({changes: [inWord]}), {pe4: state({text: 'b'})});
     expect(ready.applyPlan?.textMutations[0].nextText).toBe('This can feel humbble, but not because');
   });
 
   it('makes a paragraph break on its own a split sign, shown as a paragraph end', () => {
-    const split: OperationDraft = {
-      range: {kind: 'replace', start: 22, end: 22},
-      operation: {...draft('s', 22, 22).operation, kind: 'split', id: 'split:m', consumedMarkerNums: [41]},
-    };
-    const preview = assembleMarkerPreview(base({drafts: [split]}), {});
+    const split: Change = {...change('split:m', 22, 22, {strokes: [41]}), kind: 'split', range: {kind: 'replace', start: 22, end: 22}};
+    const preview = assembleMarkerPreview(base({changes: [split]}), {});
     expect(preview.applyPlan?.textMutations[0].nextText).toBe(`This can feel humble, ${SPLIT_SIGN}but not because`);
     expect(preview.applyPlan?.recognizedMarkerNums).toEqual([41]);
     expect(resultText(preview, 'tb')).toContain('¶');
   });
 
   it('puts an insertion at a paragraph caret between two split signs', () => {
-    const caret: OperationDraft = {
-      range: {kind: 'replace', start: 22, end: 22},
-      operation: {
-        ...draft('p', 22, 22).operation,
-        kind: 'insert',
-        id: 'insert:pe9',
-        penEditId: 'pe9',
-        penEditNumber: 9,
-        consumedMarkerNums: [],
-        insertMode: 'paragraph',
-      },
-    };
-    const ready = assembleMarkerPreview(base({drafts: [caret]}), {pe9: state({text: 'A new thought.'})});
+    const caret = insertion('pe9', 9, 22, 'paragraph');
+    const ready = assembleMarkerPreview(base({changes: [caret]}), {pe9: state({text: 'A new thought.'})});
     expect(ready.applyPlan?.textMutations[0].nextText).toBe(
       `This can feel humble, ${SPLIT_SIGN}A new thought.${SPLIT_SIGN}but not because`,
     );
-    const waiting = assembleMarkerPreview(base({drafts: [caret]}), {});
+    const waiting = assembleMarkerPreview(base({changes: [caret]}), {});
     expect(waiting.applyPlan).toBeNull();
   });
 
@@ -246,122 +213,104 @@ describe('assembleMarkerPreview', () => {
 describe('swaps and spaces in the assembly', () => {
   // TEXT = 'This can feel humble, but not because'
   // "can feel" (5–13) ⇄ "humble," (14–21): A = "can feel", B = "humble,".
-  const swapDraft: OperationDraft = {
+  const swapChange: Change = {
+    ...change('swap:s', 5, 21, {strokes: [9]}),
+    kind: 'swap',
     range: {kind: 'replace', start: 5, end: 21, replacementText: ''},
-    operation: {
-      id: 'swap:s',
-      kind: 'swap',
-      markerUuid: 's',
-      markerNumInPage: 9,
-      consumedMarkerNums: [9],
-      targetTextboxUuid: 'tb',
-      targetTextboxNumInPage: 2,
-      lineIndex: 0,
-      summary: 'Swap',
-      detail: '',
-      words: ['can feel', 'humble,'],
-      textStart: 5,
-      swap: {zones: {a0: 5, a1: 13, b0: 14, b1: 21}, fixCase: true, capsAvailable: false},
-    },
+    swap: {zones: {a0: 5, a1: 13, b0: 14, b1: 21}, fixCase: true, capsAvailable: false},
   };
   const textOf = (preview: ReturnType<typeof assembleMarkerPreview>) =>
     preview.applyPlan?.textMutations[0]?.nextText;
 
   it('swaps on its own, punctuation staying in its slot', () => {
-    const preview = assembleMarkerPreview(base({drafts: [swapDraft], penEdits: []}), {});
+    const preview = assembleMarkerPreview(base({changes: [swapChange], penEdits: []}), {});
     expect(textOf(preview)).toBe('This humble can feel, but not because');
-    expect(preview.operations[0].kind).toBe('swap');
+    expect(preview.changes[0].kind).toBe('swap');
     expect(preview.applyPlan?.recognizedMarkerNums).toEqual([9]);
   });
 
   it('makes a delete inside a part first, and marks it as inside the swap', () => {
-    const deleteFeel = draft('d', 9, 13, {markerNumInPage: 7, consumedMarkerNums: [7]});
-    const preview = assembleMarkerPreview(base({drafts: [deleteFeel, swapDraft], penEdits: []}), {});
+    const deleteFeel = change('d', 9, 13, {strokes: [7]});
+    const preview = assembleMarkerPreview(base({changes: [deleteFeel, swapChange], penEdits: []}), {});
     expect(textOf(preview)).toBe('This humble can, but not because');
-    expect(preview.operations.find(op => op.id === 'd')?.insideSwap).toBe('swap:s');
+    expect(preview.changes.find(op => op.id === 'd')?.insideSwap).toBe('swap:s');
     expect(preview.applyPlan?.recognizedMarkerNums.sort()).toEqual([7, 9]);
   });
 
   it('waits for a replacement inside it that is being recognized, then swaps with it', () => {
-    const replaceHumble = draft('r', 14, 20, {penEditId: 'pe1', penEditNumber: 1, consumedMarkerNums: [4]});
-    const waiting = assembleMarkerPreview(base({drafts: [replaceHumble, swapDraft]}), {});
-    expect(waiting.operations.find(op => op.kind === 'swap')?.swap?.waitingFor).toEqual(['r']);
+    const replaceHumble = change('r', 14, 20, {owner: {penEditId: 'pe1', number: 1}, strokes: [4]});
+    const waiting = assembleMarkerPreview(base({changes: [replaceHumble, swapChange]}), {});
+    expect(waiting.changes.find(op => op.kind === 'swap')?.swap?.waitingFor).toEqual(['r']);
     expect(waiting.applyPlan).toBeNull();
-    const ready = assembleMarkerPreview(base({drafts: [replaceHumble, swapDraft]}), {pe1: state()});
+    const ready = assembleMarkerPreview(base({changes: [replaceHumble, swapChange]}), {pe1: state()});
     expect(textOf(ready)).toBe('This proud can feel, but not because');
   });
 
   it('reports a conflict under Ignored and keeps the other change', () => {
-    const crossing = draft('x', 10, 18, {markerNumInPage: 7, consumedMarkerNums: [7]});
-    const preview = assembleMarkerPreview(base({drafts: [crossing, swapDraft], penEdits: []}), {});
-    expect(preview.operations.map(op => op.kind)).toEqual(['delete']);
+    const crossing = change('x', 10, 18, {strokes: [7]});
+    const preview = assembleMarkerPreview(base({changes: [crossing, swapChange], penEdits: []}), {});
+    expect(preview.changes.map(op => op.kind)).toEqual(['delete']);
     expect(preview.toDecide[0].reason).toContain('reaches over an edge');
     expect(preview.toDecide[0].removableNums).toEqual([9]);
     expect(preview.toDecide[0].kind).toBe('unclear');
   });
 
   it('puts a space in at its place', () => {
-    const space: OperationDraft = {
-      range: {kind: 'replace', start: 4, end: 4, replacementText: ' '},
-      operation: {...swapDraft.operation, id: 'space:c', kind: 'space', swap: undefined, consumedMarkerNums: [3]},
-    };
+    const space: Change = {...change('space:c', 4, 4, {strokes: [3]}), kind: 'space', range: {kind: 'replace', start: 4, end: 4, replacementText: ' '}};
     const preview = assembleMarkerPreview(
-      base({drafts: [space], penEdits: [], textboxes: [{...textbox, originalText: 'Thiscan go'}]}),
+      base({changes: [space], penEdits: [], textboxes: [{...textbox, originalText: 'Thiscan go'}]}),
       {},
     );
     expect(textOf(preview)).toBe('This can go');
   });
 
   it('moves the capital when asked, by the review choice', () => {
-    const capital: OperationDraft = {
-      ...swapDraft,
+    const capital: Change = {
+      ...swapChange,
       range: {kind: 'replace', start: 0, end: 8, replacementText: ''},
-      operation: {...swapDraft.operation, swap: {zones: {a0: 0, a1: 4, b0: 5, b1: 8}, fixCase: true, capsAvailable: false}},
+      swap: {zones: {a0: 0, a1: 4, b0: 5, b1: 8}, fixCase: true, capsAvailable: false},
     };
-    const preview = assembleMarkerPreview(base({drafts: [capital], penEdits: []}), {});
+    const preview = assembleMarkerPreview(base({changes: [capital], penEdits: []}), {});
     expect(textOf(preview)?.startsWith('Can this feel')).toBe(true);
-    expect(preview.operations[0].swap?.capsAvailable).toBe(true);
-    const off = assembleMarkerPreview(base({drafts: [capital], penEdits: []}), {}, null, {}, {'swap:s': {fixCase: false}});
+    expect(preview.changes[0].swap?.capsAvailable).toBe(true);
+    const off = assembleMarkerPreview(base({changes: [capital], penEdits: []}), {}, null, {}, {'swap:s': {fixCase: false}});
     expect(textOf(off)?.startsWith('can This feel')).toBe(true);
   });
 
   it('moves its three edges: start of A, where the parts meet, end of B', () => {
-    const swap = assembleMarkerPreview(base({drafts: [swapDraft], penEdits: []}), {});
-    expect(swap.operations[0].edgeView?.edges.map(edge => edge.label)).toEqual(['Start of A', 'A | B', 'End of B']);
+    const swap = assembleMarkerPreview(base({changes: [swapChange], penEdits: []}), {});
+    expect(swap.changes[0].edgeView?.edges.map(edge => edge.label)).toEqual(['Start of A', 'A | B', 'End of B']);
     // "can feel" ⇄ "humble," → one more word in A: "This can feel humble" stays, the meeting point
     // moves left to "can" ⇄ "feel humble,".
-    const nudged = assembleMarkerPreview(base({drafts: [swapDraft], penEdits: []}), {}, null, {'swap:s': [0, -5, 0]});
+    const nudged = assembleMarkerPreview(base({changes: [swapChange], penEdits: []}), {}, null, {'swap:s': [0, -5, 0]});
     expect(textOf(nudged)).toBe('This feel humble can, but not because');
-    expect(nudged.operations[0].swap?.zones).toEqual({a0: 5, a1: 8, b0: 9, b1: 21});
+    expect(nudged.changes[0].swap?.zones).toEqual({a0: 5, a1: 8, b0: 9, b1: 21});
   });
 
   it('shows the swapped parts in bold', () => {
-    const plain: OperationDraft = {
-      ...swapDraft,
-      operation: {...swapDraft.operation, swap: {zones: {a0: 5, a1: 8, b0: 9, b1: 13}, fixCase: false, capsAvailable: false}},
-    };
-    const preview = assembleMarkerPreview(base({drafts: [plain], penEdits: []}), {});
-    expect(changeLabel(preview.operations[0])).toBe('Swap');
+    const plain: Change = {...swapChange, swap: {zones: {a0: 5, a1: 8, b0: 9, b1: 13}, fixCase: false, capsAvailable: false}};
+    const preview = assembleMarkerPreview(base({changes: [plain], penEdits: []}), {});
+    expect(changeLabel(preview.changes[0])).toBe('Swap');
     expect(resultText(preview, 'tb')).toBe('This [+feel can] humble, but not because');
   });
 });
 
 describe('reading order', () => {
-  it('lists changes in reading order, also when drafts come out of order', () => {
+  it('lists changes in reading order, also when they come out of order', () => {
     const preview = assembleMarkerPreview(
-      base({drafts: [draft('late', 26, 29, {consumedMarkerNums: [9]}), draft('early', 5, 8, {consumedMarkerNums: [8]})], penEdits: []}),
+      base({changes: [change('late', 26, 29, {strokes: [9]}), change('early', 5, 8, {strokes: [8]})], penEdits: []}),
       {},
     );
-    expect(preview.operations.map(operation => operation.id)).toEqual(['early', 'late']);
+    expect(preview.changes.map(item => item.id)).toEqual(['early', 'late']);
   });
 
   it('puts a new paragraph right after the textbox above it', () => {
     const second = {...textbox, uuid: 'tb2', numInPage: 5, textRect: {left: 144, top: 600, right: 1248, bottom: 700}};
     const preview = assembleMarkerPreview(
       base({
-        drafts: [
-          draft('below', 0, 4, {targetTextboxUuid: 'tb2', targetTextboxNumInPage: 5, consumedMarkerNums: [11]}),
-          draft('above', 5, 8, {consumedMarkerNums: [8]}),
+        changes: [
+          change('below', 0, 4, {uuid: 'tb2', numInPage: 5, strokes: [11]}),
+          change('above', 5, 8, {strokes: [8]}),
         ],
         textboxes: [textbox, second],
         insertions: [
@@ -381,7 +330,7 @@ describe('reading order', () => {
       }),
       {pe2: state({text: 'A new thought.'})},
     );
-    expect(preview.operations.map(changeLabel)).toEqual(['Delete', 'New paragraph 2', 'Delete']);
+    expect(preview.changes.map(changeLabel)).toEqual(['Delete', 'New paragraph 2', 'Delete']);
     expect(preview.newParagraphs?.[0].segments).toEqual([{text: 'A new thought.', style: 'inserted'}]);
   });
 });

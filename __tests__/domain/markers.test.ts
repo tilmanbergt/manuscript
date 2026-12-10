@@ -6,7 +6,6 @@ import {
 } from '../../src/domain/markerStrokes';
 import {
   applyTextMutationRangesDetailed,
-  formatOperationSnippet,
   mergeHighlightRanges,
 } from '../../src/domain/markerText';
 import type {EditMarkerApplyPlan, StrokeStats} from '../../src/domain/markerTypes';
@@ -70,11 +69,6 @@ describe('marker text changes', () => {
       {start: 5, end: 8},
     ]);
   });
-
-  it('words the operations for the review', () => {
-    expect(formatOperationSnippet('replace', ['old', 'text'], 'new')).toBe('Replace "old text" -> "new"');
-    expect(formatOperationSnippet('delete', ['gone'])).toBe('Delete "gone"');
-  });
 });
 
 describe('edit-marker backup', () => {
@@ -82,7 +76,7 @@ describe('edit-marker backup', () => {
     const plan: EditMarkerApplyPlan = {
       notePath: '/note.note',
       page: 2,
-      operations: [],
+      changes: [],
       recognizedMarkerNums: [],
       penEditIds: [],
       insertions: [],

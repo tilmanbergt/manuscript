@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {analyzeMarkerPage} from '../../src/actions/markerPageAnalysis';
 import type {EditMarkerPreview} from '../../src/domain/markerTypes';
-import {changeLabel} from '../../src/domain/marks/markNames';
+import {changeLabel} from '../../src/domain/marks/kinds';
 import {NOTE_PATH, servePage} from './golden/host';
 import {GOLDEN_PAGES} from './golden/pages';
 
@@ -47,23 +47,24 @@ function record(preview: EditMarkerPreview) {
   const numOf = new Map((preview.base?.textboxes ?? []).map(textbox => [textbox.uuid, textbox.numInPage]));
   const plan = preview.applyPlan;
   return clean({
-    changes: preview.operations.map(operation => ({
-      kind: operation.kind,
-      label: changeLabel(operation),
-      textbox: operation.targetTextboxNumInPage,
-      line: operation.lineIndex,
-      textStart: operation.textStart,
-      strokes: operation.consumedMarkerNums,
-      penEdit: operation.penEditNumber,
-      penStatus: operation.penStatus,
-      insertMode: operation.insertMode,
-      uncertain: operation.uncertain,
-      punct: operation.punct,
-      swap: operation.swap ? {zones: operation.swap.zones, capsAvailable: operation.swap.capsAvailable} : undefined,
-      closeUp: operation.closeUp ? {gapStart: operation.closeUp.gapStart, gapEnd: operation.closeUp.gapEnd} : undefined,
-      join: operation.join ? {below: operation.join.belowNumInPage} : undefined,
-      insideSwap: operation.insideSwap ? true : undefined,
-    }))
+    changes: preview.changes
+      .map(change => ({
+        kind: change.kind,
+        label: changeLabel(change),
+        textbox: change.numInPage,
+        line: change.lineIndex,
+        textStart: change.textStart,
+        strokes: change.strokes,
+        penEdit: change.owner?.number,
+        penStatus: change.penStatus,
+        insertMode: change.insertMode,
+        uncertain: change.uncertain,
+        punct: change.punct,
+        swap: change.swap ? {zones: change.swap.zones, capsAvailable: change.swap.capsAvailable} : undefined,
+        closeUp: change.closeUp ? {gapStart: change.closeUp.gapStart, gapEnd: change.closeUp.gapEnd} : undefined,
+        join: change.join ? {below: change.join.belowNumInPage} : undefined,
+        insideSwap: change.insideSwap ? true : undefined,
+      }))
       // By place, so the record doesn't depend on the order the assembly builds them in.
       .sort((a, b) => a.textbox - b.textbox || a.textStart - b.textStart || a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label)),
     results: Object.entries(preview.results)
@@ -92,7 +93,7 @@ function record(preview: EditMarkerPreview) {
     })),
     applyPlan: plan
       ? {
-          changes: plan.operations.length,
+          changes: plan.changes.length,
           strokes: [...plan.recognizedMarkerNums].sort((a, b) => a - b),
           penEdits: plan.penEditIds.length,
           after: plan.textMutations.map(mutation => ({textbox: mutation.numInPage, text: mutation.nextText})),

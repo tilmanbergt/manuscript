@@ -1,4 +1,4 @@
-import type {RecognizedEditOperation} from '../../src/domain/markerTypes';
+import type {Change} from '../../src/domain/markerTypes';
 import {resolvePage} from '../../src/domain/marks/pass2';
 import {
   isIgnored,
@@ -132,25 +132,21 @@ describe('To decide from a page', () => {
 });
 
 describe('a change left out (§13.3 Q5)', () => {
-  const operation = (penEditId?: string): RecognizedEditOperation => ({
+  const TEXT = 'the big red car';
+  const change = (penEditId?: string): Change => ({
     id: 'op',
     kind: 'closeUp',
-    markerUuid: 's4',
-    markerNumInPage: 4,
-    consumedMarkerNums: [4],
-    targetTextboxUuid: 'tb1',
-    targetTextboxNumInPage: 1,
+    uuid: 'tb1',
+    numInPage: 1,
     lineIndex: 0,
-    summary: 'Close up · red|car',
-    detail: '',
-    words: [],
-    textStart: 11,
-    ...(penEditId ? {penEditId, penEditNumber: 3} : {}),
+    range: {kind: 'replace', start: 11, end: 12, replacementText: '', joins: true},
+    strokes: [4],
+    ...(penEditId ? {owner: {penEditId, number: 3}} : {}),
   });
   const points = {4: [100, 240, 140, 250, 180, 240]};
 
   it('a linked one: place open at its place', () => {
-    expect(leftOutItem(operation('pe-3'), 'Another change at its gap.', points)).toMatchObject({
+    expect(leftOutItem(change('pe-3'), 'Another change at its gap.', points, TEXT)).toMatchObject({
       kind: 'placeOpen',
       penEditId: 'pe-3',
       number: 3,
@@ -160,8 +156,9 @@ describe('a change left out (§13.3 Q5)', () => {
   });
 
   it('a plain one: unclear, its strokes removable', () => {
-    expect(leftOutItem(operation(), 'Another change at its gap.', points)).toMatchObject({
+    expect(leftOutItem(change(), 'Another change at its gap.', points, TEXT)).toMatchObject({
       kind: 'unclear',
+      summary: 'Close up',
       reason: 'Another change at its gap.',
       removableNums: [4],
       strokes: [points[4]],
@@ -205,7 +202,7 @@ describe('what To decide offers (§5.3)', () => {
     const [item] = unclearItems(resolvePage(strokes, views).refused, strokesById(strokes), views);
     const [option] = decideOptions(item.readings, views, new Map([['s1', 1]]));
     expect(option).toMatchObject({label: 'One letter', reason: expect.stringContaining('one letter'), at: {start: 18, end: 19}, text: TEXT});
-    expect(option.draft?.range).toEqual({kind: 'delete', start: 18, end: 19});
+    expect(option.change?.range).toEqual({kind: 'delete', start: 18, end: 19});
   });
 
   it('shows a place with its edges moved, and the text as it will read', () => {

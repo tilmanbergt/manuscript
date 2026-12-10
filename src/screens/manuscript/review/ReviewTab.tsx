@@ -11,12 +11,12 @@
  */
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
-import {dropItemOfOperation, dropItemOfToDecide, type DropItem} from '../../../actions/editMarkerDrop';
+import {dropItemOfChange, dropItemOfToDecide, type DropItem} from '../../../actions/editMarkerDrop';
 import {unreadPages} from '../../../domain/manuscriptPages';
 import type {PenTextState} from '../../../domain/markerTypes';
 import type {PageFrame} from '../../../domain/pageView/pageFrame';
 import {marginSignOf} from '../../../domain/pageView/marginSigns';
-import {changeLabel} from '../../../domain/marks/markNames';
+import {changeLabel} from '../../../domain/marks/kinds';
 import type {Hit} from '../../../domain/pageView/pageViewHits';
 import {plural} from '../../../domain/plural';
 import EmptyState from '../../../ui/EmptyState';
@@ -104,7 +104,7 @@ export default function ReviewTab({
     if (!focusPenEditId) {
       return null;
     }
-    const entry = view.entries.find(item => item.operation.penEditId === focusPenEditId);
+    const entry = view.entries.find(item => item.change.owner?.penEditId === focusPenEditId);
     if (entry) {
       return {page: entry.page, subject: {kind: 'change' as const, key: entry.key}};
     }
@@ -123,8 +123,8 @@ export default function ReviewTab({
 
   const selectedPreview = selected ? pages[selected.page] : undefined;
   const selectedPen =
-    selected?.operation.penEditId && selectedPreview?.state === 'read'
-      ? selectedPreview.preview.penEdits.find(penEdit => penEdit.id === selected.operation.penEditId) ?? null
+    selected?.change.owner?.penEditId && selectedPreview?.state === 'read'
+      ? selectedPreview.preview.penEdits.find(penEdit => penEdit.id === selected.change.owner?.penEditId) ?? null
       : null;
   const decidedReview = decided ? pages[decided.page] : undefined;
   const decidedPen =
@@ -132,8 +132,8 @@ export default function ReviewTab({
   const {setSelectedPenEdit} = review;
   // The open pen edit is recognized first.
   useEffect(() => {
-    setSelectedPenEdit(selected?.operation.penEditId ?? decidedPen?.id ?? null);
-  }, [decidedPen?.id, selected?.operation.penEditId, setSelectedPenEdit]);
+    setSelectedPenEdit(selected?.change.owner?.penEditId ?? decidedPen?.id ?? null);
+  }, [decidedPen?.id, selected?.change.owner?.penEditId, setSelectedPenEdit]);
 
   const askDrop = (title: string, at: number, items: DropItem[], forAttention: boolean) => {
     setEditing(false);
@@ -141,7 +141,7 @@ export default function ReviewTab({
   };
   // The open item's drop as it is now.
   const dropNow: DropItem | null = selected
-    ? dropItemOfOperation(selected.operation)
+    ? dropItemOfChange(selected.change)
     : decided && decided.item.kind !== 'noParagraph'
     ? dropItemOfToDecide(decided.item)
     : null;
@@ -190,7 +190,7 @@ export default function ReviewTab({
 
   // The open item's sign is filled on the page.
   const current: {kind: Hit['kind']; id: string} | null = selected
-    ? {kind: 'change', id: selected.operation.id}
+    ? {kind: 'change', id: selected.change.id}
     : decided
     ? {kind: 'decide', id: decided.item.key}
     : noted
@@ -211,19 +211,19 @@ export default function ReviewTab({
   const disabled = busy || loading;
 
   const siblings = selected
-    ? (lines.find(line => line.includes(selected.operation.id)) ?? [selected.operation.id]).flatMap(opId => {
-        const entry = view.entries.find(item => item.page === selected.page && item.operation.id === opId);
-        return entry ? [{opId, sign: marginSignOf(entry.operation)}] : [];
+    ? (lines.find(line => line.includes(selected.change.id)) ?? [selected.change.id]).flatMap(opId => {
+        const entry = view.entries.find(item => item.page === selected.page && item.change.id === opId);
+        return entry ? [{opId, sign: marginSignOf(entry.change)}] : [];
       })
     : [];
   const side = selected ? (
     <ChangePanel
-      operation={selected.operation}
+      change={selected.change}
       siblings={siblings}
       onSwitch={opId => nav.openHit({kind: 'change', opId})}
       pen={
         selectedPen
-          ? {view: selectedPen, status: selected.operation.penStatus ?? 'recognizing', text: penTextNow(review.penStates[selectedPen.id])}
+          ? {view: selectedPen, status: selected.change.penStatus ?? 'recognizing', text: penTextNow(review.penStates[selectedPen.id])}
           : null
       }
       editing={editing && !!selectedPen}
@@ -232,14 +232,14 @@ export default function ReviewTab({
       busy={busy}
       onSaveText={text => selectedPen && review.correct(selectedPen.id, text)}
       onRecognizeAgain={() => selectedPen && review.recognizeAgain(selectedPen.id)}
-      onNudge={(edge, delta) => review.nudge(selected.operation, edge, delta)}
-      onFixCase={fixCase => review.setFixCase(selected.operation.id, fixCase)}
-      onRemovePunct={removePunct => review.setRemovePunct(selected.operation.id, removePunct)}
-      onPunctChar={char => review.setPunctChar(selected.operation.id, char)}
+      onNudge={(edge, delta) => review.nudge(selected.change, edge, delta)}
+      onFixCase={fixCase => review.setFixCase(selected.change.id, fixCase)}
+      onRemovePunct={removePunct => review.setRemovePunct(selected.change.id, removePunct)}
+      onPunctChar={char => review.setPunctChar(selected.change.id, char)}
       onDrop={
-        dropItemOfOperation(selected.operation)
+        dropItemOfChange(selected.change)
           ? () =>
-              askDrop(`Drop ${changeLabel(selected.operation).toLowerCase()}?`, selected.page, [dropItemOfOperation(selected.operation) as DropItem], false)
+              askDrop(`Drop ${changeLabel(selected.change).toLowerCase()}?`, selected.page, [dropItemOfChange(selected.change) as DropItem], false)
           : null
       }
       dropConfirm={dropConfirm}

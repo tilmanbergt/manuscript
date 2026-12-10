@@ -6,7 +6,7 @@
  */
 import {stackBoxes, type StackBox} from '../blockStacking';
 import type {ParagraphResult, ResultSegment} from '../markerDiff';
-import type {PageTextbox, ReviewOperationKind} from '../markerTypes';
+import type {ChangeKind, PageTextbox} from '../markerTypes';
 import {textArea, type PageLayout} from '../pageLayout';
 import type {Rect} from '../textboxModel';
 
@@ -37,7 +37,7 @@ export type PageViewInput = {
   textboxes: PageTextbox[];
   results: Record<string, ParagraphResult>;
   newParagraphs: NewParagraphResult[];
-  kindOf: Record<string, ReviewOperationKind>;
+  kindOf: Record<string, ChangeKind>;
   /** Pen edits not ready: whether they are still being recognized (else they gave no text). */
   pendingReading?: Record<string, boolean>;
   /** Ready joins in the order they apply: the lower paragraph's text goes into the upper one. */

@@ -2,7 +2,7 @@
   "about": "Insertions: a ∧ in a word gap, a V inside a word, a caret in two strokes, a caret between two paragraphs; one whose caret was erased; tagged text without a mark; text put right here.",
   "changes": [
     {
-      "kind": "insert",
+      "kind": "newParagraph",
       "label": "New paragraph 7",
       "textbox": 1,
       "line": 0,
@@ -45,7 +45,7 @@
       "insertMode": "inWord"
     },
     {
-      "kind": "insert",
+      "kind": "newParagraph",
       "label": "New paragraph 6",
       "textbox": 2,
       "line": 0,

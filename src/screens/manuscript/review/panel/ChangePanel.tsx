@@ -8,8 +8,8 @@
  */
 import React, {useEffect, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
-import type {RecognizedEditOperation} from '../../../../domain/markerTypes';
-import {changeLabel} from '../../../../domain/marks/markNames';
+import type {ReviewChange} from '../../../../domain/markerTypes';
+import {changeLabel} from '../../../../domain/marks/kinds';
 import type {MarginSign} from '../../../../domain/pageView/marginSigns';
 import type {PunctuationChar} from '../../../../domain/marks/shapes/punct';
 import Checkbox from '../../../../ui/Checkbox';
@@ -19,7 +19,7 @@ import {COLORS, FONT, SPACING} from '../../../../ui/theme';
 import {EdgeControl, PenText, QuickPicks, partStyles, type PenDetail} from './changeParts';
 
 interface Props {
-  operation: RecognizedEditOperation;
+  change: ReviewChange;
   /** The changes on the same line with their signs, this one among them (switches when several). */
   siblings: Array<{opId: string; sign: MarginSign}>;
   onSwitch: (opId: string) => void;
@@ -42,7 +42,7 @@ interface Props {
 }
 
 export default function ChangePanel({
-  operation,
+  change,
   siblings,
   onSwitch,
   pen,
@@ -66,18 +66,18 @@ export default function ChangePanel({
   useEffect(() => {
     setAdjusting(false);
     nudges.current = [];
-  }, [operation.id]);
+  }, [change.id]);
   useEffect(() => onAdjusting(adjusting), [adjusting, onAdjusting]);
   // A panel that goes (another subject, the page redrawn) leaves nothing waiting on it.
   useEffect(() => () => onAdjusting(false), [onAdjusting]);
 
-  const removable = operation.join?.hyphen
-    ? {text: operation.join.hyphen, checked: operation.join.removeHyphen, label: `Also remove "${operation.join.hyphen}" (no space between)`}
-    : operation.closeUp?.punct.text
-    ? {text: operation.closeUp.punct.text, checked: operation.closeUp.removePunct, label: `Also remove "${operation.closeUp.punct.text}"`}
+  const removable = change.join?.hyphen
+    ? {text: change.join.hyphen, checked: change.join.removeHyphen, label: `Also remove "${change.join.hyphen}" (no space between)`}
+    : change.closeUp?.punct.text
+    ? {text: change.closeUp.punct.text, checked: change.closeUp.removePunct, label: `Also remove "${change.closeUp.punct.text}"`}
     : null;
-  const caps = operation.swap?.capsAvailable && !operation.swap.waitingFor?.length ? operation.swap : null;
-  const canAdjust = !!operation.edgeView || !!caps || !!removable;
+  const caps = change.swap?.capsAvailable && !change.swap.waitingFor?.length ? change.swap : null;
+  const canAdjust = !!change.edgeView || !!caps || !!removable;
 
   const startAdjust = () => {
     nudges.current = [];
@@ -105,22 +105,22 @@ export default function ChangePanel({
             <Pressable
               key={item.opId}
               accessibilityRole="button"
-              accessibilityState={{selected: item.opId === operation.id}}
+              accessibilityState={{selected: item.opId === change.id}}
               accessibilityLabel={item.sign.type === 'number' ? `Change ${item.sign.label}` : 'Change on this line'}
-              disabled={busy || adjusting || editing || item.opId === operation.id}
+              disabled={busy || adjusting || editing || item.opId === change.id}
               onPress={() => onSwitch(item.opId)}
               style={styles.switch}>
-              <MarkSign sign={item.sign} size={22} filled={item.opId === operation.id} />
+              <MarkSign sign={item.sign} size={22} filled={item.opId === change.id} />
             </Pressable>
           ))}
         </View>
       ) : null}
-      <Text style={styles.title}>{changeLabel(operation)}</Text>
+      <Text style={styles.title}>{changeLabel(change)}</Text>
       {adjusting ? (
         <View style={styles.adjust}>
-          {operation.edgeView ? (
+          {change.edgeView ? (
             <EdgeControl
-              view={operation.edgeView}
+              view={change.edgeView}
               disabled={busy}
               onNudge={(edge, delta) => {
                 nudges.current.push([edge, delta]);
@@ -140,13 +140,13 @@ export default function ChangePanel({
           {pen ? (
             <PenText pen={pen} editing={editing} onEditing={onEditing} busy={busy} onSaveText={onSaveText} onRecognizeAgain={onRecognizeAgain} />
           ) : null}
-          {operation.uncertain ? <Text style={partStyles.text}>Check the place: {operation.uncertain}</Text> : null}
-          {operation.insideSwap ? <Text style={partStyles.hint}>Inside a swap: made first, then the parts change places.</Text> : null}
-          {operation.swap?.waitingFor?.length ? (
+          {change.uncertain ? <Text style={partStyles.text}>Check the place: {change.uncertain}</Text> : null}
+          {change.insideSwap ? <Text style={partStyles.hint}>Inside a swap: made first, then the parts change places.</Text> : null}
+          {change.swap?.waitingFor?.length ? (
             <Text style={partStyles.hint}>Waits for the change inside it: once that text is read, the parts swap with it.</Text>
           ) : null}
-          {operation.punct ? (
-            <QuickPicks chosen={operation.punct.char} disabled={busy} onPick={onPunctChar} />
+          {change.punct ? (
+            <QuickPicks chosen={change.punct.char} disabled={busy} onPick={onPunctChar} />
           ) : pen && !editing && pen.text.trim().length > 0 && pen.text.trim().length <= 2 ? (
             // Short recognized text is often punctuation misread: one tap sets it (fine-marks §9.7).
             <QuickPicks chosen={null} disabled={busy} onPick={onSaveText} />

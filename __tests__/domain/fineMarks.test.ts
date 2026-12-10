@@ -7,8 +7,8 @@ import {analyzeArc} from '../../src/domain/marks/shapes/closeUp';
 import {analyzeCaret} from '../../src/domain/marks/shapes/caret';
 import type {Point} from '../../src/domain/marks/markStroke';
 import {analyzeCircle, findCaretCircle, readCircle, type PlainStroke} from '../../src/domain/marks/shapes/punct';
-import {closeUpSnippet, gapBetween, placeArc, punctuationAtGap} from '../../src/domain/marks/place/closeUp';
-import {bracketSnippet, characterAt, exactSpan, offsetAtVertical} from '../../src/domain/marks/place/exact';
+import {gapBetween, placeArc, punctuationAtGap} from '../../src/domain/marks/place/closeUp';
+import {characterAt, exactSpan, offsetAtVertical} from '../../src/domain/marks/place/exact';
 import {locateHere, type HereTextbox} from '../../src/domain/marks/place/here';
 import type {CaretTextbox} from '../../src/domain/marks/textboxView';
 import {placeSlash} from '../../src/domain/marks/place/slash';
@@ -134,11 +134,9 @@ describe('exact bounds (§3)', () => {
     expect(exactSpan(LINE.words, 150, 151)).toBeNull();
   });
 
-  it('finds the character under a point, and shows the marked part', () => {
+  it('finds the character under a point', () => {
     expect(characterAt(LINE.words, 243)).toBe(14);
     expect(characterAt(LINE.words, 170)).toBeNull();
-    expect(bracketSnippet('bigger', 4, 6)).toBe('bigg[er]');
-    expect(bracketSnippet('the cars are', 7, 8)).toBe('car[s]');
   });
 });
 
@@ -218,7 +216,6 @@ describe('close-up arc (§6, §7)', () => {
     expect(punctuationAtGap('note- book', 5, 6)).toEqual({from: 4, to: 6, text: '-'});
     expect(punctuationAtGap('word ,next', 4, 5)).toEqual({from: 4, to: 6, text: ','});
     expect(punctuationAtGap('note book', 4, 5).text).toBe('');
-    expect(closeUpSnippet('note book', 4, 5)).toBe('note|book');
   });
 });
 

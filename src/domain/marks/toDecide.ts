@@ -1,4 +1,5 @@
-import type {RecognizedEditOperation} from '../markerTypes';
+import type {Change} from '../markerTypes';
+import {changeLabel} from './kinds';
 import type {Rect} from '../textboxModel';
 import {boundsOfFlatLists, boundsOfPoints, unionRects} from '../geometry';
 import {intersects, pathLength, type MarkStroke} from './markStroke';
@@ -253,46 +254,47 @@ export function unclearItems(
   });
 }
 
-/** A change the assembly leaves out (§13.3 Q5): linked -> place open at its place; plain -> unclear. */
+/**
+ * A change the assembly leaves out (§13.3 Q5): linked -> place open at its place; plain -> unclear.
+ * Its row is named like the change, with the words of its range in `text` (its textbox's text).
+ */
 export function leftOutItem(
-  operation: RecognizedEditOperation,
+  change: Change & {textStart?: number},
   reason: string,
   points: Record<number, number[]>,
+  text: string,
 ): ToDecideItem {
-  const strokes = operation.consumedMarkerNums.map(num => points[num]).filter((item): item is number[] => !!item && item.length >= 2);
+  const strokes = change.strokes.map(num => points[num]).filter((item): item is number[] => !!item && item.length >= 2);
   const rect = boundsOfFlatLists(strokes);
-  const place: PlaceAt = {
-    uuid: operation.targetTextboxUuid,
-    numInPage: operation.targetTextboxNumInPage,
-    lineIndex: operation.lineIndex,
-    start: operation.textStart,
-    end: operation.textStart,
-  };
-  return operation.penEditId
+  const start = change.textStart ?? change.range.start;
+  const place: PlaceAt = {uuid: change.uuid, numInPage: change.numInPage, lineIndex: change.lineIndex, start, end: start};
+  const summary = changeLabel(change);
+  const words = text.slice(change.range.start, change.range.end).trim();
+  return change.owner
     ? {
         kind: 'placeOpen',
-        key: `open:${operation.id}`,
-        summary: operation.summary,
+        key: `open:${change.id}`,
+        summary,
         reason,
-        penEditId: operation.penEditId,
-        number: operation.penEditNumber ?? null,
+        penEditId: change.owner.penEditId,
+        number: change.owner.number,
         rect,
         strokes,
-        words: operation.words.join(' '),
+        words,
         readings: [],
         guess: place,
       }
     : {
         kind: 'unclear',
-        key: `left:${operation.id}`,
-        summary: operation.summary,
+        key: `left:${change.id}`,
+        summary,
         reason,
         rect,
         strokes,
-        words: operation.words.join(' '),
+        words,
         readings: [],
         guess: null,
-        ...(operation.consumedMarkerNums.length > 0 ? {removableNums: operation.consumedMarkerNums} : {}),
+        ...(change.strokes.length > 0 ? {removableNums: change.strokes} : {}),
         ...(rect ? {ignore: {rect, hash: strokeHash(strokes)}} : {}),
       };
 }

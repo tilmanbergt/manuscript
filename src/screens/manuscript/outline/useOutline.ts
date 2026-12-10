@@ -192,7 +192,7 @@ export function useOutline(
     const pendingByPage = new Map<number, number>();
     for (const [page, review] of Object.entries(pages)) {
       if (review.state === 'read') {
-        pendingByPage.set(Number(page), review.preview.operations.length);
+        pendingByPage.set(Number(page), review.preview.changes.length);
       }
     }
     return {pendingByPage, unread: unreadPages(pageCount, pages)};

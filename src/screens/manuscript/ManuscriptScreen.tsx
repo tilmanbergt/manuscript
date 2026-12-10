@@ -329,7 +329,7 @@ function ManuscriptCard({
     !focusPenEditId || loading
       ? null
       : changes.entries.some(
-          entry => entry.operation.penEditId === focusPenEditId,
+          entry => entry.change.owner?.penEditId === focusPenEditId,
         )
       ? 'Mark found: its change is open.'
       : changes.toDecide.some(item => item.item.penEditId === focusPenEditId)

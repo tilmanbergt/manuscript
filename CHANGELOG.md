@@ -20,6 +20,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 - "Paragraphs: Blank line between · Each line" now applies to linked files too: a linked file read line by line keeps one paragraph per line when changes are written back.
 - Lighter choices on the Import, Export, folder setup and Files screens and in the export rules: text with the chosen option underlined, as in the Outline, instead of boxed buttons.
 - One name per mark in the help, To decide and the Review: "Delete exactly", "Add space", "Join", "Paragraph break at a word", "Paragraph break between lines"; To decide calls a mark by that name (e.g. "One letter" instead of "Slash") and strokes that read as no mark "Unclear strokes"; the Review labels a slash "Delete letter" or "Replace letter", two arcs across a line end "Join lines".
+- A change the Review can't make yet (e.g. a close-up next to another change) is listed under To decide with the same name as in its panel, e.g. "Close up", and the words it covers.
 
 ### Removed
 

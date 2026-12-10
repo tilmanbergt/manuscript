@@ -33,7 +33,7 @@ function fakeOutline(lines: string[], plan: PlannedChange[] = [], check: Outline
   const blocks = buildOutline(
     lines.map((text, index) => item(index, text, index < 4 ? 0 : 1)),
     {},
-    {0: {state: 'read', preview: {operations: []}} as never, 1: {state: 'read', preview: {operations: []}} as never},
+    {0: {state: 'read', preview: {changes: []}} as never, 1: {state: 'read', preview: {changes: []}} as never},
   );
   return {
     blocks,

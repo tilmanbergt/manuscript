@@ -30,9 +30,9 @@ import {
   type ManuscriptView,
   type PageReview,
 } from '../../domain/manuscriptPages';
-import {assembleMarkerPreview} from '../../domain/markerAssembly';
+import {assembleMarkerPreview} from '../../domain/marks/assemble';
 import {createEmptyPreview} from '../../domain/markerText';
-import type {EditMarkerCalibration, PenTextState, RecognizedEditOperation} from '../../domain/markerTypes';
+import type {EditMarkerCalibration, PenTextState, ReviewChange} from '../../domain/markerTypes';
 import type {PunctuationChar} from '../../domain/marks/shapes/punct';
 import type {ToDecideItem} from '../../domain/marks/toDecide';
 import type {SidemarkKind} from '../../domain/penEditModel';
@@ -64,7 +64,7 @@ export interface ManuscriptReview {
    */
   drop: (page: number, items: DropItem[], eraseHandwriting: boolean) => void;
   /** Moves one of a change's edges (its index in `edgeView.edges`) by one character. */
-  nudge: (operation: RecognizedEditOperation, edge: number, delta: number) => void;
+  nudge: (change: ReviewChange, edge: number, delta: number) => void;
   /** Stores a tagged text's nudges still waiting to be stored (Adjust… ended). */
   flushEdges: () => void;
   /** A swap's "Fix capitals" on or off (kept while the review is open). */
@@ -261,7 +261,7 @@ export function useManuscriptReview(): ManuscriptReview {
       return;
     }
     if (before?.state === 'read') {
-      forgetOperations(new Set(before.preview.operations.map(operation => operation.id)));
+      forgetOperations(new Set(before.preview.changes.map(change => change.id)));
     }
     setAnalyses(current => ({...current, [page]: {state: 'read', preview}}));
     const quiet = quietChecks.current.delete(page);
@@ -286,15 +286,15 @@ export function useManuscriptReview(): ManuscriptReview {
       const made = chosen[page] ?? {};
       const extra = base.toDecide.flatMap(item => {
         const option = made[item.key];
-        const draft = option === undefined ? null : item.options?.[option]?.draft;
-        return draft ? [draft] : [];
+        const change = option === undefined ? null : item.options?.[option]?.change;
+        return change ? [change] : [];
       });
       assembled[page] = {
         state: 'read',
         preview: {
           ...assembleMarkerPreview(
             extra.length > 0
-              ? {...base, drafts: [...base.drafts, ...extra], toDecide: base.toDecide.filter(item => made[item.key] === undefined)}
+              ? {...base, changes: [...base.changes, ...extra], toDecide: base.toDecide.filter(item => made[item.key] === undefined)}
               : base,
             penStates,
             review.preview.fontWarning,
@@ -315,7 +315,7 @@ export function useManuscriptReview(): ManuscriptReview {
     () =>
       choiceKeys(
         Object.entries(analyses).flatMap(([page, review]) =>
-          review.state === 'read' && review.preview.base ? [{page: Number(page), drafts: review.preview.base.drafts}] : [],
+          review.state === 'read' && review.preview.base ? [{page: Number(page), changes: review.preview.base.changes}] : [],
         ),
       ),
     [analyses],
@@ -351,11 +351,11 @@ export function useManuscriptReview(): ManuscriptReview {
   const {nudgePlain} = options;
   const nudgePen = pen.nudge;
   const nudge = useCallback(
-    (operation: RecognizedEditOperation, edge: number, delta: number) => {
-      if (operation.penEditId) {
-        nudgePen(operation.penEditId, edge, delta);
+    (change: ReviewChange, edge: number, delta: number) => {
+      if (change.owner) {
+        nudgePen(change.owner.penEditId, edge, delta);
       } else {
-        nudgePlain(operation.id, edge, delta);
+        nudgePlain(change.id, edge, delta);
       }
     },
     [nudgePen, nudgePlain],
@@ -455,7 +455,7 @@ export function useManuscriptReview(): ManuscriptReview {
         new Set(
           foreground.flatMap(page => {
             const review = analyses[page];
-            return review?.state === 'read' ? review.preview.operations.map(operation => operation.id) : [];
+            return review?.state === 'read' ? review.preview.changes.map(change => change.id) : [];
           }),
         ),
       );

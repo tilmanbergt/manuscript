@@ -107,7 +107,7 @@ export async function applyMarkerPlans(
       console.warn('[EditMarkerActions] pen edits not marked applied', String(error));
     }
 
-    const operationCount = plans.reduce((sum, plan) => sum + plan.operations.length, 0);
+    const operationCount = plans.reduce((sum, plan) => sum + plan.changes.length, 0);
     const markCount = plans.reduce((sum, plan) => sum + plan.recognizedMarkerNums.length, 0);
     const left = options?.leftForLater ?? 0;
     const leftNote = left > 0 ? ` ${plural(left, 'pen edit')} left for later.` : '';

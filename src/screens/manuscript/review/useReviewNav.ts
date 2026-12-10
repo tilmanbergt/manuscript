@@ -72,8 +72,8 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
         view.entries.map(entry => ({
           key: entry.key,
           page: entry.page,
-          textboxUuid: entry.operation.targetTextboxUuid,
-          textStart: entry.operation.textStart,
+          textboxUuid: entry.change.uuid,
+          textStart: entry.change.textStart,
         })),
         view.toDecide.map(entry => ({key: entry.key, page: entry.page, rect: entry.item.rect})),
         view.notes.map(entry => ({key: entry.key, page: entry.page, rect: entry.row.rect})),
@@ -199,7 +199,7 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
   const openHit = useCallback(
     (hit: Hit) => {
       if (hit.kind === 'change') {
-        const entry = view.entries.find(item => item.page === page && item.operation.id === hit.opId);
+        const entry = view.entries.find(item => item.page === page && item.change.id === hit.opId);
         if (entry) {
           open({kind: 'change', key: entry.key});
         }

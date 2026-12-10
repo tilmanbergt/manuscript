@@ -1,6 +1,6 @@
 import {coveredSpan, edgeContext, insertModeAt, shiftSpans, type MeasuredWord} from '../../src/domain/edgeShift';
-import {assembleMarkerPreview} from '../../src/domain/markerAssembly';
-import type {MarkerPreviewBase, OperationDraft, PenTextState} from '../../src/domain/markerTypes';
+import {assembleMarkerPreview} from '../../src/domain/marks/assemble';
+import type {Change, MarkerPreviewBase, PenTextState} from '../../src/domain/markerTypes';
 
 describe('shiftSpans', () => {
   const span = (start: number, end: number, shift: number[] | null = null, zeroLength = false) => ({
@@ -102,41 +102,28 @@ describe('assembly with edge nudges', () => {
     textFrameStyle: 0,
     textEditable: 0,
   };
-  const deleteDraft: OperationDraft = {
+  const deleteChange: Change = {
+    id: 'd',
+    kind: 'delete',
+    uuid: 'tb',
+    numInPage: 2,
+    lineIndex: 0,
     range: {kind: 'delete', start: 14, end: 20},
-    operation: {
-      id: 'd',
-      kind: 'delete',
-      markerUuid: 'd',
-      markerNumInPage: 4,
-      consumedMarkerNums: [4],
-      targetTextboxUuid: 'tb',
-      targetTextboxNumInPage: 2,
-      lineIndex: 0,
-      summary: '',
-      detail: '',
-      words: ['humble'],
-      textStart: 14,
-    },
+    strokes: [4],
   };
-  const insertDraft: OperationDraft = {
+  const insertChange: Change = {
+    ...deleteChange,
+    id: 'insert:pe1',
+    kind: 'insert',
     range: {kind: 'replace', start: 9, end: 9},
-    operation: {
-      ...deleteDraft.operation,
-      id: 'insert:pe1',
-      kind: 'insert',
-      consumedMarkerNums: [],
-      words: [],
-      textStart: 9,
-      penEditId: 'pe1',
-      penEditNumber: 1,
-      insertMode: 'betweenWords',
-    },
+    strokes: [],
+    owner: {penEditId: 'pe1', number: 1},
+    insertMode: 'betweenWords',
   };
-  const base = (drafts: OperationDraft[]): MarkerPreviewBase => ({
+  const base = (changes: Change[]): MarkerPreviewBase => ({
     notePath: '/n.note',
     page: 1,
-    drafts,
+    changes,
     toDecide: [],
     markPoints: {},
     pageRects: [],
@@ -153,20 +140,20 @@ describe('assembly with edge nudges', () => {
   });
 
   it('applies a plain mark nudged one character further', () => {
-    const preview = assembleMarkerPreview(base([deleteDraft]), {}, null, {d: [-1, 0]});
+    const preview = assembleMarkerPreview(base([deleteChange]), {}, null, {d: [-1, 0]});
     expect(preview.applyPlan?.textMutations[0].nextText).toBe('This can feel but not because');
-    expect(preview.operations[0].edgeView?.edges.map(edge => edge.label)).toEqual(['Start', 'End']);
-    expect(preview.operations[0].edgeView?.edges[0]).toEqual({label: 'Start', before: 'feel', after: ' hum'});
-    expect(preview.operations[0].textStart).toBe(13);
+    expect(preview.changes[0].edgeView?.edges.map(edge => edge.label)).toEqual(['Start', 'End']);
+    expect(preview.changes[0].edgeView?.edges[0]).toEqual({label: 'Start', before: 'feel', after: ' hum'});
+    expect(preview.changes[0].textStart).toBe(13);
   });
 
   it('moves an insertion with its stored nudge and joins it again at the new place', () => {
-    const between = assembleMarkerPreview(base([insertDraft]), {pe1: ready()});
+    const between = assembleMarkerPreview(base([insertChange]), {pe1: ready()});
     expect(between.applyPlan?.textMutations[0].nextText).toBe('This can quite feel humble but not because');
-    const inside = assembleMarkerPreview(base([insertDraft]), {pe1: ready([-2])});
-    expect(inside.operations[0].edgeView?.edges.map(edge => edge.label)).toEqual(['Place']);
-    expect(inside.operations[0].insertMode).toBe('inWord');
+    const inside = assembleMarkerPreview(base([insertChange]), {pe1: ready([-2])});
+    expect(inside.changes[0].edgeView?.edges.map(edge => edge.label)).toEqual(['Place']);
+    expect(inside.changes[0].insertMode).toBe('inWord');
     expect(inside.applyPlan?.textMutations[0].nextText).toBe('This caquiten feel humble but not because');
-    expect(inside.operations[0].edgeView?.result).toContain('caquiten');
+    expect(inside.changes[0].edgeView?.result).toContain('caquiten');
   });
 });

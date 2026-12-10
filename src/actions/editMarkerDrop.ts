@@ -2,7 +2,7 @@ import type {Element} from 'sn-plugin-lib';
 import {isSupportedEditMarkerElement} from '../domain/markerStrokes';
 import type {
   EditMarkerPreview,
-  RecognizedEditOperation,
+  ReviewChange,
 } from '../domain/markerTypes';
 import type {ToDecideItem} from '../domain/marks/toDecide';
 import {isPenEditElement} from '../domain/penEditTags';
@@ -34,14 +34,14 @@ export function dropItemOfToDecide(item: ToDecideItem): DropItem | null {
     : null;
 }
 
-export function dropItemOfOperation(
-  operation: RecognizedEditOperation,
+export function dropItemOfChange(
+  change: ReviewChange,
 ): DropItem | null {
-  if (operation.penEditId) {
-    return {penEditId: operation.penEditId};
+  if (change.owner) {
+    return {penEditId: change.owner.penEditId};
   }
-  return operation.consumedMarkerNums.length > 0
-    ? {markerNums: operation.consumedMarkerNums}
+  return change.strokes.length > 0
+    ? {markerNums: change.strokes}
     : null;
 }
 

@@ -12,7 +12,7 @@ import {
 } from '../../src/actions/manuscriptCache';
 import type {ScannedTextBox} from '../../src/domain/exportClassification';
 import {afterWrite, checkOrder, listChanged, openingQueue, relocatePreview} from '../../src/domain/manuscriptPages';
-import {assembleMarkerPreview} from '../../src/domain/markerAssembly';
+import {assembleMarkerPreview} from '../../src/domain/marks/assemble';
 import type {MarkerPreviewBase} from '../../src/domain/markerTypes';
 import type {EditMarkerPreview} from '../../src/domain/markerTypes';
 import {pageFingerprint, snippetIdsOnPage, type FingerprintElement} from '../../src/domain/pageFingerprint';
@@ -113,7 +113,7 @@ describe('check order and list changes', () => {
 
   const preview = (kinds: string[], result = 'a b'): EditMarkerPreview =>
     ({
-      operations: kinds.map((kind, index) => ({id: `op${index}`, kind, targetTextboxUuid: 'tb'})),
+      changes: kinds.map((kind, index) => ({id: `op${index}`, kind, uuid: 'tb'})),
       results: {tb: {segments: [{text: result}], at: {}, changes: kinds.length}},
       toDecide: [],
     } as unknown as EditMarkerPreview);
@@ -129,7 +129,7 @@ describe('check order and list changes', () => {
 
 describe('manuscript cache', () => {
   beforeEach(clearCacheForTests);
-  const preview = {operations: []} as unknown as EditMarkerPreview;
+  const preview = {changes: []} as unknown as EditMarkerPreview;
 
   it('keeps pages per note; a page-count change forgets the page numbers, not the pool', () => {
     expect(openCachedNote('/n.note', 5).pages.size).toBe(0);
@@ -228,7 +228,7 @@ describe('a reading moved to another page number (review-speed §4.2)', () => {
   const base: MarkerPreviewBase = {
     notePath: '/n.note',
     page: 3,
-    drafts: [],
+    changes: [],
     toDecide: [],
     markPoints: {},
     pageRects: [],

@@ -37,18 +37,18 @@ export function pageViewInputOf(preview: EditMarkerPreview): PageViewData | null
     bold: draft.bold,
     ...(draft.top !== undefined ? {top: draft.top} : {}),
   }));
-  const kindOf = Object.fromEntries(preview.operations.map(operation => [operation.id, operation.kind]));
+  const kindOf = Object.fromEntries(preview.changes.map(change => [change.id, change.kind]));
   const pendingReading = Object.fromEntries(
-    preview.operations
-      .filter(operation => operation.penStatus !== undefined && operation.penStatus !== 'ready')
-      .map(operation => [operation.id, operation.penStatus === 'recognizing']),
+    preview.changes
+      .filter(change => change.penStatus !== undefined && change.penStatus !== 'ready')
+      .map(change => [change.id, change.penStatus === 'recognizing']),
   );
   return {
     textboxes,
     results: preview.results,
     newParagraphs,
     kindOf,
-    signs: Object.fromEntries(preview.operations.map(operation => [operation.id, marginSignOf(operation)])),
+    signs: Object.fromEntries(preview.changes.map(change => [change.id, marginSignOf(change)])),
     pendingReading,
     joins: preview.joins ?? [],
     toDecide: preview.toDecide.map(item => ({key: item.key, rect: item.rect, kind: item.kind, summary: item.summary, reason: item.reason, number: item.number})),

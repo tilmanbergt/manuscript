@@ -1,18 +1,18 @@
 import type {Element, TextBox} from 'sn-plugin-lib';
 import {buildLockedFontsMessage, fontLockedReason} from '../domain/fontPaths';
 import {boundsOfFlatLists, boundsOfPoints, cloneRect} from '../domain/geometry';
-import {assembleMarkerPreview} from '../domain/markerAssembly';
+import {assembleMarkerPreview} from '../domain/marks/assemble';
 import {buildRecognizeRect, isStraightLineGeometryElement, isSupportedEditMarkerElement} from '../domain/markerStrokes';
 import {buildTextboxLogSummary, countElementTypes, createEmptyPreview} from '../domain/markerText';
 import {isQuietPage, quietSummary} from '../domain/quietPage';
 import type {
+  Change,
   EditMarkerPreview,
   MarkerPreviewBase,
   MarkerTextboxBase,
-  OperationDraft,
   PenTextState,
 } from '../domain/markerTypes';
-import {draftOf, textboxesOf} from '../domain/marks/drafts';
+import {changeOf, changeOfInsertion, textboxesOf} from '../domain/marks/changes';
 import {placeLinked, type LinkedPlace} from '../domain/marks/linked';
 import type {MarkStroke} from '../domain/marks/markStroke';
 import {resolvePage, type PageResult, type PageStroke, type StrokeOwner, type StrokeRef} from '../domain/marks/pass2';
@@ -47,8 +47,9 @@ import type {NoteRow} from '../domain/notes/noteRows';
 /**
  * Reading a page's edit marks into a review preview (technical-design-mark-dialogue.md §5.1): the
  * page's strokes and textboxes are read, tagged strokes taken out, pass 1 and pass 2
- * (`domain/marks/`) say what the marks are and where they act, the drafts and ignored rows follow
- * (`domain/marks/drafts.ts`), insertions are placed at their carets, and the preview is assembled.
+ * (`domain/marks/`) say what the marks are and where they act, the changes and ignored rows follow
+ * (`domain/marks/changes.ts`), insertions are placed at their carets, and the preview is assembled
+ * (`domain/marks/assemble.ts`).
  * Measuring is native and done here, only for the textboxes pass 2 asks for. Applying the preview
  * is `markerApply.ts`.
  */
@@ -159,7 +160,7 @@ async function readPage(
       reused: false,
       elements: pageElements.length,
       textboxes: pageElements.filter(isNormalTextElement).length,
-      changes: preview.operations.length,
+      changes: preview.changes.length,
       penEdits: preview.penEdits.length,
     });
     return {preview, reused: false};
@@ -318,14 +319,14 @@ async function analyzePage(
   const textboxByUuid = new Map(pageTextboxes.map(textbox => [textbox.uuid, textbox]));
   const groupedTextboxes = new Map<string, TextElement>();
   const pageMarks = [...result.marks, ...placedLinked.flatMap(item => (item.place.kind === 'placed' ? [item.place.mark] : []))];
-  const drafts: OperationDraft[] = pageMarks.map(mark => {
+  const changes: Change[] = pageMarks.map(mark => {
     textboxesOf(mark).forEach(uuid => {
       const textbox = textboxByUuid.get(uuid);
       if (textbox) {
         groupedTextboxes.set(uuid, textbox);
       }
     });
-    return draftOf(mark);
+    return changeOf(mark);
   });
   const pairedPenEditIds = new Set(placedLinked.filter(item => item.place.kind === 'placed').map(item => item.linked.owner.id));
   const allStrokes = strokesById([...strokes, ...linkedStrokes]);
@@ -370,7 +371,9 @@ async function analyzePage(
   });
   placed.inline.forEach(item => {
     groupedTextboxes.set(item.textbox.uuid, item.textbox);
-    drafts.push(insertionDraft(item));
+    changes.push(
+      changeOfInsertion({penEditId: item.entry.id, number: item.entry.number, textbox: item.textbox, offset: item.offset, mode: item.mode, uncertain: item.uncertain}),
+    );
   });
   const insertedIds = new Set([
     ...placed.inline.map(item => item.entry.id),
@@ -384,7 +387,7 @@ async function analyzePage(
   const base: MarkerPreviewBase = {
     notePath,
     page,
-    drafts,
+    changes,
     toDecide: toDecide.map(item => ({
       ...item,
       ...(item.guess ? {text: views.find(view => view.uuid === item.guess?.uuid)?.text ?? ''} : {}),
@@ -408,7 +411,7 @@ async function analyzePage(
 
   logEditMarker('previewResult', {
     markerCount: markers.length,
-    recognizedOperationCount: preview.operations.length,
+    recognizedOperationCount: preview.changes.length,
     penEdits: pen.entries.map(entry => ({
       id: entry.id,
       kind: entry.kind,
@@ -633,38 +636,6 @@ function flatPoints(stroke: MarkStroke): number[] {
   }
   const y = (stroke.rect.top + stroke.rect.bottom) / 2;
   return [stroke.rect.left, y, stroke.rect.right, y];
-}
-
-type InlineInsertion = Awaited<ReturnType<typeof placeCaretInsertions>>['inline'][number];
-
-function insertionDraft({entry, textbox, offset, mode, uncertain}: InlineInsertion): OperationDraft {
-  const place =
-    mode === 'inWord'
-      ? 'inside a word'
-      : mode === 'blankLine' || mode === 'paragraph'
-      ? 'new paragraph'
-      : 'between words';
-  return {
-    range: {kind: 'replace', start: offset, end: offset},
-    operation: {
-      id: `insert:${entry.id}`,
-      kind: 'insert',
-      markerUuid: entry.id,
-      markerNumInPage: 0,
-      consumedMarkerNums: [],
-      targetTextboxUuid: textbox.uuid,
-      targetTextboxNumInPage: textbox.numInPage,
-      lineIndex: 0,
-      summary: `Insert ${penEditNumberText(entry.number)}`,
-      detail: `Textbox ${textbox.numInPage} · ${place}`,
-      words: [],
-      textStart: offset,
-      penEditId: entry.id,
-      penEditNumber: entry.number,
-      insertMode: mode,
-      ...(uncertain ? {uncertain} : {}),
-    },
-  };
 }
 
 function toTextboxBase(textbox: TextElement): MarkerTextboxBase {

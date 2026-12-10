@@ -1,7 +1,6 @@
 import {cloneRect} from './geometry';
 import type {
   EditMarkerHighlightRange,
-  EditMarkerOperationKind,
   EditMarkerPreview,
   TextMutationPlan,
   TextMutationRange,
@@ -25,31 +24,6 @@ export function roundRect(rect: Rect): Rect {
     right: roundNumber(rect.right),
     bottom: roundNumber(rect.bottom),
   };
-}
-
-export function shortenSnippet(text: string, limit = 44): string {
-  return text.length > limit ? `${text.slice(0, limit - 3)}...` : text;
-}
-
-export function formatOperationSnippet(
-  kind: EditMarkerOperationKind,
-  words: string[],
-  replacementText?: string,
-): string {
-  const joined = words.join(' ').trim();
-  if (!joined) {
-    return kind === 'replace' ? 'Replace text' : 'Delete text';
-  }
-
-  const shortened = shortenSnippet(joined);
-  if (kind === 'replace') {
-    const replacementLabel = replacementText?.trim()
-      ? shortenSnippet(replacementText.trim())
-      : '(missing)';
-    return `Replace "${shortened}" -> "${replacementLabel}"`;
-  }
-
-  return `Delete "${shortened}"`;
 }
 
 export function buildTextboxLogSummary(textbox: TextElementData): Record<string, unknown> {
@@ -183,7 +157,7 @@ export function applyTextMutationRanges(
 export function createEmptyPreview(): EditMarkerPreview {
   return {
     fontWarning: null,
-    operations: [],
+    changes: [],
     toDecide: [],
     results: {},
     canApply: false,
