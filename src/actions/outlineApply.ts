@@ -14,17 +14,17 @@ import {
 } from '../domain/outlineLayout';
 import type {OutlineBlock} from '../domain/outlineModel';
 import type {PlannedOrder} from '../domain/outlinePlan';
-import {isPenEditDecoration} from '../domain/penEditTags';
 import {startsPage, textArea} from '../domain/pageLayout';
 import {plural} from '../domain/plural';
 import {isNormalTextElement} from '../domain/textboxEditPlan';
-import {planTakeover, takeoverNote} from '../domain/noteTitlesPlan';
-import {ELEMENT_TYPE_TITLE, type PageElementData, type Rect, type TextboxData} from '../domain/textboxModel';
+import {takeoverNote} from '../domain/noteTitlesPlan';
+import type {Rect, TextboxData} from '../domain/textboxModel';
 import {writeBackupFile} from '../storage/backupFile';
 import {getSettings} from '../storage/settingsFile';
 import {estimateTextboxHeight} from '../supernote/textboxMetrics';
 import {syncTitles, takeOverTitles, unwrittenMarked} from './titleSync';
 import {ASIDE_DIVIDER_KEY, asideDividerBlock, asideDividerInsert} from './asideArea';
+import {HANDWRITING_IN_THE_WAY, hasLooseHandwriting, readTouchedPages, type RebuildBlocker, type ReviewPages} from './rewriteCheck';
 import {deletePageElements, modifyPageElements, readPageElements, readNotePageCount, readPageSizeForDiagnostics, saveNote} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
 import {rememberWrittenPages} from './manuscriptCache';
@@ -48,20 +48,6 @@ import {
  */
 
 type TextElement = Element & {textBox: TextBox};
-
-/** What the Review knows about the pages, for the check. */
-export type ReviewPages = {
-  /** Edits waiting, per page read. */
-  pendingByPage: Map<number, number>;
-  /** Pages the Review hasn't read yet. */
-  unread: number[];
-};
-
-export type RebuildBlocker = {
-  page: number;
-  reason: string;
-  kind: 'edits' | 'unread' | 'handwriting' | 'plan';
-};
 
 export type RebuildCheck = {
   layout: NoteRebuild | null;
@@ -170,7 +156,6 @@ export async function checkRebuild(
   aside.delete(ASIDE_DIVIDER_KEY);
 
   const blockers: RebuildBlocker[] = [];
-  let takeover = 0;
   if (legacy && layout?.dividerPage == null && (layout || planned.aside.length > 0)) {
     const first = blocks.find(block => block.aside);
     blockers.push({
@@ -179,49 +164,12 @@ export async function checkRebuild(
       reason: 'set-aside text shares this page with the text: move it to a page of its own with the lasso first',
     });
   }
-  for (const page of pages) {
-    if (review.unread.includes(page)) {
-      blockers.push({
-        page,
-        kind: 'unread',
-        reason:
-          'not read in the Review yet: read it first, so no edits are lost',
-      });
-      continue;
-    }
-    const pending = review.pendingByPage.get(page) ?? 0;
-    if (pending > 0) {
-      blockers.push({
-        page,
-        kind: 'edits',
-        reason: `${plural(pending, 'edit')} waiting: apply or drop them first`,
-      });
-    }
-    const elements = await readPageElements(notePath, page);
-    try {
-      takeover += planTakeover(elements as unknown as PageElementData[], new Date()).titles.length;
-      if (!rebuilt.has(page)) {
-        // Only headings change here, in place: nothing on the page moves.
-        continue;
-      }
-      const loose = elements.filter(
-        element =>
-          !isNormalTextElement(element) &&
-          !isPenEditDecoration(element) &&
-          element.type !== ELEMENT_TYPE_TITLE,
-      ).length;
-      if (loose > 0) {
-        blockers.push({
-          page,
-          kind: 'handwriting',
-          reason:
-            'handwriting outside textboxes would stay where it is while the text moves: lasso it into a textbox, move it off the page, or erase it',
-        });
-      }
-    } finally {
-      await recycleElements(elements);
-    }
-  }
+  const read = await readTouchedPages(notePath, pages, review, (page, elements) =>
+    // A page whose headings only change in place keeps everything where it is.
+    rebuilt.has(page) && hasLooseHandwriting(elements) ? {page, kind: 'handwriting', reason: HANDWRITING_IN_THE_WAY} : null,
+  );
+  blockers.push(...read.blockers);
+  const takeover = read.takeover;
   return {layout, levels, aside, divider, pages, frame, blockers, takeover};
 }
 

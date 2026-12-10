@@ -16,11 +16,10 @@ import {layoutAside, type Placement} from '../domain/outlineLayout';
 import type {OutlineBlock} from '../domain/outlineModel';
 import type {PlannedOrder} from '../domain/outlinePlan';
 import {startsPage, textArea} from '../domain/pageLayout';
-import {isPenEditDecoration} from '../domain/penEditTags';
 import {plural} from '../domain/plural';
 import {isNormalTextElement} from '../domain/textboxEditPlan';
-import {planTakeover, takeoverNote} from '../domain/noteTitlesPlan';
-import {ELEMENT_TYPE_TITLE, type PageElementData, type Rect, type TextboxData} from '../domain/textboxModel';
+import {takeoverNote} from '../domain/noteTitlesPlan';
+import type {Rect, TextboxData} from '../domain/textboxModel';
 import {writeBackupFile} from '../storage/backupFile';
 import {getSettings} from '../storage/settingsFile';
 import {deletePageElements, modifyPageElements, readPageElements, readNotePageCount, readPageSizeForDiagnostics, saveNote} from '../supernote/noteElements';
@@ -35,7 +34,7 @@ import {
   type StyledTextboxInsert,
 } from '../supernote/noteTextInsertion';
 import {measureTextboxHeight} from '../supernote/textboxMetrics';
-import type {RebuildBlocker, ReviewPages} from './outlineApply';
+import {hasLooseHandwriting, readTouchedPages, type RebuildBlocker, type ReviewPages} from './rewriteCheck';
 import {syncTitles, takeOverTitles, unwrittenMarked} from './titleSync';
 import {ASIDE_DIVIDER_KEY, asideDividerBlock, asideDividerInsert} from './asideArea';
 
@@ -92,9 +91,7 @@ function styleOf(block: OutlineBlock): LevelStyle | null {
 
 /** What is on a page besides the scope's textboxes: handwriting, other textboxes. */
 function pageContents(elements: Element[], scoped: Set<number>) {
-  const loose = elements.some(
-    element => !isNormalTextElement(element) && !isPenEditDecoration(element) && element.type !== ELEMENT_TYPE_TITLE,
-  );
+  const loose = hasLooseHandwriting(elements);
   const otherText = elements.some(element => isNormalTextElement(element) && !scoped.has(element.numInPage));
   return {loose, otherText};
 }
@@ -157,22 +154,8 @@ export async function checkCleanup(
   }
   const handwriting: number[] = [];
   const keep = new Set<number>();
-  let takeover = 0;
-  for (const page of pages) {
-    if (review.unread.includes(page)) {
-      blockers.push({page, kind: 'unread', reason: 'not read in the Review yet: read it first, so no edits are lost'});
-      continue;
-    }
-    const pending = review.pendingByPage.get(page) ?? 0;
-    if (pending > 0) {
-      blockers.push({page, kind: 'edits', reason: `${plural(pending, 'edit')} waiting: apply or drop them first`});
-    }
-    const elements = await readPageElements(notePath, page);
-    try {
-      takeover += planTakeover(elements as unknown as PageElementData[], new Date()).titles.length;
-      if (!rangePages.includes(page)) {
-        continue;
-      }
+  const read = await readTouchedPages(notePath, pages, review, (page, elements) => {
+    if (rangePages.includes(page)) {
       const contents = pageContents(elements, scopedByPage.get(page) ?? new Set());
       if (contents.loose) {
         handwriting.push(page);
@@ -180,10 +163,11 @@ export async function checkCleanup(
       if (contents.loose || contents.otherText) {
         keep.add(page);
       }
-    } finally {
-      await recycleElements(elements);
     }
-  }
+    return null;
+  });
+  blockers.push(...read.blockers);
+  const takeover = read.takeover;
 
   // The new textboxes: pieces joined, styled, measured, cut to fit.
   const groups: CleanupGroup[] = [];
