@@ -21,8 +21,11 @@ export type TextboxMeasurementCalibration = {
 export const DEFAULT_TEXTBOX_MEASUREMENT_CALIBRATION: TextboxMeasurementCalibration = {
   offsetX: 0,
   offsetY: 0,
-  widthAdjustment: 30,
+  widthAdjustment: 38,
 };
+
+/** The default before 38; a stored value equal to it is raised once (`settingsModel.ts`). */
+export const PREVIOUS_DEFAULT_WIDTH_ADJUSTMENT = 30;
 
 export type NativeTextMeasurement = {
   text: string;

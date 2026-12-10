@@ -27,7 +27,11 @@ import {
 import {HEADING_LEVELS, type HeadingLevel} from './headingText';
 import {DEFAULT_PAGE_LAYOUT, type PageLayout} from './pageLayout';
 import {parseRecentUrls} from './recentUrls';
-import {DEFAULT_TEXTBOX_MEASUREMENT_CALIBRATION, type TextboxMeasurementCalibration} from './textboxLayout';
+import {
+  DEFAULT_TEXTBOX_MEASUREMENT_CALIBRATION,
+  PREVIOUS_DEFAULT_WIDTH_ADJUSTMENT,
+  type TextboxMeasurementCalibration,
+} from './textboxLayout';
 
 export type ExportSettings = {
   scope: ExportScope;
@@ -54,7 +58,7 @@ export type UrlImportSettings = {
 };
 
 export type PluginSettings = {
-  version: 1;
+  version: 2;
   import: TextboxImportSettings;
   layout: PageLayout;
   export: ExportSettings;
@@ -92,7 +96,7 @@ export const DEFAULT_OUTLINE_SETTINGS: OutlineSettings = {
 };
 
 export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = {
-  version: 1,
+  version: 2,
   import: DEFAULT_TEXTBOX_IMPORT_SETTINGS,
   layout: DEFAULT_PAGE_LAYOUT,
   export: {
@@ -247,13 +251,20 @@ function withoutHeadingRule(rules: ExportClassificationConfig, oldHeading: unkno
   return {...rules, paragraph: reach(rules.paragraph), comment: reach(rules.comment)};
 }
 
-function parseCalibration(value: unknown): TextboxMeasurementCalibration {
+/**
+ * A file before version 2 that still holds the old default width adjustment gets the new one: the
+ * old value made the plugin wrap wider than NOTE, so marks in wrapped paragraphs hit the next word.
+ * A value someone set themselves is kept.
+ */
+function parseCalibration(value: unknown, fileVersion: unknown): TextboxMeasurementCalibration {
   const raw = asObject(asObject(value).calibration);
   const d = DEFAULT_TEXTBOX_MEASUREMENT_CALIBRATION;
+  const width = num(raw.widthAdjustment, d.widthAdjustment, -MAX_CALIBRATION_PX, MAX_CALIBRATION_PX);
+  const oldDefault = !(typeof fileVersion === 'number' && fileVersion >= 2) && width === PREVIOUS_DEFAULT_WIDTH_ADJUSTMENT;
   return {
     offsetX: num(raw.offsetX, d.offsetX, -MAX_CALIBRATION_PX, MAX_CALIBRATION_PX),
     offsetY: num(raw.offsetY, d.offsetY, -MAX_CALIBRATION_PX, MAX_CALIBRATION_PX),
-    widthAdjustment: num(raw.widthAdjustment, d.widthAdjustment, -MAX_CALIBRATION_PX, MAX_CALIBRATION_PX),
+    widthAdjustment: oldDefault ? d.widthAdjustment : width,
   };
 }
 
@@ -295,11 +306,11 @@ export function parseSettings(json: string | null): PluginSettings {
     }
   }
   return {
-    version: 1,
+    version: 2,
     import: parseImport(raw.import),
     layout: parseLayout(raw.layout),
     export: parseExport(raw.export),
-    markers: {calibration: parseCalibration(raw.markers)},
+    markers: {calibration: parseCalibration(raw.markers, raw.version)},
     outline: parseOutline(raw.outline),
     urlImport: parseUrlImport(raw.urlImport),
     onboarding: {seen: asObject(raw.onboarding).seen === true},

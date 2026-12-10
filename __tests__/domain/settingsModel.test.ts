@@ -43,6 +43,16 @@ describe('parseSettings', () => {
     expect(parseSettings(serializeSettings(settings))).toEqual(settings);
   });
 
+  it('raises the old default width adjustment once and keeps a value set by hand', () => {
+    const read = (version: number | undefined, widthAdjustment: number) =>
+      parseSettings(JSON.stringify({version, markers: {calibration: {widthAdjustment}}})).markers.calibration.widthAdjustment;
+    expect(read(1, 30)).toBe(38);
+    expect(read(undefined, 30)).toBe(38);
+    expect(read(1, 35)).toBe(35);
+    expect(read(2, 30)).toBe(30);
+    expect(parseSettings(null).markers.calibration.widthAdjustment).toBe(38);
+  });
+
   it('reads the Outline\'s heading settings field by field', () => {
     const settings = parseSettings(
       JSON.stringify({outline: {defaultHeadingLevel: 2, titleLevels: [3, 1, 7], titleStyles: {1: 4, 2: 9}}}),
@@ -82,7 +92,7 @@ describe('parseSettings', () => {
     expect(parsed.export.scope).toBe('pageRange');
     expect(parsed.export.rules.meta.minFontSize).toBe(DEFAULT_PLUGIN_SETTINGS.export.rules.meta.minFontSize);
     expect(parsed.export.rules.meta.italic).toBe('any');
-    expect(parsed.markers.calibration).toEqual({offsetX: 15, offsetY: 0, widthAdjustment: 30});
+    expect(parsed.markers.calibration).toEqual({offsetX: 15, offsetY: 0, widthAdjustment: 38});
     expect(parsed).not.toHaveProperty('future');
   });
 
