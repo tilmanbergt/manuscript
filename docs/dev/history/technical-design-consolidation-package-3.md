@@ -1,6 +1,6 @@
 # Technical design: consolidation package 3 (C1 page rewrite, C2 Review on pass 2's marks)
 
-Status: **approved 2026-12-10** (D1–D3 in §9). Issue #5. Builds on `feature/page-workspace`
+Status: **approved 2026-12-10** (D1–D3 in §9); **C1 built** (§10), C2 not started. Issue #5. Builds on `feature/page-workspace`
 (PR #78, 8c80f9f) and the fixes designed in `technical-design-page-workspace-fixes.md` (#84).
 Packages 1 and 2: `technical-design-code-consolidation.md` (built, in `main`).
 
@@ -307,3 +307,24 @@ catalogue line.
   0.5.0, before its release.
 - **Q2** from packages 1 and 2 stays a measurement: a perf log of a Clean up before and after C1
   as well.
+
+## 10. As built – C1
+
+On the 0.5.0 branch `feature/page-workspace`, three commits. `outlineApply.ts` 444 → 282 lines,
+`cleanupApply.ts` 449 → 290; new `pageRewrite.ts` (174) and `rewriteCheck.ts` (75); four new tests
+with a fake host (`__tests__/actions/pageRewrite.test.ts`, `rewriteCheck.test.ts`).
+
+As designed, with these differences:
+
+- `PageRewrite.edits` gets `{now, at}` and returns `modify` and `remove` by the page as read and
+  `inserts` by the page after the rewrite, so a plan never shifts page numbers itself.
+  `titles` gets the page count afterwards, the pages that got new textboxes and `at`.
+- The edits are built right after the textboxes are found, before the backup; nothing is written
+  before the backup, as before.
+- New textboxes are written in page order for both (the Outline plan wrote them in the order it
+  collected them; on one page the order is unchanged).
+- `applyCleanup` no longer takes the plan: with the Set-aside and Delete branches gone (D2) it
+  needs only the check.
+- `findBlocksAgain` and `changedSinceRead` are exported from `pageRewrite.ts`: the one place for
+  "a textbox changed since it was read".
+
