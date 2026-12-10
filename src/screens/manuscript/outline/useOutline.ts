@@ -277,7 +277,7 @@ export function useOutline(
       () => {
         const progress = (message: string) => setFrameStatus({text: message});
         return 'kind' in check
-          ? applyCleanup(notePath, pageCount, blocks, planned, check, progress)
+          ? applyCleanup(notePath, pageCount, blocks, check, progress)
           : applyOutlinePlan(notePath, pageCount, blocks, planned, check, progress);
       },
       {changes: plan.length},
