@@ -1,6 +1,6 @@
 # Technical design: consolidation package 3 (C1 page rewrite, C2 Review on pass 2's marks)
 
-Status: **approved 2026-12-10** (D1–D3 in §9); **C1 built** (§10), C2 not started. Issue #5. Builds on `feature/page-workspace`
+Status: **approved 2026-12-10** (D1–D3 in §9); **C1 built** (§10), **C2 built** (§11). Issue #5. Builds on `feature/page-workspace`
 (PR #78, 8c80f9f) and the fixes designed in `technical-design-page-workspace-fixes.md` (#84).
 Packages 1 and 2: `technical-design-code-consolidation.md` (built, in `main`).
 
@@ -328,3 +328,34 @@ As designed, with these differences:
 - `findBlocksAgain` and `changedSinceRead` are exported from `pageRewrite.ts`: the one place for
   "a textbox changed since it was read".
 
+## 11. As built – C2
+
+On the 0.5.0 branch `feature/page-workspace`, three commits (golden record, hunks out, Change and
+the catalogue). `src` is about 270 lines shorter. `markerAssembly.ts` (821 lines),
+`markerHunks.ts` and `marks/drafts.ts` are gone; new are `marks/changes.ts` (128),
+`marks/assemble.ts` (264) and `marks/kinds/` (nine files, the largest 125). Tests: the assembly
+tests moved to `__tests__/marks/assemble.test.ts` and `assembleFineMarks.test.ts`; new
+`__tests__/marks/kinds.test.ts` (the catalogue and each kind).
+
+As designed, with these differences:
+
+- Steps 3 to 5 are one commit: `Change` and `ReviewChange` came in together with the catalogue,
+  so the old assembly was not rewritten twice.
+- The golden record holds the contract from step 1 on; changes are recorded by place, so it
+  doesn't depend on the order the assembly builds them in. One intended change: an insertion
+  between paragraphs has its own kind, `newParagraph` (before: `insert` with a textbox `new:…`);
+  `changeLabel`, the margin sign and the Outline's count go by the kind now.
+- `kinds/common.ts` holds what the kinds share (pen status and text, placeholder, edges, the
+  `resolve` types, `RowOptions`). Swaps, joins and new paragraphs have no `resolve` in `KINDS`;
+  `swap.ts`, `join.ts` and `insert.ts` `newParagraphOf` are called by the assembly after the
+  others, as before.
+- `ReviewChange` keeps `textStart` (where the change starts after the nudges): the review jumps
+  there and To decide's place uses it.
+- The reading order of new paragraphs (`newParagraphOrder`) stays in `assemble.ts`: the list of
+  changes and ‹ › need it.
+- The row wordings that only the hunk list and the old rows used are removed:
+  `formatOperationSnippet`, `shortenSnippet`, `swapSummary`, `closeUpSnippet`, `spaceSnippet`,
+  `punctuationSnippet`, `bracketSnippet`, `lastWords`. A change To decide lists because it can't
+  be made now is named with `changeLabel` and shows the words of its range (CHANGELOG).
+- `dropItemOfOperation` is `dropItemOfChange`; `DecideOption.draft` is `change`;
+  `ManuscriptEntry` holds `change` instead of `hunk` and `operation`.
