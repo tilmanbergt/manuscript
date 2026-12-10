@@ -193,6 +193,27 @@ describe('look-back: slash and the number circle', () => {
   });
 });
 
+describe('look-back: a flat sideways caret is no strike (#90)', () => {
+  // A < after a paragraph's last word, flatter than a strike's limit (82 of 155 px; device case).
+  const flatLess = (num: number) => stroke('lt', num, [[1163, 293], [1023, 350], [1100, 352], [1178, 375]]);
+  const older = fromRect('old', 1, {left: 100, top: 900, right: 200, bottom: 960});
+
+  it('reads the < as an insert, not a replace', () => {
+    expect(readLookBackReplace([older, flatLess(2)], [])).toBeNull();
+    expect(readLookBack([older, flatLess(2)], NONE)).toMatchObject({kind: 'sideways', strokes: ['lt']});
+  });
+
+  it('reads a flat V drawn last as a caret', () => {
+    const v = stroke('v', 2, [[300, 470], [350, 500], [400, 472]]);
+    expect(readLookBack([older, v], NONE)).toMatchObject({kind: 'caret', strokes: ['v']});
+  });
+
+  it('keeps a strike with a small hook at its end a replace mark', () => {
+    const hooked = stroke('s', 2, [[300, 500], [420, 502], [520, 501], [510, 492]]);
+    expect(readLookBack([older, hooked], NONE)).toMatchObject({kind: 'strike', strokes: ['s']});
+  });
+});
+
 describe('pickNewestMark', () => {
   const ws = (id: string, numInPage: number): MarkStroke => fromRect(id, numInPage, {left: 0, top: 0, right: 10, bottom: 10});
   const reading = (strokes: string[], kind: Reading['kind'] = 'replaceLoop') => ({kind, strokes}) as Reading;
@@ -208,6 +229,10 @@ describe('pickNewestMark', () => {
     expect(pickNewestMark(window, reading(['strike', 'loop']), reading(['v'], 'caret'))).toBe('caret');
     const later = [ws('v', 2), ws('strike', 5), ws('loop', 6)];
     expect(pickNewestMark(later, reading(['strike', 'loop']), reading(['v'], 'caret'))).toBe('replace');
+  });
+
+  it('takes the caret when the replace mark is nothing but the stroke of the caret', () => {
+    expect(pickNewestMark([ws('old', 1), ws('lt', 2)], reading(['lt'], 'strike'), reading(['lt'], 'sideways'))).toBe('caret');
   });
 
   it('keeps a replace mark whose loop was also read as a caret', () => {

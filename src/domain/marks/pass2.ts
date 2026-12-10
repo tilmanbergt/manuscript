@@ -14,6 +14,7 @@ import {
   readParagraphMark,
   readSlash,
   replaceVerticalsReading,
+  strikePoints,
   strikeReading,
   verticalsFor,
 } from './pass1';
@@ -665,7 +666,7 @@ function resolveStrikes(
     // A vertical at each end: exact bounds, also over a part of a word or a short strike (§13.4).
     const ends = verticalsFor(item.stroke, pool);
     const exact = ends.length === 2 ? ends.map(stroke => stroke.rect) : null;
-    const shapeRefusal = exact && isShortStrikeRect(item.stroke.rect) ? null : strikeShapeRefusal(item.stroke.rect);
+    const shapeRefusal = exact && isShortStrikeRect(item.stroke.rect) ? null : strikeShapeRefusal(item.stroke.rect, strikePoints(item.stroke));
     const placed = placeStrike(item.stroke, views, shapeRefusal, want, exact);
     log(placed.ok ? 'markerCandidate' : 'markerRejected', {
       markerNumInPage: item.numInPage,

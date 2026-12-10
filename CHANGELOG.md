@@ -28,6 +28,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Fixed
 
+- A flat caret (a < beside the text or a V on a line, wider than tall) with tagged text is an insertion; before, it could be taken for a strike and the text became a replacement under To decide. A strike now runs one way; a small hook at its end is fine.
 - A mark in a long paragraph that NOTE wraps over several lines changes the marked word; before, after a tight line break it could change the word after it (e.g. a delete in "almaganate" removed letters of "into"). The width adjustment in Settings is now 38 px; a setting still at the old 30 px is raised once.
 - Adjust… shows the four characters on each side of the edge it moves; before, the panel cut the text right next to the bar with "…", so the edge couldn't be seen. The same in To decide's Place.
 - A page that shrank to fit grows back to full size once it is read again with less text. A comment or image whose paragraph is not on the page gets its sign beside the nearest paragraph instead of far below the text.

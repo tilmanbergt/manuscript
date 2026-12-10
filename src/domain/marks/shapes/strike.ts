@@ -1,5 +1,6 @@
 import {rectCenter, rectHeight, rectWidth} from '../../geometry';
 import type {Rect} from '../../textboxModel';
+import type {Point} from '../markStroke';
 
 /**
  * The strike family, read from stroke rects alone (technical-design-mark-dialogue.md §2.3): a
@@ -7,8 +8,10 @@ import type {Rect} from '../../textboxModel';
  * bounds (technical-design-fine-marks.md §3, technical-design-mark-dialogue.md §13.4), and the
  * small loop after it that makes it a replace mark (technical-design-pen-edits.md As built). The
  * verticals alone delete exactly what is between them; with a loop the tagged text replaces it.
- * Verticals inside a strike, away from its ends, are no pair. Rects only, so the look-back
- * (recognize rects) and the review (stroke bounds) read the same.
+ * Verticals inside a strike, away from its ends, are no pair. Mostly rects, so the look-back
+ * (recognize rects) and the review (stroke bounds) read the same; where a stroke's points are
+ * read (the look-back reads them for every stroke of a caret's size), a strike must also run one
+ * way, so a flat < or V is no strike.
  */
 
 /** A strike is at least this wide (pixels). */
@@ -28,8 +31,34 @@ export const SHORT_STRIKE_MIN_WIDTH = 10;
 export const REPLACE_LOOP_MIN_SIZE = 16;
 export const REPLACE_LOOP_MAX_SIZE = 110;
 
-/** Why a stroke (or a straight line) is no strike, or null when its shape is one. */
-export function strikeShapeRefusal(rect: Rect): string | null {
+/** A strike may turn back this share of its width (a hook at an end), at least the pixels below. */
+export const STRIKE_MAX_TURN_BACK_RATIO = 0.2;
+export const STRIKE_MAX_TURN_BACK_MIN_PX = 12;
+
+/**
+ * How far (pixels) a stroke runs back against its way across, in the direction where that is
+ * least: 0 for a stroke that only goes left to right or only right to left, about its width
+ * for a < or a V.
+ */
+export function turnBack(points: Point[]): number {
+  let forward = 0;
+  let backward = 0;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let minX = Number.POSITIVE_INFINITY;
+  for (const point of points) {
+    maxX = Math.max(maxX, point.x);
+    minX = Math.min(minX, point.x);
+    forward = Math.max(forward, maxX - point.x);
+    backward = Math.max(backward, point.x - minX);
+  }
+  return Math.min(forward, backward);
+}
+
+/**
+ * Why a stroke (or a straight line) is no strike, or null when its shape is one: long and flat,
+ * and, where its points are known, running one way (a small hook at an end is fine).
+ */
+export function strikeShapeRefusal(rect: Rect, points: readonly Point[] | null = null): string | null {
   const width = rectWidth(rect);
   if (width < MIN_MARKER_WIDTH) {
     return 'The marker is too short to classify reliably.';
@@ -37,12 +66,15 @@ export function strikeShapeRefusal(rect: Rect): string | null {
   if (rectHeight(rect) > width * MAX_MARKER_HEIGHT_RATIO) {
     return 'The marker is too tall relative to its width.';
   }
+  if (points && turnBack([...points]) > Math.max(STRIKE_MAX_TURN_BACK_MIN_PX, width * STRIKE_MAX_TURN_BACK_RATIO)) {
+    return 'The marker turns back, like a caret, so it is no strike.';
+  }
   return null;
 }
 
-/** A strike-like stroke: long and flat. */
-export function isStrikeLike(rect: Rect): boolean {
-  return strikeShapeRefusal(rect) === null;
+/** A strike-like stroke: long and flat, and running one way where its points are known. */
+export function isStrikeLike(rect: Rect, points: readonly Point[] | null = null): boolean {
+  return strikeShapeRefusal(rect, points) === null;
 }
 
 /**

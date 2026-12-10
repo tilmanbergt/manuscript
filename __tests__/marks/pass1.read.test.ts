@@ -45,8 +45,11 @@ describe('pass 1: why a stroke is no strike', () => {
     ['too short', strike(187, 207, Y)[0], 'too short'],
     ['too tall for its width', slash(200, Y, 40, 60)[0], 'too tall'],
     ['a strike', strike(187, 241, Y)[0], null],
+    ['turning back like a flat <', [{x: 1163, y: 293}, {x: 1023, y: 350}, {x: 1178, y: 375}], 'turns back'],
+    ['a strike with a small hook at its end', [{x: 300, y: 500}, {x: 520, y: 501}, {x: 505, y: 492}], null],
+    ['a strike drawn right to left', [{x: 520, y: 501}, {x: 300, y: 500}], null],
   ] as const)('%s', (_name, points, reason) => {
-    const refusal = strikeShapeRefusal(rectOf(points));
+    const refusal = strikeShapeRefusal(rectOf([...points]), points);
     expect(reason ? refusal : null).toEqual(reason ? expect.stringContaining(reason) : null);
   });
 });
