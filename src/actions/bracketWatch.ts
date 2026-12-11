@@ -10,21 +10,42 @@
 import {finishesBracketSign} from '../domain/bracketFind';
 import type {MarkStroke} from '../domain/marks/markStroke';
 import type {PageSize} from '../domain/penEditModel';
-import {markStrokeOf, type RecordEntry} from '../domain/penUpRecord';
+import {pageStrokeOf, type RecordEntry} from '../domain/penUpRecord';
+import {analyzeBracket, isBracketSizedRect} from '../domain/marks/shapes/bracket';
 import {getSettings} from '../storage/settingsFile';
 import {readPageContext, readPageSizeForDiagnostics} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
-import {settleBrackets} from './bracketSettle';
+import {lastSettleSummary, settleBrackets} from './bracketSettle';
 import {startTiming} from '../utils/perf';
 
 /** The newest strokes looked at: two brackets and a `+` before or after them. */
 const NEWEST = 4;
 
 const sizes = new Map<string, PageSize>();
-const counts = {checked: 0, finished: 0, written: 0, failed: 0};
+const counts = {checked: 0, finished: 0, written: 0, failed: 0, noSize: 0};
 
-export function bracketWatchSnapshot(): Record<string, number> {
-  return {...counts};
+/** The newest checks with a tall stroke, for Write Diagnostic Data: what was seen and what came of it. */
+type WatchCheck = {
+  at: string;
+  page: number;
+  strokes: Array<{num: number; rect: [number, number, number, number]; sized: boolean; bracket: string | null; points: number}>;
+  finished: boolean;
+  written?: boolean;
+  ms?: number;
+  error?: string;
+};
+const RECENT = 12;
+const recent: WatchCheck[] = [];
+
+function remember(check: WatchCheck): void {
+  recent.push(check);
+  if (recent.length > RECENT) {
+    recent.splice(0, recent.length - RECENT);
+  }
+}
+
+export function bracketWatchSnapshot(): Record<string, unknown> {
+  return {...counts, recent: recent.map(check => ({...check})), lastSettle: lastSettleSummary()};
 }
 
 async function pageSizeOf(notePath: string, page: number): Promise<PageSize | null> {
@@ -49,35 +70,55 @@ export async function watchBrackets(notePath: string, page: number, newestFirst:
     return;
   }
   const newest = newestFirst.slice(0, NEWEST);
+  const size = await pageSizeOf(notePath, page);
+  if (!size) {
+    counts.noSize += 1;
+    return;
+  }
+  // Points and rects in page pixels: NOTE's rect in the event may be in pen coordinates.
+  const strokes = newest
+    .filter(entry => entry.kind === 'stroke')
+    .map(entry => pageStrokeOf(entry, size))
+    .filter((stroke): stroke is MarkStroke => stroke !== null)
+    .reverse();
   // Two brackets are tall; without one among the newest strokes there is nothing to check.
-  if (!newest.some(entry => entry.kind === 'stroke' && entry.rect && entry.rect.bottom - entry.rect.top >= 40)) {
+  if (!strokes.some(stroke => isBracketSizedRect(stroke.rect))) {
     return;
   }
   counts.checked += 1;
-  const size = await pageSizeOf(notePath, page);
-  if (!size) {
-    return;
-  }
-  const strokes = newest
-    .filter(entry => entry.kind === 'stroke')
-    .map(entry => markStrokeOf(entry, size))
-    .filter((stroke): stroke is MarkStroke => stroke !== null)
-    .reverse();
-  if (strokes.length < 3 || !finishesBracketSign(strokes)) {
+  const finished = strokes.length >= 3 && finishesBracketSign(strokes);
+  const check: WatchCheck = {
+    at: new Date().toISOString(),
+    page,
+    strokes: strokes.map(stroke => ({
+      num: stroke.numInPage,
+      rect: [stroke.rect.left, stroke.rect.top, stroke.rect.right, stroke.rect.bottom].map(Math.round) as [number, number, number, number],
+      sized: isBracketSizedRect(stroke.rect),
+      bracket: isBracketSizedRect(stroke.rect) ? analyzeBracket(stroke.points)?.side ?? null : null,
+      points: stroke.points?.length ?? 0,
+    })),
+    finished,
+  };
+  remember(check);
+  if (!finished) {
     return;
   }
   counts.finished += 1;
+  const start = Date.now();
   const end = startTiming('bracket.penUp', {page});
   const context = await readPageContext(notePath, page);
   try {
     const written = await settleBrackets(context, {signedOnly: true});
     counts.written += written ? 1 : 0;
+    check.written = written;
     end({written});
   } catch (error) {
     counts.failed += 1;
+    check.error = String(error);
     console.warn('[Bracket] not written at the pen-up', String(error));
     end({written: false});
   } finally {
+    check.ms = Date.now() - start;
     recycleElements(context.pageElements);
   }
 }

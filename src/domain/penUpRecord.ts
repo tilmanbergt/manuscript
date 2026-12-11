@@ -156,6 +156,22 @@ export function markStrokeOf(entry: RecordEntry, size: PageSize): MarkStroke | n
   return {id: recordStrokeId(entry.num), numInPage: entry.num, rect: entry.rect, points, straightLine: false};
 }
 
+/**
+ * The entry as a stroke in page pixels, its rect taken from its points (bracket text,
+ * technical-design-bracket-text.md §5): NOTE's rect in the pen-up event can be in pen coordinates
+ * like the points, which then no longer match it. Null without points.
+ */
+export function pageStrokeOf(entry: RecordEntry, size: PageSize): MarkStroke | null {
+  const points = pagePointsOf(entry, size);
+  if (!points || points.length === 0) {
+    return null;
+  }
+  const xs = points.map(point => point.x);
+  const ys = points.map(point => point.y);
+  const rect = {left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys)};
+  return {id: recordStrokeId(entry.num), numInPage: entry.num, rect, points, straightLine: false};
+}
+
 /** Why a mark wasn't taken from the record; today's look-back runs instead. */
 export type RecordFallback = 'empty' | 'noPoints' | 'shape' | 'tooShort' | 'unexplained' | 'confirm' | 'noMark';
 

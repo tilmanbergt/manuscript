@@ -2,6 +2,7 @@ import {bracketBadgeRect, bracketCandidateIndexes, bracketFingerprint, bracketPl
 import type {MarkStroke, Point} from '../../src/domain/marks/markStroke';
 import {analyzeBracket, isPlus, pairBrackets} from '../../src/domain/marks/shapes/bracket';
 import {analyzeCaret} from '../../src/domain/marks/shapes/caret';
+import {pageStrokeOf, type RecordEntry} from '../../src/domain/penUpRecord';
 
 /** Points every few pixels along straight segments between the corners. */
 function path(...corners: Array<[number, number]>): Point[] {
@@ -278,5 +279,45 @@ describe('finishesBracketSign', () => {
 
   it('handwriting after the sign does not finish them again', () => {
     expect(finishesBracketSign(inOrder([...textLines(), stroke(TALL_OPEN), stroke(TALL_CLOSE), across(), down(), stroke(word(300, 900))]))).toBe(false);
+  });
+});
+
+describe('brackets from the pen-up record', () => {
+  const size = {width: 1404, height: 1872};
+  const maxX = 20967;
+  const maxY = 15725;
+  /** A stroke as the pen-up record notes it: pen coordinates, and NOTE's rect in those too. */
+  const recorded = (num: number, points: Point[]): RecordEntry => {
+    const pen = points.map(p => ({x: (p.y * maxX) / size.height, y: maxY - (p.x * maxY) / size.width}));
+    return {
+      at: num,
+      notePath: 'A.note',
+      page: 1,
+      num,
+      rect: rectOf(pen),
+      kind: 'stroke',
+      thickness: 400,
+      penColor: 0,
+      penType: 10,
+      layerNum: 0,
+      maxX,
+      maxY,
+      points: pen,
+      pressures: null,
+      error: null,
+    };
+  };
+  const shapes = [word(290, 200), word(400, 200), TALL_OPEN, TALL_CLOSE, path([145, 350], [185, 352]), path([164, 330], [165, 370])];
+
+  it('reads the strokes in page pixels, rect from the points, and finds brackets with their sign', () => {
+    const strokes = shapes.map((points, index) => pageStrokeOf(recorded(index + 1, points), size)).filter((item): item is MarkStroke => !!item);
+    expect(strokes).toHaveLength(shapes.length);
+    expect(strokes[2].rect.left).toBeCloseTo(222, 0);
+    expect(strokes[2].rect.bottom).toBeCloseTo(575, 0);
+    expect(finishesBracketSign(strokes)).toBe(true);
+  });
+
+  it('a stroke without points is none', () => {
+    expect(pageStrokeOf({...recorded(1, TALL_OPEN), points: null}, size)).toBeNull();
   });
 });

@@ -34,6 +34,23 @@ const SIGN_NEIGHBOURS = 2;
 
 let running: Promise<unknown> = Promise.resolve();
 
+/** What the last settle saw and did, for Write Diagnostic Data (`calmTagging.brackets`). */
+export type SettleSummary = {
+  page: number;
+  signedOnly: boolean;
+  freeStrokes: number;
+  candidates: number;
+  skipped: boolean;
+  finds: Array<{outcome: string; sign: string | null; text: number}>;
+  written: string[];
+  error: string | null;
+};
+let lastSettle: SettleSummary | null = null;
+
+export function lastSettleSummary(): SettleSummary | null {
+  return lastSettle ? {...lastSettle, finds: [...lastSettle.finds], written: [...lastSettle.written]} : null;
+}
+
 /** `signedOnly`: only brackets with a sign (at the pen-up: brackets alone wait for theirs). */
 type SettleOptions = {signedOnly?: boolean};
 
@@ -60,9 +77,11 @@ async function settleHeld(first: PageContext, options: SettleOptions): Promise<b
   let changed = false;
   let context = first;
   const cuts: Array<{id: string; rect: Rect}> = [];
+  const summary: SettleSummary = {page: first.page, signedOnly: !!options.signedOnly, freeStrokes: 0, candidates: 0, skipped: false, finds: [], written: [], error: null};
+  lastSettle = summary;
   try {
     for (let round = 0; round < MAX_WRITES; round += 1) {
-      const found = await firstFind(context, options);
+      const found = await firstFind(context, options, summary);
       if (!found) {
         return changed;
       }
@@ -71,6 +90,7 @@ async function settleHeld(first: PageContext, options: SettleOptions): Promise<b
         return changed;
       }
       cuts.push({id: written, rect: padded(textBounds(found.find))});
+      summary.written.push(written);
       changed = true;
       if (context !== first) {
         recycleElements(context.pageElements);
@@ -79,6 +99,7 @@ async function settleHeld(first: PageContext, options: SettleOptions): Promise<b
     }
     return changed;
   } catch (error) {
+    summary.error = String(error);
     console.warn('[Bracket] page not settled', JSON.stringify({page: first.page, error: String(error)}));
     return changed;
   } finally {
@@ -165,15 +186,22 @@ function around(index: number, reach: number, length: number): number[] {
 }
 
 /** The first bracket text of the page, with the page's elements by id; null when there is none. */
-async function firstFind(context: PageContext, options: SettleOptions): Promise<{find: BracketFind; elements: Map<string, Element>} | null> {
+async function firstFind(
+  context: PageContext,
+  options: SettleOptions,
+  summary: SettleSummary,
+): Promise<{find: BracketFind; elements: Map<string, Element>} | null> {
   const items = freeStrokes(context.pageElements);
   const candidates = bracketCandidateIndexes(items.map(item => item.stroke.rect));
+  summary.freeStrokes = items.length;
+  summary.candidates = candidates.length;
   if (candidates.length === 0) {
     return null;
   }
   const pageKey = `${context.notePath}|${context.page}`;
   const candidateKey = `${items.length}:${bracketFingerprint(candidates.map(at => items[at].stroke.rect))}`;
   if (withoutFind.get(pageKey) === candidateKey) {
+    summary.skipped = true;
     return null;
   }
   await withPoints(items, candidates.flatMap(index => around(index, SIGN_NEIGHBOURS, items.length)));
@@ -198,6 +226,7 @@ async function firstFind(context: PageContext, options: SettleOptions): Promise<
   });
   await withPoints(items, windows);
   finds = wanted(findBrackets(items.map(item => item.stroke), taken));
+  summary.finds = finds.map(find => ({outcome: find.outcome, sign: find.sign, text: find.text.length}));
   return finds.length > 0 ? {find: finds[0], elements: new Map(items.map(item => [item.stroke.id, item.element]))} : null;
 }
 
