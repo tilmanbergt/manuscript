@@ -1,5 +1,5 @@
 {
-  "about": "A ∧ with a cross puts a space into \"bigred\"; a ∧ with a comma in its circle puts a comma after \"car\"; a ∧ with an empty circle is a caret waiting for text.",
+  "about": "A ∧ with a cross puts a space into \"bigred\"; a ∧ with a comma in its circle puts a comma after \"car\"; a ∧ with an empty circle is a caret without text, under To decide.",
   "changes": [
     {
       "kind": "space",
@@ -48,12 +48,20 @@
   "toDecide": [
     {
       "kind": "unclear",
-      "summary": "Unclear strokes",
-      "reason": "The strike is not clearly on one paragraph: draw it over the words of one paragraph.",
+      "summary": "Insert",
+      "reason": "Caret without text: write the new words right after it, lasso them and tap Insertion, or put a small circle with the punctuation mark between its legs.",
       "strokes": [
-        8
+        8,
+        9
       ],
-      "words": "more words"
+      "removable": [
+        8,
+        9
+      ],
+      "words": "more words",
+      "readings": [
+        "caret"
+      ]
     }
   ],
   "applyPlan": {

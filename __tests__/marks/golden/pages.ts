@@ -55,7 +55,7 @@ const W = textbox('one two three four five six seven eight nine ten eleven twelv
 
 const strikeLines: PageSpec = {
   name: 'strike-lines',
-  about: 'A slanted strike from one line into the next; a strike on the second line; a tall stroke over a word.',
+  about: 'A slanted strike from one line into the next; a strike on the second line; a V over a word (a caret without text).',
   textboxes: [W],
   strokes: [
     strike(x(0, W) + 3, x(13, W), at(W, 0).mid).map(points => points.map(point => ({x: point.x, y: point.y + ((point.x - x(0, W)) / 240) * 48}))),
@@ -199,7 +199,7 @@ const SP = textbox('the bigred car and more words here', {left: 100, top: 200, w
 const spacePunct: PageSpec = {
   name: 'space-punct',
   about:
-    'A ∧ with a cross puts a space into "bigred"; a ∧ with a comma in its circle puts a comma after "car"; a ∧ with an empty circle is a caret waiting for text.',
+    'A ∧ with a cross puts a space into "bigred"; a ∧ with a comma in its circle puts a comma after "car"; a ∧ with an empty circle is a caret without text, under To decide.',
   textboxes: [SP],
   strokes: [
     caret('up', {x: x(7, SP), y: 246}),

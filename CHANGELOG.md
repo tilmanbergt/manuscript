@@ -34,6 +34,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Fixed
 
+- A punctuation circle drawn just below a flat ∧ (or above a V) is read with it, as it is between the legs; before, the mark was ignored. A ∧ or V at the text with no tagged text and no filled circle is listed under To decide ("Caret without text") instead of being passed over.
 - A slash at a natural slant takes the letter it is drawn through (read where it crosses the small letters) and asks "check the place" only when it crosses close to the next letter; before, nearly every slanted slash asked to check the letter.
 - A flat caret (a < beside the text or a V on a line, wider than tall) with tagged text is an insertion; before, it could be taken for a strike and the text became a replacement under To decide. A strike now runs one way; a small hook at its end is fine.
 - A mark in a long paragraph that NOTE wraps over several lines changes the marked word; before, after a tight line break it could change the word after it (e.g. a delete in "almaganate" removed letters of "into"). The width adjustment in Settings is now 38 px; a setting still at the old 30 px is raised once.

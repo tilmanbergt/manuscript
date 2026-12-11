@@ -101,7 +101,7 @@ export const MARK_HELP: MarkHelpEntry[] = [
     name: 'Punctuation',
     glance: '∧ or V with a filled circle',
     needsText: false,
-    draw: 'A ∧ or V with its tip where the mark goes, and a small circle between its legs with the mark written inside: , ; . : \' or -. Nothing to tag.',
+    draw: 'A ∧ or V with its tip where the mark goes, and a small circle between or below its legs with the mark written inside: , ; . : \' or -. Nothing to tag.',
     keep: [
       'Commas and full stops attach to the word before; a hyphen in a gap joins the two words.',
       'If it isn\'t read clearly, the review asks you to tap the right mark - it never puts in a letter.',

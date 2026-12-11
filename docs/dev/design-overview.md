@@ -118,7 +118,7 @@ above one part and below the next, joined by a vertical, in one stroke or in thr
 lines) swaps two parts. The fine marks work letter by letter: a strike with a vertical at each end deletes
 exactly what is between them (with a circle too, the tagged text replaces it), a slash marks one letter, an arc under or over a
 gap closes it, two arcs close a gap at a line end or join two paragraphs (`domain/paragraphJoin.ts`),
-and a ∧ or V with a filled circle between its legs puts in the punctuation drawn in it
+and a ∧ or V with a filled circle between its legs (or just past their ends) puts in the punctuation drawn in it
 (`domain/punctText.ts` places it by its type; what the plugin can't read waits for the user's pick
 in the review). Freehand strokes and the Supernote straight-line tool are both recognized.
 

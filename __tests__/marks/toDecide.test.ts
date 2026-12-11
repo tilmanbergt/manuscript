@@ -9,7 +9,7 @@ import {
   unclearItems,
   withIgnored,
 } from '../../src/domain/marks/toDecide';
-import {at, caret, hand, loop, page, sideways, slash, step, strike, textbox, view, type Drawn} from './build';
+import {at, caret, circle, hand, loop, page, path, sideways, slash, step, strike, textbox, view, type Drawn} from './build';
 
 /**
  * Building To decide (technical-design-mark-dialogue.md §5.2, §13.3 Q5–Q7): from a page's strokes
@@ -31,7 +31,21 @@ type Case = {name: string; strokes: Drawn[]; box?: typeof A; items: Array<{summa
 const speck = (cx: number, cy: number): Drawn => [[{x: cx, y: cy}, {x: cx + 1, y: cy + 1}, {x: cx + 2, y: cy}]];
 const iDot = (cx: number, cy: number): Drawn => [[{x: cx, y: cy}, {x: cx + 1, y: cy + 6}, {x: cx + 2, y: cy + 12}]];
 
+// A flat ∧ under the line's end, its tip 18 px above the textbox's bottom (seen on the device, #96).
+const FLAT_CARET: Drawn = [path([[x(30) - 50, 282], [x(30), 230], [x(30) + 30, 263], [x(30) + 67, 277]])];
+
 const CASES: Case[] = [
+  {
+    name: 'a caret without text or circle is one item, not left out (#96)',
+    strokes: [FLAT_CARET],
+    items: [{summary: 'Insert', strokes: [2], reason: 'Caret without text'}],
+  },
+  {
+    name: 'a caret with an empty circle (its number place) but no text is one item with its circle',
+    strokes: [caret('up', {x: x(7) + 9, y: 236}, 44), circle(x(7) + 9, 264, 9)],
+    items: [{summary: 'Insert', strokes: [2, 3], reason: 'Caret without text'}],
+  },
+  {name: 'a flat caret with the punctuation circle below its legs is no item: it is punctuation', strokes: [FLAT_CARET, circle(x(30) - 6, 312, 31, ',')], items: []},
   {name: 'a speck on the text is not listed (review-speed §14)', strokes: [speck(x(5), MID)], items: []},
   {name: 'two specks on the text are not listed', strokes: [speck(x(5), MID), speck(x(20), MID - 10)], items: []},
   {name: 'handwriting beside the text is not listed', strokes: [hand('note', 20, 100), hand('later', 300, 600)], items: []},

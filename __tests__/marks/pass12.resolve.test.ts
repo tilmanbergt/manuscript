@@ -60,13 +60,16 @@ const TABLES: Record<string, Case[]> = {
       ],
     },
     {
-      name: "a ∧ with an empty circle is a caret's number place: no mark without text",
+      name: "a ∧ with an empty circle is a caret's number place: no mark without text, refused with its circle (#96)",
       strokes: [caret('up', {x: x(7) + 9, y: 246}, 44), circle(x(7) + 9, 274, 9)],
       marks: [],
-      refused: [
-        '1: The strike is not clearly on one paragraph',
-        '2: The strike is not clearly on one paragraph',
-      ],
+      refused: ['1: Caret without text (remove 1+2)'],
+    },
+    {
+      name: 'a bare ∧ at the text is refused, not left to the strike family (#96)',
+      strokes: [caret('up', {x: x(7) + 9, y: 246}, 44)],
+      marks: [],
+      refused: ['1: Caret without text (remove 1)'],
     },
     {
       name: 'a space mark on a space is refused and keeps its strokes',

@@ -273,9 +273,9 @@ export function findCarets(strokes: MarkStroke[]): Array<{legs: MarkStroke[]; sh
 const CARET_REACH_PX = 160;
 
 /**
- * What a V or ∧ is with the free strokes around its tip: a filled circle between its legs makes a
- * punctuation mark, an empty one is the caret's number place; a cross near its tip makes a space.
- * The plain caret otherwise.
+ * What a V or ∧ is with the free strokes around its tip: a filled circle between its legs (or just
+ * past their ends) makes a punctuation mark, an empty one is the caret's number place; a cross near
+ * its tip makes a space. The plain caret otherwise.
  */
 export function readAtCaret(caret: {legs: MarkStroke[]; shape: CaretShape}, free: MarkStroke[]): Reading {
   const tip = caret.shape.tip;

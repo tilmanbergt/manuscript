@@ -8,6 +8,7 @@ import {
   cross,
   hand,
   loop,
+  path,
   sideways,
   slash,
   step,
@@ -137,6 +138,17 @@ export const TABLES: Record<string, Case[]> = {
       name: 'a ∧ with a colon',
       strokes: [caret('up', {x: 250, y: 246}, 44), circle(250, 274, 9, ':')],
       expect: [{kinds: ['punct'], strokes: ['s1', 's2', 's3', 's4'], char: ':'}],
+    },
+    {
+      // Seen on the device: a flat ∧ under a line's end, the circle drawn under its legs (#96).
+      name: 'a flat ∧ with the comma circle just below its legs',
+      strokes: [[path([[200, 298], [250, 246], [280, 279], [317, 293]])], circle(244, 328, 31, ',')],
+      expect: [{kinds: ['punct'], strokes: ['s1', 's2', 's3'], anchors: [[250, 246]], char: ','}],
+    },
+    {
+      name: 'a circle between the legs wins over one just below them',
+      strokes: [caret('up', {x: 250, y: 246}, 44), circle(250, 300, 9, ','), circle(250, 274, 9, '.')],
+      expect: [{kinds: ['punct'], strokes: ['s1', 's4', 's5'], char: '.'}],
     },
   ],
   closeUp: [

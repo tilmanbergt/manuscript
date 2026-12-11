@@ -20,8 +20,9 @@ import type {DecideOption} from './decide';
  *   out (§13.3 Q5).
  * - `noMark`: tagged text without a mark ("?").
  * - `unclear`: strokes on or over the text that no family placed (and a paragraph mark in the
- *   margin beside it): a picture, the words under them, why, the readings pass 1 found. Strokes
- *   refused by the strike family that lie close together over one line form one item (§13.3 Q7).
+ *   margin beside it, or a caret without text just below or above it): a picture, the words
+ *   under them, why, the readings pass 1 found. Strokes refused by the strike family that lie
+ *   close together over one line form one item (§13.3 Q7).
  *   Strokes away from the text are handwriting: not listed.
  * - `noParagraph`: a comment or image with no paragraph on its page
  *   (technical-design-comments-images.md §5.3): ‹ › choose one on the pages beside it, or Drop.
@@ -129,19 +130,22 @@ function flat(stroke: MarkStroke): number[] {
   return [stroke.rect.left, y, stroke.rect.right, y];
 }
 
-/** How far beside a textbox a paragraph mark is drawn (the < > margin, a step's runs), pixels. */
+/**
+ * How far beside a textbox a paragraph mark is drawn (the < > margin, a step's runs), pixels; a
+ * caret refused by pass 2 had its tip at the textbox, so its legs may reach this far too.
+ */
 const MARGIN_REACH_X = 120;
 const MARGIN_REACH_Y = 60;
 
 /**
  * Whether refused strokes are an unclear mark rather than handwriting: on or over a textbox, or
- * a paragraph mark (< > or a step, read by pass 1) in the margin beside one.
+ * a paragraph mark (< > or a step, read by pass 1) or a caret just beside one.
  */
 function onOrBeside(parts: MarkStroke[], refusal: Refusal, views: TextboxView[]): boolean {
   if (parts.some(part => views.some(view => intersects(part.rect, view.rect)))) {
     return true;
   }
-  if (!refusal.readings.some(reading => reading.kind === 'sideways' || reading.kind === 'step')) {
+  if (!refusal.readings.some(reading => reading.kind === 'sideways' || reading.kind === 'step' || reading.kind === 'caret')) {
     return false;
   }
   return parts.some(part =>
