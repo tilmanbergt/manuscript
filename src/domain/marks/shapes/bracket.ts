@@ -34,7 +34,7 @@ export const BRACKET_MIN_GAP = 20;
 /** The rectangle between the brackets is widened by this much on every side. */
 export const BRACKET_SLACK = 8;
 /** A stroke of a `+` is at most this long. */
-export const SIGN_MAX = 80;
+export const SIGN_MAX = 130;
 const PLUS_STROKE_MIN = 10;
 /** A sign stands left of `[`: its right edge at most this far past `[`'s upright. */
 const SIGN_SLACK = 10;

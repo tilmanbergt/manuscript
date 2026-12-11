@@ -40,6 +40,8 @@ import {createTextboxMeasurer, type MeasuredTextbox, type TextboxMeasurer} from 
 import {cachedPage, poolHit, rememberPage} from './manuscriptCache';
 import {waitForPageWrites} from './pageWrites';
 import {settleBrackets} from './bracketSettle';
+import {hostWorkNow} from './hostWork';
+import {noteRead} from './reviewOpenLog';
 import {loadPenEditContext, pageBadges, placeCaretInsertions, stateOf, syncPenEditsWithPage} from './penEditReview';
 import {relocatePreview} from '../domain/manuscriptPages';
 import {pageTextOf, readNotesOfPage} from './notesRead';
@@ -100,7 +102,22 @@ async function readPage(
   resetFontWarnings();
   let pageElements: Element[] = [];
   const calibration = getEditMarkerCalibration();
-  const endRead = startTiming(options.full ? 'page.read' : 'page.probe', {page, reuse: options.reuse});
+  // The plugin's own host job running at the start and end of the read: a slow read waits for it
+  // (technical-design-review-fresh-on-open.md §4.1).
+  const hostAtStart = hostWorkNow();
+  const endTiming = startTiming(options.full ? 'page.read' : 'page.probe', {page, reuse: options.reuse});
+  const readStart = Date.now();
+  const endRead = (detail: Record<string, unknown>) => {
+    const host = {
+      hostJobAtStart: hostAtStart.job,
+      hostJobMsAtStart: hostAtStart.jobMs,
+      hostQueued: hostAtStart.queued,
+      hostJobAtEnd: hostWorkNow().job,
+    };
+    endTiming({...detail, ...host});
+    const kind = detail.reused ? 'reused' : detail.quiet ? 'quiet' : detail.needsRead ? 'needsRead' : options.full ? 'full' : 'probe';
+    noteRead({at: new Date(readStart).toISOString(), page, ms: Date.now() - readStart, kind, ...host});
+  };
   try {
     // A lasso action writing onto the page is finished first; the read time keeps a tag stored
     // during the read from being taken for lost (technical-design-ink-timing-probe.md §3).
@@ -534,6 +551,16 @@ async function readPageStrokes(markers: Element[]): Promise<PageStroke[]> {
  * same size); an error answer is not kept.
  */
 const pageSizes = new Map<string, {width: number; height: number}>();
+/**
+ * Each note's page width as last read, kept when the card opens again: new paragraphs placed from
+ * the index on opening need it without asking NOTE (technical-design-review-fresh-on-open.md §2).
+ */
+const knownWidths = new Map<string, number>();
+
+/** The note's page width as last read, or 0 when it never was. */
+export function knownPageWidth(notePath: string): number {
+  return knownWidths.get(notePath) ?? 0;
+}
 
 async function pageSizeOf(notePath: string, page: number): Promise<{width: number; height: number} | string> {
   const known = pageSizes.get(notePath);
@@ -543,6 +570,7 @@ async function pageSizeOf(notePath: string, page: number): Promise<{width: numbe
   const size = await readPageSizeForDiagnostics(notePath, page);
   if (typeof size !== 'string') {
     pageSizes.set(notePath, size);
+    knownWidths.set(notePath, size.width);
   }
   return size;
 }

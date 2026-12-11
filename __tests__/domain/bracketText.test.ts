@@ -125,6 +125,14 @@ describe('bracket shapes', () => {
     expect(isPlus(across, stroke(path([200, 330], [201, 370])))).toBe(false);
     expect(isPlus(across, stroke(path([150, 352], [190, 354])))).toBe(false);
   });
+
+  it('reads a + with a long upright stroke, as written on the device (101 px by 68 px)', () => {
+    const upright = stroke(path([255, 1543], [256, 1644]));
+    const across = stroke(path([219, 1592], [287, 1594]));
+    expect(isPlus(upright, across)).toBe(true);
+    // A stroke longer than a sign is never part of one.
+    expect(isPlus(stroke(path([255, 1450], [256, 1740])), across)).toBe(false);
+  });
 });
 
 /** Four words of handwriting on three lines inside the tall brackets. */

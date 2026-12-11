@@ -64,7 +64,7 @@ export function newParagraphOf(
     ...(insertion.here === 'newBox' && insertion.belowRect ? {top: insertion.belowRect.top} : {}),
   };
   const plan: InsertionPlan | null =
-    status === 'ready'
+    status === 'ready' && !insertion.provisional
       ? {
           penEditId: insertion.penEditId,
           text,

@@ -23,6 +23,7 @@ jest.mock('../../src/storage/penEditStore', () => require('./golden/host').penEd
 jest.mock('../../src/storage/ignoredMarks', () => ({readIgnoredMarks: async () => [], rememberIgnored: async () => undefined}));
 jest.mock('../../src/utils/editMarkerLog', () => ({logEditMarker: () => undefined, markerDiagnostics: {clear: () => undefined}}));
 jest.mock('../../src/actions/bracketSettle', () => ({settleBrackets: async () => false}));
+jest.mock('../../src/actions/hostWork', () => ({hostWorkNow: () => ({job: null, jobMs: null, queued: 0})}));
 
 const GOLDEN_DIR = path.join(__dirname, 'golden');
 const UPDATE = process.env.GOLDEN_UPDATE === '1';

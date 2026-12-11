@@ -266,6 +266,11 @@ export type InsertionDraft = {
   belowRect: Rect | null;
   /** Set for "Insert right here": 'newBox' when it is a new textbox where the handwriting is. */
   here?: 'gap' | 'newBox';
+  /**
+   * Placed from the index when the card opened, before its page was read again
+   * (technical-design-review-fresh-on-open.md §2.3): shown, never applied; the check replaces it.
+   */
+  provisional?: true;
 };
 
 /** Everything the review needs that doesn't change while pen edits are recognized or corrected. */

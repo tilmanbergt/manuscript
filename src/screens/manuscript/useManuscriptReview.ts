@@ -17,6 +17,9 @@ import {
   setEditMarkerCalibration,
 } from '../../actions/markerCalibration';
 import {openCachedNote} from '../../actions/manuscriptCache';
+import {withNewParagraphs} from '../../actions/hereOnOpen';
+import {holdHostWork, hostWorkNow} from '../../actions/hostWork';
+import {noteOpen, type OpenRecord} from '../../actions/reviewOpenLog';
 import {forgetChoices, keepChoice, keptChoices} from '../../actions/reviewChoices';
 import {choiceKeys, choicesToRestore, placeKeyOf} from '../../domain/reviewChoiceKeys';
 import {currentPenStates, forgetPageSizes, readMarkerPage, type MarkerPageRead} from '../../actions/markerPageAnalysis';
@@ -140,6 +143,11 @@ export function useManuscriptReview(): ManuscriptReview {
   const [status, setStatus] = useState<FrameStatus | null>({text: 'Reading the page…'});
   const [calibration, setCalibration] = useState<EditMarkerCalibration>(getEditMarkerCalibration);
   const noteRef = useRef<NoteInfo | null>(null);
+  // Pages checked after a write of the card's own, or with new paragraphs placed from the index:
+  // a change found there is expected, not news.
+  const quietChecks = useRef(new Set<number>());
+  /** The card open as logged for Write Diagnostic Data; its pages' checks complete it. */
+  const openLog = useRef<OpenRecord | null>(null);
   const options = useReviewOptions(busy);
   const {pageRead, forgetOperations, reset: resetOptions} = options;
 
@@ -191,18 +199,37 @@ export function useManuscriptReview(): ManuscriptReview {
     [pageRead, takeStates],
   );
 
-  // Opening: pages read before show at once from the cache; the current page is read (or checked,
-  // when cached) first, then the cached pages are checked and the others probed, nearest first
-  // (technical-design-manuscript-cache.md §4, technical-design-review-speed.md §3).
+  // Opening: pages read before show at once from the cache, with the new paragraphs tagged since
+  // placed from the index (technical-design-review-fresh-on-open.md §2); the current page is read
+  // (or checked, when cached) first, then the cached pages are checked - those with new paragraphs
+  // first - and the others probed, nearest first (technical-design-manuscript-cache.md §4,
+  // technical-design-review-speed.md §3). Until the first list shows, the plugin's background jobs
+  // that haven't started wait (§3.1).
   const openCard = useCallback(() => {
     clearMarkerDiagnostics();
     forgetPageSizes();
     const endFirstList = startTiming('card.firstList');
+    const openStart = Date.now();
+    const host = hostWorkNow();
+    const release = holdHostWork();
     return timed('card.noteInfo', readNoteInfo)
       .then(async info => {
         noteRef.current = info;
         const opened = openCachedNote(info.notePath, info.pageCount);
-        const cached = opened.pages;
+        const fresh = await withNewParagraphs(info.notePath, opened.pages);
+        const cached = fresh.pages;
+        const patched = [...fresh.added.keys()];
+        const log = noteOpen({
+          at: new Date(openStart).toISOString(),
+          page: info.currentPage,
+          currentFrom: fresh.added.has(info.currentPage) ? 'patched' : cached.has(info.currentPage) ? 'cache' : 'read',
+          noteInfoMs: Date.now() - openStart,
+          hostJob: host.job,
+          hostJobMs: host.jobMs,
+          hostQueued: host.queued,
+          patched: Object.fromEntries(fresh.added),
+        });
+        openLog.current = log;
         perfEvent('card.open', {
           page: info.currentPage,
           pageCount: info.pageCount,
@@ -210,12 +237,14 @@ export function useManuscriptReview(): ManuscriptReview {
           currentCached: cached.has(info.currentPage),
           shifted: opened.shifted,
           written: opened.written.length,
+          patched: patched.length,
+          hostJob: host.job,
         });
         if (cached.size > 0) {
           const states = await currentPenStates(
             [...cached.values()].flatMap(preview => Object.keys(preview.base?.penStates ?? {})),
           );
-          takeStates(states, true);
+          takeStates({...fresh.states, ...states}, true);
         }
         // Pages the plugin created show as done until their probe says otherwise (§5).
         setAnalyses({
@@ -230,16 +259,22 @@ export function useManuscriptReview(): ManuscriptReview {
           setLoading(false);
           setStatus(null);
         }
-        endFirstList({fromCache: foreground === null});
-        // Then every other page in the background: written pages first, cached pages checked, the
-        // rest probed (after a page-count change they are found again by their fingerprint).
-        enqueue(openingQueue(info.currentPage, info.pageCount, [...cached.keys()], foreground, opened.written));
+        endFirstList({fromCache: foreground === null, patched: patched.length});
+        log.firstListMs = Date.now() - openStart;
+        release();
+        // Then every other page in the background: pages with new paragraphs placed from the index
+        // first (their check replaces the placing, quietly), written pages, cached pages checked,
+        // the rest probed (after a page-count change they are found again by their fingerprint).
+        patched.forEach(page => quietChecks.current.add(page));
+        const queue = openingQueue(info.currentPage, info.pageCount, [...cached.keys()], foreground, opened.written);
+        enqueue([...queue.filter(item => fresh.added.has(item.page)), ...queue.filter(item => !fresh.added.has(item.page))]);
       })
       .catch(error => {
         console.warn('[Manuscript] note not read', String(error));
         setLoading(false);
         setStatus({kind: 'error', text: userMessage(error, 'Could not read this note.')});
-      });
+      })
+      .finally(release);
   }, [enqueue, read, takeStates]);
 
   useEffect(() => {
@@ -249,8 +284,6 @@ export function useManuscriptReview(): ManuscriptReview {
   // A page checked in the background: unchanged → only its pen edits' states are new; changed →
   // its new analysis replaces the shown one, and the status line says so when the list differs.
   // A probe that found nothing leaves the page unread ("?"): it needs the full analysis.
-  // Pages checked after a write of the card's own: a change found there is expected, not news.
-  const quietChecks = useRef(new Set<number>());
   onCheckedRef.current = (page: number, result: MarkerPageRead | null, mode: CheckMode) => {
     if (!result) {
       setAnalyses(current => (current[page]?.state === 'read' ? {...current, [page]: {state: 'unread'}} : current));
@@ -258,9 +291,19 @@ export function useManuscriptReview(): ManuscriptReview {
     }
     const {preview, reused} = result;
     const before = analyses[page];
+    // New paragraphs placed from the index on opening: did the check keep them?
+    const placed = openLog.current?.patched[page];
+    if (placed && openLog.current) {
+      const listed = new Set((preview.base?.insertions ?? []).map(item => item.penEditId));
+      openLog.current.checked = {
+        ...openLog.current.checked,
+        [page]: {kept: placed.filter(id => listed.has(id)), gone: placed.filter(id => !listed.has(id))},
+      };
+    }
     mergeChecked(preview.base?.penStates ?? {});
-    // Unchanged and shown already: only the pen states were new.
-    if (reused && before?.state === 'read') {
+    // Unchanged and shown already: only the pen states were new (a page with placed paragraphs
+    // takes the reading, which has none).
+    if (reused && before?.state === 'read' && !placed) {
       return;
     }
     if (before?.state === 'read') {

@@ -32,7 +32,6 @@ import {boundsOfPoints, unionRects} from '../domain/geometry';
 import {
   isPenEditDecoration,
   parsePenEditUserData,
-  penEditNumberText,
 } from '../domain/penEditTags';
 import {isNoShift, type EdgeShift} from '../domain/edgeShift';
 import {readingToStore} from '../domain/recognitionReading';
@@ -52,8 +51,8 @@ import {fileExists} from '../storage/housekeepingStore';
 import {readNotePageCount, readPageElements} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
 import {recordPageSync} from '../utils/penEditSyncLog';
-import {DEFAULT_FONT_SIZE, type Rect, type TextboxData, type TextElementData} from '../domain/textboxModel';
-import {fontLockedReason, NOTE_SYSTEM_FONT_PATH} from '../domain/fontPaths';
+import type {Rect, TextElementData} from '../domain/textboxModel';
+import {fontLockedReason} from '../domain/fontPaths';
 import {locateOnPage} from '../domain/marks/pass2';
 import type {TextboxView} from '../domain/marks/textboxView';
 import {
@@ -66,7 +65,7 @@ import {recognizeStrokes} from '../supernote/strokeRecognition';
 import type {MeasuredTextbox, TextboxMeasurer} from './markerMeasure';
 import type {CaretDirection} from '../domain/marks/shapes/caret';
 import type {CaretInsertMode, CaretTarget} from '../domain/marks/place/point';
-import {locateHere, type HereTextbox} from '../domain/marks/place/here';
+import {fallbackLineHeight, hereInsertion, type HereSource} from '../domain/marks/place/hereInsertion';
 
 /**
  * The pen edits' side of the Manuscript review (technical-design-pen-edits.md §3.6–§3.9):
@@ -550,23 +549,9 @@ export async function placeCaretInsertions<T extends TextElementData>(
 }
 
 /** The style of a new textbox when no paragraph on the page gives one: system font, 36. */
-const DEFAULT_NEW_BOX_STYLE: Omit<TextboxData, 'textRect'> = {
-  fontSize: 36,
-  fontPath: NOTE_SYSTEM_FONT_PATH,
-  textContentFull: null,
-  textAlign: 0,
-  textBold: 0,
-  textItalics: 0,
-  textFrameWidthType: 0,
-  textFrameStyle: 0,
-  textEditable: 0,
-};
-
 /**
- * "Insert right here" (technical-design-fine-marks.md §8): the new paragraph's place from where
- * the handwriting starts. Between paragraphs it goes in like a caret in the gap; with no paragraph
- * near, it is a new textbox at the handwriting's top left (kept there by a gap of no height below
- * it, so anything it reaches is pushed down).
+ * "Insert right here" (technical-design-fine-marks.md §8): the page's textboxes measured for their
+ * first line, then placed by `hereInsertion`.
  */
 async function placeHere<T extends TextElementData>(
   entry: PenEditEntry,
@@ -575,58 +560,19 @@ async function placeHere<T extends TextElementData>(
   measurer: TextboxMeasurer,
   pageWidth: number,
 ): Promise<InsertionDraft | {reason: string}> {
-  const boxes: HereTextbox[] = [];
+  const boxes: HereSource[] = [];
   for (const textbox of pageTextboxes) {
     const measured = await measurer.measure(textbox);
     const first = measured?.box.lines[0];
-    const fontSize = textbox.textBox.fontSize || DEFAULT_FONT_SIZE;
     boxes.push({
       uuid: textbox.uuid,
       numInPage: textbox.numInPage,
       rect: {...textbox.textBox.textRect},
-      lineHeight: first ? first.bottom - first.top : fontSize * 1.4,
+      lineHeight: first ? first.bottom - first.top : fallbackLineHeight(textbox.textBox.fontSize),
+      textBox: textbox.textBox,
     });
   }
-  const place = locateHere(snippet, boxes, pageWidth, entry.number);
-  if (place.kind === 'unclear') {
-    return {reason: place.reason};
-  }
-  const byUuid = (uuid: string | null) => (uuid ? pageTextboxes.find(textbox => textbox.uuid === uuid) ?? null : null);
-  if (place.kind === 'gap') {
-    const above = byUuid(place.above);
-    const below = byUuid(place.below);
-    const styleSource = above ?? below;
-    if (!styleSource) {
-      return {reason: `Text ${penEditNumberText(entry.number, true)}: no paragraph to put it next to.`};
-    }
-    const rect = styleSource.textBox.textRect;
-    return {
-      penEditId: entry.id,
-      number: entry.number,
-      left: rect.left,
-      width: rect.right - rect.left,
-      style: {...styleSource.textBox},
-      aboveNumInPage: above?.numInPage ?? null,
-      belowNumInPage: below?.numInPage ?? null,
-      aboveRect: above ? {...above.textBox.textRect} : null,
-      belowRect: below ? {...below.textBox.textRect} : null,
-      here: 'gap',
-    };
-  }
-  const styleSource = byUuid(place.styleFrom);
-  const top = {left: place.left, top: place.top, right: place.left + place.width, bottom: place.top};
-  return {
-    penEditId: entry.id,
-    number: entry.number,
-    left: place.left,
-    width: place.width,
-    style: styleSource ? {...styleSource.textBox} : {...DEFAULT_NEW_BOX_STYLE, textRect: top},
-    aboveNumInPage: null,
-    belowNumInPage: null,
-    aboveRect: null,
-    belowRect: top,
-    here: 'newBox',
-  };
+  return hereInsertion(entry, snippet, boxes, pageWidth);
 }
 
 /**

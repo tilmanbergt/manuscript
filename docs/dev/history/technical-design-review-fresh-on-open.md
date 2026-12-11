@@ -237,3 +237,33 @@ from the device test.
    - `calmTagging.review` shows `currentFrom: patched` with the id;
    - the `card.open` timing shows the host job running at the time.
    Send the file.
+
+## As built
+
+- **Part 1:**
+  - `src/domain/marks/place/hereInsertion.ts` holds the placing that is shared:
+    `hereInsertion`, `fallbackLineHeight`, `DEFAULT_NEW_BOX_STYLE`. `placeHere` in
+    `penEditReview.ts` now only measures and calls it.
+  - `src/domain/hereFromIndex.ts` (`withHereInsertions`) adds the missing "here" insertions to a
+    remembered reading. It takes the entry's `strokeRects` bounds, like the page read, falling
+    back to its rect.
+  - `src/actions/hereOnOpen.ts` (`withNewParagraphs`) does this for every page shown from memory.
+    It uses `peekPenEditIndex` and `knownPageWidth`, the note's page width as last read, which is
+    kept across card opens.
+- **Never applied:** an insertion placed this way carries `provisional: true`. `newParagraphOf`
+  gives it no apply plan, so Apply never takes it, even once its text is there. The page's check
+  replaces the reading. This replaces the "Apply waits for the check" of §2.3, and is simpler.
+- **Checks:** pages with placed paragraphs are checked first and quietly (`quietChecks`). Their
+  check is taken even when it reports the page as unchanged.
+- **Step A:** `openCard` holds the host queue from its start until the first list shows, with a
+  release in `finally`. Holds during later foreground reads (Read more pages, after writes) were
+  not added: those happen with the card open, when nothing new is tagged.
+- **Logs:**
+  - `HostQueue` keeps the running job (`runningJob`) and the last 12 jobs, each with how long it
+    waited and ran (`snapshot().lastJobs`). `hostWorkNow()` reads them.
+  - `src/actions/reviewOpenLog.ts` feeds `calmTagging.review`:
+    - `opens`: currentFrom, noteInfoMs, firstListMs, the host job at open, the ids patched, and
+      what the check kept;
+    - `reads`: page, ms, kind, and the host job at start and end.
+  - `page.read` timings carry the same host fields. `card.open` carries `patched` and `hostJob`.
+- **The `+` limit:** `SIGN_MAX` is 130.
