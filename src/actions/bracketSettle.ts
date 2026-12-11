@@ -7,13 +7,14 @@ import {linkedNumbersOnPage, takenCaretRects, takenStrikeRects, type PenEditStro
 import {newPenEditId, nextPenEditNumber, parsePenEditUserData} from '../domain/penEditTags';
 import type {Rect} from '../domain/textboxModel';
 import {getSettings} from '../storage/settingsFile';
-import {readPenEditIndex, savePenEditData} from '../storage/penEditStore';
+import {changePenEditIndex, penEditPicturePath, readPenEditIndex, savePenEditData, temporaryPicturePath} from '../storage/penEditStore';
 import {readStoredStroke} from '../supernote/lassoRead';
 import {readStrokePath} from '../supernote/markerStrokeRead';
 import {readPageContext, readPageSizeForDiagnostics, type PageContext} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
 import {recognizeInBackground} from './backgroundRecognition';
-import {holdHostWork} from './hostWork';
+import {holdHostWork, queueHostWork} from './hostWork';
+import {cutNotePictures} from '../supernote/notePicture';
 import {discardSidemarkData, markBadges, writeSidemark, type SidemarkStoring} from './sidemarkWrite';
 import {startTagLog} from './tagStepLog';
 
@@ -58,6 +59,7 @@ export function settleBrackets(context: PageContext, options: SettleOptions = {}
 async function settleHeld(first: PageContext, options: SettleOptions): Promise<boolean> {
   let changed = false;
   let context = first;
+  const cuts: Array<{id: string; rect: Rect}> = [];
   try {
     for (let round = 0; round < MAX_WRITES; round += 1) {
       const found = await firstFind(context, options);
@@ -68,6 +70,7 @@ async function settleHeld(first: PageContext, options: SettleOptions): Promise<b
       if (!written) {
         return changed;
       }
+      cuts.push({id: written, rect: padded(textBounds(found.find))});
       changed = true;
       if (context !== first) {
         recycleElements(context.pageElements);
@@ -82,7 +85,40 @@ async function settleHeld(first: PageContext, options: SettleOptions): Promise<b
     if (context !== first) {
       recycleElements(context.pageElements);
     }
+    if (cuts.length > 0) {
+      queuePictures(first.notePath, first.page, cuts);
+    }
   }
+}
+
+/** Room around the handwriting in its picture. */
+const PICTURE_MARGIN = 12;
+
+function padded(rect: Rect): Rect {
+  return {left: rect.left - PICTURE_MARGIN, top: rect.top - PICTURE_MARGIN, right: rect.right + PICTURE_MARGIN, bottom: rect.bottom + PICTURE_MARGIN};
+}
+
+/**
+ * The texts' pictures (§8): cut from a picture of the page once the jobs queued before - the
+ * texts' recognitions - are done. Until then the Review draws the stored strokes.
+ */
+function queuePictures(notePath: string, page: number, cuts: Array<{id: string; rect: Rect}>): void {
+  queueHostWork('bracket.picture', async () => {
+    const pagePng = await temporaryPicturePath(`page-${page}-${Date.now()}`);
+    if (!pagePng) {
+      return;
+    }
+    const targets = await Promise.all(cuts.map(async cut => ({...cut, target: await penEditPicturePath(cut.id)})));
+    const result = await cutNotePictures(notePath, page, pagePng, targets);
+    const done = new Set(targets.filter(cut => result.written.includes(cut.target)).map(cut => cut.id));
+    if (done.size > 0) {
+      await changePenEditIndex(current => ({
+        ...current,
+        entries: current.entries.map(entry => (done.has(entry.id) ? {...entry, hasPicture: true} : entry)),
+      }));
+    }
+    console.log('[Bracket] pictures', JSON.stringify({page, cuts: cuts.length, written: done.size, error: result.error}));
+  });
 }
 
 /** The page's untagged strokes in writing order, with their rects. */
@@ -175,7 +211,8 @@ function storeText(id: string, elements: Element[], pageSize: PenEditStrokeData[
     );
 }
 
-async function writeFind(context: PageContext, find: BracketFind, elements: Map<string, Element>): Promise<boolean> {
+/** Writes the find; returns its entry's id, or null when nothing was written. */
+async function writeFind(context: PageContext, find: BracketFind, elements: Map<string, Element>): Promise<string | null> {
   const {notePath, page} = context;
   const plan = bracketPlan(find);
   const id = newPenEditId(new Date());
@@ -214,7 +251,7 @@ async function writeFind(context: PageContext, find: BracketFind, elements: Map<
     await log('end', {outcome: written.ok ? find.outcome : 'failed', ...(written.ok ? {} : {detail: written.detail})});
     console.log('[Bracket] written', JSON.stringify({id, page, outcome: find.outcome, sign: find.sign, number, ok: written.ok}));
     if (!written.ok) {
-      return false;
+      return null;
     }
     stored = true;
   } finally {
@@ -224,5 +261,5 @@ async function writeFind(context: PageContext, find: BracketFind, elements: Map<
     }
   }
   recognizeInBackground(id, page);
-  return true;
+  return id;
 }

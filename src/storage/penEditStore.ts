@@ -338,6 +338,11 @@ export async function replacePenEditStrokes(data: PenEditStrokeData): Promise<vo
   }
 }
 
+/** Where an entry's picture is kept (a plain path, for native code). */
+export async function penEditPicturePath(id: string): Promise<string> {
+  return `${buildPenEditEntryDir(await pluginFolder(), id)}/${PICTURE_FILE}`;
+}
+
 /** The picture's path for an `Image` (`file://…`). */
 export async function penEditPictureUri(id: string): Promise<string> {
   return `file://${buildPenEditEntryDir(await pluginFolder(), id)}/${PICTURE_FILE}`;

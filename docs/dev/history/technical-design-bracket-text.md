@@ -307,4 +307,8 @@ Each increment is its own commit with its device test.
   (`calmTagging.brackets`).
 - **Help:** one page "Brackets" (one picture with both signs); the "Marks at a glance" overview now
   takes two pages on the A5 X.
-- **Picture** (§8): not built yet.
+- **Picture** (§8): as designed. After a settle that wrote texts, one host job per page (queued
+  after their recognitions) has NOTE draw the page (`generateNotePng`, times 1, white) into the
+  plugin's `pen-edits/tmp/`, cuts each text's bounds plus 12 px with the native
+  `TextboxMetrics.cropPng` into the entry's `picture.png` (`supernote/notePicture.ts`), sets
+  `hasPicture`, and deletes the page picture.

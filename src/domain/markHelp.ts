@@ -176,7 +176,7 @@ export const MARK_HELP: MarkHelpEntry[] = [
     keep: [
       'The mark goes right before the words, or between the words and the brackets; the circle is as big as a number circle.',
       'Brackets without a sign, or a circle without a mark: the text waits under To decide.',
-      'For now this happens when you open Manuscript. Turn it off in Settings → Diagnostics → Calm tagging.',
+      'Wait a moment after the sign: write on once the dot or the number is there. Turn it off in Settings → Diagnostics → Calm tagging.',
     ],
   },
 ];

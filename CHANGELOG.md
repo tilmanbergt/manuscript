@@ -6,7 +6,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Added
 
-- Handwriting in brackets becomes text without a lasso: write the text, then `[` and `]` around it (each in one stroke, one right after the other) and a `+` left of the `[` for a new paragraph right there, or a small circle for the text of the mark you drew right before it. For now the Review finds them when it opens the page, puts the dot or the number on the page and reads the text; brackets without a sign wait under To decide. The mark help has a new page "Brackets"; Settings → Diagnostics → Calm tagging can switch it off.
+- Handwriting in brackets becomes text without a lasso: write the text, then `[` and `]` around it (each in one stroke, one right after the other) and a `+` left of the `[` for a new paragraph right there, or a small circle for the text of the mark you drew right before it. Wait a moment after the sign: Manuscript puts the dot or the numbers on the page, reads the text in the background and keeps a picture of it. Brackets without a sign wait under To decide when you open the Review. The mark help has a new page "Brackets"; Settings → Diagnostics → Calm tagging can switch it off.
 - The Review's page view: the page as it will read after Apply, the changes quietly marked (new text bold, swapped words italic, "✎ being read" for handwriting not read yet; the words on both sides of removed text or an added space underlined; a change over several lines signed once, at its first line). Each change has a sign: the number of its tagged text as on the note, or a small picture of its mark, three at most per line and "+n".
 
 ### Changed
