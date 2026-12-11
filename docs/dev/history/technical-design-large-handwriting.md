@@ -2,7 +2,10 @@
 
 Handwriting shown beside the page (the Review's change panel and the Notes side) stays readable
 when it is long, and a tap shows it at its real size. Requirements as agreed with Tilman in the
-project thread, with the screen draft `designs/large-handwriting/mockup.png` (project files):
+project thread, with the screen draft below (A today, B in the panel, C after a tap):
+
+![Screen draft](images/large-handwriting-mockup.png)
+
 
 - In the panel the picture takes the panel's full width and its height from its own proportions,
   up to about a third of the screen height. Short handwriting looks as it does today.
