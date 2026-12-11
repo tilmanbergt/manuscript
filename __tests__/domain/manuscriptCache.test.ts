@@ -231,7 +231,6 @@ describe('a reading moved to another page number (review-speed §4.2)', () => {
     changes: [],
     toDecide: [],
     markPoints: {},
-    pageRects: [],
     textboxes: [],
     insertions: [],
     penEdits: [],

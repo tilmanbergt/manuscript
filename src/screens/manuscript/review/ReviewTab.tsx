@@ -1,7 +1,7 @@
 /**
  * The Manuscript card's Review (technical-design-page-workspace.md §1, §4): the page as it will
  * read after Apply (`PageBody`), and a panel over the sign column for what was tapped - a change
- * (`panel/ChangePanel`), a To decide item (`ToDecideSide`), a comment or image (`NoteSide`), a
+ * (`panel/ChangePanel`), a To decide item (`panel/DecidePanel`), a comment or image (`NoteSide`), a
  * paragraph tapped in the left margin (`panel/ParagraphPanel`) or the contents
  * (`panel/ContentsPanel`). The panel's ‹ › step through the page's items; × closes it. Above the
  * page one quiet line: "Reading page n…" while ‹ Edits › waits, and the links "Read n ›" and
@@ -17,13 +17,14 @@ import type {PenTextState} from '../../../domain/markerTypes';
 import type {PageFrame} from '../../../domain/pageView/pageFrame';
 import {marginSignOf} from '../../../domain/pageView/marginSigns';
 import {changeLabel} from '../../../domain/marks/kinds';
+import {penTextOf} from '../../../domain/marks/kinds/common';
 import type {Hit} from '../../../domain/pageView/pageViewHits';
 import {plural} from '../../../domain/plural';
 import EmptyState from '../../../ui/EmptyState';
 import TextLink from '../../../ui/TextLink';
 import {COLORS, FONT, SPACING} from '../../../ui/theme';
 import NoteSide, {NoteDropConfirm} from '../NoteSide';
-import ToDecideSide, {penOf} from '../ToDecideSide';
+import DecidePanel, {penOf} from './panel/DecidePanel';
 import type {ManuscriptReview} from '../useManuscriptReview';
 import {useNotes} from '../useNotes';
 import PageBody from './PageBody';
@@ -223,7 +224,7 @@ export default function ReviewTab({
       onSwitch={opId => nav.openHit({kind: 'change', opId})}
       pen={
         selectedPen
-          ? {view: selectedPen, status: selected.change.penStatus ?? 'recognizing', text: penTextNow(review.penStates[selectedPen.id])}
+          ? {view: selectedPen, status: selected.change.penStatus ?? 'recognizing', text: penTextOf(review.penStates[selectedPen.id])}
           : null
       }
       editing={editing && !!selectedPen}
@@ -245,15 +246,14 @@ export default function ReviewTab({
       dropConfirm={dropConfirm}
     />
   ) : decided ? (
-    <ToDecideSide
+    <DecidePanel
       entry={decided}
-      pageRects={decidedReview?.state === 'read' ? decidedReview.preview.base?.pageRects ?? [] : []}
       pen={
         decidedPen
-          ? {view: decidedPen, status: penStatusOf(review.penStates[decidedPen.id]), text: penTextNow(review.penStates[decidedPen.id])}
+          ? {view: decidedPen, status: penStatusOf(review.penStates[decidedPen.id]), text: penTextOf(review.penStates[decidedPen.id])}
           : null
       }
-      insert={decidedPen ? penTextNow(review.penStates[decidedPen.id]) : ''}
+      insert={decidedPen ? penTextOf(review.penStates[decidedPen.id]) : ''}
       busy={busy || loading}
       editing={editing && !!decidedPen}
       onEditing={setEditing}
@@ -417,11 +417,6 @@ function penStatusOf(state: PenTextState | undefined): PenDetail['status'] {
     return 'recognizing';
   }
   return state.status === 'done' ? 'ready' : state.status;
-}
-
-/** The text a snippet has now: the correction, else the recognition. */
-function penTextNow(state: PenTextState | undefined): string {
-  return state ? (state.correctedText ?? state.text).trim() : '';
 }
 
 const styles = StyleSheet.create({

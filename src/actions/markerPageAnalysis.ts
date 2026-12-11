@@ -394,7 +394,6 @@ async function analyzePage(
       paragraph: paragraphOf(item.guess ? {uuid: item.guess.uuid} : {rect: item.rect}, views),
     })),
     markPoints: Object.fromEntries([...allStrokes.values()].map(stroke => [stroke.numInPage, flatPoints(stroke)])),
-    pageRects: views.map(view => ({...view.rect})),
     textboxes: sortTextElements([...groupedTextboxes.values()]).map(toTextboxBase),
     insertions: placed.gaps,
     // The texts of the changes, and those in To decide (their text is shown and can be corrected);

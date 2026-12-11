@@ -126,7 +126,6 @@ describe('assembly with edge nudges', () => {
     changes,
     toDecide: [],
     markPoints: {},
-    pageRects: [],
     textboxes: [textbox],
     insertions: [],
     penEdits: [],

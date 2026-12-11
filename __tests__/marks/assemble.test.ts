@@ -51,7 +51,6 @@ const base = (overrides: Partial<MarkerPreviewBase> = {}): MarkerPreviewBase => 
   changes: [replaceChange],
   toDecide: [],
   markPoints: {},
-  pageRects: [],
   textboxes: [textbox],
   insertions: [],
   penEdits: [{id: 'pe1', kind: 'replacement', number: 1, pictureUri: null}],

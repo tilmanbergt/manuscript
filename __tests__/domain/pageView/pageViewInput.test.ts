@@ -45,7 +45,6 @@ const base: MarkerPreviewBase = {
   ],
   toDecide: [],
   markPoints: {},
-  pageRects: [],
   textboxes: [textbox],
   insertions: [
     {

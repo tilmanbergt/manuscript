@@ -44,7 +44,6 @@ const base = (text: string, changes: Change[]): MarkerPreviewBase => ({
   changes,
   toDecide: [],
   markPoints: {},
-  pageRects: [],
   textboxes: [textboxOf(text)],
   insertions: [],
   penEdits: [],
