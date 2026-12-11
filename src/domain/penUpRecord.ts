@@ -50,11 +50,17 @@ export type RecordCounts = {
   readMsMax: number;
   lassoFromRecord: number;
   lassoReadHere: number;
+  /** Strokes NOTE reported again: in the same pen-up event, or in a later one. Noted once. */
+  repeatsInEvent: number;
+  repeatsLater: number;
 };
+
+/** A stroke reported again within this time, with the same number and place, is the same stroke. */
+export const REPEAT_MS = 2000;
 
 export class PenUpRecord {
   private entries: RecordEntry[] = [];
-  readonly counts: RecordCounts = {added: 0, reads: 0, readFailures: 0, readMsTotal: 0, readMsMax: 0, lassoFromRecord: 0, lassoReadHere: 0};
+  readonly counts: RecordCounts = {added: 0, reads: 0, readFailures: 0, readMsTotal: 0, readMsMax: 0, lassoFromRecord: 0, lassoReadHere: 0, repeatsInEvent: 0, repeatsLater: 0};
 
   constructor(private readonly cap = RECORD_CAP) {}
 
@@ -62,17 +68,44 @@ export class PenUpRecord {
     return this.entries.length;
   }
 
-  add(entry: RecordEntry): void {
+  /**
+   * Notes a stroke; NOTE can report one stroke twice (same number, same place), and then the
+   * entry already noted is kept and returned, so its points are read once and every lookup sees them.
+   */
+  add(entry: RecordEntry): RecordEntry {
+    const noted = this.repeatOf(entry);
+    if (noted) {
+      if (noted.at === entry.at) {
+        this.counts.repeatsInEvent += 1;
+      } else {
+        this.counts.repeatsLater += 1;
+      }
+      return noted;
+    }
     this.entries.push(entry);
     this.counts.added += 1;
     if (this.entries.length > this.cap) {
       this.entries.splice(0, this.entries.length - this.cap);
     }
+    return entry;
   }
 
-  /** Stores the points read for the entry noted at `at` with number `num`. */
-  setPoints(at: number, num: number, read: {points: XY[]; pressures: number[]; ms: number; error: string | null}): void {
-    const entry = this.entries.find(item => item.at === at && item.num === num);
+  private repeatOf(entry: RecordEntry): RecordEntry | null {
+    for (let index = this.entries.length - 1; index >= 0; index--) {
+      const item = this.entries[index];
+      if (entry.at - item.at > REPEAT_MS) {
+        return null;
+      }
+      const samePlace = item.rect && entry.rect ? sameStroke(item.rect, entry.rect) : item.rect === entry.rect;
+      if (item.page === entry.page && item.num === entry.num && item.kind === entry.kind && samePlace) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  /** Stores the points read for a noted entry (the one `add` returned). */
+  setPoints(entry: RecordEntry, read: {points: XY[]; pressures: number[]; ms: number; error: string | null}): void {
     this.counts.reads += 1;
     this.counts.readMsTotal += read.ms;
     this.counts.readMsMax = Math.max(this.counts.readMsMax, read.ms);
@@ -80,11 +113,9 @@ export class PenUpRecord {
     if (failed) {
       this.counts.readFailures += 1;
     }
-    if (entry) {
-      entry.points = failed ? null : read.points;
-      entry.pressures = failed ? null : read.pressures;
-      entry.error = read.error;
-    }
+    entry.points = failed ? null : read.points;
+    entry.pressures = failed ? null : read.pressures;
+    entry.error = read.error;
   }
 
   /** The newest entry of this note and page with this number and place. */

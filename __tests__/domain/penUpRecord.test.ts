@@ -68,13 +68,34 @@ describe('PenUpRecord', () => {
 
   it('stores points and counts reads and failures', () => {
     const record = new PenUpRecord();
-    record.add(entry(1));
-    record.add(entry(2));
-    record.setPoints(100, 1, {points: [{x: 1, y: 2}], pressures: [5], ms: 40, error: null});
-    record.setPoints(200, 2, {points: [], pressures: [], ms: 90, error: 'size -1'});
+    const first = record.add(entry(1));
+    const second = record.add(entry(2));
+    record.setPoints(first, {points: [{x: 1, y: 2}], pressures: [5], ms: 40, error: null});
+    record.setPoints(second, {points: [], pressures: [], ms: 90, error: 'size -1'});
     expect(record.find('A.note', 0, 1, rect(20, 100))?.points).toEqual([{x: 1, y: 2}]);
     expect(record.find('A.note', 0, 2, rect(40, 100))?.points).toBeNull();
     expect(record.counts).toMatchObject({reads: 2, readFailures: 1, readMsTotal: 130, readMsMax: 90});
+  });
+
+  it('notes a stroke NOTE reports twice only once, so its points reach every lookup', () => {
+    const record = new PenUpRecord();
+    const first = record.add(entry(7));
+    // The same stroke again in the same pen-up event, and once more in a later one.
+    expect(record.add(entry(7))).toBe(first);
+    expect(record.add(entry(7, {at: 750}))).toBe(first);
+    record.setPoints(first, {points: [{x: 1, y: 2}], pressures: [5], ms: 40, error: null});
+    expect(record.size).toBe(1);
+    expect(record.below('A.note', 0, 8)[0].points).toEqual([{x: 1, y: 2}]);
+    expect(record.find('A.note', 0, 7, rect(140, 100))?.points).toEqual([{x: 1, y: 2}]);
+    expect(record.counts).toMatchObject({added: 1, repeatsInEvent: 1, repeatsLater: 1});
+  });
+
+  it('keeps a new stroke under a number seen before: another place or much later', () => {
+    const record = new PenUpRecord();
+    record.add(entry(7));
+    record.add(entry(7, {rect: rect(400, 400)}));
+    record.add(entry(7, {at: 700 + 5000}));
+    expect(record.size).toBe(3);
   });
 
   it('lists the entries below a number, highest first, the newest per number', () => {

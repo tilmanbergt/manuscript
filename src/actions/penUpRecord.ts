@@ -75,14 +75,17 @@ function onPenUp(payload: unknown, at: number): void {
       pressures: null,
       error: null,
     };
-    record.add(entry);
+    if (record.add(entry) !== entry) {
+      // NOTE reported this stroke again: it is noted and its points are read once.
+      continue;
+    }
     const uuid = typeof item.uuid === 'string' ? item.uuid : null;
     queueHostWork('record.points', async () => {
       notePath = notePath ?? (await readCurrentNotePath());
       entry.notePath = notePath ?? '';
       // Lasso trails and shapes keep no points: only pen strokes are ever taken from the record.
       if (entry.kind === 'stroke' && uuid) {
-        record.setPoints(at, number, await readPenUpStroke(uuid));
+        record.setPoints(entry, await readPenUpStroke(uuid));
         // Brackets finished with their sign are written at once (technical-design-bracket-text.md §6).
         await watchBrackets(entry.notePath, page, record.below(entry.notePath, page, number + 1));
       }
