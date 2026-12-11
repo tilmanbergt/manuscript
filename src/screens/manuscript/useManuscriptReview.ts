@@ -18,7 +18,7 @@ import {
 } from '../../actions/markerCalibration';
 import {openCachedNote} from '../../actions/manuscriptCache';
 import {forgetChoices, keepChoice, keptChoices} from '../../actions/reviewChoices';
-import {choiceKeys, choicesToRestore} from '../../domain/reviewChoiceKeys';
+import {choiceKeys, choicesToRestore, placeKeyOf} from '../../domain/reviewChoiceKeys';
 import {currentPenStates, forgetPageSizes, readMarkerPage, type MarkerPageRead} from '../../actions/markerPageAnalysis';
 import type {EdgeShift} from '../../domain/edgeShift';
 import {
@@ -32,7 +32,7 @@ import {
 } from '../../domain/manuscriptPages';
 import {assembleMarkerPreview} from '../../domain/marks/assemble';
 import {createEmptyPreview} from '../../domain/markerText';
-import type {EditMarkerCalibration, PenTextState, ReviewChange} from '../../domain/markerTypes';
+import type {Change, EditMarkerCalibration, PenTextState, ReviewChange} from '../../domain/markerTypes';
 import type {PunctuationChar} from '../../domain/marks/shapes/punct';
 import type {ToDecideItem} from '../../domain/marks/toDecide';
 import type {SidemarkKind} from '../../domain/penEditModel';
@@ -95,6 +95,9 @@ export interface ManuscriptReview {
   here: (page: number, item: ToDecideItem, edges: EdgeShift | null, option?: number) => void;
   /** Ignore an unclear mark: remembered for this page, and the page is read again. */
   ignore: (page: number, item: ToDecideItem) => void;
+  /** An unsure place the user said looks right: kept like the other choices, until applied. */
+  placeConfirmed: (page: number, change: Change) => boolean;
+  confirmPlace: (page: number, change: Change) => void;
   loading: boolean;
   busy: boolean;
   /** How many applies ran while the card is open: the files and the outline follow each one. */
@@ -345,6 +348,23 @@ export function useManuscriptReview(): ManuscriptReview {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keys, notePathNow]);
 
+  // "Looks right" on an unsure place: kept with the choices, so it outlives the card; `confirmRound`
+  // makes the page draw again when one is given.
+  const [confirmRound, setConfirmRound] = useState(0);
+  const placeConfirmed = useCallback(
+    (page: number, change: Change) => !!notePathNow && confirmRound >= 0 && !!keptChoices(notePathNow).get(placeKeyOf(page, change))?.confirmed,
+    [confirmRound, notePathNow],
+  );
+  const confirmPlace = useCallback(
+    (page: number, change: Change) => {
+      if (notePathNow) {
+        keepChoice(notePathNow, placeKeyOf(page, change), {confirmed: true});
+        setConfirmRound(round => round + 1);
+      }
+    },
+    [notePathNow],
+  );
+
   // Status: the font warning of a page read, unless something else is said.
   const shownStatus = status ?? (view.fontWarning ? {text: view.fontWarning} : null);
 
@@ -517,6 +537,8 @@ export function useManuscriptReview(): ManuscriptReview {
     setFixCase: options.setFixCase,
     setRemovePunct: options.setRemovePunct,
     setPunctChar: options.setPunctChar,
+    placeConfirmed,
+    confirmPlace,
     readNote: pen.readNote,
     loading,
     busy,

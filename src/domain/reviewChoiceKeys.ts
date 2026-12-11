@@ -8,11 +8,19 @@ import type {EdgeShift} from './edgeShift';
 import type {RowOptions} from './marks/assemble';
 import type {Change} from './markerTypes';
 
-/** A plain mark's choices, kept by key. */
-export type KeptChoice = {shift?: EdgeShift; row?: RowOptions[string]};
+/** A plain mark's choices, kept by key; `confirmed`: an unsure place the user said looks right. */
+export type KeptChoice = {shift?: EdgeShift; row?: RowOptions[string]; confirmed?: boolean};
 
 export function choiceKeyOf(page: number, change: Pick<Change, 'kind' | 'numInPage' | 'lineIndex' | 'range'>): string {
   return [page, change.kind, change.numInPage, change.lineIndex, change.range.start].join('|');
+}
+
+/**
+ * The key "Looks right" on an unsure place is kept under (technical-design-page-parts-to-decide.md
+ * §3.6): tagged text by its pen edit, whose id stays; a plain mark like its other choices.
+ */
+export function placeKeyOf(page: number, change: Pick<Change, 'kind' | 'numInPage' | 'lineIndex' | 'range' | 'owner'>): string {
+  return change.owner ? [page, 'pen', change.owner.penEditId].join('|') : choiceKeyOf(page, change);
 }
 
 /** Every plain mark's change id on the pages read, with its key (tagged text keeps its own). */

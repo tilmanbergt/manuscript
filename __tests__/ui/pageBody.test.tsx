@@ -8,6 +8,7 @@ import renderer, {act, type ReactTestInstance} from 'react-test-renderer';
 import type {EditMarkerPreview} from '../../src/domain/markerTypes';
 import {FRAME, flowFrame} from '../../src/domain/pageView/pageFrame';
 import TextLink from '../../src/ui/TextLink';
+import {COLORS} from '../../src/ui/theme';
 import DecideList from '../../src/screens/manuscript/review/DecideList';
 import PageBody from '../../src/screens/manuscript/review/PageBody';
 
@@ -341,6 +342,15 @@ describe('PageBody', () => {
       tree.update(<PageBody page={0} preview={page} current={{kind: 'decide', id: 'q'}} onOpen={jest.fn()} />);
     });
     expect(tree.root.findAll(node => node.type === TextLink && node.props.label === '▴ Above')).toHaveLength(1);
+  });
+
+  it('draws a change whose place is unsure with a dashed sign and its new text grey', async () => {
+    const {tree} = await draw({unsure: new Set(['op1'])});
+    expect(tree.root.findAll(node => node.props.dashed === true && node.props.label === undefined).length).toBeGreaterThan(0);
+    const slow = tree.root.findAll(node => node.type === Text && node.props.children === 'slow')[0];
+    expect(JSON.stringify(slow.props.style)).toContain(COLORS.muted);
+    const sure = (await draw()).tree.root.findAll(node => node.type === Text && node.props.children === 'slow')[0];
+    expect(JSON.stringify(sure.props.style)).not.toContain(COLORS.muted);
   });
 
   it('says a page is being read while it has no reading', async () => {

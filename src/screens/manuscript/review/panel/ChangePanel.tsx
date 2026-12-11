@@ -2,7 +2,8 @@
  * The panel for a change (technical-design-page-workspace.md §1, canvas C2–C12): at the top the
  * signs of the changes on the same line as switches (only when there are several), then the
  * change's name. Tagged text shows its handwriting and "Read as"; a mark only what it does. The
- * page shows the result, so there is no "reads" line. Fine tuning - the place, start and end, a
+ * page shows the result, so there is no "reads" line. A change whose place is unsure says why and
+ * offers "Looks right" (technical-design-page-parts-to-decide.md §3.6). Fine tuning - the place, start and end, a
  * swap's parts, capitals, punctuation to remove as well - is behind "Adjust…": its ‹ › change the
  * page at once, Apply keeps them, Cancel takes them back. "Drop…" asks right here.
  */
@@ -35,6 +36,8 @@ interface Props {
   onFixCase: (fixCase: boolean) => void;
   onRemovePunct: (removePunct: boolean) => void;
   onPunctChar: (char: PunctuationChar) => void;
+  /** "Looks right" on an unsure place; null when the place is sure or already said to look right. */
+  onLooksRight: (() => void) | null;
   /** Null when the change can't be dropped. */
   onDrop: (() => void) | null;
   /** Drop's question, shown in place of the links while it is asked. */
@@ -56,6 +59,7 @@ export default function ChangePanel({
   onFixCase,
   onRemovePunct,
   onPunctChar,
+  onLooksRight,
   onDrop,
   dropConfirm,
 }: Props): React.JSX.Element {
@@ -140,7 +144,7 @@ export default function ChangePanel({
           {pen ? (
             <PenText pen={pen} editing={editing} onEditing={onEditing} busy={busy} onSaveText={onSaveText} onRecognizeAgain={onRecognizeAgain} />
           ) : null}
-          {change.uncertain ? <Text style={partStyles.text}>Check the place: {change.uncertain}</Text> : null}
+          {change.uncertain && onLooksRight ? <Text style={partStyles.text}>Check the place: {change.uncertain}</Text> : null}
           {change.insideSwap ? <Text style={partStyles.hint}>Inside a swap: made first, then the parts change places.</Text> : null}
           {change.swap?.waitingFor?.length ? (
             <Text style={partStyles.hint}>Waits for the change inside it: once that text is read, the parts swap with it.</Text>
@@ -155,6 +159,7 @@ export default function ChangePanel({
             ? null
             : dropConfirm ?? (
                 <View style={partStyles.links}>
+                  {change.uncertain && onLooksRight ? <TextLink label="Looks right" onPress={onLooksRight} disabled={busy} /> : null}
                   {canAdjust ? <TextLink label="Adjust…" onPress={startAdjust} disabled={busy} /> : null}
                   {onDrop ? <TextLink label="Drop…" onPress={onDrop} disabled={busy} /> : null}
                 </View>

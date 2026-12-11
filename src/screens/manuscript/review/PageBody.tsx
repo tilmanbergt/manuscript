@@ -36,6 +36,8 @@ import {startTiming} from '../../../utils/perf';
 import DecideList from './DecideList';
 import {renderView} from './flowText';
 
+const NO_UNSURE: ReadonlySet<string> = new Set();
+
 /** The line at a part's foot ("▾ Below") and top ("▴ Above"), in dp. */
 const PART_LINE = 40;
 /** Where a To decide row's sign sits below the row's top: beside its first line. */
@@ -60,6 +62,8 @@ interface Props {
   paragraphUuid?: string | null;
   /** A field or Adjust is open: the page keeps its size while the text changes. */
   holdSize?: boolean;
+  /** Changes whose place is unsure and not yet said to look right: dashed sign, grey text. */
+  unsure?: ReadonlySet<string>;
 }
 
 export default function PageBody({
@@ -72,6 +76,7 @@ export default function PageBody({
   onParagraph,
   paragraphUuid = null,
   holdSize = false,
+  unsure = NO_UNSURE,
 }: Props): React.JSX.Element {
   const [room, setRoom] = useState<{width: number; height: number} | null>(null);
   const data = useMemo(() => (preview ? pageViewInputOf(preview) : null), [preview]);
@@ -105,6 +110,7 @@ export default function PageBody({
           onParagraph={onParagraph}
           paragraphUuid={paragraphUuid}
           holdSize={holdSize}
+          unsure={unsure}
         />
       ) : null}
     </View>
@@ -229,6 +235,7 @@ function DrawnPage({
   onParagraph,
   paragraphUuid,
   holdSize,
+  unsure,
 }: {
   paragraphs: ViewParagraph[];
   data: NonNullable<ReturnType<typeof pageViewInputOf>>;
@@ -240,6 +247,7 @@ function DrawnPage({
   onParagraph: Props['onParagraph'];
   paragraphUuid: string | null;
   holdSize: boolean;
+  unsure: ReadonlySet<string>;
 }): React.JSX.Element {
   const frame = useMemo(() => flowFrame(room), [room]);
   const rows = useMemo(() => decideRows(data.toDecide), [data.toDecide]);
@@ -443,6 +451,7 @@ function DrawnPage({
                   gapBefore={index === 0 ? 0 : FLOW.body * scale * (paragraph.heading ? FLOW.headingGap : FLOW.gap)}
                   onPlace={(y, height) => report(paragraph.id, {y, height})}
                   onLines={lines => report(paragraph.id, {lines})}
+                  unsure={unsure}
                 />
               ))}
               <DecideList rows={rows} fontSize={FLOW.body * scale} onPlace={reportPlace} headingKey={HEADING_KEY} />
@@ -450,7 +459,7 @@ function DrawnPage({
             {visibleSigns.map(sign => (
               <View key={`${sign.kind}:${sign.key}`} style={[styles.abs, {left: sign.x - FRAME.sign / 2, top: sign.y - FRAME.sign / 2}]}>
                 {sign.kind === 'change' ? (
-                  <MarkSign sign={data.signs[sign.key] ?? {type: 'number', label: '?'}} size={FRAME.sign} filled={filled(sign)} />
+                  <MarkSign sign={data.signs[sign.key] ?? {type: 'number', label: '?'}} size={FRAME.sign} filled={filled(sign)} dashed={unsure.has(sign.key)} />
                 ) : sign.kind === 'more' ? (
                   <MarkSign sign={{type: 'number', label: `+${sign.opIds?.length ?? 0}`}} size={FRAME.sign} filled={filled(sign)} />
                 ) : sign.kind === 'decide' ? (
@@ -502,12 +511,14 @@ function Paragraph({
   gapBefore,
   onPlace,
   onLines,
+  unsure,
 }: {
   paragraph: ViewParagraph;
   fontSize: number;
   gapBefore: number;
   onPlace: (y: number, height: number) => void;
   onLines: (lines: Array<{text: string; y: number; height: number}>) => void;
+  unsure: ReadonlySet<string>;
 }): React.JSX.Element {
   const underlines = useMemo(() => {
     if (paragraph.gaps.length === 0) {
@@ -525,7 +536,7 @@ function Paragraph({
       ]}
       onLayout={event => onPlace(event.nativeEvent.layout.y, event.nativeEvent.layout.height)}
       onTextLayout={event => onLines(event.nativeEvent.lines.map(line => ({text: line.text, y: line.y, height: line.height})))}>
-      {renderView(underlineSegments(paragraph.segments, underlines))}
+      {renderView(underlineSegments(paragraph.segments, underlines), unsure)}
     </Text>
   );
 }

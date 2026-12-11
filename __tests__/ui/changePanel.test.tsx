@@ -51,6 +51,7 @@ function render(props: Partial<React.ComponentProps<typeof ChangePanel>> = {}) {
         onFixCase={() => undefined}
         onRemovePunct={() => undefined}
         onPunctChar={() => undefined}
+        onLooksRight={null}
         onDrop={calls.drop}
         dropConfirm={null}
         {...props}
@@ -61,6 +62,18 @@ function render(props: Partial<React.ComponentProps<typeof ChangePanel>> = {}) {
 }
 
 describe('ChangePanel', () => {
+  it('asks to check an unsure place and offers Looks right until it is said', () => {
+    const looksRight = jest.fn();
+    const unsure = {...operation, uncertain: 'two places fit the caret'} as unknown as ReviewChange;
+    const {tree} = render({change: unsure, onLooksRight: looksRight});
+    expect(JSON.stringify(tree.toJSON())).toContain('two places fit the caret');
+    press(tree, 'Looks right');
+    expect(looksRight).toHaveBeenCalledTimes(1);
+    const said = render({change: unsure, onLooksRight: null}).tree;
+    expect(JSON.stringify(said.toJSON())).not.toContain('Looks right');
+    expect(JSON.stringify(said.toJSON())).not.toContain('two places fit the caret');
+  });
+
   it('switches to another change of the line by its sign', () => {
     const {tree, calls} = render();
     press(tree, 'Change 3');

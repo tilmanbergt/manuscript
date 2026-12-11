@@ -16,8 +16,10 @@ export function keptChoices(notePath: string): Map<string, KeptChoice> {
   return kept;
 }
 
+/** Keeps `choice` under `key`; what it leaves out stays as kept (an edge nudge keeps "Looks right"). */
 export function keepChoice(notePath: string, key: string, choice: KeptChoice): void {
-  keptChoices(notePath).set(key, choice);
+  const kept = keptChoices(notePath);
+  kept.set(key, {...kept.get(key), ...choice});
 }
 
 /** The choices of these pages go (they were applied). */

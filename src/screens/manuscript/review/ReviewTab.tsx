@@ -198,6 +198,16 @@ export default function ReviewTab({
     ? {kind: 'note', id: noted.row.id}
     : null;
   // A paragraph tapped in the left margin: by its place on the page.
+  // The page's changes whose place is unsure and not yet said to look right.
+  const unsure = useMemo(
+    () =>
+      new Set(
+        viewReview?.state === 'read'
+          ? viewReview.preview.changes.filter(change => change.uncertain && !review.placeConfirmed(page, change)).map(change => change.id)
+          : [],
+      ),
+    [page, review, viewReview],
+  );
   const textboxes = viewReview?.state === 'read' ? viewReview.preview.pageText?.textboxes ?? [] : [];
   const openParagraph = (uuid: string) => {
     const textbox = textboxes.find(item => item.uuid === uuid);
@@ -235,6 +245,11 @@ export default function ReviewTab({
       onRecognizeAgain={() => selectedPen && review.recognizeAgain(selectedPen.id)}
       onNudge={(edge, delta) => review.nudge(selected.change, edge, delta)}
       onFixCase={fixCase => review.setFixCase(selected.change.id, fixCase)}
+      onLooksRight={
+        selected.change.uncertain && !review.placeConfirmed(selected.page, selected.change)
+          ? () => review.confirmPlace(selected.page, selected.change)
+          : null
+      }
       onRemovePunct={removePunct => review.setRemovePunct(selected.change.id, removePunct)}
       onPunctChar={char => review.setPunctChar(selected.change.id, char)}
       onDrop={
@@ -374,6 +389,7 @@ export default function ReviewTab({
             }}
             paragraphUuid={paragraphUuid}
             holdSize={locked}
+            unsure={unsure}
           />
         )}
       </View>

@@ -1,4 +1,4 @@
-import {choiceKeyOf, choiceKeys, choicesToRestore, type KeptChoice} from '../../src/domain/reviewChoiceKeys';
+import {choiceKeyOf, choiceKeys, choicesToRestore, placeKeyOf, type KeptChoice} from '../../src/domain/reviewChoiceKeys';
 import type {Change} from '../../src/domain/markerTypes';
 
 const change = (id: string, extra: Partial<Change> = {}): Change => ({
@@ -33,5 +33,12 @@ describe('choicesToRestore', () => {
     expect(choicesToRestore(keys, kept, {shifts: {other: [1]}, rows: {}})).toEqual([
       {operationId: 'new-id', choice: {shift: [-1], row: {fixCase: true}}},
     ]);
+  });
+});
+
+describe('placeKeyOf', () => {
+  it('keys tagged text by its pen edit and a plain mark like its other choices', () => {
+    expect(placeKeyOf(2, change('insert:pe', {owner: {penEditId: 'pe', number: 1}}))).toBe('2|pen|pe');
+    expect(placeKeyOf(2, change('a'))).toBe(choiceKeyOf(2, change('b')));
   });
 });
