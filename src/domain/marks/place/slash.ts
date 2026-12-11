@@ -3,6 +3,7 @@ import {charPositionInWord} from '../../textOffsets';
 import {characterAt} from './exact';
 import {letterZone} from './swap';
 import type {SlashShape} from '../shapes/slash';
+import {UNSURE} from '../reasons';
 
 /**
  * Where a slash through one letter acts (technical-design-mark-dialogue.md §7,
@@ -20,7 +21,6 @@ const SLASH_MAX_WIDTH_LINES = 1.6;
  */
 export const SLASH_EDGE_CHARS = 0.25;
 
-export const SLASH_BETWEEN_LETTERS = 'The slash is close to the next letter.';
 
 export type SlashPlace =
   | {kind: 'letter'; uuid: string; lineIndex: number; offset: number; uncertain?: string}
@@ -83,7 +83,7 @@ export function placeSlash(slash: SlashShape, box: CaretTextbox): SlashPlace | n
       uuid: box.uuid,
       lineIndex: line.index,
       offset,
-      ...(nearLetterEdge(words, x) ? {uncertain: SLASH_BETWEEN_LETTERS} : {}),
+      ...(nearLetterEdge(words, x) ? {uncertain: UNSURE.slashNearEdge} : {}),
     };
   }
   return null;

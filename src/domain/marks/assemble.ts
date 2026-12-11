@@ -12,9 +12,10 @@ import type {
   PenTextState,
   ReviewChange,
   TextMutationPlan,
+  TextMutationRange,
 } from '../markerTypes';
 import {closeUpConflicts} from './kinds/closeUp';
-import {penTextNow, type RowOptions} from './kinds/common';
+import {changeOutline, penTextNow, type RowOptions} from './kinds/common';
 import {KINDS} from './kinds';
 import {newParagraphOf} from './kinds/insert';
 import {resolveJoins} from './kinds/join';
@@ -85,6 +86,11 @@ function newParagraphOrder(base: MarkerPreviewBase, draft: NewParagraphDraft): n
   return (next < 0 ? base.textboxes.length : next) - 0.5;
 }
 
+/** The words a ready change touches, before and after (the panel's line). */
+function outlineOf(original: string, applied: TextMutationRange): {before: string; after: string} {
+  return changeOutline(original, applied.start, applied.end, applied.kind === 'replace' ? applied.replacementText ?? '' : '');
+}
+
 export function assembleMarkerPreview(
   base: MarkerPreviewBase,
   penStates: Record<string, PenTextState>,
@@ -124,10 +130,11 @@ export function assembleMarkerPreview(
       leftOut.push({change: placed, reason: resolved.reason});
       continue;
     }
-    changes.push(resolved.change);
+    const outlined = resolved.state === 'ready' ? {...resolved.change, outline: outlineOf(original, resolved.applied)} : resolved.change;
+    changes.push(outlined);
     add(ranges.shown, change, {...resolved.shown, opId: change.id});
     if (resolved.state === 'ready') {
-      ready.push(resolved.change);
+      ready.push(outlined);
       add(ranges.applied, change, {...resolved.applied, opId: change.id});
     } else {
       pendingCount += 1;
@@ -148,9 +155,17 @@ export function assembleMarkerPreview(
       swapsLeftOut.push(outcome);
       continue;
     }
-    changes.push(outcome.change);
+    const zones = outcome.change.swap?.zones;
+    const outlined =
+      outcome.state === 'ready' && zones
+        ? {
+            ...outcome.change,
+            outline: changeOutline(originals.get(outcome.change.uuid) ?? '', zones.a0, zones.b1, outcome.change.replacementText ?? ''),
+          }
+        : outcome.change;
+    changes.push(outlined);
     if (outcome.state === 'ready') {
-      ready.push(outcome.change);
+      ready.push(outlined);
     }
   }
   changes.forEach((change, index) => {

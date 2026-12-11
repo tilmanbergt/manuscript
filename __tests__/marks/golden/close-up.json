@@ -4,6 +4,7 @@
     {
       "kind": "closeUp",
       "label": "Close up",
+      "says": "\"note book\" → \"notebook\"",
       "textbox": 1,
       "line": 0,
       "textStart": 6,
@@ -18,6 +19,7 @@
     {
       "kind": "closeUp",
       "label": "Join lines",
+      "says": "\"that wraps\" → \"thatwraps\"",
       "textbox": 2,
       "line": 0,
       "textStart": 19,
@@ -69,7 +71,7 @@
     {
       "kind": "unclear",
       "summary": "Delete",
-      "reason": "The marker does not land clearly inside exactly one main-layer textbox.",
+      "reason": "The strike is not clearly on one paragraph: draw it over the words of one paragraph.",
       "strokes": [
         10
       ],

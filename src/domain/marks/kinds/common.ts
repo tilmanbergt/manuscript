@@ -8,6 +8,7 @@ import type {
   ReviewChange,
   TextMutationRange,
 } from '../../markerTypes';
+import {showSplits} from '../../paragraphMarks';
 import {penEditNumberText} from '../../penEditTags';
 import type {PunctuationChar} from '../shapes/punct';
 
@@ -108,6 +109,57 @@ export function resultLine(original: string, start: number, end: number, inserte
     /\n/g,
     ' ¶ ',
   );
+}
+
+/**
+ * The words a change touches, before and after it (technical-design-review-clarity.md §1): the
+ * range [start, end) of `original` widened to whole words (and the word on each side when it
+ * changes whole words or a gap), and the same words with `inserted` in its place. Paragraph breaks read as "¶".
+ * The panel's line `"woords" → "words"` for every kind.
+ */
+export function changeOutline(original: string, start: number, end: number, inserted: string): {before: string; after: string} {
+  const space = (at: number) => /\s/.test(original.charAt(at));
+  const wordStart = (at: number) => {
+    let from = at;
+    while (from > 0 && !space(from - 1)) {
+      from -= 1;
+    }
+    return from;
+  };
+  const wordEnd = (at: number) => {
+    let to = at;
+    while (to < original.length && !space(to)) {
+      to += 1;
+    }
+    return to;
+  };
+  // Whole words. A change of whole words or in a gap (a break, an insertion, a deleted word)
+  // takes the word on each side too, so the line shows the words around it.
+  let from = wordStart(start);
+  let to = wordEnd(end);
+  const leftAtGap = start === 0 || space(start - 1) || space(start);
+  const rightAtGap = end === original.length || space(end) || space(end - 1);
+  if (start === end || (leftAtGap && rightAtGap)) {
+    if (from === start) {
+      let gap = from;
+      while (gap > 0 && space(gap - 1)) {
+        gap -= 1;
+      }
+      from = wordStart(gap);
+    }
+    if (to === end) {
+      let gap = to;
+      while (gap < original.length && space(gap)) {
+        gap += 1;
+      }
+      to = wordEnd(gap);
+    }
+  }
+  const flat = (text: string) => showSplits(text).replace(/\n/g, ' ¶ ').replace(/[ \t]+/g, ' ').replace(/ ¶ ¶ /g, ' ¶ ').trim();
+  return {
+    before: flat(original.slice(from, to)),
+    after: flat(original.slice(from, start) + inserted + original.slice(end, to)),
+  };
 }
 
 /** A change's edges (one Place, or Start and End) and how it reads. */

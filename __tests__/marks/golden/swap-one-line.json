@@ -4,6 +4,7 @@
     {
       "kind": "swap",
       "label": "Swap",
+      "says": "\"the big red car\" → \"the red big car\"",
       "textbox": 1,
       "line": 0,
       "textStart": 4,

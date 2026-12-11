@@ -4,6 +4,7 @@
     {
       "kind": "swap",
       "label": "Swap",
+      "says": "\"This simpli…ve tea, the\" → \"Recruited i…ey are, the\"",
       "textbox": 3,
       "line": 0,
       "textStart": 0,
@@ -25,6 +26,7 @@
     {
       "kind": "swap",
       "label": "Swap",
+      "says": "\"not have to…he world so\" → \"not the wor…nipulate so\"",
       "textbox": 4,
       "line": 1,
       "textStart": 75,
@@ -44,6 +46,7 @@
     {
       "kind": "swap",
       "label": "Swap",
+      "says": "\"is not tryi…appear, and\" → \"is things t…om for, and\"",
       "textbox": 4,
       "line": 2,
       "textStart": 129,

@@ -152,7 +152,7 @@ export default function ChangePanel({
           {pen ? (
             <PenText pen={pen} editing={editing} onEditing={onEditing} busy={busy} onSaveText={onSaveText} onRecognizeAgain={onRecognizeAgain} />
           ) : null}
-          {change.uncertain && onLooksRight ? <Text style={partStyles.text}>Check the place: {change.uncertain}</Text> : null}
+          {change.uncertain && onLooksRight ? <Text style={partStyles.text}>{change.uncertain}</Text> : null}
           {change.insideSwap ? <Text style={partStyles.hint}>Inside a swap: made first, then the parts change places.</Text> : null}
           {change.swap?.waitingFor?.length ? (
             <Text style={partStyles.hint}>Waits for the change inside it: once that text is read, the parts swap with it.</Text>

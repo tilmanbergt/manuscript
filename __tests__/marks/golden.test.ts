@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {analyzeMarkerPage} from '../../src/actions/markerPageAnalysis';
 import type {EditMarkerPreview} from '../../src/domain/markerTypes';
-import {changeLabel} from '../../src/domain/marks/kinds';
+import {changeLabel, changeLine} from '../../src/domain/marks/kinds';
 import {NOTE_PATH, servePage} from './golden/host';
 import {GOLDEN_PAGES} from './golden/pages';
 
@@ -51,6 +51,7 @@ function record(preview: EditMarkerPreview) {
       .map(change => ({
         kind: change.kind,
         label: changeLabel(change),
+        says: changeLine(change) ?? undefined,
         textbox: change.numInPage,
         line: change.lineIndex,
         textStart: change.textStart,

@@ -4,6 +4,7 @@
     {
       "kind": "delete",
       "label": "Delete",
+      "says": "\"the big red\" → \"the red\"",
       "textbox": 1,
       "line": 0,
       "textStart": 4,
@@ -14,6 +15,7 @@
     {
       "kind": "delete",
       "label": "Delete",
+      "says": "\"and more words here\" → \"and here\"",
       "textbox": 1,
       "line": 0,
       "textStart": 20,
@@ -35,7 +37,7 @@
     {
       "kind": "unclear",
       "summary": "Unclear strokes",
-      "reason": "The marker is too short to classify reliably.",
+      "reason": "The line is too short to read as a strike.",
       "strokes": [
         4
       ],

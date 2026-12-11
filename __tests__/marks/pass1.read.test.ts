@@ -43,7 +43,7 @@ describe.each(Object.entries(TABLES))('pass 1 reads: %s', (_family, cases) => {
 describe('pass 1: why a stroke is no strike', () => {
   it.each([
     ['too short', strike(187, 207, Y)[0], 'too short'],
-    ['too tall for its width', slash(200, Y, 40, 60)[0], 'too tall'],
+    ['too tall for its width', slash(200, Y, 40, 60)[0], 'too steep'],
     ['a strike', strike(187, 241, Y)[0], null],
     ['turning back like a flat <', [{x: 1163, y: 293}, {x: 1023, y: 350}, {x: 1178, y: 375}], 'turns back'],
     ['a strike with a small hook at its end', [{x: 300, y: 500}, {x: 520, y: 501}, {x: 505, y: 492}], null],

@@ -1,6 +1,7 @@
 import type {ReviewChange} from '../../markerTypes';
 import {placePunctuation} from '../../punctText';
 import {edgeViewOf, type KindContext, type Resolved} from './common';
+import {UNSURE} from '../reasons';
 
 /**
  * A caret with a filled circle: the punctuation read in it (or the user's quick pick) put in
@@ -20,7 +21,7 @@ export function resolvePunct(change: ReviewChange, context: KindContext): Resolv
       state: 'waiting',
       change: {
         ...change,
-        uncertain: "The mark in the circle wasn't read: tap the one it is.",
+        uncertain: UNSURE.circleNotRead,
         edgeView: edgeViewOf(original, start, end, true, '‹?›'),
       },
       shown: {kind: 'replace', start, end, replacementText: '‹?›', pending: true},
@@ -37,7 +38,7 @@ export function resolvePunct(change: ReviewChange, context: KindContext): Resolv
     replacementText: place.text,
     ...(place.joins ? {joins: true} : {}),
   };
-  const uncertain = picked ? undefined : info.tie ? 'The mark could be a comma or an apostrophe: check it.' : change.uncertain;
+  const uncertain = picked ? undefined : info.tie ? UNSURE.commaOrApostrophe : change.uncertain;
   const resolved: ReviewChange = {
     ...change,
     textStart: place.start,

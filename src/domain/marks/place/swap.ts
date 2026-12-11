@@ -3,6 +3,7 @@ import type {Rect} from '../../textboxModel';
 import type {Point} from '../markStroke';
 import type {CaretTextbox} from '../textboxView';
 import {WORD_EDGE_SNAP_CHARS} from './point';
+import {UNSURE} from '../reasons';
 
 /**
  * The swap mark (technical-design-swap-space-marks.md §5): two parts of the text side by side,
@@ -350,8 +351,6 @@ export type SwapFound = {
 
 export type SwapRefused = {strokeUuids: string[]; reason: string};
 
-export const CUT_INSIDE_WORD = 'An edge of the swap is inside a word: check where it cut.';
-
 /**
  * The zones of a swap from its three places, or why it can't be one: both parts need text, and
  * neither the parts nor the gap may hold a paragraph's end.
@@ -437,7 +436,7 @@ export function pairSwapPieces(
       aAbove: (first.piece as {aAbove: boolean}).aAbove,
       lineIndex: first.piece.lineIndex,
       lastLineIndex: strokes[strokes.length - 1].piece.lineIndex,
-      ...(places.some(place => place?.inside) ? {uncertain: CUT_INSIDE_WORD} : {}),
+      ...(places.some(place => place?.inside) ? {uncertain: UNSURE.swapCutsWord} : {}),
     });
   };
 

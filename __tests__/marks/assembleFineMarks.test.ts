@@ -102,7 +102,7 @@ describe('punctuation circle in the review (§9)', () => {
 
   it('marks a comma-apostrophe tie for a check, and refuses a comma between letters', () => {
     const tie = assembleMarkerPreview(base('Yes I know', [punct(3, ',', 'betweenWords', true)]), {});
-    expect(tie.changes[0].uncertain).toContain('comma or an apostrophe');
+    expect(tie.changes[0].uncertain).toContain('Comma or apostrophe');
     const refused = assembleMarkerPreview(base('walking', [punct(4, ',', 'inWord')]), {});
     expect(refused.applyPlan).toBeNull();
     expect(refused.toDecide[0].reason).toContain('goes after a word');

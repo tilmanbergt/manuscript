@@ -4,6 +4,7 @@
     {
       "kind": "delete",
       "label": "Delete",
+      "says": "\"live\" → \"lve\"",
       "textbox": 1,
       "line": 0,
       "textStart": 4,
@@ -16,6 +17,7 @@
     {
       "kind": "replace",
       "label": "Replace 1",
+      "says": "\"licity\" → \"le\"",
       "textbox": 1,
       "line": 0,
       "textStart": 22,
@@ -31,6 +33,7 @@
     {
       "kind": "delete",
       "label": "Delete",
+      "says": "\"kindness\" → \"kind\"",
       "textbox": 1,
       "line": 0,
       "textStart": 46,
@@ -43,6 +46,7 @@
     {
       "kind": "delete",
       "label": "Delete",
+      "says": "\"for things to\" → \"for to\"",
       "textbox": 1,
       "line": 1,
       "textStart": 63,

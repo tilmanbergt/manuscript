@@ -60,7 +60,7 @@ export const MARK_HELP: MarkHelpEntry[] = [
     draw: 'A ∧ or V on the line, its tip between two words or inside a word. Then, as the very next thing, write the new text beside the textbox and tag it. Manuscript puts the number in a ring between the legs.',
     keep: [
       'In a gap it adds words, with spaces; between letters it adds letters, without.',
-      '"Check place" means the tip was between two lines: look where the text went.',
+      'A tip between two lines goes to the nearer one; the panel says so until you tap "Looks right".',
     ],
   },
   {

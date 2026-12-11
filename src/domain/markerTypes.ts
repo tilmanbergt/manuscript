@@ -124,7 +124,7 @@ export type Change = {
   owner?: ChangeOwner;
   /** An insertion at a caret: how its text joins the words around it. */
   insertMode?: CaretInsertMode;
-  /** Set when the place was a close call: why it is worth a look ("Check place"). */
+  /** Set when the place was a close call: why it is worth a look, one sentence above "Looks right". */
   uncertain?: string;
   swap?: SwapInfo;
   closeUp?: CloseUpInfo;
@@ -146,6 +146,8 @@ export type ReviewChange = Change & {
   replacementText?: string;
   /** A replacement: the original text it takes out, after the nudges (the panel's "old → new"). */
   replacedText?: string;
+  /** A ready change: the words it touches before and after it (`kinds/common.ts` changeOutline). */
+  outline?: {before: string; after: string};
   /** Changes inside a textbox: the edge control's view. */
   edgeView?: EdgeView;
   /** A change made inside a swapped part: the swap's id. */

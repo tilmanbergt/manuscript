@@ -8,7 +8,7 @@
     {
       "kind": "unclear",
       "summary": "Unclear strokes",
-      "reason": "The marker is too short to classify reliably.",
+      "reason": "The line is too short to read as a strike.",
       "strokes": [
         11,
         12

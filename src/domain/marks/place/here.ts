@@ -1,6 +1,7 @@
 import {rectOverlapWidth} from '../../geometry';
 import {penEditNumberText} from '../../penEditTags';
 import type {Rect} from '../../textboxModel';
+import {textBesideParagraph, textOverParagraph} from '../reasons';
 
 /**
  * "Insert right here" (technical-design-fine-marks.md §8): tagged text without a usable mark goes
@@ -61,7 +62,7 @@ export function locateHere(
       }
       return {
         kind: 'unclear',
-        reason: `Text ${penEditNumberText(number, true)} lies over the text of textbox ${inside.numInPage}. Move it between paragraphs, or select a mark.`,
+        reason: textOverParagraph(`Text ${penEditNumberText(number, true)}`),
       };
     }
     const above = [...column]
@@ -83,7 +84,7 @@ export function locateHere(
   if (beside) {
     return {
       kind: 'unclear',
-      reason: `Text ${penEditNumberText(number, true)} is beside textbox ${beside.numInPage}. Move it between paragraphs, or select a mark.`,
+      reason: textBesideParagraph(`Text ${penEditNumberText(number, true)}`),
     };
   }
 

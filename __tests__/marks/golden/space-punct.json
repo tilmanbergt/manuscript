@@ -4,6 +4,7 @@
     {
       "kind": "space",
       "label": "Add space",
+      "says": "\"bigred\" → \"big red\"",
       "textbox": 1,
       "line": 0,
       "textStart": 7,
@@ -16,6 +17,7 @@
     {
       "kind": "punct",
       "label": "Insert \",\"",
+      "says": "\"car and\" → \"car, and\"",
       "textbox": 1,
       "line": 0,
       "textStart": 14,
@@ -24,7 +26,7 @@
         6,
         7
       ],
-      "uncertain": "The mark could be a comma or an apostrophe: check it.",
+      "uncertain": "Comma or apostrophe? Tap the right one below.",
       "punct": {
         "offset": 14,
         "mode": "betweenWords",
@@ -47,7 +49,7 @@
     {
       "kind": "unclear",
       "summary": "Unclear strokes",
-      "reason": "The marker does not land clearly inside exactly one main-layer textbox.",
+      "reason": "The strike is not clearly on one paragraph: draw it over the words of one paragraph.",
       "strokes": [
         8
       ],

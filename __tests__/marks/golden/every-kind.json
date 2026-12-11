@@ -4,6 +4,7 @@
     {
       "kind": "delete",
       "label": "Delete",
+      "says": "\"alpha beta\" → \"beta\"",
       "textbox": 1,
       "line": 0,
       "textStart": 0,
@@ -14,6 +15,7 @@
     {
       "kind": "replace",
       "label": "Replace 1",
+      "says": "\"et\" → \"BETA\"",
       "textbox": 1,
       "line": 0,
       "textStart": 7,
@@ -28,6 +30,7 @@
     {
       "kind": "insert",
       "label": "Insert 2",
+      "says": "\"beta gamma\" → \"beta new gamma\"",
       "textbox": 1,
       "line": 0,
       "textStart": 10,
@@ -39,6 +42,7 @@
     {
       "kind": "delete",
       "label": "Delete letter",
+      "says": "\"gamma\" → \"gmma\"",
       "textbox": 1,
       "line": 0,
       "textStart": 12,
@@ -49,6 +53,7 @@
     {
       "kind": "split",
       "label": "Paragraph break",
+      "says": "\"epsilon zeta\" → \"epsilon ¶ zeta\"",
       "textbox": 1,
       "line": 0,
       "textStart": 31,
@@ -59,6 +64,7 @@
     {
       "kind": "swap",
       "label": "Swap",
+      "says": "\"zeta eta theta iota\" → \"zeta theta eta iota\"",
       "textbox": 1,
       "line": 1,
       "textStart": 36,
@@ -78,6 +84,7 @@
     {
       "kind": "space",
       "label": "Add space",
+      "says": "\"bigred\" → \"big red\"",
       "textbox": 2,
       "line": 0,
       "textStart": 7,
@@ -90,6 +97,7 @@
     {
       "kind": "closeUp",
       "label": "Close up",
+      "says": "\"car and\" → \"carand\"",
       "textbox": 2,
       "line": 0,
       "textStart": 14,
@@ -104,6 +112,7 @@
     {
       "kind": "punct",
       "label": "Insert \".\"",
+      "says": "\"words here\" → \"words. here\"",
       "textbox": 2,
       "line": 0,
       "textStart": 29,

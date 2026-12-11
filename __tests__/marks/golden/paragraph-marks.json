@@ -4,6 +4,7 @@
     {
       "kind": "split",
       "label": "Paragraph break",
+      "says": "\"four five\" → \"four ¶ five\"",
       "textbox": 1,
       "line": 0,
       "textStart": 19,
@@ -14,6 +15,7 @@
     {
       "kind": "split",
       "label": "Paragraph break",
+      "says": "\"eight nine\" → \"eight ¶ nine\"",
       "textbox": 1,
       "line": 0,
       "textStart": 40,

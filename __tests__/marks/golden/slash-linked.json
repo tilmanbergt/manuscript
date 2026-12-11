@@ -4,6 +4,7 @@
     {
       "kind": "replace",
       "label": "Replace letter 1",
+      "says": "\"r\" → \"b\"",
       "textbox": 1,
       "line": 0,
       "textStart": 8,

@@ -330,12 +330,12 @@ describe('insert right here (§8)', () => {
   it('refuses handwriting over text or beside a paragraph', () => {
     expect(locateHere({left: 120, top: 180, right: 600, bottom: 260}, [above, below], 1404, 7)).toMatchObject({
       kind: 'unclear',
-      reason: expect.stringContaining('lies over the text of textbox 1'),
+      reason: expect.stringContaining('lies over the text of a paragraph'),
     });
     const narrow: HereTextbox = {uuid: 'n', numInPage: 3, rect: {left: 100, top: 100, right: 500, bottom: 400}, lineHeight: 50};
     expect(locateHere({left: 700, top: 200, right: 900, bottom: 260}, [narrow], 1404, 7)).toMatchObject({
       kind: 'unclear',
-      reason: expect.stringContaining('beside textbox 3'),
+      reason: expect.stringContaining('beside a paragraph'),
     });
   });
 

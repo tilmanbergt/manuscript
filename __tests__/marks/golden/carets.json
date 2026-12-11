@@ -14,6 +14,7 @@
     {
       "kind": "insert",
       "label": "Insert 1",
+      "says": "\"big red\" → \"big very red\"",
       "textbox": 1,
       "line": 0,
       "textStart": 7,
@@ -25,6 +26,7 @@
     {
       "kind": "insert",
       "label": "Insert 3",
+      "says": "\"car and\" → \"car old and\"",
       "textbox": 1,
       "line": 0,
       "textStart": 15,
@@ -36,6 +38,7 @@
     {
       "kind": "insert",
       "label": "Insert 2",
+      "says": "\"more\" → \"moXre\"",
       "textbox": 1,
       "line": 0,
       "textStart": 22,

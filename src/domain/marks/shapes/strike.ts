@@ -1,6 +1,7 @@
 import {rectCenter, rectHeight, rectWidth} from '../../geometry';
 import type {Rect} from '../../textboxModel';
 import type {Point} from '../markStroke';
+import {STRIKE_REASONS} from '../reasons';
 
 /**
  * The strike family, read from stroke rects alone (technical-design-mark-dialogue.md §2.3): a
@@ -61,13 +62,13 @@ export function turnBack(points: Point[]): number {
 export function strikeShapeRefusal(rect: Rect, points: readonly Point[] | null = null): string | null {
   const width = rectWidth(rect);
   if (width < MIN_MARKER_WIDTH) {
-    return 'The marker is too short to classify reliably.';
+    return STRIKE_REASONS.tooShort;
   }
   if (rectHeight(rect) > width * MAX_MARKER_HEIGHT_RATIO) {
-    return 'The marker is too tall relative to its width.';
+    return STRIKE_REASONS.tooSteep;
   }
   if (points && turnBack([...points]) > Math.max(STRIKE_MAX_TURN_BACK_MIN_PX, width * STRIKE_MAX_TURN_BACK_RATIO)) {
-    return 'The marker turns back, like a caret, so it is no strike.';
+    return STRIKE_REASONS.turnsBack;
   }
   return null;
 }

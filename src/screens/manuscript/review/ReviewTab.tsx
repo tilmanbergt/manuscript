@@ -4,7 +4,7 @@
  * (`panel/ChangePanel`), a To decide item (`panel/DecidePanel`), a comment or image (`NoteSide`), a
  * paragraph tapped in the left margin (`panel/ParagraphPanel`) or the contents
  * (`panel/ContentsPanel`). The panel's ‹ › step through the page's items; × closes it. Above the
- * page one quiet line: "Reading page n…" while ‹ Edits › waits, and the links "Read n ›" and
+ * page one quiet line: "Reading page n…" while ‹ Edits › waits, and the links "Read n more pages ›" and
  * "Note ›". While a text
  * is being corrected, Adjust… is open or Drop asks, Apply, the page turns, Close and "Note ›" wait
  * (`onBlockedChange`).
@@ -362,7 +362,7 @@ export default function ReviewTab({
       <View style={styles.links}>
         {nav.readingFor !== null ? <Text style={styles.linkText}>{`Reading page ${nav.readingFor + 1}…`}</Text> : null}
         <View style={styles.spacer} />
-        {unread.length > 0 ? <TextLink label={`Read ${unread.length} ›`} accessibilityLabel={`Read ${plural(unread.length, 'page')}`} onPress={() => readPages(unread)} disabled={disabled} /> : null}
+        {unread.length > 0 ? <TextLink label={`Read ${plural(unread.length, 'more page')} ›`} accessibilityLabel={`Read ${plural(unread.length, 'more page')}`} onPress={() => readPages(unread)} disabled={disabled} /> : null}
         {pageCount > 0 ? <TextLink label="Note ›" accessibilityLabel="Open this page in the note" onPress={() => onGoToPage(page)} disabled={disabled || locked} /> : null}
       </View>
       <View style={styles.page}>

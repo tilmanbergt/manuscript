@@ -4,6 +4,7 @@
     {
       "kind": "delete",
       "label": "Delete",
+      "says": "\"five six seven\" → \"five seven\"",
       "textbox": 1,
       "line": 1,
       "textStart": 24,
@@ -25,7 +26,7 @@
     {
       "kind": "unclear",
       "summary": "Delete",
-      "reason": "The marker crosses multiple rendered lines or does not align with a single line.",
+      "reason": "The strike runs over more than one line: draw one strike per line, or set where it starts and ends.",
       "strokes": [
         2
       ],
@@ -40,7 +41,7 @@
     {
       "kind": "unclear",
       "summary": "Unclear strokes",
-      "reason": "The marker is too tall relative to its width.",
+      "reason": "The line is too steep to read as a strike.",
       "strokes": [
         4
       ],

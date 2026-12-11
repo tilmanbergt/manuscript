@@ -118,13 +118,26 @@ function quoted(text: string): string {
 }
 
 /**
- * What a replacement does, in one line under the panel's title (technical-design-replace-panel.md
- * §1): `"n" → "ne"`, long text shortened in the middle. Null for other kinds and before the
- * tagged text is read.
+ * What a change does, in one line under the panel's title (technical-design-replace-panel.md §1,
+ * technical-design-review-clarity.md §1): a replacement the text it takes out and puts in
+ * (`"n" → "ne"`), every other ready change the words it touches before and after
+ * (`"woords" → "words"`, a swap `"big red" → "red big"`; `removes "big"` when nothing is left,
+ * `adds "very"` when nothing was there). Long text is shortened in the middle.
+ * Null before the change is ready (tagged text being read, a punctuation not picked).
  */
 export function changeLine(change: ReviewChange): string | null {
-  if (change.kind !== 'replace' || !change.replacementText || change.replacedText === undefined) {
+  if (change.kind === 'replace' && change.replacementText && change.replacedText !== undefined) {
+    return `${quoted(change.replacedText)} → ${quoted(change.replacementText)}`;
+  }
+  const outline = change.outline;
+  if (!outline || outline.before === outline.after) {
     return null;
   }
-  return `${quoted(change.replacedText)} → ${quoted(change.replacementText)}`;
+  if (!outline.after) {
+    return `removes ${quoted(outline.before)}`;
+  }
+  if (!outline.before) {
+    return `adds ${quoted(outline.after)}`;
+  }
+  return `${quoted(outline.before)} → ${quoted(outline.after)}`;
 }

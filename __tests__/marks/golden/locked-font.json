@@ -4,6 +4,7 @@
     {
       "kind": "delete",
       "label": "Delete",
+      "says": "\"the big red\" → \"the red\"",
       "textbox": 1,
       "line": 0,
       "textStart": 4,

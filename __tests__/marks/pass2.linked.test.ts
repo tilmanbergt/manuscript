@@ -96,7 +96,7 @@ const TABLES: Record<string, Case[]> = {
       strokes: [strike(at(W, 0).x + 3, at(W, 13).x, at(W, 0).mid).map(points => points.map(point => ({x: point.x, y: point.y + ((point.x - at(W, 0).x) / 240) * 48})))],
       mark: replace(),
       boxes: [view(W)],
-      expect: {open: 'multiple rendered lines', guess: [19, 33]},
+      expect: {open: 'more than one line', guess: [19, 33]},
     },
     {
       name: 'the same strike with Here takes the guess',

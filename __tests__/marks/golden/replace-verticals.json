@@ -4,6 +4,7 @@
     {
       "kind": "delete",
       "label": "Delete",
+      "says": "\"big red car\" → \"big car\"",
       "textbox": 1,
       "line": 0,
       "textStart": 8,
@@ -16,6 +17,7 @@
     {
       "kind": "delete",
       "label": "Delete",
+      "says": "\"a bigger word\" → \"a word\"",
       "textbox": 2,
       "line": 0,
       "textStart": 2,
@@ -42,7 +44,7 @@
     {
       "kind": "unclear",
       "summary": "Unclear strokes",
-      "reason": "The marker is too short to classify reliably.",
+      "reason": "The line is too short to read as a strike.",
       "strokes": [
         7
       ],
@@ -54,7 +56,7 @@
     {
       "kind": "unclear",
       "summary": "Unclear strokes",
-      "reason": "The marker is too short to classify reliably.",
+      "reason": "The line is too short to read as a strike.",
       "strokes": [
         8
       ],

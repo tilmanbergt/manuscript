@@ -4,6 +4,7 @@
     {
       "kind": "replace",
       "label": "Replace 1",
+      "says": "\"big\" → \"small\"",
       "textbox": 1,
       "line": 0,
       "textStart": 4,
@@ -18,6 +19,7 @@
     {
       "kind": "replace",
       "label": "Replace 2",
+      "says": "\"car\" → \"bus\"",
       "textbox": 1,
       "line": 0,
       "textStart": 12,
@@ -31,6 +33,7 @@
     {
       "kind": "replace",
       "label": "Replace 5",
+      "says": "\"more\" → \"less\"",
       "textbox": 1,
       "line": 0,
       "textStart": 20,
