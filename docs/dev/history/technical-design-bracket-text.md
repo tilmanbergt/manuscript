@@ -1,256 +1,277 @@
 # Technical design: handwriting in brackets becomes text (#98)
 
 New text is written straight onto the page, without a lasso: the user puts the handwriting in a
-pair of brackets `[ … ]` and draws a sign to the left of the opening bracket that says what the text
-is. The plugin notices the brackets as the pen lifts, recognises the text in the background and
-puts it in the Review. Requirements as agreed with Tilman in the project thread, with the screen
-draft in the UI board (third row: "Brackets on the note", "Brackets: detection and background
-flow"): https://claude.ai/artifact/XTKbA2jnSdgUsXGGAgxvsq
+pair of brackets `[ … ]` and then draws a sign left of the opening bracket that says what the text
+is. The plugin notices the brackets and the sign as the pen lifts, answers on the page at once,
+recognises the text in the background, and the Review shows it ready. Requirements as agreed with
+Tilman in the project thread; screen draft in the UI board (third row, "Brackets on the note" and
+"Brackets: detection and background flow"): https://claude.ai/artifact/XTKbA2jnSdgUsXGGAgxvsq
 
-- **Brackets:** an opening `[` and a closing `]`, drawn one right after the other, after the text.
-  Together they mark a rectangle; everything inside it that isn't tagged otherwise is the text. One
-  line of text works as well as many.
-- **The sign, always drawn** (left of `[`, right before `[` or right after `]`):
+- **Order:** text first, then the two brackets one right after the other (`[` then `]`, or `]`
+  then `[`), then, optionally, the sign. Together the brackets mark a rectangle; untagged
+  handwriting inside it is the text. One line works as well as many.
+- **Brackets alone** start the work: the text is stored and recognised in the background. Without a
+  sign nothing is written on the page; the Review lists the text under To decide, where the user
+  says "new paragraph here" (Insert right here) or "belongs to a mark" (Select mark).
+- **The sign**, drawn right after the brackets, left of the opening one:
   - `+` - a new paragraph where the handwriting is ("Insert right here"). No mark is looked for.
-  - `○` (a small closed circle) - the text belongs to the mark written right before it: right
-    before the text's first stroke, or between the text and the brackets. Whether it is an
-    insertion or a replacement is the mark's (∧ or strike); no letter says so.
-  - No sign, an unclear sign, or `○` without a mark in that window: the text waits under To
-    decide. Nothing is guessed from timing alone.
-- **The shape alone decides.** A bracket is recognised from its own points; no textbox is read
-  while the user writes.
-- **Recognition starts at once** when the pair is found, in the background.
-- **Signs on the page:** the plugin's pin (for `+`) and number (in the `○` and at the mark) are
-  written when the Review opens, not while the user writes (§2).
-- **Picture:** cut from a picture of the page, made in the background once the page's recognitions
-  are through; other elements inside the rectangle may show on it (Tilman: fine).
-- Comment and Image keep the lasso ("Keep as…", #97); a sign for them may come later.
+  - `○` (a small closed circle, the size of a number circle) - the text belongs to the mark written
+    right before the text's first stroke, or between the text and the brackets. Insertion or
+    replacement is the mark's (∧ or strike); no letter says so.
+- **The answer** comes at the sign's pen-up: the pin beside the `+`, or the number written into the
+  `○` and at the mark. The user waits for it before writing on (as for a lasso tag today). `○`
+  without a mark in its window writes nothing: the missing answer says so, and the text is under To
+  decide.
+- **Shapes alone decide.** No textbox is read while the user writes.
+- **Picture:** cut from a picture of the page, made in the background once the page's
+  recognitions are through; other elements inside the rectangle may show (Tilman: fine).
+- Comment and Image keep the lasso ("Keep as…", #97).
 
-## 1. What is there
+## 1. What is there, and what is reused
 
-- **Pen-up record** (`actions/penUpRecord.ts`, `domain/penUpRecord.ts`): every pen-up arrives with
-  the plugin's card closed, with the stroke's number, page, rect and thickness
-  (`supernote-host-facts.md`); its points are read right after on the host queue (24–49 ms for
-  59–357 points). It keeps the last 500 strokes (`RECORD_CAP`) of the strokes written since the
-  plugin started.
-- **Look-back** (`domain/marks/pass1.ts`, `readLookBack`): the newest mark in a window of strokes,
-  from the strokes alone (caret, strike, slash, the user's number circle); used by the tag and by
-  "mark from the record" (`technical-design-pen-up-record.md` §4).
-- **Background recognition** (`actions/backgroundRecognition.ts`): recognises a stored entry on the
-  host queue, no timers, no page writes; the Review waits for a recognition in flight
-  (`recognitionInFlight`).
-- **Insert right here** (`domain/marks/place/here.ts`, `placement: 'here'`, the pin sign of
-  `technical-design-place-here-pin.md`).
-- **The user's number circle** (`domain/marks/shapes/numberCircle.ts`): a closed round stroke the
-  plugin writes the number into (`technical-design-mark-number-circles.md` §3.3).
-- **Writing a tag** (`actions/sidemarkWrite.ts`): tags the strokes, stores the entry, inserts the
-  signs, saves; `tagStrokesByPlace` (`supernote/penEditElements.ts`) finds strokes by place.
-- **Pen rest** (`actions/deferredStrokeTag.ts`, `penRests`, 1.5 s without a pen-up): used once,
-  to tag a text's strokes after its signs are on the page ("insert first",
-  `technical-design-pen-up-record.md` §9).
+| Need | Existing code | Use |
+| --- | --- | --- |
+| Every stroke at its pen-up, with rect, then points | `actions/penUpRecord.ts` (`onPenUp`, `record.setPoints`), `domain/penUpRecord.ts` | the watch hooks in after `setPoints` (§5) |
+| Record strokes as mark strokes | `storedStrokeOf`, `recordWindow` (`domain/penUpRecord.ts`), as "mark from the record" does | input of the shape readers |
+| The mark before the text | `readLookBack` (`domain/marks/pass1.ts`) with `TakenMarks` | window of §4, unchanged |
+| A closed round stroke | `isNumberCircleShape` (`marks/shapes/numberCircle.ts`) | the `○` |
+| Flat run, upright, flat run in one stroke | the step mark (`analyzeStepMark`, `marks/shapes/caret.ts`): its flat runs lie on opposite sides of the upright, a bracket's on the same side | run detection shared, a new same-side test |
+| Next number on the page | `nextPenEditNumber(linkedNumbersOnPage(…))` (`penEditTag.ts`) | number for `○` |
+| Number at the mark, in the user's circle or a ring | `markBadges` / `markSign` (`penEditTag.ts`, `marks/markSign.ts`) | unchanged; `markBadges` moves to a shared module |
+| Pin for "Insert right here" | `snippetSign(kind, box, number, here)` (`domain/penEditTags.ts`) | the answer to `+` |
+| Signs first, strokes tagged later | `prepareSignsFirst` / `writeSignsFirst` (`sidemarkWrite.ts`), `tagStrokesLater` (`deferredStrokeTag.ts`), `insertTagElements` | the answer's write (§6), made lasso-free |
+| Keeping tags and background work apart | `holdHostWork` (`hostWork.ts`), `beginPageWrite` (`pageWrites.ts`) | held while the answer is written |
+| Storing the strokes | `savePenEditData` (`storage/penEditStore.ts`) | at the brackets, under the entry's future id |
+| Recognition from stored strokes, one at a time | `recognizeStrokes` (`supernote/strokeRecognition.ts`), `recognitionInFlight` | at the brackets (§5) |
+| Finding untagged strokes of an entry by place | `resolvePenEdit` → `matchByRects(entry.strokeRects, …)` (`penEditReview.ts`) | the Review finds the text before its strokes are tagged |
+| Text without a mark under To decide | kind `unpaired` ("?"), Select mark, Insert right here | brackets without sign |
+| Tag step log | `startTagLog` (`tagStepLog.ts`) | the answer's steps and times |
 
-## 2. Pen rest and page writes: none while writing
+New code is only what has no counterpart: the bracket and `+` shapes, the find (text in a
+rectangle, the window), the watch, a small store for finds without a sign, and the picture cut.
 
-Tilman asked whether waiting for a resting pen is used anywhere, else to leave it out. It is used
-once (§1), but it can't carry this feature:
+## 2. Writing on the page while the user writes
 
-- The plugin's timers stop while its view is closed (`supernote-host-facts.md`): `penRests` waits
-  on `setTimeout`, so with the card closed it waits until the user opens the plugin anyway.
-- Strokes written during an insert and the save after it are dropped by NOTE's reload (same
-  file). Writing the pin or a number while the user is writing risks losing their ink.
-
-So nothing in this feature waits for a resting pen, and nothing writes to the page while the
-user writes. Everything that runs with the card closed is driven by pen-ups and by chains of NOTE
-calls: reading points, finding brackets, storing the strokes, recognising. Everything that writes
-to the page (tags on the strokes, pin, numbers) and the picture run when the Review opens the page
-(§6). The plugin's answer on the page is therefore the Review's first step, not an instant one;
-until then the brackets themselves are the user's record.
+- **No pen rest.** Waiting for a resting pen (`penRests`, 1.5 s, used today only by
+  `tagStrokesLater`) runs on timers, and the plugin's timers stop while its view is closed
+  (`supernote-host-facts.md`). Nothing in this feature waits on a timer: every step is started by a
+  pen-up or by the end of the NOTE call before it.
+- **The sign is the trigger.** The answer is written at the sign's pen-up, as a lasso tag writes at
+  the tap. Strokes written during an insert and the save after it are dropped by NOTE, so the user
+  waits for the answer before writing on. The loss counter (`recordStrokesSince`, §11 of
+  `technical-design-pen-up-record.md`) notices strokes that went missing; the Review shows one line
+  when it happened for a bracket text.
+- **Recognition doesn't hold the answer up.** Like a tag, the answer holds the host queue
+  (`holdHostWork`: no new background job starts) and calls NOTE directly; a recognition already
+  running goes on beside it. Whether NOTE inserts more slowly while it recognises is measured by the
+  tag step log in the device test.
+- **Speed:** everything but the insert is ready at the brackets' pen-up (§5). At the sign only the
+  sign elements are inserted and the page saved: numbers are drawn polygons (setting "Drawn
+  numbers", on by default), measured at 0.6–1.1 s per insert on the A5 X, plus the save.
 
 ## 3. Shapes (`src/domain/marks/shapes/bracket.ts`, new, pure)
 
-All lengths in page pixels; the thresholds are named constants, set from the first device test.
+Page pixels; thresholds are named constants, set after the first device test.
 
-- `analyzeBracket(points): {side: 'open' | 'close'; top: number; bottom: number; x: number; rect} | null`
-  - One stroke. Simplified to its corners (the same simplification the caret uses), it is three
-    runs: a short one, a long one, a short one.
-  - The long run is upright (within 20° of vertical) and is at least 70 % of the stroke's height;
-    the height is at least `BRACKET_MIN_HEIGHT` (about one line of handwriting, 40).
+- `analyzeBracket(points): {side: 'open' | 'close'; top; bottom; x; rect} | null` - one stroke,
+  read into three runs like the step mark (short, long, short).
+  - The long run is upright (within 20° of vertical), at least 70 % of the stroke's height; the
+    height is at least `BRACKET_MIN_HEIGHT` (about one handwriting line, 40).
   - The short runs are flat (within 30° of horizontal), each 10–60 % of the height, at the two ends
-    of the upright, and point the same way: both right = `open` (`[`), both left = `close` (`]`).
-  - A bracket drawn in two strokes, or rounded like a `(`, is none.
-- `pairBrackets(open, close): BracketPair | null`: `close` is the pen stroke right after `open`
-  (no pen stroke between); heights within 35 % of each other, tops and bottoms within 35 % of the
-  taller height; `close` at least `BRACKET_MIN_GAP` (20) right of `open`. The pair's rectangle runs
-  from the inside of `[` to the inside of `]`, from the higher top to the lower bottom, with
-  `BRACKET_SLACK` (8) around it.
-- `readKindSign(strokes, pair): 'paragraph' | 'mark' | null` - the strokes are the one or two pen
-  strokes written right before `[` and right after `]`, taken only when they lie left of `[`
-  (right edge at most `[`'s x plus slack) and within the pair's height:
-  - `+`: two straight strokes written one after the other, each at most `SIGN_MAX` (60) long, that
-    cross near their middles at roughly right angles.
-  - `○`: one closed round stroke (`isNumberCircleShape`).
-  - Both or neither: `null`.
+    of the upright, pointing the same way: right = `open` (`[`), left = `close` (`]`).
+  - A bracket in two strokes, or round like `(`, is none.
+- `pairBrackets(a, b): BracketPair | null` - `b` is the pen stroke right after `a`, one `open` and
+  one `close` in either order, the `open` one left of the `close` one by at least `BRACKET_MIN_GAP`
+  (20); heights within 35 % of each other, tops and bottoms within 35 % of the taller height. The
+  rectangle runs from inside `[` to inside `]`, from the higher top to the lower bottom, with
+  `BRACKET_SLACK` (8).
+- `readPlus(a, b, pair)`: two straight strokes written one after the other, each at most
+  `SIGN_MAX` (60) long, crossing near their middles at roughly right angles, left of `[` (right
+  edge at most `[`'s x plus slack) and within the pair's height. The first stroke alone triggers
+  nothing.
+- `readCircle(a, pair)`: `isNumberCircleShape(a)`, at the same place.
 
-Swap pieces are flat and read against a line, a caret is a V, a strike is flat: none of them has an
-upright run with two flat ends pointing the same way. A single bracket is just handwriting; only a
-pair written one after the other counts.
+Swap pieces are flat and read against a line, a caret is a V, a strike is flat, and a step mark
+(_|‾) has its flat runs on opposite sides: none has an upright run with two flat ends pointing the
+same way. A single bracket is handwriting; only two
+written one after the other count.
 
 ## 4. The find (`src/domain/bracketFind.ts`, new, pure)
 
-`findBrackets(strokes: OrderedStroke[], taken: (rect) => boolean): BracketFind[]` - `strokes` in
-writing order (record time, or `numInPage` on the Review's read), each with rect and points.
+`readFind(strokes: OrderedStroke[], pair, taken: TakenMarks): BracketFind | null` - `strokes` in
+writing order (record time; `numInPage` in the Review's safety net), each with rect and points.
 
-- Each consecutive pair (§3) gives a find: `{pair, sign, kind, textStrokes, markStrokes,
-  mark: Reading | null, unclear: string | null}`.
-- **Text:** the pen strokes whose rect centre lies in the pair's rectangle, other than the
-  brackets and the sign, and not taken (`taken`: a stroke tagged as another entry's text, mark or
-  note). None: no find.
-- **Kind** from the sign: `+` → `paragraph`; `○` → `mark`; no sign → `unclear` with the reason
-  "Brackets without + or ○".
-- **Mark for `○`:** the window is (a) up to `LOOK_BACK_STROKES` (6) pen strokes written right
-  before the text's first stroke and (b) the strokes written between the text's last stroke and
-  the brackets or sign. `readLookBack` reads it (strokes alone, as for a tag). No reading →
-  `unclear`, "○ but no mark right before the text". The reading's kind (caret or replace) makes the
-  entry an insertion or a replacement.
-- `fingerprint(find)`: the text strokes' rects, sorted - tells a later read whether the text
-  changed (§7).
+- **Text:** the pen strokes whose rect centre lies in the rectangle, other than the brackets, and
+  not taken (another entry's text, mark or note). None: no find.
+- **Mark:** the window is (a) up to `LOOK_BACK_STROKES` (6) pen strokes written right before the
+  text's first stroke and (b) the strokes written between the text's last stroke and the first
+  bracket. `readLookBack(window, taken)` reads it, as for a tag. The reading is kept with the find
+  whatever the sign turns out to be; only `○` uses it.
+- `fingerprint(find)`: the text strokes' rects, sorted.
+- `kindOf(find, sign)`: `+` → insertion, `placement: 'here'`; `○` with a reading → the reading's
+  kind; `○` without one, or no sign → `unpaired` with its reason.
 
-Reasons for the user are in `marks/reasons.ts`, without internal words (`reviewClarity.test.ts`).
+Reasons, without internal words (`marks/reasons.ts`, `reviewClarity.test.ts`): "Brackets without
++ or ○", "○ but no mark right before the text".
 
-## 5. While the user writes (`src/actions/bracketWatch.ts`, new)
+## 5. At the brackets' pen-up (`src/actions/bracketWatch.ts`, new)
 
-Runs when the pen-up record is on, with a setting "Brackets turn handwriting into text"
-(Settings → Diagnostics → Calm tagging, on by default).
+On when the pen-up record is on, with a setting "Brackets turn handwriting into text" in Settings
+→ Diagnostics → Calm tagging (on by default).
 
-1. After `record.setPoints` for a pen stroke, the record calls the watch (a hook in
-   `onPenUp`'s host-queue job; no timer).
-2. The watch looks only at the last few strokes of that page: is the newest a `]` whose stroke
-   before is a `[`? Cheap: a rect test (taller than wide, at least `BRACKET_MIN_HEIGHT`) before the
-   points are looked at.
-3. On a pair it runs `findBrackets` over the record's strokes of the page and keeps the find in
-   `bracketFindStore` (§5.1) with state `found`. A sign drawn after `]` is taken at the next one or
-   two pen-ups; the kind stays open until then, or until the Review opens.
-4. It stores the text strokes (`savePenEditData`, under the find's future entry id, the same
-   layout a tag uses) and queues the recognition on the host queue right away (`recognizeStrokes`
-   in `supernote/strokeRecognition.ts`, the serial recognizer the background recognition uses).
-   The text is kept with the find.
-5. A pen stroke landing in a find's rectangle later marks the find changed and queues one new
-   recognition (at most one waiting per find; the job reads the strokes as they are when it
-   starts).
+1. `onPenUp`'s host-queue job calls the watch after `record.setPoints`.
+2. A cheap test first: is the newest stroke taller than wide and at least `BRACKET_MIN_HEIGHT`, and
+   so is the one before? Only then the shapes (§3) are read.
+3. On a pair: `readFind` over the record's strokes of the page, then at once, without a page read:
+   - an entry id; the text strokes stored (`savePenEditData`);
+   - the mark's reading, the next number of the page, the places of pin and numbers prepared
+     (as `prepareSignsFirst` prepares a tag's entry);
+   - the find noted in `bracketFindStore` (§5.1);
+   - the recognition queued on the host queue (`recognizeStrokes`, registered in
+     `recognitionInFlight` under the entry id so the Review waits for it instead of starting its
+     own). The text is kept with the find, then with the entry.
+4. The next one or two pen-ups are checked for the sign (§3). A pen-up that is neither ends the
+   wait for it.
+5. A pen stroke landing in the rectangle later marks the find changed and queues one new
+   recognition (at most one waiting; the job takes the strokes as they are when it starts).
 
-Text written before the plugin started, or longer than the record (500 strokes, about 25 lines),
-is not in the record: the find then holds what the record has and is marked `partial`; the Review
-reads the rest from the page (§6).
+Text written before the plugin started, or more than the record holds (500 strokes, about 25
+lines), is not all in the record: the find is marked `partial`; the Review reads the rest (§7).
 
 ### 5.1 Store (`src/storage/bracketFindStore.ts`, new)
 
-A small JSON file beside the pen-edit index: `{id, notePath, page, rect, pairRects, signRects,
-kind, textRects, markRects, mark, recognition, fingerprint, partial, createdAt}`. Not entries in
-the pen-edit index: an entry without its sign on the page would be marked lost by the page sync.
-Finds older than 14 days without a Review are dropped by housekeeping.
+A small JSON file beside the pen-edit index for finds that have no entry yet (no sign, or the
+answer failed): `{id, notePath, page, rect, pairRects, textRects, mark, recognition, fingerprint,
+partial, createdAt}`. Not entries of the index: an entry without its sign on the page would be
+marked lost by the page sync. Housekeeping drops finds older than 14 days.
 
-## 6. When the Review opens the page (`actions/markerPageAnalysis.ts`, `readPage`)
+## 6. At the sign's pen-up: the answer
 
-Before the pen-edit context is loaded (`loadPenEditContext`), with the page-write gate held:
+`writeSidemark` today takes a lasso. Its signs-first path is split so the lasso is one source of
+the write among two: `SidemarkSource = {notePath, page, rect, strokeRects, from}` (the lasso gives
+it as today; a find gives it from the record), and the strokes to tag later are given as places
+(`laterPlaces` already turns the lasso's elements into places). `settleAfterLasso` is skipped for a
+find (no lasso was closed).
 
-1. **Safety net:** `findBrackets` runs over the page's free strokes in `numInPage` order. A pair
-   without a stored find becomes one now (the record was off, the plugin restarted, or the text
-   was written before); its text is recognised by the Review as for any waiting entry.
-2. **Settle** each find of the page (stored or new): compare the text strokes on the page with the
-   find (`fingerprint`); changed, erased or `partial` → recognise again. Then write it as an entry,
-   in one page write per page, with the parts of `writeSidemark` that don't need a lasso:
-   - tag the text strokes, the brackets, the sign and the mark by place (`tagStrokesByPlace`), so
-     no later pass reads them as marks;
-   - `paragraph`: kind `insertion`, `placement: 'here'`, the pin beside the `+`;
-   - `mark`: kind from the mark, the next number of the page, written into the user's `○`
-     (as for the user's own number circle) and at the mark;
-   - `unclear`: kind `unpaired` (the `?` text); it shows under To decide with its reason and the
-     usual choices (Select mark, Insert right here, Comment, Image).
-   The find is removed from the store once its entry is written.
-3. **Picture** (§8) is queued after the page's recognitions.
+1. `holdHostWork`, `beginPageWrite`, a tag step log.
+2. The entry (prepared at the brackets) goes into the index in memory and the pending file, as in
+   `writeSignsFirst`.
+3. The sign elements are inserted, saving first as today:
+   - `+`: the pin (`snippetSign(…, here = true)`) beside the `+`, clear of the margin;
+   - `○`: the number into the user's circle (the snippet side gets the same "number in the user's
+     circle" branch `markSign` has for the mark), and at the mark by `markBadges`.
+4. `tagStrokesLater` tags the text, the brackets, the sign and the mark by place; it runs when the
+   timers run again (the plugin opens), and until then the Review finds the text by its rects
+   (`resolvePenEdit`), as for any signs-first tag.
+5. The find is removed from the store. If the insert fails, the entry is taken back (as today) and
+   the find stays, so the Review offers it under To decide.
 
-From here the Review treats the entry like a tagged one; nothing else in the Review changes.
+`○` without a reading: nothing is written; the find stays in the store as `unpaired`.
 
-## 7. Edits after the find
+## 7. When the Review opens the page (`actions/markerPageAnalysis.ts`, `readPage`)
 
-- Ink added inside the rectangle while the card is closed: §5 step 5.
-- Erasing sends no pen-up: the Review's settle (§6.2) sees the changed fingerprint and recognises
-  again.
-- After the entry is written, a change is handled like any tagged text today (Recognize again).
-- Brackets erased before the Review: the safety net finds no pair; the stored find is dropped.
+Before the pen-edit context is loaded, with the page-write gate held:
 
-## 8. Picture (`supernote/notePicture.ts` new, Kotlin `cropPng`)
+1. **Finds without an entry** (no sign, a failed answer, `○` without a mark): compared with the
+   page (`fingerprint`); changed, erased or `partial` → recognised again. Then written as entries
+   of kind `unpaired` with the "?" sign beside the brackets, in one page write; they show under To
+   decide with their reason and the usual choices (Select mark, Insert right here, Comment, Image).
+2. **Safety net:** the same shape readers run over the page's free strokes in `numInPage` order. A
+   pair that is no find and no entry (record off, plugin restarted) becomes a find with its sign as
+   drawn; with a sign it is written as §6 would have, else as in step 1. Its text is recognised by
+   the Review as for any waiting entry.
+3. **Changed text of an entry** (ink added or erased in the rectangle after the answer): the
+   entry's fingerprint against the page → Recognize again, as today's button does.
+4. **Picture** (§8), queued after the page's recognitions.
 
-- Once the page's recognitions are through (the host queue is empty after the settle), one job per
-  page: `PluginFileAPI.generateNotePng({notePath, page, times: 1, type: 1})` into the plugin's
-  temp folder, then a new method `cropPng(source, target, left, top, width, height)` in the
-  plugin's native module (Android `BitmapFactory` + `Bitmap.createBitmap`) cuts each find's
-  rectangle (with the sign) into the entry's picture path; `hasPicture` set.
-- The page picture is written by the host from the note file; strokes NOTE hasn't saved yet may be
-  missing (`supernote-host-facts.md`: some file reads show the note as last written). The device
-  test checks it; until a picture exists, the Review draws the stored strokes, as for To decide.
-- The temp page picture is deleted after the cut.
+## 8. Picture (`supernote/notePicture.ts` new, native `cropPng`)
+
+- Once the page's recognitions are through (the host queue is empty after the Review's read), one
+  job per page: `PluginFileAPI.generateNotePng({notePath, page, times: 1, type: 1})` into the
+  plugin's temp folder, then a new method `cropPng(source, target, left, top, width, height)` in
+  the plugin's native module (Android `BitmapFactory` + `Bitmap.createBitmap`) cuts each bracket
+  text's rectangle into the entry's picture path; `hasPicture` set. The temp picture is deleted.
+- The page picture is made from the note file. The answer's save (§6) writes the page, so it is
+  current for texts with a sign; for texts without one, strokes not yet saved may be missing
+  (`supernote-host-facts.md`). Until a picture exists, the Review draws the stored strokes, as for
+  To decide today.
 
 ## 9. Help and texts
 
-- Mark help: a page "Brackets" with two pictures (`+ [ … ]`, `○ [ … ]` with a ∧), generated with
-  the other mark images (`scripts/gen-mark-images.mjs`, `scripts/marks.mjs`).
-- To decide reasons: "Brackets without + or ○", "○ but no mark right before the text".
+- Mark help: a page "Brackets" with two pictures (`+ [ … ]`, ∧ then `○ [ … ]`), generated with the
+  other mark images (`scripts/gen-mark-images.mjs`, `scripts/marks.mjs`). It says: brackets after
+  the text, sign right after the brackets, wait for the answer.
+- To decide reasons (§4); a line for lost strokes (§2).
 - CHANGELOG line under Unreleased; `docs/dev/design-overview.md` names the bracket watch.
 
 ## 10. Files
 
 New: `domain/marks/shapes/bracket.ts`, `domain/bracketFind.ts`, `actions/bracketWatch.ts`,
 `storage/bracketFindStore.ts`, `supernote/notePicture.ts`, tests in `__tests__/domain/`.
-Changed: `actions/penUpRecord.ts` (hook), `actions/markerPageAnalysis.ts` (safety net and settle),
-`actions/sidemarkWrite.ts` (the lasso-free write split out, shared), `domain/marks/reasons.ts`,
-`domain/settingsModel.ts` and the Calm tagging section, the Kotlin module, mark help.
+Changed: `actions/penUpRecord.ts` (hook), `actions/sidemarkWrite.ts` (source instead of lasso on the
+signs-first path), `actions/penEditTag.ts` (`markBadges` moved out), `domain/penEditTags.ts`
+(snippet number in the user's circle), `actions/markerPageAnalysis.ts` (§7),
+`domain/marks/reasons.ts`, `domain/settingsModel.ts` and the Calm tagging section, the native
+module, mark help.
 
 ## 11. Tests (Jest, pure)
 
-- `bracket.test.ts`: `[` and `]` from drawn point lists (straight, slanted by 10°, with a small
-  hook at the ends); refused: `(`, `L`, a caret, a strike, a two-stroke bracket, one too short.
-- Pairing: consecutive only; a stroke between breaks it; height and top/bottom limits.
-- Sign: `+` and `○` before `[` and after `]`; a `+` right of `[` or outside the height is none.
-- `bracketFind.test.ts`: text inside the rectangle; taken strokes left out; `○` with a caret
-  right before the text, with a strike between text and brackets, with a mark three strokes too
-  early (unclear); `+` with a caret right before (still a paragraph).
-- Fingerprint: same strokes same print; one more stroke or one erased, a new one.
+- `bracket.test.ts`: `[` and `]` from point lists (straight, slanted 10°, small hooks at the ends);
+  refused: `(`, `L`, a caret, a strike, a two-stroke bracket, one too short. Pairs in both orders;
+  a stroke between breaks a pair; height and top/bottom limits. `+` as two crossing strokes, one
+  stroke alone none; `○`; both only left of `[` and within its height.
+- `bracketFind.test.ts`: text in the rectangle, taken strokes left out; a caret right before the
+  text, a strike between text and brackets (found); a mark seven strokes before the text (none);
+  `+` with a caret right before (still a paragraph); fingerprint changes with one stroke more or
+  less.
+- `sidemarkWrite`: the lasso and the find give the same entry for the same strokes (source split).
 
 ## 12. Increments
 
-1. **Brackets in the Review** (§3, §4, §6 without stored finds, §9): works on its own; the text is
-   recognised when the Review opens. Device test of the shapes and the settle.
-2. **While writing** (§5, §7): the watch, the store, recognition in the background.
-3. **Picture** (§8): page picture and native cut.
+1. **Brackets in the Review:** §3, §4, §7 (safety net as the only way in), §9. Text found and
+   recognised when the Review opens; signs written then. Tests the shapes on the device.
+2. **At the pen-up:** §5, §6, the store. The answer while writing, recognition in the background.
+3. **Picture:** §8.
 
-Each increment is its own commit with its device test; increment 1 already gives the whole flow.
+Each increment is its own commit with its device test.
 
-## 13. Risks and open points
+## 13. Before building
 
-- **Thresholds** (§3) are guesses until the first device test; the diagnostic log writes each
-  bracket candidate with its runs and why it was refused.
-- **`numInPage` order in the Review** is the writing order only until NOTE renumbers the page
-  (inserts, saves, a lasso move). The record's time order is safer; the safety net may miss a
-  pair whose numbers were shuffled (then the text is just handwriting, as today).
-- **Record size** (500 strokes): long texts go `partial` and are completed in the Review.
-- **Page picture freshness** (§8): device test.
-- **Time to the first sign on the page:** only when the Review opens (§2); the user sees nothing
-  until then.
+- **Shapes from real ink:** a page with a few `[ ]` pairs (one and several lines), `+` and `○`
+  and, for contrast, a caret, a strike and an `L`, read from the device (Diagnostic data with the
+  pen-up record), so the thresholds of §3 start from Tilman's hand, not from guesses.
+- **Where the pin goes** beside a `+` near the page's left edge: left of it if there is room,
+  else above it (proposed).
+- **Size of `○`:** a number circle's size (`isNumberCircleRect`); a smaller circle is not read.
+  The help says so.
 
-## 14. Device test
+## 14. Risks
 
-1. Write three lines of text below a paragraph, then `[` and `]` around it, then `+` left of `[`.
-   Open the Review: the pin is beside the `+`, the text is a new paragraph between the two
-   paragraphs, already recognised (no wait).
-2. Draw a ∧ in a line of a textbox, write one line of text below, `○`, then `[` `]`. Review: the
-   number is in the `○` and at the ∧; the text is inserted at the caret.
-3. Strike two words, write their replacement in one line, then `[` `]`, then `○`. Review: a
-   replacement with the same number at strike and `○`.
-4. `[` `]` without a sign: the text is under To decide with "Brackets without + or ○".
-5. Write the text, draw the brackets, then add a word inside them and erase another; Review: the
-   recognised text has the change.
-6. A `[` alone, a `(` and `)` pair, an `L`: nothing happens, no find in the diagnostic log.
-7. Close and restart the plugin between writing and the Review: the Review still finds the pair.
-8. Picture: after the Review has opened, the change panel shows the cut picture with the
-   handwriting (and anything else inside the brackets).
+- Thresholds before the device test (§13); every candidate is logged with its runs and why it was
+  refused.
+- `numInPage` is the writing order only until NOTE renumbers the page: the safety net may miss a
+  pair whose numbers were shuffled (then it is handwriting, as today). The record's time order is
+  safe.
+- Writing on during the answer loses strokes (§2); the help and the loss line say so.
+- Long texts beyond the record go `partial` and are completed in the Review.
+
+## 15. Device test
+
+1. Three lines of text below a paragraph, then `[` `]`, then `+` left of `[`. The pin appears
+   within about two seconds. Review: new paragraph between the two paragraphs, already
+   recognised.
+2. ∧ in a textbox line, one line of text below, then `]` `[` (other order), then `○`. The numbers
+   appear in the `○` and at the ∧. Review: text inserted at the caret.
+3. Strike two words, write the replacement in one line, `[` `]`, `○`. Review: replacement with the
+   same number at strike and `○`.
+4. `[` `]` without a sign: nothing appears; Review: under To decide with "Brackets without + or ○",
+   Insert right here works.
+5. `○` with the mark seven strokes earlier: nothing appears; Review: "○ but no mark right before the
+   text".
+6. After the answer, add a word inside the brackets and erase another; Review shows the changed
+   text.
+7. A single `[`, a `( )` pair, an `L`, a caret: nothing happens.
+8. Restart the plugin between writing and the Review (no sign drawn): the Review still finds the
+   pair.
+9. Write right after drawing the sign, without waiting: the Review shows the lost-strokes line.
+10. After the Review opened: the change panel shows the cut picture.
