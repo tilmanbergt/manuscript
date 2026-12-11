@@ -62,6 +62,7 @@ before/after picture in the help; the pictures are also in [docs/user/images/mar
 | <img src="docs/user/images/marks/paragraph-step-icon.png" alt="Paragraph break at a word" height="48"> | **Paragraph break at a word** | Step mark with a second line |
 | <img src="docs/user/images/marks/paragraph-sideways-icon.png" alt="Paragraph break between lines" height="48"> | **Paragraph break between lines** | < or > beside the text |
 | <img src="docs/user/images/marks/insert-paragraph-icon.png" alt="New paragraph" height="48"> | **New paragraph** · + text | < or > between paragraphs |
+| <img src="docs/user/images/marks/brackets-icon.png" alt="Brackets" height="48"> | **Brackets** · + text | + or ○, then [ text ] - no lasso |
 
 **+ text:** Mark the text, write the new words beside the textbox right after it, lasso only those words and tap Insertion or Replacement.
 

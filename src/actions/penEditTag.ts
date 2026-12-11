@@ -22,22 +22,17 @@ import {ownedRects} from '../domain/penEditPairing';
 import type {MarkStroke} from '../domain/marks/markStroke';
 import {readDeclared} from '../domain/marks/pass1';
 import {idsWithRole, type Reading} from '../domain/marks/reading';
-import {markSign} from '../domain/marks/markSign';
 import {NO_MARK_REASON} from '../domain/marks/reasons';
 import {storedMarkOf} from '../domain/marks/storedMark';
 import {
-  BADGE_SIZE_PX,
-  badgeNumberRect,
-  circlePolygon,
   newPenEditId,
   nextPenEditNumber,
   parsePenEditUserData,
-  penEditNumberText,
   type PenEditKind,
 } from '../domain/penEditTags';
 import {changePenEditIndex, readPenEditIndex} from '../storage/penEditStore';
 import type {LassoSnapshot} from '../supernote/lassoRead';
-import {insertTagElements, setSnippetNumber, tagUserStrokes, type TagBadge, type TagNumber} from '../supernote/penEditElements';
+import {insertTagElements, setSnippetNumber, tagUserStrokes} from '../supernote/penEditElements';
 import {recycleWindow} from '../supernote/penEditPageRead';
 import {startTiming} from '../utils/perf';
 import {beginPageWrite} from './pageWrites';
@@ -45,6 +40,8 @@ import {startTagLog} from './tagStepLog';
 import {getSettings} from '../storage/settingsFile';
 import {
   discardSidemarkData,
+  lassoSource,
+  markBadges,
   readSidemarkLasso,
   recycleLasso,
   settleAfterLasso,
@@ -265,7 +262,7 @@ async function tagPenEditHeld(
       {
         id,
         kind: tagKind,
-        lasso,
+        source: lassoSource(lasso),
         number,
         mark,
         strokes: strokesToTag,
@@ -337,21 +334,6 @@ async function tagPenEditHeld(
 /** The mark's kind for the log: `caret-down`, `slash`, `loop`, `strike`. */
 function markKindOf(reading: Reading): string {
   return reading.direction ? `caret-${reading.direction}` : reading.kind === 'replaceLoop' ? 'loop' : reading.kind;
-}
-
-/**
- * The number at a mark (`markSign`, technical-design-mark-number-circles.md §3.2): in the user's
- * circle or the strike's loop, else in a ring the plugin draws beside the mark, clear of the text.
- */
-function markBadges(reading: Reading | null, number: number | null, pageWidth: number): {badges: TagBadge[]; numbers: TagNumber[]} {
-  if (!reading) {
-    return {badges: [], numbers: []};
-  }
-  const sign = markSign(reading, BADGE_SIZE_PX, pageWidth);
-  return {
-    badges: sign.ring ? [{role: 'markring', points: circlePolygon(sign.ring)}] : [],
-    numbers: [{role: 'marknum', rect: badgeNumberRect(sign.numberIn, number), box: sign.numberIn, text: penEditNumberText(number)}],
-  };
 }
 
 /** The lasso's strokes with their points and recognize rects, as a selected mark is read from them. */

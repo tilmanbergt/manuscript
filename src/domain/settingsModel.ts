@@ -87,6 +87,8 @@ export type ExperimentalSettings = {
   backgroundRecognition: boolean;
   /** Numbers as drawn lines, not text boxes (technical-design-drawn-numbers-and-index.md §3). */
   drawnNumbers: boolean;
+  /** Handwriting in brackets `[ ]` becomes text (technical-design-bracket-text.md). */
+  bracketText: boolean;
 };
 
 export const DEFAULT_OUTLINE_SETTINGS: OutlineSettings = {
@@ -109,7 +111,7 @@ export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = {
   urlImport: {recentUrls: [], targetFolder: IMPORT_FOLDER},
   onboarding: {seen: false},
   diagnostics: {logTagSteps: true, tagStepsAtOnce: false},
-  experimental: {penUpRecord: true, markFromRecord: true, backgroundRecognition: true, drawnNumbers: true},
+  experimental: {penUpRecord: true, markFromRecord: true, backgroundRecognition: true, drawnNumbers: true, bracketText: true},
 };
 
 /** Calibration values beyond this are a mistake, not a correction. */
@@ -323,6 +325,7 @@ export function parseSettings(json: string | null): PluginSettings {
       markFromRecord: asObject(raw.experimental).markFromRecord !== false,
       backgroundRecognition: asObject(raw.experimental).backgroundRecognition !== false,
       drawnNumbers: asObject(raw.experimental).drawnNumbers !== false,
+      bracketText: asObject(raw.experimental).bracketText !== false,
     },
   };
 }

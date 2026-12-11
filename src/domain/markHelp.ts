@@ -167,6 +167,18 @@ export const MARK_HELP: MarkHelpEntry[] = [
     draw: 'A < or > in the space between two paragraphs. Then, as the very next thing, write the new paragraph beside the text and tag it.',
     keep: ['The text becomes a textbox of its own; paragraphs below move down to make room.'],
   },
+  {
+    id: 'brackets',
+    name: 'Brackets',
+    glance: '+ or ○, then [ text ] - no lasso',
+    needsText: true,
+    draw: 'Write the new text, then a [ before it and a ] after it, each in one stroke, one right after the other. Then, left of the [, a + for a new paragraph right there, or a small circle for the text of the mark you drew right before the words. Manuscript puts a dot beside the + or the number in your circle and at the mark.',
+    keep: [
+      'The mark goes right before the words, or between the words and the brackets; the circle is as big as a number circle.',
+      'Brackets without a sign, or a circle without a mark: the text waits under To decide.',
+      'For now this happens when you open Manuscript. Turn it off in Settings → Diagnostics → Calm tagging.',
+    ],
+  },
 ];
 
 /** The keys under the overview. */

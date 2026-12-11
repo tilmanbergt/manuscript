@@ -11,7 +11,9 @@ import {
   type BracketPair,
   type BracketSign,
 } from './marks/shapes/bracket';
-import {SNIPPET_BADGE_SIZE_PX, snippetBadgeRect} from './penEditTags';
+import {storedMarkOf} from './marks/storedMark';
+import {kindOfMark, type BracketWait} from './penEditModel';
+import {SNIPPET_BADGE_SIZE_PX, snippetBadgeRect, type PenEditKind} from './penEditTags';
 import type {Rect} from './textboxModel';
 
 /**
@@ -164,4 +166,34 @@ export function bracketFingerprint(rects: Rect[]): string {
     .map(rect => `${Math.round(rect.left)},${Math.round(rect.top)},${Math.round(rect.right)},${Math.round(rect.bottom)}`)
     .sort()
     .join(';');
+}
+
+/** What a find is written as (technical-design-bracket-text.md §6, §7). */
+export type BracketPlan = {
+  kind: PenEditKind;
+  /** A new paragraph right where the handwriting is (the pin). */
+  here: boolean;
+  /** Why the text waits under To decide; null when it doesn't. */
+  bracket: BracketWait | null;
+  /** The mark the text belongs to (circle with a mark only). */
+  reading: Reading | null;
+  /** Ids of the strokes by their role: the text, its mark, and brackets and sign. */
+  textIds: string[];
+  markIds: string[];
+  frameIds: string[];
+};
+
+export function bracketPlan(find: BracketFind): BracketPlan {
+  const textIds = find.text.map(stroke => stroke.id);
+  const frameIds = [...find.bracketIds, ...find.signStrokes.map(stroke => stroke.id)];
+  if (find.outcome === 'here') {
+    return {kind: 'insertion', here: true, bracket: null, reading: null, textIds, markIds: [], frameIds};
+  }
+  if (find.outcome === 'mark' && find.reading) {
+    const mark = storedMarkOf(find.reading);
+    if (mark) {
+      return {kind: kindOfMark(mark), here: false, bracket: null, reading: find.reading, textIds, markIds: [...find.reading.strokes], frameIds};
+    }
+  }
+  return {kind: 'unpaired', here: false, bracket: find.outcome === 'noSign' ? 'noSign' : 'noMark', reading: null, textIds, markIds: [], frameIds};
 }

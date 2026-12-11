@@ -231,7 +231,15 @@ It looks for no mark: the lasso is read, the small card asks Comment · Image, a
 writes the entry, the tag on the strokes and the sign (a speech bubble with "C" or a plain double
 frame, `domain/penEditTags.ts` `snippetSign`; circles stay for the numbers of tagged text). Both
 lasso buttons write through `actions/sidemarkWrite.ts`: lasso snapshot and picture, the wait after
-the lasso closes, the tag on the strokes, the index entry before the sign, and the sign.
+the lasso closes, the tag on the strokes, the index entry before the sign, and the sign; the
+source of the handwriting is the lasso or a bracket find (`SidemarkSource`). **Text in brackets**
+(technical-design-bracket-text.md): `[` and `]` drawn one right after the other around handwriting,
+with `+` (a new paragraph right here, the pin) or a small circle (the text of the mark right before
+it) left of `[`, need no lasso. `domain/marks/shapes/bracket.ts` reads the shapes from points,
+`domain/bracketFind.ts` the text, sign and mark; `actions/bracketSettle.ts` writes each find as an
+entry when the Review reads the page (`markerPageAnalysis.ts` `readPage`, before anything else),
+the brackets and sign tagged with role `frame` (they go with the handwriting). Without a sign, or
+with a circle but no mark, the entry is "?" with its reason (`bracket` on the entry).
 `actions/sidemarkConvert.ts` changes a sidemark without a link between "?", comment and image
 (`domain/penEditModel.ts` `convertSidemarkEntry`): the entry first, then the sign
 (`supernote/penEditElements.ts` `replaceSnippetSign`), set back if the sign can't change.

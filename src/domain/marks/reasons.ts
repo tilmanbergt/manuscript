@@ -15,6 +15,12 @@ export const STROKES_NO_MARK = 'These strokes over the text read as no mark.';
 export const NO_MARK_FOR_TEXT =
   'No mark was found just before it. Select a mark for it, or insert it right here as a new paragraph.';
 
+/** Handwriting in brackets that waits (technical-design-bracket-text.md §7). */
+export const BRACKET_NO_SIGN =
+  'Brackets without + or circle after them. Select a mark for this text, or insert it right here as a new paragraph.';
+export const BRACKET_NO_MARK =
+  'A circle after the brackets, but no mark right before the text. Select a mark for it, or insert it right here as a new paragraph.';
+
 /** Why a strike's line can't be read or placed. */
 export const STRIKE_REASONS = {
   tooShort: 'The line is too short to read as a strike.',

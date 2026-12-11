@@ -130,6 +130,8 @@ export type ResolvedPenEdit = {
   strike: Element | null;
   /** The strike and its verticals, when they carry the tag. */
   markElements: Element[];
+  /** The brackets and sign around text in brackets: they go with the handwriting. */
+  frameElements: Element[];
   shift: {dx: number; dy: number};
 };
 
@@ -145,6 +147,7 @@ export function resolvePenEdit(
   const decorations: Element[] = [];
   const taggedStrokes: Element[] = [];
   const markElements: Element[] = [];
+  const frameElements: Element[] = [];
   const untagged: Array<{element: Element; rect: Rect | null}> = [];
   const tagged: Array<TaggedItem<Element>> = [];
   for (const element of elements) {
@@ -168,6 +171,8 @@ export function resolvePenEdit(
       taggedStrokes.push(element);
     } else if (role === 'mark') {
       markElements.push(element);
+    } else if (role === 'frame') {
+      frameElements.push(element);
     } else {
       decorations.push(element);
     }
@@ -197,7 +202,7 @@ export function resolvePenEdit(
       )[0];
     }
   }
-  return {badge, decorations, strokes, strike, markElements, shift};
+  return {badge, decorations, strokes, strike, markElements, frameElements, shift};
 }
 
 /** A tagged element's rect: its own, or a number's textbox. */
@@ -885,7 +890,7 @@ export function penEditElementNums(
         : [];
     for (const element of [
       ...resolved.decorations,
-      ...(options.handwriting ? resolved.strokes : []),
+      ...(options.handwriting ? [...resolved.strokes, ...resolved.frameElements] : []),
       ...marks,
     ]) {
       // Kept GTD's rule: remove by number only when the number is unique on the page.

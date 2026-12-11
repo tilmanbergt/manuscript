@@ -122,12 +122,13 @@ describe('parseSettings', () => {
     expect(parseSettings('{}').diagnostics.tagStepsAtOnce).toBe(false);
     expect(parseSettings(JSON.stringify({diagnostics: {tagStepsAtOnce: true}})).diagnostics.tagStepsAtOnce).toBe(true);
     expect(parseSettings(JSON.stringify({diagnostics: {penTimeline: true, timing: {busyProbe: true}}})).diagnostics).toEqual({logTagSteps: true, tagStepsAtOnce: false});
-    expect(parseSettings('{}').experimental).toEqual({penUpRecord: true, markFromRecord: true, backgroundRecognition: true, drawnNumbers: true});
+    expect(parseSettings('{}').experimental).toEqual({penUpRecord: true, markFromRecord: true, backgroundRecognition: true, drawnNumbers: true, bracketText: true});
     expect(parseSettings(JSON.stringify({experimental: {penUpRecord: false, markFromRecord: 'no', insertFirst: false}})).experimental).toEqual({
       penUpRecord: false,
       markFromRecord: true,
       backgroundRecognition: true,
       drawnNumbers: true,
+      bracketText: true,
     });
   });
 

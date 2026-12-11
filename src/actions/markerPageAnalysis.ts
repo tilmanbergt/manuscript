@@ -17,7 +17,7 @@ import {placeLinked, type LinkedPlace} from '../domain/marks/linked';
 import type {MarkStroke} from '../domain/marks/markStroke';
 import {resolvePage, type PageResult, type PageStroke, type StrokeOwner, type StrokeRef} from '../domain/marks/pass2';
 import type {Reading} from '../domain/marks/reading';
-import {NO_MARK_FOR_TEXT} from '../domain/marks/reasons';
+import {BRACKET_NO_MARK, BRACKET_NO_SIGN, NO_MARK_FOR_TEXT} from '../domain/marks/reasons';
 import {readingOfStoredMark} from '../domain/marks/storedMark';
 import {decideOptions} from '../domain/marks/decide';
 import {isIgnored, paragraphOf, strokesById, unclearItems, type ToDecideItem} from '../domain/marks/toDecide';
@@ -39,6 +39,7 @@ import {getEditMarkerCalibration, noteDiagnosticsPage} from './markerCalibration
 import {createTextboxMeasurer, type MeasuredTextbox, type TextboxMeasurer} from './markerMeasure';
 import {cachedPage, poolHit, rememberPage} from './manuscriptCache';
 import {waitForPageWrites} from './pageWrites';
+import {settleBrackets} from './bracketSettle';
 import {loadPenEditContext, pageBadges, placeCaretInsertions, stateOf, syncPenEditsWithPage} from './penEditReview';
 import {relocatePreview} from '../domain/manuscriptPages';
 import {pageTextOf, readNotesOfPage} from './notesRead';
@@ -104,9 +105,17 @@ async function readPage(
     // A lasso action writing onto the page is finished first; the read time keeps a tag stored
     // during the read from being taken for lost (technical-design-ink-timing-probe.md §3).
     await waitForPageWrites(page);
-    const readAt = new Date().toISOString();
-    const context = await timed('page.getElements', () => readPageContext(notePath, page), {page});
+    let context = await timed('page.getElements', () => readPageContext(notePath, page), {page});
     pageElements = context.pageElements;
+    // Handwriting in brackets becomes tagged text before anything else reads the page
+    // (technical-design-bracket-text.md §7); a page that changed is read again.
+    if (await timed('page.brackets', () => settleBrackets(context), {page})) {
+      recycleElements(pageElements);
+      pageElements = [];
+      context = await timed('page.getElements', () => readPageContext(notePath, page), {page});
+      pageElements = context.pageElements;
+    }
+    const readAt = new Date().toISOString();
     const cached = options.reuse ? cachedPage(notePath, page) : null;
     const check = await timed('page.fingerprint', () => fingerprintOf(pageElements, calibration, notePath, page), {page});
     // The page as read before: under this page number, or - pages inserted, deleted or moved -
@@ -580,7 +589,7 @@ function noMarkItem(entry: PenEditEntry, rect: Rect): ToDecideItem {
     kind: 'noMark',
     key: `nomark:${entry.id}`,
     summary: `Text ${penEditNumberText(entry.number)}${entry.copyOf ? ' · copy' : ''}`,
-    reason: NO_MARK_FOR_TEXT,
+    reason: entry.bracket === 'noSign' ? BRACKET_NO_SIGN : entry.bracket === 'noMark' ? BRACKET_NO_MARK : NO_MARK_FOR_TEXT,
     penEditId: entry.id,
     number: entry.number,
     rect,

@@ -243,11 +243,11 @@ export function recordNumberOf(id: string): number | null {
  */
 export function matchByPlace<T extends {rect: Rect | null; tagId: string | null}>(
   strokes: T[],
-  wanted: Array<{rect: Rect; role: 'stroke' | 'mark'}>,
+  wanted: Array<{rect: Rect; role: 'stroke' | 'mark' | 'frame'}>,
   ownId: string,
-): Array<{stroke: T; role: 'stroke' | 'mark'}> {
+): Array<{stroke: T; role: 'stroke' | 'mark' | 'frame'}> {
   const used = new Set<T>();
-  const found: Array<{stroke: T; role: 'stroke' | 'mark'}> = [];
+  const found: Array<{stroke: T; role: 'stroke' | 'mark' | 'frame'}> = [];
   for (const place of wanted) {
     const hits = strokes.filter(item => item.rect && sameStroke(item.rect, place.rect) && (item.tagId === null || item.tagId === ownId));
     if (hits.length === 1 && !used.has(hits[0])) {

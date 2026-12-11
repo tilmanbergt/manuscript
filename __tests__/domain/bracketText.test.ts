@@ -1,4 +1,4 @@
-import {bracketBadgeRect, bracketCandidateIndexes, bracketFingerprint, findBrackets} from '../../src/domain/bracketFind';
+import {bracketBadgeRect, bracketCandidateIndexes, bracketFingerprint, bracketPlan, findBrackets} from '../../src/domain/bracketFind';
 import type {MarkStroke, Point} from '../../src/domain/marks/markStroke';
 import {analyzeBracket, isPlus, pairBrackets} from '../../src/domain/marks/shapes/bracket';
 import {analyzeCaret} from '../../src/domain/marks/shapes/caret';
@@ -126,8 +126,10 @@ describe('bracket shapes', () => {
   });
 });
 
+/** Four words of handwriting on three lines inside the tall brackets. */
+const textLines = () => [stroke(word(290, 200)), stroke(word(400, 200)), stroke(word(290, 290)), stroke(word(290, 380))];
+
 describe('findBrackets', () => {
-  const textLines = () => [stroke(word(290, 200)), stroke(word(400, 200)), stroke(word(290, 290)), stroke(word(290, 380))];
 
   it('finds the text, and + makes it a new paragraph', () => {
     const text = textLines();
@@ -225,5 +227,32 @@ describe('findBrackets', () => {
     const b = {left: 5, top: 6, right: 7, bottom: 8};
     expect(bracketFingerprint([a, b])).toBe(bracketFingerprint([b, a]));
     expect(bracketFingerprint([a])).not.toBe(bracketFingerprint([a, b]));
+  });
+});
+
+describe('bracketPlan', () => {
+  const plus = () => [stroke(path([145, 350], [185, 352])), stroke(path([164, 330], [165, 370]))];
+
+  it('+ is a new paragraph right here; brackets and + go with the text', () => {
+    const strokes = inOrder([...textLines(), stroke(TALL_OPEN), stroke(TALL_CLOSE), ...plus()]);
+    const plan = bracketPlan(findBrackets(strokes, TAKEN)[0]);
+    expect(plan).toMatchObject({kind: 'insertion', here: true, bracket: null, markIds: []});
+    expect(plan.textIds).toEqual(strokes.slice(0, 4).map(item => item.id));
+    expect(plan.frameIds).toEqual(strokes.slice(4).map(item => item.id));
+  });
+
+  it('a circle with a caret is an insertion at the caret, the caret its mark', () => {
+    const caret = stroke(path([700, 60], [715, 40], [730, 60]));
+    const strokes = inOrder([caret, stroke(word(560, 740, 120)), stroke(LINE_OPEN), stroke(LINE_CLOSE), stroke(circle(445, 735, 30))]);
+    const plan = bracketPlan(findBrackets(strokes, TAKEN)[0]);
+    expect(plan).toMatchObject({kind: 'insertion', here: false, bracket: null, markIds: [strokes[0].id]});
+    expect(plan.frameIds).toHaveLength(3);
+  });
+
+  it('text that waits says why', () => {
+    const noSign = inOrder([...textLines(), stroke(TALL_OPEN), stroke(TALL_CLOSE)]);
+    expect(bracketPlan(findBrackets(noSign, TAKEN)[0])).toMatchObject({kind: 'unpaired', bracket: 'noSign'});
+    const noMark = inOrder([stroke(word(560, 740, 120)), stroke(LINE_OPEN), stroke(LINE_CLOSE), stroke(circle(445, 735, 30))]);
+    expect(bracketPlan(findBrackets(noMark, TAKEN)[0])).toMatchObject({kind: 'unpaired', bracket: 'noMark', markIds: []});
   });
 });
