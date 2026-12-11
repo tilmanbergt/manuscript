@@ -23,6 +23,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 - Lighter choices on the Import, Export, folder setup and Files screens and in the export rules: text with the chosen option underlined, as in the Outline, instead of boxed buttons.
 - One name per mark in the help, To decide and the Review: "Delete exactly", "Add space", "Join", "Paragraph break at a word", "Paragraph break between lines"; To decide calls a mark by that name (e.g. "One letter" instead of "Slash") and strokes that read as no mark "Unclear strokes"; the Review labels a slash "Delete letter" or "Replace letter", two arcs across a line end "Join lines".
 - A change the Review can't make yet (e.g. a close-up next to another change) is listed under To decide with the same name as in its panel, e.g. "Close up", and the words it covers.
+- A replacement's panel says what it does: `"n" → "ne"` under the title, and the number of the tagged text is shown as its circle from the page ("① Replace letter" instead of "Replace letter 1"). The punctuation picks only come up when the recognized text may be a misread punctuation mark (one character, or two with a non-letter), not for short words such as "ne".
 
 ### Removed
 
@@ -31,6 +32,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Fixed
 
+- A slash at a natural slant takes the letter it is drawn through (read where it crosses the small letters) and asks "check the place" only when it crosses close to the next letter; before, nearly every slanted slash asked to check the letter.
 - A flat caret (a < beside the text or a V on a line, wider than tall) with tagged text is an insertion; before, it could be taken for a strike and the text became a replacement under To decide. A strike now runs one way; a small hook at its end is fine.
 - A mark in a long paragraph that NOTE wraps over several lines changes the marked word; before, after a tight line break it could change the word after it (e.g. a delete in "almaganate" removed letters of "into"). The width adjustment in Settings is now 38 px; a setting still at the old 30 px is raised once.
 - Adjust… shows the four characters on each side of the edge it moves; before, the panel cut the text right next to the bar with "…", so the edge couldn't be seen. The same in To decide's Place.

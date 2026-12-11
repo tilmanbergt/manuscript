@@ -129,7 +129,7 @@ const replaceLinked: PageSpec = {
 const slashes: PageSpec = {
   name: 'slashes',
   about:
-    'Slashes through one letter at about 60°, 50° and 35°, and one through a space. A slash from 30° on is one; the 35° one is wider than two letters: check the letter.',
+    'Slashes through one letter at about 60°, 50° and 35°, and one through a space. A slash from 30° on is one; the 35° one is read where it crosses the small letters and is sure.',
   textboxes: [A],
   strokes: [
     slash(x(4) + 9, MID, 60, 40),

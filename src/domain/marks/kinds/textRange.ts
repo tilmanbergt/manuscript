@@ -15,7 +15,13 @@ export function resolveTextRange(change: ReviewChange, context: KindContext): Re
   }
   const {status, text} = penTextFor(change, context.penStates);
   const shown = text || placeholder('replacement', change.owner.number, status);
-  const resolved: ReviewChange = {...change, penStatus: status, replacementText: text || undefined, edgeView: view(shown)};
+  const resolved: ReviewChange = {
+    ...change,
+    penStatus: status,
+    replacementText: text || undefined,
+    replacedText: original.slice(start, end),
+    edgeView: view(shown),
+  };
   return status === 'ready'
     ? {state: 'ready', change: resolved, shown: replaced(context, text), applied: replaced(context, text)}
     : {state: 'waiting', change: resolved, shown: {...replaced(context, shown), pending: true}};

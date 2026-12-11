@@ -107,3 +107,16 @@ export function placePunctuation(
 export function breakCommaTie(mode: CaretInsertMode): PunctuationChar {
   return mode === 'inWord' ? "'" : ',';
 }
+
+/**
+ * Whether recognized handwriting may be a misread punctuation mark, so the review offers the
+ * punctuation picks (technical-design-replace-panel.md §3): one character, or two that hold
+ * something other than a letter or digit (",," or "i."). Words such as "ne" get none.
+ */
+export function mayBePunctuation(text: string): boolean {
+  const trimmed = text.trim();
+  if (trimmed.length === 1) {
+    return true;
+  }
+  return trimmed.length === 2 && /[^0-9A-Za-zÀ-ɏ]/.test(trimmed);
+}

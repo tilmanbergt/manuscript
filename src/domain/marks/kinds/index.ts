@@ -18,14 +18,15 @@ import {resolveTextRange} from './textRange';
  */
 
 export type KindInfo = {
-  label: (change: Change) => string;
+  /** The kind's name for one change, without its number ("Replace letter", "Insert \",\""). */
+  name: (change: Change) => string;
+  /** Its name is followed by the tagged text's number ("Replace 2"). */
+  numbered: boolean;
   sign: (change: Change) => MarginSign;
   /** A place, not a range: one edge ("Place") in Adjust. */
   zeroLength: boolean;
   resolve?: (change: ReviewChange, context: KindContext) => Resolved;
 };
-
-const numbered = (label: string, number: number | null | undefined) => (typeof number === 'number' ? `${label} ${number}` : label);
 
 /** Tagged text: a circle with its number, the pin for "Insert right here", "?" without a number. */
 const numberSign = (change: Change): MarginSign => {
@@ -40,47 +41,90 @@ const ownSign = (plain: (change: Change) => MarginSign) => (change: Change) => (
 
 export const KINDS: Record<ChangeKind, KindInfo> = {
   delete: {
-    label: change => (change.letter ? 'Delete letter' : 'Delete'),
+    name: change => (change.letter ? 'Delete letter' : 'Delete'),
+    numbered: false,
     sign: ownSign(change => ({type: 'shape', shape: change.letter ? 'slash' : 'strike'})),
     zeroLength: false,
     resolve: resolveTextRange,
   },
   replace: {
-    label: change => numbered(change.letter ? 'Replace letter' : 'Replace', change.owner?.number),
+    name: change => (change.letter ? 'Replace letter' : 'Replace'),
+    numbered: true,
     sign: numberSign,
     zeroLength: false,
     resolve: resolveTextRange,
   },
   insert: {
-    label: change => numbered(MARK_NAME.caret, change.owner?.number),
+    name: () => MARK_NAME.caret,
+    numbered: true,
     sign: numberSign,
     zeroLength: true,
     resolve: resolveInsert,
   },
   newParagraph: {
-    label: change => numbered('New paragraph', change.owner?.number),
+    name: () => 'New paragraph',
+    numbered: true,
     sign: numberSign,
     zeroLength: true,
   },
-  split: {label: () => MARK_NAME.step, sign: ownSign(shape('step')), zeroLength: true, resolve: resolveSplit},
-  space: {label: () => MARK_NAME.space, sign: ownSign(shape('caretCross')), zeroLength: true, resolve: resolveSpace},
+  split: {name: () => MARK_NAME.step, numbered: false, sign: ownSign(shape('step')), zeroLength: true, resolve: resolveSplit},
+  space: {name: () => MARK_NAME.space, numbered: false, sign: ownSign(shape('caretCross')), zeroLength: true, resolve: resolveSpace},
   punct: {
-    label: change => (change.punct?.char ? `Insert "${change.punct.char}"` : MARK_NAME.punct),
+    name: change => (change.punct?.char ? `Insert "${change.punct.char}"` : MARK_NAME.punct),
+    numbered: false,
     sign: ownSign(shape('caretDot')),
     zeroLength: true,
     resolve: resolvePunct,
   },
   closeUp: {
-    label: change => (change.closeUp?.wrap ? `${JOIN_NAME} lines` : MARK_NAME.closeUp),
+    name: change => (change.closeUp?.wrap ? `${JOIN_NAME} lines` : MARK_NAME.closeUp),
+    numbered: false,
     sign: ownSign(shape('arc')),
     zeroLength: false,
     resolve: resolveCloseUp,
   },
-  swap: {label: () => MARK_NAME.swap, sign: ownSign(shape('swap')), zeroLength: false},
-  join: {label: () => `${JOIN_NAME} paragraphs`, sign: ownSign(shape('arcs')), zeroLength: false},
+  swap: {name: () => MARK_NAME.swap, numbered: false, sign: ownSign(shape('swap')), zeroLength: false},
+  join: {name: () => `${JOIN_NAME} paragraphs`, numbered: false, sign: ownSign(shape('arcs')), zeroLength: false},
 };
 
-/** How the review names one change: "Delete", "Replace 2", "Insert 3", "New paragraph 4". */
+/** How the review names one change in a line of text: "Delete", "Replace 2", "Insert 3", "New paragraph 4". */
 export function changeLabel(change: Change): string {
-  return KINDS[change.kind].label(change);
+  const info = KINDS[change.kind];
+  const name = info.name(change);
+  const number = change.owner?.number;
+  return info.numbered && typeof number === 'number' ? `${name} ${number}` : name;
+}
+
+/**
+ * The panel's title for one change (technical-design-replace-panel.md §2): its name, and for
+ * tagged text the circle it has on the page (its number, "?" or the pin) in front of it, so the
+ * number never reads as part of the name ("letter 1").
+ */
+export function changeTitle(change: Change): {sign: MarginSign | null; name: string} {
+  const sign = change.owner ? KINDS[change.kind].sign(change) : null;
+  return {sign: sign?.type === 'number' ? sign : null, name: KINDS[change.kind].name(change)};
+}
+
+/** Each side of a change line keeps at most this many characters. */
+const CHANGE_LINE_SIDE = 24;
+
+function quoted(text: string): string {
+  const flat = text.replace(/\s+/g, ' ');
+  if (flat.length <= CHANGE_LINE_SIDE) {
+    return `"${flat}"`;
+  }
+  const half = Math.floor((CHANGE_LINE_SIDE - 1) / 2);
+  return `"${flat.slice(0, half)}…${flat.slice(flat.length - half)}"`;
+}
+
+/**
+ * What a replacement does, in one line under the panel's title (technical-design-replace-panel.md
+ * §1): `"n" → "ne"`, long text shortened in the middle. Null for other kinds and before the
+ * tagged text is read.
+ */
+export function changeLine(change: ReviewChange): string | null {
+  if (change.kind !== 'replace' || !change.replacementText || change.replacedText === undefined) {
+    return null;
+  }
+  return `${quoted(change.replacedText)} → ${quoted(change.replacementText)}`;
 }

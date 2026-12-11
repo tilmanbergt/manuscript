@@ -2,7 +2,8 @@
 // and a way to be resolved, and each kind resolves a plain change, a pen change waiting and ready,
 // and its left-out case.
 import type {Change, ChangeKind, PenTextState, ReviewChange} from '../../src/domain/markerTypes';
-import {KINDS, changeLabel} from '../../src/domain/marks/kinds';
+import {KINDS, changeLabel, changeLine, changeTitle} from '../../src/domain/marks/kinds';
+import {mayBePunctuation} from '../../src/domain/punctText';
 import {closeUpConflicts, resolveCloseUp} from '../../src/domain/marks/kinds/closeUp';
 import type {KindContext} from '../../src/domain/marks/kinds/common';
 import {resolveInsert} from '../../src/domain/marks/kinds/insert';
@@ -105,5 +106,48 @@ describe('punctuation and close-up', () => {
     expect(resolveCloseUp(closeUp, context(7, 8))).toMatchObject({state: 'ready', applied: {start: 7, end: 8, replacementText: '', joins: true}});
     expect(closeUpConflicts([closeUp, change('delete', 4, 7)]).get('closeUp')).toContain('Another change');
     expect([...closeUpConflicts([closeUp, change('space', 8, 8)]).keys()]).toEqual(['closeUp', 'space']);
+  });
+});
+
+describe('the change panel: title, change line and punctuation picks (replace-panel §1–§3)', () => {
+  const resolved = (item: ReviewChange, ctx: KindContext): ReviewChange => {
+    const result = resolveTextRange(item, ctx);
+    if (result.state === 'leftOut') {
+      throw new Error(result.reason);
+    }
+    return result.change;
+  };
+  const letter = (text: string) => resolved(change('replace', 9, 10, {owner, letter: true}), context(9, 10, {pe: ready(text)}));
+
+  it('names the change in a line of text with its number, and in the title with its circle', () => {
+    const replaced = letter('ne');
+    expect(changeLabel(replaced)).toBe('Replace letter 2');
+    expect(changeTitle(replaced)).toEqual({sign: {type: 'number', label: '2'}, name: 'Replace letter'});
+    expect(changeTitle(change('replace', 4, 7, {owner: {penEditId: 'pe', number: null}}))).toEqual({
+      sign: {type: 'number', label: '?'},
+      name: 'Replace',
+    });
+    expect(changeTitle(change('delete', 4, 7))).toEqual({sign: null, name: 'Delete'});
+  });
+
+  it('says what a replacement does once its text is read: old → new, long text shortened', () => {
+    expect(changeLine(letter('ne'))).toBe('"e" → "ne"');
+    const word = resolved(change('replace', 4, 7, {owner}), context(4, 7, {pe: ready('very large, quite enormous indeed')}));
+    expect(changeLine(word)).toBe('"big" → "very large,…mous indeed"');
+    const waiting = resolved(change('replace', 4, 7, {owner}), context(4, 7));
+    expect(changeLine(waiting)).toBeNull();
+    expect(changeLine(change('delete', 4, 7))).toBeNull();
+  });
+
+  it('offers punctuation picks only for text that may be misread punctuation', () => {
+    expect(mayBePunctuation(',')).toBe(true);
+    expect(mayBePunctuation('i')).toBe(true);
+    expect(mayBePunctuation(' ;')).toBe(true);
+    expect(mayBePunctuation('i.')).toBe(true);
+    expect(mayBePunctuation('ne')).toBe(false);
+    expect(mayBePunctuation('äu')).toBe(false);
+    expect(mayBePunctuation('12')).toBe(false);
+    expect(mayBePunctuation('')).toBe(false);
+    expect(mayBePunctuation('word')).toBe(false);
   });
 });

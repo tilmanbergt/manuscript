@@ -1,7 +1,8 @@
 /**
  * The panel for a change (technical-design-page-workspace.md §1, canvas C2–C12): at the top the
  * signs of the changes on the same line as switches (only when there are several), then the
- * change's name. Tagged text shows its handwriting and "Read as"; a mark only what it does. The
+ * change's name with its circle from the page, and for a replacement what it does ("n" → "ne",
+ * technical-design-replace-panel.md). Tagged text shows its handwriting and "Read as"; a mark only what it does. The
  * page shows the result, so there is no "reads" line. A change whose place is unsure says why and
  * offers "Looks right" (technical-design-page-parts-to-decide.md §3.6). Fine tuning - the place, start and end, a
  * swap's parts, capitals, punctuation to remove as well - is behind "Adjust…": its ‹ › change the
@@ -10,7 +11,8 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import type {ReviewChange} from '../../../../domain/markerTypes';
-import {changeLabel} from '../../../../domain/marks/kinds';
+import {changeLine, changeTitle} from '../../../../domain/marks/kinds';
+import {mayBePunctuation} from '../../../../domain/punctText';
 import type {MarginSign} from '../../../../domain/pageView/marginSigns';
 import type {PunctuationChar} from '../../../../domain/marks/shapes/punct';
 import Checkbox from '../../../../ui/Checkbox';
@@ -82,6 +84,8 @@ export default function ChangePanel({
     : null;
   const caps = change.swap?.capsAvailable && !change.swap.waitingFor?.length ? change.swap : null;
   const canAdjust = !!change.edgeView || !!caps || !!removable;
+  const title = changeTitle(change);
+  const line = changeLine(change);
 
   const startAdjust = () => {
     nudges.current = [];
@@ -119,7 +123,11 @@ export default function ChangePanel({
           ))}
         </View>
       ) : null}
-      <Text style={styles.title}>{changeLabel(change)}</Text>
+      <View style={styles.titleRow}>
+        {title.sign ? <MarkSign sign={title.sign} size={26} filled={false} /> : null}
+        <Text style={styles.title}>{title.name}</Text>
+      </View>
+      {line ? <Text style={partStyles.text}>{line}</Text> : null}
       {adjusting ? (
         <View style={styles.adjust}>
           {change.edgeView ? (
@@ -151,8 +159,8 @@ export default function ChangePanel({
           ) : null}
           {change.punct ? (
             <QuickPicks chosen={change.punct.char} disabled={busy} onPick={onPunctChar} />
-          ) : pen && !editing && pen.text.trim().length > 0 && pen.text.trim().length <= 2 ? (
-            // Short recognized text is often punctuation misread: one tap sets it (fine-marks §9.7).
+          ) : pen && !editing && mayBePunctuation(pen.text) ? (
+            // Text that may be punctuation misread: one tap sets it (fine-marks §9.7, replace-panel §3).
             <QuickPicks chosen={null} disabled={busy} onPick={onSaveText} />
           ) : null}
           {editing
@@ -183,6 +191,11 @@ const styles = StyleSheet.create({
     minHeight: 40,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
   },
   title: {
     fontSize: FONT.medium,

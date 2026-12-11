@@ -82,7 +82,9 @@ const TABLES: Record<string, Case[]> = {
       expect: {at: ['tb1', 4, 6]},
     },
     {name: 'a slash on a letter', strokes: [slash(x(4) + 9, MID, 60, 40)], boxes: [view(A)], expect: {at: ['tb1', 4, 5]}},
-    {name: 'a slanted slash: check the letter', strokes: [slash(x(26) + 9, MID, 35, 46)], boxes: [view(A)], expect: {at: ['tb1', 26, 27], uncertain: 'slanted'}},
+    {name: 'a slanted slash through a letter\'s middle: sure', strokes: [slash(x(26) + 9, MID, 35, 46)], boxes: [view(A)], expect: {at: ['tb1', 26, 27]}},
+    {name: 'a slash at a natural 60° slant, as drawn by hand: sure', strokes: [slash(x(26) + 9, MID, 60, 50)], boxes: [view(A)], expect: {at: ['tb1', 26, 27]}},
+    {name: 'a slash close to the edge of two letters: check the letter', strokes: [slash(x(26) + 2, MID, 60, 50)], boxes: [view(A)], expect: {at: ['tb1', 26, 27], uncertain: 'next letter'}},
     {name: 'a slash on a space', strokes: [slash(x(19) + 9, MID, 60, 40)], boxes: [view(A)], expect: {open: 'marks one letter'}},
     {
       name: 'a strike over two lines',

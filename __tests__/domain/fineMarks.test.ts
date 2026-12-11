@@ -169,12 +169,26 @@ describe('slash (§4)', () => {
     expect(isSlashCandidateRect({left: 0, top: 0, right: 38, bottom: 26})).toBe(true);
   });
 
-  it('reads a slanted slash from 30° and marks it uncertain when wider than two letters', () => {
-    // 35°, crossing the middle of "big" (140–164) at x ≈ 153: the "i" (148–156).
-    const slanted = analyzeSlash(path([136, 112], [168, 89]));
+  it('reads a slanted slash from 30° and takes the letter where it crosses the small letters, sure however wide', () => {
+    // 35°, crossing the small letters' middle (y ≈ 103.6) of "big" (140–164) at x ≈ 152: the
+    // "i" (148–156), half into it.
+    const slanted = analyzeSlash(path([140, 112], [172, 89]));
     expect(slanted?.angleDeg).toBeGreaterThan(30);
-    expect(placeSlash(slanted!, LINE)).toMatchObject({kind: 'letter', offset: 5, uncertain: expect.stringContaining('slanted')});
+    const place = placeSlash(slanted!, LINE);
+    expect(place).toMatchObject({kind: 'letter', offset: 5});
+    expect(place && 'uncertain' in place ? place.uncertain : undefined).toBeUndefined();
     expect(analyzeSlash(path([136, 108], [176, 92]))).toBeNull();
+  });
+
+  it('marks a slash uncertain when it crosses the letters close to the edge of two of them', () => {
+    // Crosses at x ≈ 149: 0.15 into the "i" of "big", right next to the "b".
+    const nearEdge = analyzeSlash(path([157, 88], [145, 112]));
+    expect(placeSlash(nearEdge!, LINE)).toMatchObject({kind: 'letter', offset: 5, uncertain: expect.stringContaining('next letter')});
+    // At a word's own edge there is no letter beside it to mix up: sure.
+    const atWordStart = analyzeSlash(path([149, 88], [137, 112]));
+    const first = placeSlash(atWordStart!, LINE);
+    expect(first).toMatchObject({kind: 'letter', offset: 4});
+    expect(first && 'uncertain' in first ? first.uncertain : undefined).toBeUndefined();
   });
 });
 

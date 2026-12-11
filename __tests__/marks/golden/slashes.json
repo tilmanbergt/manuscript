@@ -1,5 +1,5 @@
 {
-  "about": "Slashes through one letter at about 60°, 50° and 35°, and one through a space. A slash from 30° on is one; the 35° one is wider than two letters: check the letter.",
+  "about": "Slashes through one letter at about 60°, 50° and 35°, and one through a space. A slash from 30° on is one; the 35° one is read where it crosses the small letters and is sure.",
   "changes": [
     {
       "kind": "delete",
@@ -29,8 +29,7 @@
       "textStart": 26,
       "strokes": [
         4
-      ],
-      "uncertain": "The slash is slanted: check the letter."
+      ]
     }
   ],
   "results": [

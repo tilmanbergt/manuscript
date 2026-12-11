@@ -144,6 +144,8 @@ export type ReviewChange = Change & {
   textStart: number;
   penStatus?: PenOperationStatus;
   replacementText?: string;
+  /** A replacement: the original text it takes out, after the nudges (the panel's "old → new"). */
+  replacedText?: string;
   /** Changes inside a textbox: the edge control's view. */
   edgeView?: EdgeView;
   /** A change made inside a swapped part: the swap's id. */
