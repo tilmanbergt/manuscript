@@ -182,7 +182,7 @@ export const REVIEW_HELP: HelpBlock[] = [
   },
   {
     title: 'The page',
-    text: 'The Review shows one page at a time as it will read after Apply: new text bold, swapped words italic, ✎ for handwriting not read yet, words beside removed text underlined. Right after the text one column of signs: per change the number of its tagged text as on the note, or a small picture of its mark; the note signs for comments and images. At the bottom ‹ 3 / 12 › turns every page, ‹ Edits › goes to the previous or next page with changes or something to decide. Note › at the top shows the page in the note.',
+    text: 'The Review shows one page at a time as it will read after Apply: new text bold, swapped words italic, ✎ for handwriting not read yet, words beside removed text underlined. Right after the text one column of signs: per change the number of its tagged text as on the note, or a small picture of its mark; the note signs for comments and images. A full page gets smaller, but not below a readable size; what still doesn’t fit is in a second part of the page: “▾ Below” and “▴ Above” turn between them. At the bottom ‹ 3 / 12 › turns every page, ‹ Edits › goes to the previous or next page with changes or something to decide. Note › at the top shows the page in the note.',
   },
   {
     title: 'The panel',
@@ -194,7 +194,7 @@ export const REVIEW_HELP: HelpBlock[] = [
   },
   {
     title: 'To decide',
-    text: 'What needs your decision is listed under the page’s text, “To decide on this page”, and Apply page leaves it: a numbered mark whose place stayed open (move it with ‹ › and tap Here), tagged text with a ? (Select mark, Insert right here, or keep it as a Comment or an Image), strokes that read as no clear mark (read them as one of the marks offered, Ignore, or Remove), and a comment or image on a page without a paragraph. Select mark: draw the mark (or lasso the one you drew), lasso only the mark and tap Insertion or Replacement within 5 minutes. A place the Review is unsure of shows a dashed sign in the column.',
+    text: 'What needs your decision is listed under the page’s text, “To decide on this page”, each with its sign and the whole text of tagged handwriting, and Apply page leaves it. Tap one to open it in the panel: a numbered mark whose place stayed open (Adjust… moves it, then Here), tagged text with a ? (Select mark, Insert right here, or keep it as a Comment or an Image), strokes that read as no clear mark (read them as one of the marks offered, Ignore, or Remove), and a comment or image on a page without a paragraph. Select mark: draw the mark (or lasso the one you drew), lasso only the mark and tap Insertion or Replacement within 5 minutes. A change whose place the Review is unsure of has a dashed sign and grey text until you tap “Looks right” in its panel.',
   },
   {
     title: 'Comments and images',

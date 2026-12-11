@@ -1,6 +1,6 @@
 # Technical design: Page parts and To decide under the page
 
-Status: **proposed**, waiting for Tilman's go. Issue #91 (0.5.0). Screens: design board
+Status: **built** (§10 As built); approved by Tilman. Issue #91 (0.5.0). Screens: design board
 "Seitenansicht – Teile und To decide" (https://claude.ai/artifact/LMyGc8or2nkjoWdHNwHEsV), rows
 1–4; row 4 replaces the fixed To decide strip of row 2. Basis: `feature/page-workspace` with C2
 built (`technical-design-consolidation-package-3.md` §11, 87edc52): `Change`, the `KINDS`
@@ -268,3 +268,31 @@ Each step is one commit on `feature/page-workspace` with `Refs #91` and a "Devic
 - [x] Principles: nothing is written before Apply; no text is hidden without a hint; calm (no
   scrolling, one refresh).
 - [x] Host calls: none new; layouts at most three per text change, hidden until settled.
+
+## 10. As built
+
+On `feature/page-workspace`, four commits (`Refs #91`). As designed, with these differences:
+
+- **Steps without hiding.** The column is not hidden until its size is settled: hiding it relies
+  on a layout that may not come (§5 life cycle). The estimate (`firstStep`, through
+  `estimateFlowHeight` in `flowLines.ts`) gets most pages right at once; a wrong guess redraws one
+  step lower.
+- **Parts by a window.** The page is drawn once in a layer that holds the whole column; a part is
+  a clipping window over it, so taps keep the column's coordinates. To decide rows are tapped
+  through `Pressable`s laid over the measured rows (not through `pageViewHits`, which is
+  unchanged). The heading counts with the first row, so it never stays alone at a part's end.
+  `fitRows` takes the gap before a row separately, counted only when a row before it is in the
+  same part.
+- **Rows.** `pageDecide.decideRows` names each row `summary · reason` (as the panel's head and the
+  old row did) instead of new kind names in `markNames.ts`; the text under it uses the page's
+  placeholder (`kinds/common.placeholder`) while it is read. `kinds/common.penTextNow` is the one
+  place a pen text's status and text are read (`penTextFor` and the assembly use it).
+- **Panel.** Place open shows its result line at once and its edges behind Adjust… (Done,
+  Cancel), as a change does. Drop and Remove strokes are "Drop…" and "Remove strokes…". The
+  base's `pageRects` (only the page map used them) are gone.
+- **Looks right** is kept in `actions/reviewChoices.ts` under `placeKeyOf` (tagged text by its pen
+  edit, a plain mark as its edges are), read by `useManuscriptReview.placeConfirmed`, not in
+  `useReviewOptions`: so tagged text keeps it too, and `forgetChoices` ends it with an apply.
+  `keepChoice` merges, so a later nudge keeps it. The page gets the unconfirmed changes as
+  `unsure`; `marginSignOf` is unchanged.
+- **Docs.** Help "The page" and "To decide", CHANGELOG, `design-overview.md`.
