@@ -74,12 +74,18 @@ rectangle, the window), the watch, a small store for finds without a sign, and t
 Page pixels; thresholds are named constants, set after the first device test.
 
 - `analyzeBracket(points): {side: 'open' | 'close'; top; bottom; x; rect} | null` - one stroke,
-  read into three runs like the step mark (short, long, short).
-  - The long run is upright (within 20° of vertical), at least 70 % of the stroke's height; the
-    height is at least `BRACKET_MIN_HEIGHT` (about one handwriting line, 40).
-  - The short runs are flat (within 30° of horizontal), each 10–60 % of the height, at the two ends
-    of the upright, pointing the same way: right = `open` (`[`), left = `close` (`]`).
-  - A bracket in two strokes, or round like `(`, is none.
+  always drawn in one go (Tilman: a bracket in two strokes is none). Thresholds from Tilman's
+  writing sample (page pixels: one-line brackets 115–140 high, several lines 390–450; hooks 35–100
+  long whatever the height; a hook rising by 17°; a rounded corner):
+  - Height at least `BRACKET_MIN_HEIGHT` (40, so small handwriting and full pages work too).
+  - Both ends of the stroke lie on the same side of the upright, one near the top, one near the
+    bottom: right = `open` (`[`), left = `close` (`]`).
+  - Hooks: each end is `BRACKET_HOOK_MIN`–`BRACKET_HOOK_MAX` (15–150) away from the upright, an
+    absolute length (a share of the height fails for tall brackets), and rises or falls at most
+    30° from its corner. Corners may be rounded, but halfway along, a hook is still within
+    `max(8, 35 % of its length)` of its end's height: a `(` bends all along and is none.
+  - The upright: the stroke's middle half (by height) stays within `max(20, 15 % of the height)`
+    of one x; slanted a little is fine.
 - `pairBrackets(a, b): BracketPair | null` - `b` is the pen stroke right after `a`, one `open` and
   one `close` in either order, the `open` one left of the `close` one by at least `BRACKET_MIN_GAP`
   (20); heights within 35 % of each other, tops and bottoms within 35 % of the taller height. The
