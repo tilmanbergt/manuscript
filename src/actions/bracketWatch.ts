@@ -22,7 +22,7 @@ import {startTiming} from '../utils/perf';
 const NEWEST = 4;
 
 const sizes = new Map<string, PageSize>();
-const counts = {checked: 0, finished: 0, written: 0, failed: 0, noSize: 0};
+const counts = {called: 0, checked: 0, finished: 0, written: 0, failed: 0, noSize: 0};
 
 /** The newest checks with a tall stroke, for Write Diagnostic Data: what was seen and what came of it. */
 type WatchCheck = {
@@ -44,8 +44,65 @@ function remember(check: WatchCheck): void {
   }
 }
 
+/**
+ * The newest strokes the watch was called for, raw: NOTE's rect from the event, the pen's range,
+ * the points' bounds as read and as page pixels, and where the watch stopped. For debugging the
+ * pen-up path on the device.
+ */
+type SeenStroke = {
+  at: string;
+  page: number;
+  num: number;
+  kind: string;
+  window: number;
+  eventRect: [number, number, number, number] | null;
+  maxX: number | null;
+  maxY: number | null;
+  points: number;
+  rawBounds: [number, number, number, number] | null;
+  pageRect: [number, number, number, number] | null;
+  stop: string;
+};
+const seen: SeenStroke[] = [];
+
+const box = (rect: {left: number; top: number; right: number; bottom: number} | null): [number, number, number, number] | null =>
+  rect ? [rect.left, rect.top, rect.right, rect.bottom].map(Math.round) as [number, number, number, number] : null;
+
+function bounds(points: Array<{x: number; y: number}> | null): [number, number, number, number] | null {
+  if (!points || points.length === 0) {
+    return null;
+  }
+  const xs = points.map(point => point.x);
+  const ys = points.map(point => point.y);
+  return box({left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys)});
+}
+
+function see(page: number, newestFirst: RecordEntry[], size: PageSize | null, stop: string): void {
+  const entry = newestFirst[0];
+  if (!entry) {
+    return;
+  }
+  seen.push({
+    at: new Date().toISOString(),
+    page,
+    num: entry.num,
+    kind: entry.kind,
+    window: newestFirst.length,
+    eventRect: box(entry.rect),
+    maxX: entry.maxX,
+    maxY: entry.maxY,
+    points: entry.points?.length ?? 0,
+    rawBounds: bounds(entry.points),
+    pageRect: size ? box(pageStrokeOf(entry, size)?.rect ?? null) : null,
+    stop,
+  });
+  if (seen.length > RECENT) {
+    seen.splice(0, seen.length - RECENT);
+  }
+}
+
 export function bracketWatchSnapshot(): Record<string, unknown> {
-  return {...counts, recent: recent.map(check => ({...check})), lastSettle: lastSettleSummary()};
+  return {...counts, recent: recent.map(check => ({...check})), seen: seen.map(item => ({...item})), lastSettle: lastSettleSummary()};
 }
 
 async function pageSizeOf(notePath: string, page: number): Promise<PageSize | null> {
@@ -66,13 +123,19 @@ async function pageSizeOf(notePath: string, page: number): Promise<PageSize | nu
  * entries of its note and page up to it, newest first.
  */
 export async function watchBrackets(notePath: string, page: number, newestFirst: RecordEntry[]): Promise<void> {
-  if (!getSettings().experimental.bracketText || !notePath || newestFirst.length < 3) {
+  counts.called += 1;
+  if (!getSettings().experimental.bracketText) {
+    return;
+  }
+  if (!notePath || newestFirst.length < 3) {
+    see(page, newestFirst, null, !notePath ? 'noNote' : 'fewStrokes');
     return;
   }
   const newest = newestFirst.slice(0, NEWEST);
   const size = await pageSizeOf(notePath, page);
   if (!size) {
     counts.noSize += 1;
+    see(page, newestFirst, null, 'noPageSize');
     return;
   }
   // Points and rects in page pixels: NOTE's rect in the event may be in pen coordinates.
@@ -83,8 +146,10 @@ export async function watchBrackets(notePath: string, page: number, newestFirst:
     .reverse();
   // Two brackets are tall; without one among the newest strokes there is nothing to check.
   if (!strokes.some(stroke => isBracketSizedRect(stroke.rect))) {
+    see(page, newestFirst, size, strokes.length === 0 ? 'noPoints' : 'noTallStroke');
     return;
   }
+  see(page, newestFirst, size, 'checked');
   counts.checked += 1;
   const finished = strokes.length >= 3 && finishesBracketSign(strokes);
   const check: WatchCheck = {
