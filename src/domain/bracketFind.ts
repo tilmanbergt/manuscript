@@ -197,3 +197,37 @@ export function bracketPlan(find: BracketFind): BracketPlan {
   }
   return {kind: 'unpaired', here: false, bracket: find.outcome === 'noSign' ? 'noSign' : 'noMark', reading: null, textIds, markIds: [], frameIds};
 }
+
+function pairAt(strokes: MarkStroke[], at: number): BracketPair | null {
+  const a = strokes[at];
+  const b = strokes[at + 1];
+  if (!a || !b || a.straightLine || b.straightLine || !isBracketSizedRect(a.rect) || !isBracketSizedRect(b.rect)) {
+    return null;
+  }
+  const first = analyzeBracket(a.points);
+  const second = first ? analyzeBracket(b.points) : null;
+  return first && second ? pairBrackets(first, second) : null;
+}
+
+/**
+ * Whether the newest stroke (last of `newest`, the page's strokes in writing order) finishes
+ * brackets with their sign (technical-design-bracket-text.md §6): the sign's last stroke right
+ * after the brackets, or the second bracket right after the sign. Brackets alone don't: they wait
+ * for a sign, or for the Review.
+ */
+export function finishesBracketSign(newest: MarkStroke[]): boolean {
+  const n = newest.length;
+  const signAfter = (pairStart: number, sign: MarkStroke[]) => {
+    const pair = pairAt(newest, pairStart);
+    const read = pair ? readSign(sign, pair) : null;
+    return !!read && read.strokes.includes(newest[n - 1]);
+  };
+  if (n >= 3 && signAfter(n - 3, newest.slice(n - 1))) {
+    return true;
+  }
+  if (n >= 4 && signAfter(n - 4, newest.slice(n - 2))) {
+    return true;
+  }
+  const pair = n >= 3 ? pairAt(newest, n - 2) : null;
+  return !!pair && !!readSign(newest.slice(Math.max(0, n - 4), n - 2), pair);
+}

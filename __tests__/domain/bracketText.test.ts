@@ -1,4 +1,4 @@
-import {bracketBadgeRect, bracketCandidateIndexes, bracketFingerprint, bracketPlan, findBrackets} from '../../src/domain/bracketFind';
+import {bracketBadgeRect, bracketCandidateIndexes, bracketFingerprint, bracketPlan, findBrackets, finishesBracketSign} from '../../src/domain/bracketFind';
 import type {MarkStroke, Point} from '../../src/domain/marks/markStroke';
 import {analyzeBracket, isPlus, pairBrackets} from '../../src/domain/marks/shapes/bracket';
 import {analyzeCaret} from '../../src/domain/marks/shapes/caret';
@@ -254,5 +254,29 @@ describe('bracketPlan', () => {
     expect(bracketPlan(findBrackets(noSign, TAKEN)[0])).toMatchObject({kind: 'unpaired', bracket: 'noSign'});
     const noMark = inOrder([stroke(word(560, 740, 120)), stroke(LINE_OPEN), stroke(LINE_CLOSE), stroke(circle(445, 735, 30))]);
     expect(bracketPlan(findBrackets(noMark, TAKEN)[0])).toMatchObject({kind: 'unpaired', bracket: 'noMark', markIds: []});
+  });
+});
+
+describe('finishesBracketSign', () => {
+  const across = () => stroke(path([145, 350], [185, 352]));
+  const down = () => stroke(path([164, 330], [165, 370]));
+
+  it('the second stroke of + right after the brackets finishes them; the first does not', () => {
+    const strokes = inOrder([...textLines(), stroke(TALL_OPEN), stroke(TALL_CLOSE), across(), down()]);
+    expect(finishesBracketSign(strokes)).toBe(true);
+    expect(finishesBracketSign(strokes.slice(0, -1))).toBe(false);
+  });
+
+  it('brackets alone wait for their sign', () => {
+    expect(finishesBracketSign(inOrder([...textLines(), stroke(TALL_OPEN), stroke(TALL_CLOSE)]))).toBe(false);
+  });
+
+  it('a circle after the brackets, or the brackets after the sign, finish them', () => {
+    expect(finishesBracketSign(inOrder([stroke(word(560, 740, 120)), stroke(LINE_OPEN), stroke(LINE_CLOSE), stroke(circle(445, 735, 30))]))).toBe(true);
+    expect(finishesBracketSign(inOrder([...textLines(), across(), down(), stroke(TALL_CLOSE), stroke(TALL_OPEN)]))).toBe(true);
+  });
+
+  it('handwriting after the sign does not finish them again', () => {
+    expect(finishesBracketSign(inOrder([...textLines(), stroke(TALL_OPEN), stroke(TALL_CLOSE), across(), down(), stroke(word(300, 900))]))).toBe(false);
   });
 });

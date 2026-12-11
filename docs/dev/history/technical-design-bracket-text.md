@@ -281,3 +281,30 @@ Each increment is its own commit with its device test.
    pair.
 9. Write right after drawing the sign, without waiting: the Review shows the lost-strokes line.
 10. After the Review opened: the change panel shows the cut picture.
+
+## 16. As built
+
+- **Shapes** (`domain/marks/shapes/bracket.ts`): as §3, plus a flat-hook test (halfway along, a
+  hook is within `max(8, 35 %)` of its end's height), which tells a `(` from a rounded `[`.
+- **Find** (`domain/bracketFind.ts`): `findBrackets`, `bracketPlan` (kind, pin, wait reason, the
+  stroke ids by role), `bracketBadgeRect`, `finishesBracketSign` (the pen-up trigger).
+- **Writing** (`actions/bracketSettle.ts`): one path for the Review and the pen-up. The page's
+  free strokes are read (points only for bracket-sized strokes next to each other, their sign
+  neighbours, and the mark's window), each find is written through `writeSidemark` with a
+  `SidemarkSource` (no lasso: no redraw wait, save before the insert), the held path (strokes
+  tagged at once). Brackets and sign carry the new role `frame`: excluded from the marks, removed
+  with the handwriting, untagged with it. A "?" entry keeps why it waits in `bracket`
+  (`noSign` / `noMark`), which To decide shows. A page read without a find is remembered by its
+  bracket-sized strokes and stroke count, so a page of tall letters isn't read again.
+- **Review** (§7): `readPage` settles the page before anything else and reads it again when it
+  changed; all finds, with or without a sign.
+- **Pen-up** (§5, §6, `actions/bracketWatch.ts`), simpler than designed: nothing happens at the
+  brackets' pen-up. When the newest stroke finishes brackets with their sign (`+` or circle after
+  them, or the brackets after the sign), the page is read and the signed finds are written at once,
+  the same way as the Review does; recognition is queued then. So there is no find store, no
+  `tagStrokesLater`, and recognition starts at the sign rather than at the brackets (a few seconds
+  later than §5). Brackets without a sign wait for the Review. Counts in Write Diagnostic Data
+  (`calmTagging.brackets`).
+- **Help:** one page "Brackets" (one picture with both signs); the "Marks at a glance" overview now
+  takes two pages on the A5 X.
+- **Picture** (§8): not built yet.

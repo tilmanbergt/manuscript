@@ -7,6 +7,7 @@ import {getSettings, updateSettings} from '../storage/settingsFile';
 import {hostWorkSnapshot} from './hostWork';
 import {penEditIndexSnapshot} from '../storage/penEditStore';
 import {backgroundRecognitionSnapshot} from './backgroundRecognition';
+import {bracketWatchSnapshot} from './bracketWatch';
 import {deferredStrokeTagSnapshot, strokeLossLine} from './deferredStrokeTag';
 import {markFromRecordSnapshot} from './markFromRecord';
 import {applyPenUpRecordSetting, penUpRecordSnapshot} from './penUpRecord';
@@ -34,6 +35,7 @@ export function calmTaggingSnapshot(): Record<string, unknown> {
     record: penUpRecordSnapshot(),
     marks: markFromRecordSnapshot(),
     recognition: backgroundRecognitionSnapshot(),
+    brackets: bracketWatchSnapshot(),
     tagLater: deferredStrokeTagSnapshot(),
     hostWork: hostWorkSnapshot(),
     index: penEditIndexSnapshot(),

@@ -33,6 +33,9 @@ const SIGN_NEIGHBOURS = 2;
 
 let running: Promise<unknown> = Promise.resolve();
 
+/** `signedOnly`: only brackets with a sign (at the pen-up: brackets alone wait for theirs). */
+type SettleOptions = {signedOnly?: boolean};
+
 /**
  * Per page, the bracket-sized strokes last read without a find: the same strokes again are not
  * read again (a page of handwriting has many tall letters).
@@ -43,21 +46,21 @@ const withoutFind = new Map<string, string>();
  * Writes the bracket texts of the page. Returns true when the page changed (the caller reads it
  * again). `context` stays the caller's; pages read here are recycled here. One page at a time.
  */
-export function settleBrackets(context: PageContext): Promise<boolean> {
+export function settleBrackets(context: PageContext, options: SettleOptions = {}): Promise<boolean> {
   if (!getSettings().experimental.bracketText) {
     return Promise.resolve(false);
   }
-  const next = running.then(() => settleHeld(context));
+  const next = running.then(() => settleHeld(context, options));
   running = next.catch(() => undefined);
   return next;
 }
 
-async function settleHeld(first: PageContext): Promise<boolean> {
+async function settleHeld(first: PageContext, options: SettleOptions): Promise<boolean> {
   let changed = false;
   let context = first;
   try {
     for (let round = 0; round < MAX_WRITES; round += 1) {
-      const found = await firstFind(context);
+      const found = await firstFind(context, options);
       if (!found) {
         return changed;
       }
@@ -126,7 +129,7 @@ function around(index: number, reach: number, length: number): number[] {
 }
 
 /** The first bracket text of the page, with the page's elements by id; null when there is none. */
-async function firstFind(context: PageContext): Promise<{find: BracketFind; elements: Map<string, Element>} | null> {
+async function firstFind(context: PageContext, options: SettleOptions): Promise<{find: BracketFind; elements: Map<string, Element>} | null> {
   const items = freeStrokes(context.pageElements);
   const candidates = bracketCandidateIndexes(items.map(item => item.stroke.rect));
   if (candidates.length === 0) {
@@ -140,9 +143,12 @@ async function firstFind(context: PageContext): Promise<{find: BracketFind; elem
   await withPoints(items, candidates.flatMap(index => around(index, SIGN_NEIGHBOURS, items.length)));
   const {index} = await readPenEditIndex();
   const taken = {strikes: takenStrikeRects(index, context.notePath, context.page), carets: takenCaretRects(index, context.notePath, context.page)};
-  let finds = findBrackets(items.map(item => item.stroke), taken);
+  const wanted = (all: BracketFind[]) => (options.signedOnly ? all.filter(find => find.sign !== null) : all);
+  let finds = wanted(findBrackets(items.map(item => item.stroke), taken));
   if (finds.length === 0) {
-    withoutFind.set(pageKey, candidateKey);
+    if (!options.signedOnly) {
+      withoutFind.set(pageKey, candidateKey);
+    }
     return null;
   }
   withoutFind.delete(pageKey);
@@ -155,7 +161,7 @@ async function firstFind(context: PageContext): Promise<{find: BracketFind; elem
     return [...range(Math.min(...ats) - LOOK_BACK_STROKES, Math.min(...ats)), ...range(Math.max(...ats) + 1, pairAt)];
   });
   await withPoints(items, windows);
-  finds = findBrackets(items.map(item => item.stroke), taken);
+  finds = wanted(findBrackets(items.map(item => item.stroke), taken));
   return finds.length > 0 ? {find: finds[0], elements: new Map(items.map(item => [item.stroke.id, item.element]))} : null;
 }
 

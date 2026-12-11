@@ -246,6 +246,8 @@ async function writeSidemarkHeld(
     numbers: [...sign.numbers, ...write.extra.numbers],
     onStep: log,
     drawn: getSettings().experimental.drawnNumbers,
+    // Without a lasso NOTE's own redraw doesn't follow: a save first makes it draw the new signs.
+    ...(source.hiddenAt === null ? {saveFirst: true} : {}),
   });
   step('elements');
   await log('placed', {placed: placed.placed, saved: placed.saved, retried: placed.retried, error: placed.error, insertMs: placed.insertMs, saveMs: placed.saveMs});
