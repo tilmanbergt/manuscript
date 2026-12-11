@@ -61,22 +61,27 @@ describe('nextPageWithChanges', () => {
 });
 
 describe('navItemsOf', () => {
-  it('places a change by its paragraph and its start, To decide and notes by their rect', () => {
+  it('places a change by its paragraph and its start, a note by its rect, To decide after the text in list order', () => {
     const placed = navItemsOf(
       [
         {key: 'c1', page: 0, textboxUuid: 'a', textStart: 50},
         {key: 'c2', page: 0, textboxUuid: 'gone', textStart: 0},
       ],
-      [{key: 'd1', page: 0, rect: {top: 120}}],
+      [
+        {key: 'd2', page: 0, rect: null},
+        {key: 'd1', page: 0, rect: {top: 120}},
+      ],
       [{key: 'n1', page: 1, rect: {top: 300}}],
       (page, uuid) => (uuid === 'a' ? {top: 100, bottom: 200, length: 100} : null),
     );
     expect(placed).toEqual([
       {list: 'change', key: 'c1', page: 0, y: 150},
       {list: 'change', key: 'c2', page: 0, y: 1},
-      {list: 'decide', key: 'd1', page: 0, y: 120},
+      {list: 'decide', key: 'd1', page: 0, y: Number.MAX_SAFE_INTEGER / 2},
+      {list: 'decide', key: 'd2', page: 0, y: Number.MAX_SAFE_INTEGER / 2 + 1},
       {list: 'note', key: 'n1', page: 1, y: 300},
     ]);
+    expect(stepOnPage(placed, 'c1', 1)?.key).toBe('d1');
   });
 });
 

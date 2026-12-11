@@ -373,6 +373,7 @@ export default function ReviewTab({
               }
             }}
             paragraphUuid={paragraphUuid}
+            holdSize={locked}
           />
         )}
       </View>

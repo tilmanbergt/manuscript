@@ -208,6 +208,19 @@ describe('assembleMarkerPreview', () => {
     );
     expect(preview.toDecide.map(entry => entry.key)).toEqual(['x', 'pe9']);
   });
+
+  it('gives tagged text waiting for its place its text as it reads now: corrected, or still being read', () => {
+    const waiting = (key: string) => ({kind: 'noMark' as const, key, summary: '', reason: '', rect: null, strokes: [], words: '', readings: [], guess: null, penEditId: key});
+    const preview = assembleMarkerPreview(base({toDecide: [waiting('pe1'), waiting('pe2'), {...waiting('x'), penEditId: undefined}]}), {
+      pe1: state({correctedText: ' softly and slowly '}),
+      pe2: state({status: 'recognizing', text: ''}),
+    });
+    expect(preview.toDecide.map(entry => entry.newText)).toEqual([
+      {status: 'ready', text: 'softly and slowly'},
+      {status: 'recognizing', text: ''},
+      undefined,
+    ]);
+  });
 });
 
 describe('swaps and spaces in the assembly', () => {

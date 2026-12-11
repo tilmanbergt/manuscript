@@ -53,13 +53,17 @@ export function nextPageWithChanges(items: NavItem[], page: number): number | nu
   return pages.length > 0 ? Math.min(...pages) : null;
 }
 
+/** Below every place on a page: where the To decide list starts for the navigation. */
+const DECIDE_Y = Number.MAX_SAFE_INTEGER / 2;
+
 /** A change as the navigation needs it: its paragraph and where in its text it starts. */
 export type NavChange = {key: string; page: number; textboxUuid: string; textStart: number};
 
 /**
  * The items of the read pages with their place on the page (page pixels): a change by its
  * paragraph's place and how far into the paragraph it starts, a new paragraph below the one it
- * follows; a To decide item and a note by their own rect.
+ * follows; a note by its own rect. To decide items come after the page's text, in the order of
+ * its list under the text (top to bottom by their rect, technical-design-page-parts-to-decide.md §3.4).
  */
 export function navItemsOf(
   changes: NavChange[],
@@ -75,7 +79,10 @@ export function navItemsOf(
       : index;
     items.push({list: 'change', key: change.key, page: change.page, y});
   });
-  toDecide.forEach(item => items.push({list: 'decide', key: item.key, page: item.page, y: item.rect?.top ?? Number.MAX_SAFE_INTEGER}));
+  [...toDecide]
+    .map((item, index) => ({item, index}))
+    .sort((a, b) => (a.item.rect?.top ?? Number.MAX_SAFE_INTEGER) - (b.item.rect?.top ?? Number.MAX_SAFE_INTEGER) || a.index - b.index)
+    .forEach(({item}, order) => items.push({list: 'decide', key: item.key, page: item.page, y: DECIDE_Y + order}));
   notes.forEach(note => items.push({list: 'note', key: note.key, page: note.page, y: note.rect.top}));
   return items;
 }

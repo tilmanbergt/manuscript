@@ -7,6 +7,7 @@
  * headings stay larger. This file: the frame, the font sizes, and which changes each drawn line
  * holds, from the lines the text layout reports. Pure; sizes in dp.
  */
+import {estimateLines} from '../textPages';
 import type {GapMark, ViewSegment} from './pageViewModel';
 
 export const FLOW = {
@@ -15,12 +16,37 @@ export const FLOW = {
   /** A paragraph's size relative to the body is kept between these. */
   minRatio: 0.8,
   maxRatio: 1.8,
-  /** The smallest scale a full page shrinks to before it is cut off below. */
-  minScale: 0.6,
+  /**
+   * The sizes a full page steps down through, largest first (technical-design-page-parts-to-decide.md
+   * §3.2). The last is the readable minimum: what doesn't fit there goes to a further part.
+   */
+  steps: [1, 0.9, 0.8],
   /** Gap after a paragraph and before a heading, in body sizes. */
   gap: 0.6,
   headingGap: 1.2,
 } as const;
+
+/**
+ * The step to start a page at: the largest whose estimated height fits `available`; the last
+ * step when none does. `estimate(scale)` is the flow's height at that scale.
+ */
+export function firstStep(estimate: (scale: number) => number, available: number): number {
+  const index = FLOW.steps.findIndex(scale => estimate(scale) <= available);
+  return index >= 0 ? index : FLOW.steps.length - 1;
+}
+
+/** A line's height as a share of its font size, for the estimate (React Native's default leading). */
+export const LINE_SHARE = 1.2;
+
+/** The estimated height of a column of text blocks wrapped at `width` (`textPages.estimateLines`). */
+export function estimateFlowHeight(blocks: Array<{text: string; fontSize: number; gapBefore: number}>, width: number): number {
+  return blocks.reduce((sum, block) => sum + block.gapBefore + estimateLines(block.text, width, block.fontSize) * block.fontSize * LINE_SHARE, 0);
+}
+
+/** After measuring at step `step`: one step down when the flow is too high, else the same step. */
+export function fitStep(measured: number, available: number, step: number): number {
+  return measured > available && step < FLOW.steps.length - 1 ? step + 1 : step;
+}
 
 /** The page's body size in page units: the size most of its text has. */
 export function bodySizeOf(paragraphs: Array<{fontSize: number; heading: boolean; segments: ViewSegment[]}>): number {

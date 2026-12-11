@@ -1,4 +1,4 @@
-import type {Change} from '../markerTypes';
+import type {Change, PenOperationStatus} from '../markerTypes';
 import {changeLabel} from './kinds';
 import type {Rect} from '../textboxModel';
 import {boundsOfFlatLists, boundsOfPoints, unionRects} from '../geometry';
@@ -38,6 +38,8 @@ export type ToDecideItem = {
   summary: string;
   reason: string;
   penEditId?: string;
+  /** Tagged text: its text as it reads now (`assemble`), for the page's To decide list. */
+  newText?: {status: PenOperationStatus; text: string};
   number?: number | null;
   /** Tagged text the user chose to insert right here: its ring shows the pin. */
   here?: boolean;

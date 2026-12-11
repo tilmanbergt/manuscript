@@ -1,4 +1,4 @@
-import {bodySizeOf, flowFontSize, flowRanges, FLOW, rangeChanges} from '../../../src/domain/pageView/flowLines';
+import {bodySizeOf, estimateFlowHeight, firstStep, fitStep, flowFontSize, flowRanges, FLOW, LINE_SHARE, rangeChanges} from '../../../src/domain/pageView/flowLines';
 
 describe('flowRanges', () => {
   it('finds each reported line in the text, also when the layout drops the line break', () => {
@@ -48,5 +48,36 @@ describe('font sizes', () => {
     expect(flowFontSize(48, 32)).toBe(FLOW.body * 1.5);
     expect(flowFontSize(200, 32)).toBe(FLOW.body * FLOW.maxRatio);
     expect(flowFontSize(32, 32, 0.5)).toBe(FLOW.body / 2);
+  });
+});
+
+describe('size steps', () => {
+  it('starts at the largest step whose estimate fits, else at the minimum', () => {
+    expect(firstStep(scale => 500 * scale, 600)).toBe(0);
+    expect(firstStep(scale => 1000 * scale * scale, 820)).toBe(1);
+    expect(firstStep(scale => 2000 * scale, 600)).toBe(FLOW.steps.length - 1);
+  });
+
+  it('goes one step down when the measured flow is too high, and stops at the minimum', () => {
+    expect(fitStep(700, 600, 0)).toBe(1);
+    expect(fitStep(500, 600, 0)).toBe(0);
+    expect(fitStep(900, 600, FLOW.steps.length - 1)).toBe(FLOW.steps.length - 1);
+    expect(FLOW.steps[FLOW.steps.length - 1]).toBe(0.8);
+  });
+});
+
+describe('estimateFlowHeight', () => {
+  it('adds the estimated lines of each block and the gaps before them', () => {
+    const one = estimateFlowHeight([{text: 'short', fontSize: 20, gapBefore: 0}], 400);
+    expect(one).toBeCloseTo(20 * LINE_SHARE);
+    const two = estimateFlowHeight(
+      [
+        {text: 'short', fontSize: 20, gapBefore: 0},
+        {text: 'short', fontSize: 20, gapBefore: 12},
+      ],
+      400,
+    );
+    expect(two).toBeCloseTo(2 * 20 * LINE_SHARE + 12);
+    expect(estimateFlowHeight([{text: 'word '.repeat(200), fontSize: 20, gapBefore: 0}], 400)).toBeGreaterThan(10 * 20);
   });
 });

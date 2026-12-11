@@ -3,10 +3,12 @@
 // number or the mark's shape) opens it, a tap on the line opens the line's first change, removed
 // text underlines the words beside it, and a page not read yet says so.
 import React from 'react';
-import {Pressable, Text} from 'react-native';
+import {Pressable, Text, View} from 'react-native';
 import renderer, {act, type ReactTestInstance} from 'react-test-renderer';
 import type {EditMarkerPreview} from '../../src/domain/markerTypes';
 import {FRAME, flowFrame} from '../../src/domain/pageView/pageFrame';
+import TextLink from '../../src/ui/TextLink';
+import DecideList from '../../src/screens/manuscript/review/DecideList';
 import PageBody from '../../src/screens/manuscript/review/PageBody';
 
 jest.mock('sn-plugin-lib', () => ({}));
@@ -40,7 +42,7 @@ function texts(root: ReactTestInstance): string[] {
   );
 }
 
-async function draw(props: Partial<React.ComponentProps<typeof PageBody>> = {}) {
+async function draw(props: Partial<React.ComponentProps<typeof PageBody>> = {}, height = 800) {
   const onOpen = jest.fn();
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
@@ -48,9 +50,17 @@ async function draw(props: Partial<React.ComponentProps<typeof PageBody>> = {}) 
   });
   await act(async () => {
     const body = tree.root.findAll(node => typeof node.props.onLayout === 'function' && node.props.style)[0];
-    body.props.onLayout({nativeEvent: {layout: {x: 0, y: 0, width: 612, height: 800}}});
+    body.props.onLayout({nativeEvent: {layout: {x: 0, y: 0, width: 612, height}}});
   });
-  // The text layout: each paragraph wrapped after 40 characters, one under the other.
+  await layOut(tree);
+  return {tree, onOpen};
+}
+
+/**
+ * The text layout: each paragraph wrapped after 40 characters, one under the other; the To decide
+ * heading 30 dp and each row 60 dp under them.
+ */
+async function layOut(tree: renderer.ReactTestRenderer) {
   await act(async () => {
     let y = 0;
     tree.root
@@ -65,8 +75,17 @@ async function draw(props: Partial<React.ComponentProps<typeof PageBody>> = {}) 
         node.props.onLayout({nativeEvent: {layout: {x: 0, y, width: 400, height: lines.length * 30}}});
         y += lines.length * 30 + 12;
       });
+    const list = tree.root.findAll(node => node.type === DecideList);
+    list.forEach(node =>
+      node
+        .findAll(item => (item.type === Text || item.type === View) && typeof item.props.onLayout === 'function')
+        .forEach(item => {
+          const height = item.type === Text ? 30 : 60;
+          item.props.onLayout({nativeEvent: {layout: {x: 0, y, width: 400, height}}});
+          y += height;
+        }),
+    );
   });
-  return {tree, onOpen};
 }
 
 function textOf(children: unknown): string {
@@ -175,21 +194,24 @@ describe('PageBody', () => {
     expect(underlined).toEqual(['red', 'car']);
   });
 
-  it('lists what waits for a decision under the text; an unsure place stays beside its line', async () => {
+  it('lists every item to decide under the text, with the whole recognized text of tagged text', async () => {
+    const long = 'softly and slowly, as if the whole house were listening to the rain';
     const decide = {
       ...preview,
       toDecide: [
-        {key: 'q', kind: 'noMark', summary: 'Text 6', reason: 'No mark found.', number: 6, rect: {left: 100, top: 300, right: 200, bottom: 340}},
-        {key: 'u', kind: 'placeOpen', summary: 'Insertion 2', reason: 'Two places.', number: 2, rect: {left: 100, top: 100, right: 200, bottom: 140}},
+        {key: 'q', kind: 'noMark', summary: 'Text 6', reason: 'No mark found.', number: 6, rect: {left: 100, top: 300, right: 200, bottom: 340}, words: '', newText: {status: 'ready', text: long}},
+        {key: 'u', kind: 'placeOpen', summary: 'Insertion 2', reason: 'Two places.', number: 2, rect: {left: 100, top: 100, right: 200, bottom: 140}, words: 'fox'},
       ],
     } as unknown as EditMarkerPreview;
     const {tree, onOpen} = await draw({preview: decide});
     const shown = texts(tree.root);
     expect(shown).toContain('To decide on this page · not applied with Apply page');
+    expect(shown).toContain('Insertion 2 · Two places.');
+    expect(shown).toContain('Text 6 · No mark found.');
+    expect(shown).toContain(long);
     expect(shown).toContain('6?');
-    expect(shown.some(text => text.startsWith('Text 6'))).toBe(true);
-    expect(shown.some(text => text.startsWith('Insertion 2'))).toBe(false);
-    const row = tree.root.findAll(node => node.props.accessibilityLabel === 'To decide: Text 6' && typeof node.props.onPress === 'function')[0];
+    expect(shown).toContain('2?');
+    const row = tree.root.findAll(node => node.props.accessibilityLabel === 'To decide: Text 6 · No mark found.' && typeof node.props.onPress === 'function')[0];
     act(() => row.props.onPress());
     expect(onOpen).toHaveBeenCalledWith({kind: 'decide', key: 'q'});
   });
@@ -239,10 +261,10 @@ describe('PageBody', () => {
     const {tree, onOpen} = await draw({preview: empty, renderPanel});
     const shown = texts(tree.root);
     expect(shown).toContain('No text on this page.');
-    expect(shown.some(text => text.startsWith('Insertion 2'))).toBe(true);
-    expect(shown.some(text => text.startsWith('Text 6'))).toBe(true);
+    expect(shown).toContain('Insertion 2 · Two places.');
+    expect(shown).toContain('Text 6 · No mark found.');
     expect(renderPanel).toHaveBeenCalled();
-    const row = tree.root.findAll(node => node.props.accessibilityLabel === 'To decide: Text 6' && typeof node.props.onPress === 'function')[0];
+    const row = tree.root.findAll(node => node.props.accessibilityLabel === 'To decide: Text 6 · No mark found.' && typeof node.props.onPress === 'function')[0];
     act(() => row.props.onPress());
     expect(onOpen).toHaveBeenCalledWith({kind: 'decide', key: 'q'});
   });
@@ -253,24 +275,72 @@ describe('PageBody', () => {
     expect(texts(tree.root)).toEqual(['No text on this page.']);
   });
 
-  it('lets a page that shrank to fit grow back once the page is read again', async () => {
-    const long = {
+  const many = (count: number) =>
+    ({
       ...preview,
-      base: {id: 'first'},
       results: {},
-      pageText: {textboxes: Array.from({length: 30}, (_, index) => ({...(preview.pageText as {textboxes: object[]}).textboxes[0], uuid: `p${index}`, numInPage: index, changes: []}))},
+      pageText: {textboxes: Array.from({length: count}, (_, index) => ({...(preview.pageText as {textboxes: object[]}).textboxes[0], uuid: `p${index}`, numInPage: index}))},
       changes: [],
-    } as unknown as EditMarkerPreview;
-    const {tree} = await draw({preview: long});
-    const size = () => {
-      const node = tree.root.findAll(item => item.type === Text && typeof item.props.onTextLayout === 'function')[0];
-      return ([] as Array<{fontSize?: number}>).concat(node.props.style).reduce((found, style) => style?.fontSize ?? found, 0);
-    };
-    expect(size()).toBeLessThan(20);
+    }) as unknown as EditMarkerPreview;
+  const size = (tree: renderer.ReactTestRenderer) => {
+    const node = tree.root.findAll(item => item.type === Text && typeof item.props.onTextLayout === 'function')[0];
+    return ([] as Array<{fontSize?: number}>).concat(node.props.style).reduce((found, style) => style?.fontSize ?? found, 0);
+  };
+
+  it('steps a full page down to the readable minimum, never below', async () => {
+    const {tree} = await draw({preview: many(60)});
+    await layOut(tree);
+    await layOut(tree);
+    expect(size(tree)).toBe(16);
+  });
+
+  it('grows back when the text gets shorter, but not while a field or Adjust is open', async () => {
+    const {tree} = await draw({preview: many(30)});
+    await layOut(tree);
+    expect(size(tree)).toBeLessThan(20);
     await act(async () => {
-      tree.update(<PageBody page={0} preview={{...long, base: {id: 'again'}} as unknown as EditMarkerPreview} current={null} onOpen={jest.fn()} />);
+      tree.update(<PageBody page={0} preview={many(2)} current={null} onOpen={jest.fn()} holdSize />);
     });
-    expect(size()).toBe(20);
+    expect(size(tree)).toBeLessThan(20);
+    await act(async () => {
+      tree.update(<PageBody page={0} preview={many(2)} current={null} onOpen={jest.fn()} />);
+    });
+    expect(size(tree)).toBe(20);
+  });
+
+  it('puts what does not fit at the minimum into a further part, with Below and Above to turn', async () => {
+    const page = {
+      ...many(40),
+      toDecide: [{key: 'q', kind: 'noMark', summary: 'Text 6', reason: 'No mark found.', number: 6, rect: null, words: '', newText: {status: 'ready', text: 'late words'}}],
+    } as unknown as EditMarkerPreview;
+    const {tree} = await draw({preview: page});
+    await layOut(tree);
+    await layOut(tree);
+    const link = (start: string) => tree.root.findAll(node => node.type === TextLink && node.props.label.startsWith(start))[0];
+    expect(link('▾ Below').props.label).toBe('▾ Below · 1 to decide');
+    expect(tree.root.findAll(node => node.type === Pressable && node.props.accessibilityLabel === 'To decide: Text 6 · No mark found.')).toHaveLength(0);
+    // Turn down to the last part (the faked layout keeps its size, so there are several).
+    while (link('▾ Below')) {
+      act(() => link('▾ Below').props.onPress());
+    }
+    expect(link('▴ Above')).toBeDefined();
+    expect(tree.root.findAll(node => node.type === Pressable && node.props.accessibilityLabel === 'To decide: Text 6 · No mark found.')).toHaveLength(1);
+    act(() => link('▴ Above').props.onPress());
+    expect(link('▾ Below').props.label).toBe('▾ Below · 1 to decide');
+  });
+
+  it('shows the part that holds the open item', async () => {
+    const page = {
+      ...many(40),
+      toDecide: [{key: 'q', kind: 'noMark', summary: 'Text 6', reason: 'No mark found.', number: 6, rect: null, words: '', newText: {status: 'ready', text: 'late words'}}],
+    } as unknown as EditMarkerPreview;
+    const {tree} = await draw({preview: page});
+    await layOut(tree);
+    await layOut(tree);
+    await act(async () => {
+      tree.update(<PageBody page={0} preview={page} current={{kind: 'decide', id: 'q'}} onOpen={jest.fn()} />);
+    });
+    expect(tree.root.findAll(node => node.type === TextLink && node.props.label === '▴ Above')).toHaveLength(1);
   });
 
   it('says a page is being read while it has no reading', async () => {

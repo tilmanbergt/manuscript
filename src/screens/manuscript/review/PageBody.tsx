@@ -3,7 +3,11 @@
  * §4.4, §14): the page as it will read after Apply, as one column of text. Every paragraph starts
  * at the same left edge, wraps in the same width with the note's own line breaks, and has the
  * same gap to the next; sizes follow the paragraph's size relative to the page's body text
- * (`domain/pageView/flowLines.ts`). A full page shrinks once to fit and grows back when the page is read again. All text is drawn in the
+ * (`domain/pageView/flowLines.ts`). Under the text, every To decide item (`DecideList`). A page
+ * that doesn't fit steps down in fixed sizes to a readable minimum; what still doesn't fit goes to
+ * a further part of the page, cut after a whole line, with "▾ Below" and "▴ Above" to turn between
+ * them (technical-design-page-parts-to-decide.md §3.2, §3.3). When the text changes, the size is
+ * found again, unless `holdSize` (a field or Adjust is open). All text is drawn in the
  * regular weight, also what is bold in the note: bold marks new text only. Swapped words
  * italic, handwriting not read yet as a grey placeholder, underlines beside removed text. Once the
  * text layout reports its lines, every sign - the changes (the pen edit's number or the mark's
@@ -15,22 +19,27 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent} from 'react-native';
 import type {EditMarkerPreview} from '../../../domain/markerTypes';
-import {bodySizeOf, FLOW, flowFontSize, flowRanges, rangeChanges} from '../../../domain/pageView/flowLines';
+import {bodySizeOf, estimateFlowHeight, firstStep, fitStep, FLOW, flowFontSize, flowRanges, rangeChanges} from '../../../domain/pageView/flowLines';
 import {columnSigns, FRAME, flowFrame, lineHit, type ColumnSign, type FrameLine, type PageFrame} from '../../../domain/pageView/pageFrame';
-import {pageDecide, type PageDecide} from '../../../domain/pageView/pageDecide';
+import {decideRows, type DecideRow} from '../../../domain/pageView/pageDecide';
+import {pageParts, partOf, type PagePart} from '../../../domain/pageView/pageParts';
 import {hitTest, type Hit, type PlacedSign} from '../../../domain/pageView/pageViewHits';
 import {pageViewInputOf} from '../../../domain/pageView/pageViewInput';
-import {gapUnderlines, underlineSegments, type DrawnSegment} from '../../../domain/pageView/marginSigns';
+import {gapUnderlines, underlineSegments} from '../../../domain/pageView/marginSigns';
 import {buildPageView, placeMarginSigns, viewText, type ViewParagraph} from '../../../domain/pageView/pageViewModel';
 import MarkSign from '../../../ui/MarkSign';
 import NoteSign from '../../../ui/NoteSign';
+import TextLink from '../../../ui/TextLink';
 import {COLORS, FONT} from '../../../ui/theme';
 import {requestEinkRefresh} from '../../../utils/screenRefresh';
 import {startTiming} from '../../../utils/perf';
+import DecideList from './DecideList';
+import {renderView} from './flowText';
 
-/** The To decide block under the text: its heading and each row, in dp. */
-const DECIDE_HEAD = 40;
-const DECIDE_ROW = 44;
+/** The line at a part's foot ("▾ Below") and top ("▴ Above"), in dp. */
+const PART_LINE = 40;
+/** Where a To decide row's sign sits below the row's top: beside its first line. */
+const DECIDE_SIGN_Y = 18;
 /** Half the side of a sign's tap square, in dp (requirements §2.4: ~44 dp). */
 const TOLERANCE = {sign: 22, line: 0, gap: 0};
 
@@ -49,6 +58,8 @@ interface Props {
   onParagraph?: (uuid: string) => void;
   /** The paragraph open in the panel: a bar beside it in the left margin. */
   paragraphUuid?: string | null;
+  /** A field or Adjust is open: the page keeps its size while the text changes. */
+  holdSize?: boolean;
 }
 
 export default function PageBody({
@@ -60,6 +71,7 @@ export default function PageBody({
   onLines,
   onParagraph,
   paragraphUuid = null,
+  holdSize = false,
 }: Props): React.JSX.Element {
   const [room, setRoom] = useState<{width: number; height: number} | null>(null);
   const data = useMemo(() => (preview ? pageViewInputOf(preview) : null), [preview]);
@@ -73,24 +85,16 @@ export default function PageBody({
   if (!preview || !data) {
     return <Centered onLayout={onLayout} text={`Reading page ${page + 1}…`} />;
   }
-  if (paragraphs.length === 0) {
-    // A page without text can still hold something to decide (tagged text waiting for a place,
-    // a comment without a paragraph): listed under the hint, opened in the panel as anywhere else.
-    if (data.toDecide.length === 0) {
-      return <Centered onLayout={onLayout} text="No text on this page." />;
-    }
-    return (
-      <View style={styles.body} onLayout={onLayout}>
-        {room ? <EmptyPage data={data} room={room} current={current} onOpen={onOpen} renderPanel={renderPanel} /> : null}
-      </View>
-    );
+  // A page without text can still hold something to decide (tagged text waiting for a place, a
+  // comment without a paragraph): listed under the hint, opened in the panel as anywhere else.
+  if (paragraphs.length === 0 && data.toDecide.length === 0) {
+    return <Centered onLayout={onLayout} text="No text on this page." />;
   }
   return (
     <View style={styles.body} onLayout={onLayout}>
       {room ? (
         <DrawnPage
           key={page}
-          reading={preview.base}
           paragraphs={paragraphs}
           data={data}
           room={room}
@@ -100,6 +104,7 @@ export default function PageBody({
           onLines={onLines}
           onParagraph={onParagraph}
           paragraphUuid={paragraphUuid}
+          holdSize={holdSize}
         />
       ) : null}
     </View>
@@ -114,67 +119,40 @@ function Centered({text, onLayout}: {text: string; onLayout: (event: LayoutChang
   );
 }
 
-/** A page without text: the hint, every To decide item as a row under it, and the panel. */
-function EmptyPage({
-  data,
-  room,
-  current,
-  onOpen,
-  renderPanel,
-}: {
-  data: NonNullable<ReturnType<typeof pageViewInputOf>>;
-  room: {width: number; height: number};
-  current: Props['current'];
-  onOpen: (hit: Hit) => void;
-  renderPanel: Props['renderPanel'];
-}): React.JSX.Element {
-  const frame = useMemo(() => flowFrame(room), [room]);
-  const decide = useMemo(() => pageDecide(data.toDecide, {allRows: true}), [data.toDecide]);
-  const hintBottom = FRAME.textTop + EMPTY_HINT;
-  return (
-    <View style={StyleSheet.absoluteFill}>
-      <Text style={[styles.hint, styles.abs, {left: FRAME.textLeft, top: FRAME.textTop, width: frame.panelX - FRAME.textLeft}]}>No text on this page.</Text>
-      <DecideBlock
-        decide={decide}
-        top={hintBottom + SPACING_BLOCK}
-        width={frame.panelX - FRAME.textLeft}
-        columnX={frame.columnX}
-        current={current?.kind === 'decide' ? current.id : null}
-        onOpen={key => onOpen({kind: 'decide', key})}
-      />
-      {renderPanel ? renderPanel({...frame, textBottom: hintBottom}) : null}
-    </View>
-  );
-}
-
 /** What the text layout reported for a paragraph: its top and height in the column, its lines. */
 type Flowed = {y: number; height: number; lines: Array<{text: string; y: number; height: number}> | null};
+
+/** The key the To decide heading reports its place under (no item key looks like it). */
+const HEADING_KEY = ' heading';
 
 type Layout = {
   frame: PageFrame;
   origins: Map<string, {x: number; y: number; height: number}>;
   /** Every drawn line on the screen with its changes (for taps on a line). */
   frameLines: FrameLine[];
+  /** The To decide rows on the screen (the heading counts with the first). */
+  decide: Array<{key: string; top: number; bottom: number}>;
   signs: ColumnSign[];
-  /** The text's height in the column. */
+  /** The text's and the list's height in the column. */
   height: number;
 };
 
 function layoutOf(
   paragraphs: ViewParagraph[],
   data: NonNullable<ReturnType<typeof pageViewInputOf>>,
+  rows: DecideRow[],
   flowed: Map<string, Flowed>,
+  places: Map<string, {y: number; height: number}>,
   frame: PageFrame,
-  decide: PageDecide,
 ): Layout {
   const origins = new Map<string, {x: number; y: number; height: number}>();
   const frameLines: FrameLine[] = [];
-  let height = 0;
+  let textHeight = 0;
   paragraphs.forEach(paragraph => {
     const item = flowed.get(paragraph.id);
     const origin = {x: FRAME.textLeft, y: FRAME.textTop + (item?.y ?? 0), height: item?.height ?? 0};
     origins.set(paragraph.id, origin);
-    height = Math.max(height, (item?.y ?? 0) + (item?.height ?? 0));
+    textHeight = Math.max(textHeight, (item?.y ?? 0) + (item?.height ?? 0));
     const text = viewText(paragraph);
     const lines = item?.lines && item.lines.length > 0 ? item.lines : [{text, y: 0, height: Math.max(FRAME.sign, origin.height)}];
     const ranges = flowRanges(lines.map(line => line.text), text);
@@ -186,22 +164,61 @@ function layoutOf(
       frameLines.push({top: origin.y + line.y, bottom: origin.y + line.y + line.height, opIds});
     });
   });
+  const heading = places.get(HEADING_KEY);
+  const decide = rows.map((row, index) => {
+    const place = places.get(row.key) ?? {y: 0, height: 0};
+    const top = index === 0 && heading ? heading.y : place.y;
+    return {key: row.key, top: FRAME.textTop + top, bottom: FRAME.textTop + place.y + place.height, rowTop: FRAME.textTop + place.y};
+  });
+  const height = Math.max(textHeight, ...decide.map(row => row.bottom - FRAME.textTop));
   const tops = new Map([...origins].map(([id, origin]) => [id, origin.y]));
   const heights = new Map([...origins].map(([id, origin]) => [id, origin.height]));
-  const inline = data.toDecide.filter(item => decide.inline.includes(item.key));
-  const others = placeMarginSigns(paragraphs, {tops, fit: 1, height}, heights, inline, data.notes);
-  const textBottom = FRAME.textTop + height;
+  const others = [
+    ...placeMarginSigns(paragraphs, {tops, fit: 1, height: textHeight}, heights, [], data.notes),
+    ...decide.map(row => ({kind: 'decide' as const, key: row.key, y: row.rowTop + DECIDE_SIGN_Y})),
+  ];
   return {
-    frame: {...frame, textBottom},
+    frame: {...frame, textBottom: FRAME.textTop + height},
     origins,
     frameLines,
+    decide: decide.map(({key, top, bottom}) => ({key, top, bottom})),
     signs: columnSigns(frameLines, others, frame.columnX),
     height,
   };
 }
 
+/** The parts of a laid-out page in `room` (one when it all fits). */
+function partsOf(layout: Layout | null, room: {height: number}): PagePart[] {
+  const whole = {top: FRAME.textTop, bottom: room.height};
+  if (!layout || FRAME.textTop + layout.height <= room.height) {
+    return [whole];
+  }
+  const rows = [...layout.frameLines.map(line => ({top: line.top, bottom: line.bottom})), ...layout.decide];
+  return pageParts(rows, room.height - FRAME.textTop - 2 * PART_LINE);
+}
+
+/** Where an item is in the column, to show the part that holds it. */
+function placeOf(layout: Layout, current: Props['current']): number | null {
+  if (!current) {
+    return null;
+  }
+  if (current.kind === 'change') {
+    const line = layout.frameLines.find(item => item.opIds.includes(current.id));
+    if (line) {
+      return line.top;
+    }
+  }
+  if (current.kind === 'decide') {
+    const row = layout.decide.find(item => item.key === current.id);
+    if (row) {
+      return row.top;
+    }
+  }
+  const sign = layout.signs.find(item => item.key === current.id || !!item.opIds?.includes(current.id));
+  return sign ? sign.y : null;
+}
+
 function DrawnPage({
-  reading,
   paragraphs,
   data,
   room,
@@ -211,9 +228,8 @@ function DrawnPage({
   onLines,
   onParagraph,
   paragraphUuid,
+  holdSize,
 }: {
-  /** The page's analysis: a new one (the page read again) lets a shrunk page grow back. */
-  reading: EditMarkerPreview['base'];
   paragraphs: ViewParagraph[];
   data: NonNullable<ReturnType<typeof pageViewInputOf>>;
   room: {width: number; height: number};
@@ -223,83 +239,147 @@ function DrawnPage({
   onLines: Props['onLines'];
   onParagraph: Props['onParagraph'];
   paragraphUuid: string | null;
+  holdSize: boolean;
 }): React.JSX.Element {
   const frame = useMemo(() => flowFrame(room), [room]);
-  const decide = useMemo(() => pageDecide(data.toDecide), [data.toDecide]);
-  const reserve = decide.rows.length > 0 ? DECIDE_HEAD + decide.rows.length * DECIDE_ROW + SPACING_BLOCK : 0;
+  const rows = useMemo(() => decideRows(data.toDecide), [data.toDecide]);
   const bodySize = useMemo(() => bodySizeOf(paragraphs), [paragraphs]);
-  // A full page shrinks once to fit, down to FLOW.minScale.
-  const [scale, setScale] = useState(1);
-  // What the text layout last reported per paragraph. It reports only when a paragraph's size or
-  // place changes, so a reading stays until a new one comes: a text that changes in place (Adjust
-  // by a letter) is laid out at once with the places known.
-  const [flowed, setFlowed] = useState<Map<string, Flowed> | null>(null);
-  const known = useRef(new Map<string, Partial<Flowed>>());
-  // A page read again starts at full size again; the next fit waits for the text measured at that
-  // size. Not on a new pen text or an Adjust step, so the page doesn't jump while nudging.
-  const lastReading = useRef(reading);
+  const available = room.height - FRAME.textTop;
+  // The step the page starts at: the largest whose estimated height fits (one layout for most pages).
+  const estimated = useMemo(
+    () =>
+      firstStep(
+        scale =>
+          estimateFlowHeight(
+            [
+              ...paragraphs.map((paragraph, index) => ({
+                text: viewText(paragraph),
+                fontSize: flowFontSize(paragraph.fontSize, bodySize, scale),
+                gapBefore: index === 0 ? 0 : FLOW.body * scale * (paragraph.heading ? FLOW.headingGap : FLOW.gap),
+              })),
+              ...rows.map(row => ({text: `${row.head}\n${row.segments.map(segment => segment.text).join('')}`, fontSize: FLOW.body * scale, gapBefore: 16})),
+            ],
+            frame.textWidth,
+          ),
+        available,
+      ),
+    [available, bodySize, frame.textWidth, paragraphs, rows],
+  );
+  const [step, setStep] = useState(estimated);
+  const scale = FLOW.steps[step];
+  // What the page shows: a new text finds its size again (not while `holdSize`).
+  const flowKey = useMemo(
+    () => [...paragraphs.map(viewText), ...rows.map(row => `${row.head}|${row.segments.map(segment => segment.text).join('')}`)].join('\n'),
+    [paragraphs, rows],
+  );
+  const lastKey = useRef(flowKey);
+  // After a step change the layout measured before is not this size's: wait for the new one.
   const waitForMeasure = useRef(false);
   useEffect(() => {
-    if (reading !== lastReading.current) {
-      lastReading.current = reading;
-      if (scale !== 1) {
+    if (flowKey !== lastKey.current && !holdSize) {
+      lastKey.current = flowKey;
+      if (estimated !== step) {
         waitForMeasure.current = true;
-        setScale(1);
+        setStep(estimated);
       }
     }
-  }, [reading, scale]);
+  }, [estimated, flowKey, holdSize, step]);
+
+  // What the text layout last reported per paragraph and the list's rows. It reports only when a
+  // block's size or place changes, so a reading stays until a new one comes: a text that changes
+  // in place (Adjust by a letter) is laid out at once with the places known.
+  const [flowed, setFlowed] = useState<Map<string, Flowed> | null>(null);
+  const [places, setPlaces] = useState<Map<string, {y: number; height: number}>>(new Map());
+  const known = useRef(new Map<string, Partial<Flowed>>());
+  const knownPlaces = useRef(new Map<string, {y: number; height: number}>());
   const complete = (items: Map<string, Partial<Flowed>>) =>
     paragraphs.every(paragraph => {
       const item = items.get(paragraph.id);
       return item?.y !== undefined && item.lines !== undefined;
-    });
-  const report = (id: string, part: Partial<Flowed>) => {
-    waitForMeasure.current = false;
-    known.current.set(id, {...known.current.get(id), ...part});
+    }) && rows.every(row => knownPlaces.current.has(row.key));
+  const publish = () => {
     if (complete(known.current)) {
       setFlowed(new Map(known.current as Map<string, Flowed>));
+      setPlaces(new Map(knownPlaces.current));
       requestEinkRefresh();
     }
   };
-  // A new text: laid out again with what is known, if every paragraph is known.
+  const report = (id: string, part: Partial<Flowed>) => {
+    waitForMeasure.current = false;
+    known.current.set(id, {...known.current.get(id), ...part});
+    publish();
+  };
+  const reportPlace = (key: string, y: number, height: number) => {
+    waitForMeasure.current = false;
+    knownPlaces.current.set(key, {y, height});
+    publish();
+  };
+  // A new text: laid out again with what is known, if every block is known.
   useEffect(() => {
     if (complete(known.current)) {
       setFlowed(new Map(known.current as Map<string, Flowed>));
+      setPlaces(new Map(knownPlaces.current));
     }
-    // Only when the paragraphs change.
+    // Only when the blocks change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paragraphs]);
+  }, [paragraphs, rows]);
 
   const layout = useMemo(() => {
     if (!flowed) {
       return null;
     }
     const end = startTiming('pageView.layout', {paragraphs: paragraphs.length});
-    const result = layoutOf(paragraphs, data, flowed, frame, decide);
+    const result = layoutOf(paragraphs, data, rows, flowed, places, frame);
     end();
     return result;
-  }, [data, decide, flowed, frame, paragraphs]);
+  }, [data, flowed, frame, paragraphs, places, rows]);
   useEffect(() => {
     if (!layout) {
       return;
     }
     onLines?.(layout.frameLines.map(line => line.opIds).filter(opIds => opIds.length > 0));
-    const available = room.height - FRAME.textTop - reserve;
-    // After growing back: the layout measured before is not this size's, wait for the new one.
-    if (waitForMeasure.current) {
+    if (waitForMeasure.current || holdSize) {
       return;
     }
-    if (layout.height > available && scale > FLOW.minScale) {
-      setScale(Math.max(FLOW.minScale, (scale * available) / layout.height));
+    const next = fitStep(layout.height, available, step);
+    if (next !== step) {
+      waitForMeasure.current = true;
+      setStep(next);
     }
-  }, [layout, onLines, reserve, room.height, scale]);
+  }, [available, holdSize, layout, onLines, step]);
 
-  const targets: PlacedSign[] = (layout?.signs ?? []).map(sign => ({
+  // The parts: the one shown follows the open item.
+  const parts = useMemo(() => partsOf(layout, room), [layout, room]);
+  const [shown, setShown] = useState(0);
+  const part = Math.min(shown, parts.length - 1);
+  const currentAt = layout ? placeOf(layout, current) : null;
+  useEffect(() => {
+    if (currentAt !== null && parts.length > 1) {
+      setShown(partOf(parts, currentAt));
+    }
+  }, [currentAt, parts]);
+  const turn = (to: number) => {
+    setShown(to);
+    requestEinkRefresh();
+  };
+  const visible = parts[part];
+  const viewTop = FRAME.textTop + (part > 0 ? PART_LINE : 0);
+  const viewHeight = parts.length > 1 ? visible.bottom - visible.top : room.height - FRAME.textTop;
+  const inPart = (y: number) => parts.length === 1 || (y >= visible.top && y <= visible.bottom);
+  const below = parts.slice(part + 1);
+  const belowCount = (kinds: Array<ColumnSign['kind']>) =>
+    (layout?.signs ?? [])
+      .filter(sign => kinds.includes(sign.kind) && below.some(item => sign.y >= item.top && sign.y <= item.bottom))
+      .reduce((sum, sign) => sum + (sign.kind === 'more' ? sign.opIds?.length ?? 0 : 1), 0);
+
+  const visibleSigns = (layout?.signs ?? []).filter(sign => inPart(sign.y));
+  const targets: PlacedSign[] = visibleSigns.map(sign => ({
     kind: sign.kind === 'more' ? 'change' : sign.kind,
     key: sign.key,
     x: sign.x,
     y: sign.y,
   }));
+  // Taps land on the layer that holds the whole column, so their place is the column's.
   const onPress = (event: GestureResponderEvent) => {
     if (!layout) {
       return;
@@ -339,101 +419,81 @@ function DrawnPage({
   const markedAt = marked ? layout?.origins.get(marked.id) : undefined;
   return (
     <View style={StyleSheet.absoluteFill}>
-      <Pressable onPress={onPress} style={StyleSheet.absoluteFill} accessibilityLabel="The page as it will read">
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          {markedAt ? (
-            <View style={[styles.abs, styles.paragraphBar, {left: FRAME.textLeft - 16, top: markedAt.y, height: Math.max(markedAt.height, FRAME.sign)}]} />
-          ) : null}
-          <View style={[styles.abs, {left: FRAME.textLeft, top: FRAME.textTop, width: frame.textWidth}]}>
-            {paragraphs.map((paragraph, index) => (
-              <Paragraph
-                key={paragraph.id}
-                paragraph={paragraph}
-                fontSize={flowFontSize(paragraph.fontSize, bodySize, scale)}
-                gapBefore={index === 0 ? 0 : FLOW.body * scale * (paragraph.heading ? FLOW.headingGap : FLOW.gap)}
-                onPlace={(y, height) => report(paragraph.id, {y, height})}
-                onLines={lines => report(paragraph.id, {lines})}
-              />
+      {part > 0 ? (
+        <View style={[styles.abs, styles.partLine, {left: FRAME.textLeft, top: FRAME.textTop}]}>
+          <TextLink label="▴ Above" accessibilityLabel="Show the part of the page above" onPress={() => turn(part - 1)} />
+        </View>
+      ) : null}
+      <View style={[styles.abs, styles.window, {top: viewTop, height: viewHeight}]}>
+        <Pressable
+          onPress={onPress}
+          style={[styles.abs, styles.layer, {top: -visible.top, height: FRAME.textTop + (layout?.height ?? 0) + room.height}]}
+          accessibilityLabel="The page as it will read">
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            {markedAt ? (
+              <View style={[styles.abs, styles.paragraphBar, {left: FRAME.textLeft - 16, top: markedAt.y, height: Math.max(markedAt.height, FRAME.sign)}]} />
+            ) : null}
+            <View style={[styles.abs, {left: FRAME.textLeft, top: FRAME.textTop, width: frame.textWidth}]}>
+              {paragraphs.length === 0 ? <Text style={styles.hint}>No text on this page.</Text> : null}
+              {paragraphs.map((paragraph, index) => (
+                <Paragraph
+                  key={paragraph.id}
+                  paragraph={paragraph}
+                  fontSize={flowFontSize(paragraph.fontSize, bodySize, scale)}
+                  gapBefore={index === 0 ? 0 : FLOW.body * scale * (paragraph.heading ? FLOW.headingGap : FLOW.gap)}
+                  onPlace={(y, height) => report(paragraph.id, {y, height})}
+                  onLines={lines => report(paragraph.id, {lines})}
+                />
+              ))}
+              <DecideList rows={rows} fontSize={FLOW.body * scale} onPlace={reportPlace} headingKey={HEADING_KEY} />
+            </View>
+            {visibleSigns.map(sign => (
+              <View key={`${sign.kind}:${sign.key}`} style={[styles.abs, {left: sign.x - FRAME.sign / 2, top: sign.y - FRAME.sign / 2}]}>
+                {sign.kind === 'change' ? (
+                  <MarkSign sign={data.signs[sign.key] ?? {type: 'number', label: '?'}} size={FRAME.sign} filled={filled(sign)} />
+                ) : sign.kind === 'more' ? (
+                  <MarkSign sign={{type: 'number', label: `+${sign.opIds?.length ?? 0}`}} size={FRAME.sign} filled={filled(sign)} />
+                ) : sign.kind === 'decide' ? (
+                  <MarkSign sign={{type: 'number', label: rows.find(row => row.key === sign.key)?.sign ?? '?'}} size={FRAME.sign} filled={filled(sign)} />
+                ) : (
+                  <View style={[styles.noteSign, filled(sign) ? styles.signCurrent : null]}>
+                    <NoteSign kind={sign.kind} />
+                  </View>
+                )}
+              </View>
             ))}
           </View>
-          {(layout?.signs ?? []).map(sign => (
-            <View key={`${sign.kind}:${sign.key}`} style={[styles.abs, {left: sign.x - FRAME.sign / 2, top: sign.y - FRAME.sign / 2}]}>
-              {sign.kind === 'change' ? (
-                <MarkSign sign={data.signs[sign.key] ?? {type: 'number', label: '?'}} size={FRAME.sign} filled={filled(sign)} />
-              ) : sign.kind === 'more' ? (
-                <MarkSign sign={{type: 'number', label: `+${sign.opIds?.length ?? 0}`}} size={FRAME.sign} filled={filled(sign)} />
-              ) : sign.kind === 'decide' ? (
-                <MarkSign sign={{type: 'number', label: '?'}} size={FRAME.sign} filled={filled(sign)} dashed />
-              ) : (
-                <View style={[styles.noteSign, filled(sign) ? styles.signCurrent : null]}>
-                  <NoteSign kind={sign.kind} />
-                </View>
-              )}
-            </View>
-          ))}
+          {(layout?.decide ?? []).filter(row => inPart(row.top)).map(row => {
+            const item = rows.find(entry => entry.key === row.key);
+            return (
+              <Pressable
+                key={row.key}
+                accessibilityRole="button"
+                accessibilityLabel={`To decide: ${item?.head ?? ''}`}
+                onPress={() => onOpen({kind: 'decide', key: row.key})}
+                style={[styles.abs, {left: FRAME.textLeft, top: row.top, width: frame.columnX + FRAME.sign - FRAME.textLeft, height: row.bottom - row.top}]}
+              />
+            );
+          })}
+        </Pressable>
+      </View>
+      {below.length > 0 ? (
+        <View style={[styles.abs, styles.partLine, {left: FRAME.textLeft, top: viewTop + viewHeight}]}>
+          <TextLink
+            label={['▾ Below', plural(belowCount(['change', 'more']), 'edit'), plural(belowCount(['decide']), 'to decide', 'to decide')].filter(Boolean).join(' · ')}
+            accessibilityLabel="Show the part of the page below"
+            onPress={() => turn(part + 1)}
+          />
         </View>
-      </Pressable>
-      {layout && decide.rows.length > 0 ? (
-        <DecideBlock
-          decide={decide}
-          top={layout.frame.textBottom + SPACING_BLOCK}
-          width={frame.panelX - FRAME.textLeft}
-          columnX={frame.columnX}
-          current={current?.kind === 'decide' ? current.id : null}
-          onOpen={key => onOpen({kind: 'decide', key})}
-        />
       ) : null}
       {renderPanel && layout ? renderPanel(layout.frame) : null}
     </View>
   );
 }
 
-const SPACING_BLOCK = 12;
-/** The hint's height on a page without text. */
-const EMPTY_HINT = 32;
-/**
- * Under the text: what waits for a decision, name and why on the left, its sign right in the
- * column. A tap opens the item; the last row of a long list stands for the rest as well.
- */
-function DecideBlock({
-  decide,
-  top,
-  width,
-  columnX,
-  current,
-  onOpen,
-}: {
-  decide: PageDecide;
-  top: number;
-  width: number;
-  columnX: number;
-  current: string | null;
-  onOpen: (key: string) => void;
-}): React.JSX.Element {
-  return (
-    <View style={[styles.decide, {top, left: FRAME.textLeft}]}>
-      <Text style={[styles.decideHead, {width}]}>To decide on this page · not applied with Apply page</Text>
-      {decide.rows.map((row, index) => {
-        const last = index === decide.rows.length - 1 && decide.more > 0;
-        return (
-          <Pressable
-            key={row.key}
-            accessibilityRole="button"
-            accessibilityLabel={`To decide: ${row.text}`}
-            onPress={() => onOpen(row.key)}
-            style={styles.decideRow}>
-            <Text style={[styles.decideText, {width: width - SPACING_BLOCK}]} numberOfLines={1}>
-              {row.text}
-              <Text style={styles.decideReason}>{` · ${last ? `and ${decide.more} more` : row.reason}`}</Text>
-            </Text>
-            <View style={[styles.abs, {left: columnX - FRAME.textLeft - FRAME.sign / 2}]}>
-              <MarkSign sign={{type: 'number', label: row.sign}} size={FRAME.sign} filled={current === row.key} />
-            </View>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
+/** "2 edits", "" for none. */
+function plural(count: number, one: string, many = `${one}s`): string {
+  return count === 0 ? '' : `${count} ${count === 1 ? one : many}`;
 }
 
 function Paragraph({
@@ -470,21 +530,6 @@ function Paragraph({
   );
 }
 
-function renderView(segments: DrawnSegment[]): React.ReactNode {
-  return segments.map((segment, index) => (
-    <Text
-      key={index}
-      style={[
-        segment.style === 'inserted' ? styles.bold : null,
-        segment.style === 'moved' ? styles.italic : null,
-        segment.style === 'muted' ? styles.muted : null,
-        segment.underline ? styles.underline : null,
-      ]}>
-      {segment.text}
-    </Text>
-  ));
-}
-
 /** The page's text as one string, for screen readers and tests. */
 export function pageViewText(paragraphs: ViewParagraph[]): string {
   return paragraphs.map(viewText).join('\n');
@@ -516,41 +561,18 @@ const styles = StyleSheet.create({
   aside: {
     color: COLORS.muted,
   },
-  bold: {
-    fontWeight: '700',
-  },
-  italic: {
-    fontStyle: 'italic',
-  },
-  muted: {
-    color: COLORS.muted,
-    fontStyle: 'italic',
-  },
-  underline: {
-    textDecorationLine: 'underline',
-  },
-  decide: {
-    position: 'absolute',
+  window: {
+    left: 0,
     right: 0,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    overflow: 'hidden',
   },
-  decideHead: {
-    height: DECIDE_HEAD,
-    lineHeight: DECIDE_HEAD,
-    fontSize: FONT.small,
-    color: COLORS.muted,
+  layer: {
+    left: 0,
+    right: 0,
   },
-  decideRow: {
-    height: DECIDE_ROW,
+  partLine: {
+    height: PART_LINE,
     justifyContent: 'center',
-  },
-  decideText: {
-    fontSize: FONT.small,
-    color: COLORS.text,
-  },
-  decideReason: {
-    color: COLORS.muted,
   },
   noteSign: {
     transform: [{scale: 0.75}],

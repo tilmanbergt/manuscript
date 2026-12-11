@@ -70,11 +70,15 @@ export function penTextOf(state: PenTextState | undefined): string {
   return (state.correctedText ?? state.text).trim();
 }
 
-/** A change's pen edit text: where it stands and the text once it is ready ('' before). */
-export function penTextFor(change: Change, penStates: Record<string, PenTextState>): {status: PenOperationStatus; text: string} {
-  const state = change.owner ? penStates[change.owner.penEditId] : undefined;
+/** A pen edit's text: where it stands and the text once it is ready ('' before). */
+export function penTextNow(state: PenTextState | undefined): {status: PenOperationStatus; text: string} {
   const status = penOperationStatus(state);
   return {status, text: status === 'ready' ? penTextOf(state) : ''};
+}
+
+/** A change's pen edit text (`penTextNow`). */
+export function penTextFor(change: Change, penStates: Record<string, PenTextState>): {status: PenOperationStatus; text: string} {
+  return penTextNow(change.owner ? penStates[change.owner.penEditId] : undefined);
 }
 
 /** What the review shows in place of a pen edit's text that isn't there yet. */

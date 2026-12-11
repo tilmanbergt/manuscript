@@ -14,7 +14,7 @@ import type {
   TextMutationPlan,
 } from '../markerTypes';
 import {closeUpConflicts} from './kinds/closeUp';
-import type {RowOptions} from './kinds/common';
+import {penTextNow, type RowOptions} from './kinds/common';
 import {KINDS} from './kinds';
 import {newParagraphOf} from './kinds/insert';
 import {resolveJoins} from './kinds/join';
@@ -211,10 +211,11 @@ export function assembleMarkerPreview(
 
   const shownStrokes = new Set(changes.flatMap(change => change.strokes));
   // Strokes a change took along (a loop, a vertical) have their own refusal: not shown then.
+  // Tagged text waiting for its place carries its text as it reads now, for the page's To decide list.
   const toDecide: ToDecideItem[] = [
     ...base.toDecide.filter(item => item.kind !== 'unclear' || !(item.strokeNums ?? []).every(num => shownStrokes.has(num))),
     ...[...swapsLeftOut, ...leftOut].map(({change, reason}) => leftOutItem(change, reason, base.markPoints, originals.get(change.uuid) ?? '')),
-  ];
+  ].map(item => (item.penEditId ? {...item, newText: penTextNow(penStates[item.penEditId])} : item));
   const penEditIds = ready.flatMap(change => (change.owner ? [change.owner.penEditId] : []));
   const applyPlan: EditMarkerApplyPlan | null =
     textMutations.length > 0 || insertions.length > 0
@@ -262,3 +263,4 @@ export function assembleMarkerPreview(
     pendingCount,
   };
 }
+
