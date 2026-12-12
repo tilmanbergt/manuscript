@@ -202,6 +202,20 @@ describe('close-up arc (§6, §7)', () => {
     expect(analyzeArc(path([160, 110], [185, 111], [190, 125]))).toBeNull();
   });
 
+  it('reads an arc deeper on one side, and takes it from the V test when it is flat', () => {
+    // A device case: 47 × 12 px under "in to", its lowest point a quarter of the way along.
+    const uneven: Point[] = [];
+    for (let step = 0; step <= 32; step += 1) {
+      const x = 794 + (47 * step) / 32;
+      const t = x <= 807 ? (x - 794) / 13 : (841 - x) / 34;
+      uneven.push({x, y: 1144 - (3 * step) / 32 + 10.5 * Math.sin((t * Math.PI) / 2)});
+    }
+    expect(analyzeArc(uneven)).toMatchObject({opening: 'up'});
+    expect(analyzeCaret(uneven)).toBeNull();
+    // A flat V with a sharp tip stays a caret.
+    expect(analyzeCaret(path([794, 1141], [817, 1153], [841, 1141]))).toMatchObject({direction: 'down'});
+  });
+
   it('closes the one gap under the arc', () => {
     const under = analyzeArc(arc(158, 186, 112, 8))!;
     expect(placeArc(under, LINE)).toEqual({kind: 'gap', uuid: 'b1', lineIndex: 0, start: 7, end: 8});

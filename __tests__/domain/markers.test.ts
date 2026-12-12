@@ -2,6 +2,7 @@ import {createEditMarkerBackupPayload} from '../../src/domain/backupPayload';
 import {
   buildRecognizeRect,
   buildStrokeStats,
+  diagnosticPoints,
   isSupportedEditMarkerElement,
 } from '../../src/domain/markerStrokes';
 import {
@@ -33,6 +34,12 @@ describe('marker strokes', () => {
     expect(stats.straightness).toBe(1);
     expect(stats.angleDeg).toBeCloseTo(2.29, 2);
     expect(buildStrokeStats([{x: 1, y: 1}])).toBeNull();
+  });
+
+  it('keeps the points of small strokes only, for replaying a mark', () => {
+    expect(diagnosticPoints([{x: 794.04, y: 1144}, {x: 807.26, y: 1153}, {x: 841, y: 1141}])).toEqual([[794, 1144], [807.3, 1153], [841, 1141]]);
+    expect(diagnosticPoints([{x: 100, y: 200}, {x: 400, y: 210}])).toBeNull();
+    expect(diagnosticPoints([{x: 1, y: 1}])).toBeNull();
   });
 
   it('reads the recognition rectangle only when all four corners are numbers', () => {

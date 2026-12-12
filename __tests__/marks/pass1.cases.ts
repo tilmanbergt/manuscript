@@ -14,6 +14,7 @@ import {
   step,
   strike,
   swap,
+  unevenArc,
   verticals,
   type Drawn,
 } from './build';
@@ -62,6 +63,17 @@ export const TABLES: Record<string, Case[]> = {
       expect: [{kinds: ['strikeVerticals'], strokes: ['s1', 's2', 's3']}],
     },
     {
+      // The lower ends of the verticals 20 px apart: near enough to join as a caret's tip, but
+      // nearly parallel and the strike's own (a device case: "'s" of "There's").
+      name: 'a short strike between two verticals whose lower ends nearly meet: no caret',
+      strokes: [
+        [path([[270, Y - 23], [277, Y + 22]], 1.3)],
+        [path([[273, Y + 4], [295, Y]], 1.6)],
+        [path([[293, Y - 23], [297, Y + 20]], 1.6)],
+      ],
+      expect: [{kinds: ['strikeVerticals'], strokes: ['s2', 's1', 's3']}],
+    },
+    {
       name: 'a loop after the strike: a replace mark',
       strokes: [strike(180, 250, Y), loop(270, Y)],
       expect: [{kinds: ['replaceLoop'], strokes: ['s1', 's2'], anchors: [[180, Y + 1], [250, Y + 1]]}],
@@ -96,6 +108,11 @@ export const TABLES: Record<string, Case[]> = {
   caret: [
     {name: 'a ∧', strokes: [caret('up', {x: 250, y: 246})], expect: [{kinds: ['caret'], strokes: ['s1'], anchors: [[250, 246]], direction: 'up'}]},
     {name: 'a V', strokes: [caret('down', {x: 250, y: 206})], expect: [{kinds: ['caret'], strokes: ['s1'], anchors: [[250, 206]], direction: 'down'}]},
+    {
+      name: 'a flat V with a sharp tip stays a caret',
+      strokes: [[path([[200, 194], [224, 206], [248, 194]])]],
+      expect: [{kinds: ['caret'], strokes: ['s1'], anchors: [[224, 206]], direction: 'down'}],
+    },
     {name: 'a ∧ in two strokes', strokes: [caretInTwo('up', {x: 250, y: 246})], expect: [{kinds: ['caret'], strokes: ['s1', 's2'], direction: 'up'}]},
     {
       name: 'with an empty circle for its number',
@@ -158,6 +175,12 @@ export const TABLES: Record<string, Case[]> = {
       expect: [{kinds: ['closeUp', 'strike'], strokes: ['s1'], anchors: [[220, 246], [290, 246]]}],
     },
     {name: 'an arc over a gap', strokes: [arc(220, 290, 210, 'up')], expect: [{kinds: ['closeUp', 'strike'], strokes: ['s1']}]},
+    {
+      // Small enough for a flat V and deeper on its left (a device case under "in to").
+      name: 'a short arc deeper on one side is a close-up, not a V',
+      strokes: [unevenArc({x: 794, y: 252}, {x: 841, y: 249}, 807, 10.5)],
+      expect: [{kinds: ['closeUp', 'strike'], strokes: ['s1']}],
+    },
   ],
   swap: [
     {

@@ -241,7 +241,24 @@ export function readParagraphMark(
   return upright ? {reading: caretReading([stroke], shape, {upright})} : {bare: true, reason: BARE_STEP_REASON};
 }
 
-/** The V and ∧ carets among the strokes: one stroke each, or two short strokes meeting at the tip. */
+/**
+ * The verticals at the two ends of a strike among the strokes (an exact mark |-|): they are that
+ * strike's, never the legs of a two-stroke caret.
+ */
+function strikeVerticals(strokes: MarkStroke[]): Set<MarkStroke> {
+  const taken = new Set<MarkStroke>();
+  for (const stroke of strokes) {
+    if (isStrikeStroke(stroke, strokes)) {
+      verticalsFor(stroke, strokes).forEach(vertical => taken.add(vertical));
+    }
+  }
+  return taken;
+}
+
+/**
+ * The V and ∧ carets among the strokes: one stroke each, or two short strokes meeting at the tip
+ * that are not the verticals of a strike.
+ */
 export function findCarets(strokes: MarkStroke[]): Array<{legs: MarkStroke[]; shape: CaretShape}> {
   const carets: Array<{legs: MarkStroke[]; shape: CaretShape}> = [];
   for (const stroke of strokes) {
@@ -251,11 +268,13 @@ export function findCarets(strokes: MarkStroke[]): Array<{legs: MarkStroke[]; sh
     }
   }
   // Only strokes of a caret's size can be its legs; handwriting elsewhere is skipped quickly.
+  const verticals = strikeVerticals(strokes);
   const small = strokes.filter(
     stroke =>
       !!stroke.points &&
       !stroke.straightLine &&
       !carets.some(caret => caret.legs.includes(stroke)) &&
+      !verticals.has(stroke) &&
       Math.max(stroke.rect.right - stroke.rect.left, stroke.rect.bottom - stroke.rect.top) <= CARET_MAX_SIZE,
   );
   for (let i = 0; i < small.length; i += 1) {

@@ -43,6 +43,9 @@ The Review becomes one page you work on: the page as it will read after Apply, e
 
 - Two messages still pointed to the Outline: a failed title after an import now says Settings → Structure → Restore titles, and the folder setup no longer asks you to move files in the Outline.
 - A punctuation circle drawn just below a flat ∧ (or above a V) is read with it, as it is between the legs; before, the mark was ignored. A ∧ or V at the text with no tagged text and no filled circle is listed under To decide ("Caret without text") instead of being passed over.
+- A short strike between two verticals over one or two letters (`|-|`) deletes exactly those letters; before, the two verticals were read as a caret when their lower ends were close, and the strike was left over as "too short".
+- A small close-up arc ‿ under a word gap closes the gap, also when it is deeper on one side; before, a flat arc could be read as a V ("Caret without text"). A flat V with a sharp tip stays a caret.
+- Write Diagnostic Data keeps the points of small strokes (marks), so a mark that was read wrongly can be replayed.
 - A slash at a natural slant takes the letter it is drawn through (read where it crosses the small letters) and asks "check the place" only when it crosses close to the next letter; before, nearly every slanted slash asked to check the letter.
 - A flat caret (a < beside the text or a V on a line, wider than tall) with tagged text is an insertion; before, it could be taken for a strike and the text became a replacement under To decide. A strike now runs one way; a small hook at its end is fine.
 - A mark in a long paragraph that NOTE wraps over several lines changes the marked word; before, after a tight line break it could change the word after it (e.g. a delete in "almaganate" removed letters of "into"). The width adjustment in Settings is now 38 px; a setting still at the old 30 px is raised once.
