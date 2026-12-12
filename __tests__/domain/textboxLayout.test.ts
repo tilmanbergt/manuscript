@@ -8,7 +8,7 @@ import {
 
 describe('textbox layout without the device', () => {
   it('narrows the measured width by the calibrated adjustment, but not below 24 px', () => {
-    expect(getRequestedWidth(500, DEFAULT_TEXTBOX_MEASUREMENT_CALIBRATION)).toBe(470);
+    expect(getRequestedWidth(500, DEFAULT_TEXTBOX_MEASUREMENT_CALIBRATION)).toBe(462);
     expect(getRequestedWidth(40, DEFAULT_TEXTBOX_MEASUREMENT_CALIBRATION)).toBe(24);
   });
 

@@ -9,7 +9,7 @@ import {applyUserLayer, chosenReading, type UserLayer} from '../../src/domain/ma
 
 const at = {uuid: 'tb1', numInPage: 1, lineIndex: 0, start: 4, end: 7};
 const placed: Place = {ok: true, ...at};
-const open: Place = {ok: false, reason: 'The marker crosses multiple rendered lines.', guess: at, onText: true};
+const open: Place = {ok: false, reason: 'The strike runs over more than one line.', guess: at, onText: true};
 const lost: Place = {ok: false, reason: 'Its mark is no longer on the page.', guess: null, onText: false};
 const TEXT = 'the big red car'.length;
 

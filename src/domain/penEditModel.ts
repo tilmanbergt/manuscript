@@ -30,6 +30,9 @@ export type PenEditStrokeData = {
   strokes: StoredStroke[];
 };
 
+/** Why text in brackets waits: no sign after the brackets, or a circle without a mark. */
+export type BracketWait = 'noSign' | 'noMark';
+
 /**
  * What a pen edit is paired with. A tagged union so later mark kinds (the caret of
  * technical-design-pen-edits.md §8) need no change to stored entries.
@@ -139,6 +142,11 @@ export type PenEditEntry = {
    * paragraph where its handwriting starts (technical-design-fine-marks.md §8). Missing: by its mark.
    */
   placement?: 'here';
+  /**
+   * Handwriting in brackets `[ ]` (technical-design-bracket-text.md §7) that waits under To decide:
+   * no `+` or circle was drawn after the brackets, or a circle had no mark right before the text.
+   */
+  bracket?: BracketWait;
   /**
    * Here on a mark whose place stayed open (technical-design-mark-dialogue.md §2.7): the review
    * takes the nearest place it found. Part of the user layer, not of the page's fingerprint.
@@ -289,6 +297,7 @@ export function parsePenEditEntry(value: unknown): PenEditEntry | null {
     awaitingMark: parseAwaitingMark(value.awaitingMark),
     edges: parseEdges(value.edges),
     ...(value.placement === 'here' ? {placement: 'here' as const} : {}),
+    ...(value.bracket === 'noSign' || value.bracket === 'noMark' ? {bracket: value.bracket} : {}),
     ...(value.confirmed === true ? {confirmed: true} : {}),
     ...(isNoteKind(kind) ? {note: parseNoteInfo(value.note)} : {}),
     ...(isString(value.copyOf) && value.copyOf ? {copyOf: value.copyOf} : {}),

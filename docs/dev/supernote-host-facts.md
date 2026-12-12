@@ -191,8 +191,10 @@ Library: `sn-plugin-lib` 0.2.3.
   until the user edits it. New textboxes from the plugin get the system font's path, and a
   textbox without one is measured in it (`NOTE_SYSTEM_FONT_PATH`).
 - The NOTE app wraps textbox text a little earlier than an Android `StaticLayout` of the same
-  width. `supernote/textboxMetrics.ts` measures with a width reduced by 30 px
-  (`widthAdjustment`), calibrated on the device.
+  width. `supernote/textboxMetrics.ts` measures with a width reduced by 38 px
+  (`widthAdjustment`), calibrated on the device. With 30 px, a paragraph of Andika 36 on the
+  A5 X wrapped one word later than in NOTE, and marks on the following lines hit the next word;
+  35 and 38 matched. Systematic measurement across fonts and devices: issue #89.
 - The NOTE app draws every explicit empty line in a textbox taller than a `StaticLayout` does.
   `estimateTextboxHeight` in `supernote/textboxMetrics.ts` adds an extra step per empty line
   (`getExtraLineStep`).
@@ -202,8 +204,8 @@ Library: `sn-plugin-lib` 0.2.3.
   on its main thread, a SIGSEGV in its binder thread); NOTE closes and the DOC app comes to the
   front. The pen-edit tag waits until 0.9 s after closing the lasso (`LASSO_SETTLE_MS`).
 - **Text is drawn inside a margin of the textbox.** NOTE starts a textbox's text about 15–18 px
-  right of `textRect.left` (36 px font, A5 X2), and the line width is about 30 px less than the
-  rect. Measurements place words from `textLeftX` = left + X offset + width adjustment / 2.
+  right of `textRect.left` (36 px font, A5 X2; 18 px with Andika 36 on the A5 X), and the line
+  width is about 35–40 px less than the rect. Measurements place words from `textLeftX` = left + X offset + width adjustment / 2.
 
 ## 5. Unknowns and possible problems
 

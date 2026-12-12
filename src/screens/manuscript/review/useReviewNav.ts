@@ -1,62 +1,62 @@
 /**
- * One navigation for both Review modes (technical-design-page-review.md §6): the page shown, the
- * mode (List or Page, remembered), the List's tab and its current item per list, and whether the
- * List was opened by a tap on the page. ‹ Page › turns pages, ‹ Edits › goes to the previous or
- * next page with changes or To decide items (§18), reading an unread page on the way and going
- * on when it has none; in the List the new page's first item becomes current.
+ * The Review's navigation (technical-design-page-workspace.md §4.2): the page shown and what the
+ * panel shows (its subject; null = closed). ‹ Page › turns pages, ‹ Edits › goes to the previous
+ * or next page with changes or To decide items, reading an unread page on the way and going on
+ * when it has none. The panel's ‹ › step through the page's items top to bottom; › on the last
+ * one goes on to the next page with edits and opens its first item. A page turn closes the panel.
  */
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import type {Hit} from '../../../domain/pageView/pageViewHits';
-import {firstItemOfPage, navItemsOf, pageWithEdits, type NavItem} from '../../../domain/pageView/reviewNav';
+import {navItemsOf, pageWithEdits, stepOnPage, topItemOfPage, type NavItem, type NavList} from '../../../domain/pageView/reviewNav';
 import {unreadPages} from '../../../domain/manuscriptPages';
-import type {ReviewMode} from '../../../domain/settingsModel';
-import {getSettings, updateSettings} from '../../../storage/settingsFile';
 import {requestEinkRefresh} from '../../../utils/screenRefresh';
 import type {ManuscriptReview} from '../useManuscriptReview';
 
-export type ReviewList = 'text' | 'marks' | 'decide' | 'notes';
+/**
+ * What the panel shows: a change, a To decide item or a note (by its key in the review's lists),
+ * a paragraph (by its place: page and number on the page, which stay when its block key changes)
+ * or the contents.
+ */
+export type Subject =
+  | {kind: NavList; key: string}
+  | {kind: 'paragraph'; page: number; numInPage: number}
+  | {kind: 'contents'};
+
+/** One string per subject, for effects that run when it changes. */
+export const subjectKey = (subject: Subject | null): string | null =>
+  !subject ? null : subject.kind === 'paragraph' ? `paragraph:${subject.page}:${subject.numInPage}` : subject.kind === 'contents' ? 'contents' : subject.key;
+
+const isItem = (subject: Subject | null): subject is {kind: NavList; key: string} =>
+  !!subject && subject.kind !== 'paragraph' && subject.kind !== 'contents';
 
 export type ReviewNav = {
-  mode: ReviewMode;
   page: number;
   pageCount: number;
-  /** The List's tab chosen; null: New text when it has changes, else Marks. */
-  list: ReviewList | null;
-  /** The current change (entry key), To decide item and note (their list keys). */
-  changeKey: string | null;
-  decideKey: string | null;
-  noteKey: string | null;
-  fromTap: boolean;
+  subject: Subject | null;
   /** ‹ Edits › waits for this page to be read. */
   readingFor: number | null;
-  setMode: (mode: ReviewMode) => void;
-  setList: (list: ReviewList) => void;
-  select: (list: ReviewList, key: string) => void;
+  open: (subject: Subject | null) => void;
+  /** A tap on the page: what it hit, on the page shown. */
+  openHit: (hit: Hit) => void;
+  close: () => void;
   showPage: (page: number) => void;
-  /** A paragraph's page (from the Outline), its first change current once the page is read. */
-  showParagraph: (page: number, numInPage: number) => void;
   turnPage: (direction: 1 | -1) => void;
-  /** Turns to a page; in the List its first item becomes current. */
   turnTo: (page: number) => void;
   /** ‹ Edits ›: the previous or next page with changes or To decide items. */
   stepEdits: (direction: 1 | -1) => void;
   canStepEdits: (direction: 1 | -1) => boolean;
-  openHit: (hit: Hit) => void;
-  backToPage: () => void;
+  /** The panel's ‹ ›: the page's previous or next item; past the last, the next page with edits. */
+  stepItem: (direction: 1 | -1) => void;
+  canStepItem: (direction: 1 | -1) => boolean;
 };
 
 export function useReviewNav(review: ManuscriptReview): ReviewNav {
   const {note, pages, view, readPages} = review;
   const pageCount = note?.pageCount ?? 0;
-  const [mode, setModeState] = useState<ReviewMode>(() => getSettings().review.mode);
   const [page, setPage] = useState<number>(note?.currentPage ?? 0);
-  const [list, setListState] = useState<ReviewList | null>(null);
-  const [changeKey, setChangeKey] = useState<string | null>(null);
-  const [decideKey, setDecideKey] = useState<string | null>(null);
-  const [noteKey, setNoteKey] = useState<string | null>(null);
-  const [fromTap, setFromTap] = useState(false);
-  const [pending, setPending] = useState<{direction: 1 | -1; page: number} | null>(null);
-  const [target, setTarget] = useState<{page: number; numInPage: number} | null>(null);
+  const [subject, setSubject] = useState<Subject | null>(null);
+  // ‹ Edits › waiting for a page to be read; `open`: open its first item once there.
+  const [pending, setPending] = useState<{direction: 1 | -1; page: number; open: boolean} | null>(null);
 
   // The note opens on its current page once it is known.
   const currentPage = note?.currentPage;
@@ -72,8 +72,8 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
         view.entries.map(entry => ({
           key: entry.key,
           page: entry.page,
-          textboxUuid: entry.operation.targetTextboxUuid,
-          textStart: entry.operation.textStart,
+          textboxUuid: entry.change.uuid,
+          textStart: entry.change.textStart,
         })),
         view.toDecide.map(entry => ({key: entry.key, page: entry.page, rect: entry.item.rect})),
         view.notes.map(entry => ({key: entry.key, page: entry.page, rect: entry.row.rect})),
@@ -88,35 +88,20 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
   );
   const unread = useMemo(() => unreadPages(pageCount, pages), [pageCount, pages]);
 
-  const listOfChange = useCallback(
-    (key: string): ReviewList => (view.entries.find(entry => entry.key === key)?.operation.penEditId ? 'text' : 'marks'),
-    [view.entries],
-  );
-  const makeCurrent = useCallback(
-    (item: NavItem | null) => {
-      if (!item) {
-        setChangeKey(null);
-        return;
-      }
-      if (item.list === 'change') {
-        setListState(listOfChange(item.key));
-        setChangeKey(item.key);
-      } else if (item.list === 'decide') {
-        setListState('decide');
-        setDecideKey(item.key);
-      } else {
-        setListState('notes');
-        setNoteKey(item.key);
-      }
-    },
-    [listOfChange],
-  );
+  // The subject goes when its item does (dropped, applied, read again without it).
+  useEffect(() => {
+    if (isItem(subject) && !items.some(item => item.key === subject.key)) {
+      setSubject(null);
+    }
+  }, [items, subject]);
 
   const read = useCallback((at: number) => readPages([at]), [readPages]);
+  const subjectOf = (item: NavItem | null): Subject | null => (item ? {kind: item.list, key: item.key} : null);
 
   const showPage = useCallback(
     (at: number) => {
       setPage(at);
+      setSubject(null);
       if (unread.includes(at)) {
         read(at);
       }
@@ -125,16 +110,7 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
     [read, unread],
   );
 
-  const turnTo = useCallback(
-    (next: number) => {
-      showPage(next);
-      setFromTap(false);
-      if (mode === 'list') {
-        makeCurrent(firstItemOfPage(items, next));
-      }
-    },
-    [items, makeCurrent, mode, showPage],
-  );
+  const turnTo = useCallback((next: number) => showPage(next), [showPage]);
   const turnPage = useCallback(
     (direction: 1 | -1) => {
       const next = Math.min(pageCount - 1, Math.max(0, page + direction));
@@ -145,24 +121,31 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
     [page, pageCount, turnTo],
   );
 
-  const step = useCallback(
-    (direction: 1 | -1) => {
-      const next = pageWithEdits(items, page, direction, unread);
+  /** Goes to the next page with edits from `from`; with `open`, its first item opens. */
+  const goToEdits = useCallback(
+    (from: number, direction: 1 | -1, open: boolean) => {
+      const next = pageWithEdits(items, from, direction, unread);
       if (!next) {
         return;
       }
       if (next.kind === 'read') {
-        setPending({direction, page: next.page});
+        setPending({direction, page: next.page, open});
         setPage(next.page);
+        setSubject(null);
         read(next.page);
         requestEinkRefresh();
         return;
       }
       setPending(null);
-      turnTo(next.page);
+      showPage(next.page);
+      if (open) {
+        setSubject(subjectOf(topItemOfPage(items, next.page)));
+      }
     },
-    [items, page, read, turnTo, unread],
+    [items, read, showPage, unread],
   );
+
+  const stepEdits = useCallback((direction: 1 | -1) => goToEdits(page, direction, false), [goToEdits, page]);
 
   // ‹ Edits › that waited for a page goes on once the page is read: it stays when the page has
   // changes or To decide items, else it goes on from there.
@@ -173,116 +156,78 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
     }
     setPending(null);
     if (items.some(item => item.page === pending.page && item.list !== 'note')) {
-      turnTo(pending.page);
+      showPage(pending.page);
+      if (pending.open) {
+        setSubject(subjectOf(topItemOfPage(items, pending.page)));
+      }
       return;
     }
-    const next = pageWithEdits(items, pending.page, pending.direction, unread);
-    if (next?.kind === 'page') {
-      turnTo(next.page);
-    } else if (next?.kind === 'read') {
-      setPending({direction: pending.direction, page: next.page});
-      setPage(next.page);
-      read(next.page);
-      requestEinkRefresh();
-    }
-  }, [items, pending, pendingState, read, turnTo, unread]);
-
-  const showParagraph = useCallback(
-    (at: number, numInPage: number) => {
-      setFromTap(false);
-      setTarget({page: at, numInPage});
-      showPage(at);
-    },
-    [showPage],
-  );
-  // The paragraph's first change becomes current once its page is read.
-  const targetReview = target ? pages[target.page] : undefined;
-  useEffect(() => {
-    if (!target || targetReview?.state !== 'read') {
-      return;
-    }
-    setTarget(null);
-    const uuid = targetReview.preview.pageText?.textboxes.find(item => item.numInPage === target.numInPage)?.uuid;
-    const first = view.entries
-      .filter(entry => entry.page === target.page && entry.operation.targetTextboxUuid === uuid)
-      .map(entry => items.find(item => item.list === 'change' && item.key === entry.key))
-      .filter((item): item is NavItem => !!item)
-      .sort((a, b) => a.y - b.y)[0];
-    // A paragraph without changes: its page, nothing current (nothing unrelated framed).
-    makeCurrent(first ?? null);
-  }, [items, makeCurrent, target, targetReview, view.entries]);
+    goToEdits(pending.page, pending.direction, pending.open);
+  }, [goToEdits, items, pending, pendingState, showPage]);
 
   const canStepEdits = useCallback(
     (direction: 1 | -1) => pageWithEdits(items, page, direction, unread) !== null,
     [items, page, unread],
   );
 
-  const setMode = useCallback((next: ReviewMode) => {
-    setFromTap(false);
-    setModeState(next);
-    updateSettings(settings => ({...settings, review: {mode: next}}));
+  const stepItem = useCallback(
+    (direction: 1 | -1) => {
+      if (!isItem(subject)) {
+        return;
+      }
+      const next = stepOnPage(items, subject.key, direction);
+      if (next) {
+        setSubject(subjectOf(next));
+        requestEinkRefresh();
+      } else if (direction === 1) {
+        goToEdits(page, 1, true);
+      }
+    },
+    [goToEdits, items, page, subject],
+  );
+  const canStepItem = useCallback(
+    (direction: 1 | -1) =>
+      isItem(subject) && (stepOnPage(items, subject.key, direction) !== null || (direction === 1 && canStepEdits(1))),
+    [canStepEdits, items, subject],
+  );
+
+  const open = useCallback((next: Subject | null) => {
+    setSubject(next);
     requestEinkRefresh();
   }, []);
 
   const openHit = useCallback(
     (hit: Hit) => {
       if (hit.kind === 'change') {
-        const entry = view.entries.find(item => item.page === page && item.operation.id === hit.opId);
-        if (!entry) {
-          return;
+        const entry = view.entries.find(item => item.page === page && item.change.id === hit.opId);
+        if (entry) {
+          open({kind: 'change', key: entry.key});
         }
-        setListState(entry.operation.penEditId ? 'text' : 'marks');
-        setChangeKey(entry.key);
       } else if (hit.kind === 'decide') {
-        setListState('decide');
-        setDecideKey(`${page}:${hit.key}`);
+        open({kind: 'decide', key: `${page}:${hit.key}`});
       } else {
-        setListState('notes');
-        setNoteKey(`${page}:note:${hit.key}`);
+        open({kind: 'note', key: `${page}:note:${hit.key}`});
       }
-      setFromTap(true);
-      setModeState('list');
-      requestEinkRefresh();
     },
-    [page, view.entries],
+    [open, page, view.entries],
   );
 
-  const backToPage = useCallback(() => {
-    setFromTap(false);
-    setModeState('page');
-    requestEinkRefresh();
-  }, []);
-
-  const select = useCallback((at: ReviewList, key: string) => {
-    if (at === 'decide') {
-      setDecideKey(key);
-    } else if (at === 'notes') {
-      setNoteKey(key);
-    } else {
-      setChangeKey(key);
-    }
-  }, []);
+  const close = useCallback(() => open(null), [open]);
 
   return {
-    mode,
     page,
     pageCount,
-    list,
-    changeKey,
-    decideKey,
-    noteKey,
-    fromTap,
+    subject,
     readingFor: pending?.page ?? null,
-    setMode,
-    setList: setListState,
-    select,
+    open,
+    openHit,
+    close,
     showPage,
-    showParagraph,
     turnPage,
     turnTo,
-    stepEdits: step,
+    stepEdits,
     canStepEdits,
-    openHit,
-    backToPage,
+    stepItem,
+    canStepItem,
   };
 }

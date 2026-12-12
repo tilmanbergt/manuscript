@@ -1,40 +1,22 @@
-import type {Element, TextBox} from 'sn-plugin-lib';
+import type {Element} from 'sn-plugin-lib';
 import {withHeadingMark} from '../domain/blockTag';
 import {relevel} from '../domain/headingRule';
 import type {HeadingLevel} from '../domain/headingText';
 import {styleForLevel, type LevelStyle} from '../domain/importSettings';
-import {createOutlineBackupPayload} from '../domain/backupPayload';
-import {
-  layoutAside,
-  layoutNote,
-  shiftedPage,
-  type NoteRebuild,
-  type PageFrame,
-  type Placement,
-} from '../domain/outlineLayout';
+import {layoutAside, layoutNote, type NoteRebuild, type PageFrame, type Placement} from '../domain/outlineLayout';
 import type {OutlineBlock} from '../domain/outlineModel';
 import type {PlannedOrder} from '../domain/outlinePlan';
-import {isPenEditDecoration} from '../domain/penEditTags';
 import {startsPage, textArea} from '../domain/pageLayout';
 import {plural} from '../domain/plural';
-import {isNormalTextElement} from '../domain/textboxEditPlan';
-import {planTakeover, takeoverNote} from '../domain/noteTitlesPlan';
-import {ELEMENT_TYPE_TITLE, type PageElementData, type Rect, type TextboxData} from '../domain/textboxModel';
-import {writeBackupFile} from '../storage/backupFile';
+import {takeoverNote} from '../domain/noteTitlesPlan';
+import type {Rect, TextboxData} from '../domain/textboxModel';
 import {getSettings} from '../storage/settingsFile';
+import {readPageSizeForDiagnostics} from '../supernote/noteElements';
+import {textboxStyle, type StyledTextboxInsert} from '../supernote/noteTextInsertion';
 import {estimateTextboxHeight} from '../supernote/textboxMetrics';
-import {syncTitles, takeOverTitles, unwrittenMarked} from './titleSync';
 import {ASIDE_DIVIDER_KEY, asideDividerBlock, asideDividerInsert} from './asideArea';
-import {deletePageElements, modifyPageElements, readPageElements, readNotePageCount, readPageSizeForDiagnostics, saveNote} from '../supernote/noteElements';
-import {recycleElements} from '../supernote/sdkElements';
-import {rememberWrittenPages} from './manuscriptCache';
-import {
-  appendNotePages,
-  insertNotePages,
-  insertTextboxesIntoFile,
-  textboxStyle,
-  type StyledTextboxInsert,
-} from '../supernote/noteTextInsertion';
+import {rewritePages, type TextElement} from './pageRewrite';
+import {HANDWRITING_IN_THE_WAY, hasLooseHandwriting, readTouchedPages, type RebuildBlocker, type ReviewPages} from './rewriteCheck';
 
 /**
  * Applying the Outline's planned changes (technical-design-manuscript.md §5.4–§5.5,
@@ -43,25 +25,9 @@ import {
  * rewrites the textbox's #s and gives it the import's style for its level; if that makes it taller,
  * its page is laid out again from there. A textbox that stays on its page only gets a new place
  * (it keeps its number and tag); one that goes to another page is written there again with its
- * style and tag, then removed from where it was. One backup of every textbox on the pages touched,
+ * style and tag, then removed from where it was. One backup of every textbox on the pages touched (when Settings asks for backups),
  * one save before anything changes, our titles put right afterwards.
  */
-
-type TextElement = Element & {textBox: TextBox};
-
-/** What the Review knows about the pages, for the check. */
-export type ReviewPages = {
-  /** Edits waiting, per page read. */
-  pendingByPage: Map<number, number>;
-  /** Pages the Review hasn't read yet. */
-  unread: number[];
-};
-
-export type RebuildBlocker = {
-  page: number;
-  reason: string;
-  kind: 'edits' | 'unread' | 'handwriting' | 'plan';
-};
 
 export type RebuildCheck = {
   layout: NoteRebuild | null;
@@ -170,7 +136,6 @@ export async function checkRebuild(
   aside.delete(ASIDE_DIVIDER_KEY);
 
   const blockers: RebuildBlocker[] = [];
-  let takeover = 0;
   if (legacy && layout?.dividerPage == null && (layout || planned.aside.length > 0)) {
     const first = blocks.find(block => block.aside);
     blockers.push({
@@ -179,49 +144,12 @@ export async function checkRebuild(
       reason: 'set-aside text shares this page with the text: move it to a page of its own with the lasso first',
     });
   }
-  for (const page of pages) {
-    if (review.unread.includes(page)) {
-      blockers.push({
-        page,
-        kind: 'unread',
-        reason:
-          'not read in the Review yet: read it first, so no edits are lost',
-      });
-      continue;
-    }
-    const pending = review.pendingByPage.get(page) ?? 0;
-    if (pending > 0) {
-      blockers.push({
-        page,
-        kind: 'edits',
-        reason: `${plural(pending, 'edit')} waiting: apply or drop them first`,
-      });
-    }
-    const elements = await readPageElements(notePath, page);
-    try {
-      takeover += planTakeover(elements as unknown as PageElementData[], new Date()).titles.length;
-      if (!rebuilt.has(page)) {
-        // Only headings change here, in place: nothing on the page moves.
-        continue;
-      }
-      const loose = elements.filter(
-        element =>
-          !isNormalTextElement(element) &&
-          !isPenEditDecoration(element) &&
-          element.type !== ELEMENT_TYPE_TITLE,
-      ).length;
-      if (loose > 0) {
-        blockers.push({
-          page,
-          kind: 'handwriting',
-          reason:
-            'handwriting outside textboxes would stay where it is while the text moves: lasso it into a textbox, move it off the page, or erase it',
-        });
-      }
-    } finally {
-      await recycleElements(elements);
-    }
-  }
+  const read = await readTouchedPages(notePath, pages, review, (page, elements) =>
+    // A page whose headings only change in place keeps everything where it is.
+    rebuilt.has(page) && hasLooseHandwriting(elements) ? {page, kind: 'handwriting', reason: HANDWRITING_IN_THE_WAY} : null,
+  );
+  blockers.push(...read.blockers);
+  const takeover = read.takeover;
   return {layout, levels, aside, divider, pages, frame, blockers, takeover};
 }
 
@@ -249,157 +177,79 @@ export async function applyOutlinePlan(
   planned: PlannedOrder,
   check: RebuildCheck,
   onProgress: (message: string) => void,
-): Promise<{message: string; backupPath: string}> {
+): Promise<{message: string; backupPath: string | null}> {
   if (check.blockers.length > 0) {
     throw new Error('Something on these pages is in the way of the changes.');
   }
-  const placements = new Map([
-    ...(check.layout?.placements ?? []),
-    ...check.aside,
-  ]);
+  const placements = new Map([...(check.layout?.placements ?? []), ...check.aside]);
   const removed = new Set(planned.deleted.map(block => block.key));
   const changed = blocks.filter(
-    block =>
-      placements.has(block.key) ||
-      removed.has(block.key) ||
-      check.levels.has(block.key),
+    block => placements.has(block.key) || removed.has(block.key) || check.levels.has(block.key),
+  );
+  // Pages before the aside area first (text that grew, a divider of its own), then at the end.
+  const insertCount = check.layout?.insertCount ?? 0;
+  const count = pageCount + insertCount;
+  const append = Math.max(
+    check.layout?.appendCount ?? 0,
+    ...[...check.aside.values(), ...(check.divider ? [check.divider] : [])].map(place => place.page + 1 - count),
+    0,
   );
 
-  onProgress('Saving the note…');
-  await saveNote('changing the order of textboxes');
-
-  const read = new Map<number, Element[]>();
-  try {
-    onProgress('Reading the pages again…');
-    for (const page of check.pages) {
-      read.set(
-        page,
-        await readPageElements(notePath, page),
-      );
-    }
-    // Every changed block's textbox, found again by number and text.
-    const elementOf = new Map<string, TextElement>();
-    for (const block of changed) {
-      const element = (read.get(block.page) ?? []).find(
-        item =>
-          isNormalTextElement(item) &&
-          item.numInPage === block.numInPage &&
-          (item.textBox.textContentFull ?? '').trim() === block.text,
-      ) as TextElement | undefined;
-      if (!element) {
-        throw new Error(
-          `A textbox on page ${
-            block.page + 1
-          } changed since the outline was read. Read it again.`,
-        );
-      }
-      elementOf.set(block.key, element);
-    }
-
-    // NOTE titles of others become ours: the covered textboxes carry the mark from here on.
-    const now = new Date();
-    const takeover = takeOverTitles(read, now);
-
-    onProgress('Writing the backup…');
-    const {backupPath} = await writeBackupFile(
-      createOutlineBackupPayload(
-        notePath,
-        check.pages.map(page => ({
-          page,
-          textboxes: (read.get(page) ?? []).filter(isNormalTextElement),
-        })),
-        takeover.backup,
-      ),
-    );
-
-    // Pages before the aside area first (text that grew, a divider of its own), then at the end.
-    const shift = {insertAt: check.layout?.insertAt ?? pageCount, insertCount: check.layout?.insertCount ?? 0};
-    const at = (page: number) => shiftedPage(shift, page);
-    if (shift.insertCount > 0) {
-      onProgress(`Adding ${plural(shift.insertCount, 'page')}…`);
-      await insertNotePages(notePath, shift.insertAt, shift.insertCount);
-    }
-    const count = pageCount + shift.insertCount;
-    const newPages = Math.max(
-      check.layout?.appendCount ?? 0,
-      ...[...check.aside.values(), ...(check.divider ? [check.divider] : [])].map(place => place.page + 1 - count),
-      0,
-    );
-    if (newPages > 0) {
-      onProgress(`Adding ${plural(newPages, 'page')}…`);
-      await appendNotePages(notePath, count, newPages);
-    }
-    // The new pages get only textboxes written here: shown as done in the Review, checked first
-    // (technical-design-review-speed.md §5).
-    await rememberNewPages(notePath, [
-      ...Array.from({length: shift.insertCount}, (_, n) => shift.insertAt + n),
-      ...Array.from({length: newPages}, (_, n) => count + n),
-    ]);
-
-    // Per page: new places first, then removals; new textboxes last (inserting may renumber).
-    const inserts = new Map<number, StyledTextboxInsert[]>();
-    if (check.divider) {
-      inserts.set(check.divider.page, [asideDividerInsert(check.divider)]);
-    }
-    for (const page of check.pages) {
-      onProgress(`Changing page ${at(page) + 1}…`);
-      const moved: Element[] = [];
-      const gone: number[] = [];
-      for (const block of changed.filter(item => item.page === page)) {
-        const element = withLevel(
-          elementOf.get(block.key) as TextElement,
-          removed.has(block.key) ? undefined : check.levels.get(block.key),
-          now,
-        );
-        const place = placements.get(block.key);
-        if (!removed.has(block.key) && (!place || place.page === at(page))) {
-          moved.push({
-            ...element,
-            textBox: {...element.textBox, textRect: place?.rect ?? element.textBox.textRect},
-          } as Element);
-          continue;
+  const {backupPath, takenOver} = await rewritePages(
+    notePath,
+    pageCount,
+    {
+      reason: 'changing the order of textboxes',
+      pages: check.pages,
+      blocks: changed,
+      insert: {at: check.layout?.insertAt ?? pageCount, count: insertCount},
+      append,
+      edits: (found, {now, at}) => {
+        const modify = new Map<number, Element[]>();
+        const remove = new Map<number, number[]>();
+        const inserts = new Map<number, StyledTextboxInsert[]>();
+        const add = <T>(map: Map<number, T[]>, page: number, item: T) => map.set(page, [...(map.get(page) ?? []), item]);
+        if (check.divider) {
+          add(inserts, check.divider.page, asideDividerInsert(check.divider));
         }
-        gone.push(element.numInPage);
-        if (place) {
-          inserts.set(place.page, [...(inserts.get(place.page) ?? []), insertOf(element, place)]);
+        for (const block of changed) {
+          const element = withLevel(
+            found.get(block.key) as TextElement,
+            removed.has(block.key) ? undefined : check.levels.get(block.key),
+            now,
+          );
+          const place = placements.get(block.key);
+          // A textbox that stays on its page only gets its new place; one that goes is written there again.
+          if (!removed.has(block.key) && (!place || place.page === at(block.page))) {
+            add(modify, block.page, {
+              ...element,
+              textBox: {...element.textBox, textRect: place?.rect ?? element.textBox.textRect},
+            } as Element);
+            continue;
+          }
+          add(remove, block.page, element.numInPage);
+          if (place) {
+            add(inserts, place.page, insertOf(element, place));
+          }
         }
-      }
-      const written = new Set([...moved.map(element => element.numInPage), ...gone]);
-      moved.push(...unwrittenMarked(takeover, page, written));
-      gone.push(...(takeover.pages.get(page)?.titles ?? []));
-      await modifyPageElements(notePath, at(page), moved);
-      await deletePageElements(notePath, at(page), gone);
-    }
-    for (const [page, items] of inserts) {
-      onProgress(`Writing page ${page + 1}…`);
-      await insertTextboxesIntoFile(notePath, page, items);
-    }
-    // Titles over linked files' names follow their dividers (technical-design-linked-files.md §4).
-    const touched = [...check.pages.map(at), ...inserts.keys()];
-    try {
-      await syncTitles(notePath, touched);
-    } catch (error) {
-      console.warn('[OutlineApply] file titles not synced', String(error));
-    }
+        return {modify, remove, inserts};
+      },
+      // Titles over linked files' names follow their dividers (technical-design-linked-files.md §4).
+      titles: ({written, at}) => [...check.pages.map(at), ...written],
+    },
+    onProgress,
+  );
 
-    const moves = [...planned.marks.values()].filter(mark => mark === 'moved').length;
-    const counts = [
-      check.levels.size > 0 ? `${plural(check.levels.size, 'heading level')} changed` : null,
-      moves > 0 ? `${plural(moves, 'block')} moved` : null,
-      planned.aside.length > 0 ? `${planned.aside.length} set aside` : null,
-      planned.deleted.length > 0 ? `${planned.deleted.length} deleted` : null,
-      check.divider ? '“Set aside” started' : null,
-      takeoverNote(takeover.backup.length),
-    ].filter(Boolean);
-    return {
-      message: `${counts.join(', ')} on ${plural(check.pages.length, 'page')}.`,
-      backupPath,
-    };
-  } finally {
-    for (const elements of read.values()) {
-      await recycleElements(elements);
-    }
-  }
+  const moves = [...planned.marks.values()].filter(mark => mark === 'moved').length;
+  const counts = [
+    check.levels.size > 0 ? `${plural(check.levels.size, 'heading level')} changed` : null,
+    moves > 0 ? `${plural(moves, 'block')} moved` : null,
+    planned.aside.length > 0 ? `${planned.aside.length} set aside` : null,
+    planned.deleted.length > 0 ? `${planned.deleted.length} deleted` : null,
+    check.divider ? '“Set aside” started' : null,
+    takeoverNote(takenOver),
+  ].filter(Boolean);
+  return {message: `${counts.join(', ')} on ${plural(check.pages.length, 'page')}.`, backupPath};
 }
 
 /** The textbox with its heading's new level: text, mark, size, weight and height; as it was without one. */
@@ -429,16 +279,4 @@ function insertOf(element: TextElement, place: Placement): StyledTextboxInsert {
     userData: typeof element.userData === 'string' ? element.userData : null,
     style: textboxStyle(element.textBox as TextboxData),
   };
-}
-
-/** Remembers the pages this apply added for the Review; a failure here only costs that. */
-async function rememberNewPages(notePath: string, pages: number[]): Promise<void> {
-  if (pages.length === 0) {
-    return;
-  }
-  try {
-    rememberWrittenPages(notePath, await readNotePageCount(notePath), pages);
-  } catch (error) {
-    console.warn('[Manuscript] new pages not remembered', String(error));
-  }
 }

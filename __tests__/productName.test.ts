@@ -1,6 +1,7 @@
 /**
  * The product is called Manuscript (technical-design-release-readiness.md §3). The old name may
- * only stay where it names the lasso panel "Textbox Tools" (split, join, clean up), and the old
+ * only stay where it names the lasso panel "Textbox Tools" (split, join, clean up) and in About's
+ * "Formerly Textbox Tools" (technical-design-about-tab.md §2), and the old
  * folder and file names TextboxHelper / textboxhelper never come back in the source.
  */
 import {readdirSync, readFileSync, statSync} from 'fs';
@@ -25,8 +26,9 @@ const LASSO_PANEL = new Set([
   'index.js',
   'src/domain/buttonIds.ts',
   'src/screens/tools/TextboxToolsScreen.tsx',
-  'src/screens/manuscript/outline/OutlineTab.tsx',
   'src/domain/markHelp.ts',
+  // Not the panel: About's "Formerly Textbox Tools".
+  'src/screens/manuscript/settings/AboutSettings.tsx',
 ]);
 
 describe('product name', () => {
@@ -35,7 +37,7 @@ describe('product name', () => {
     expect(hits).toEqual([]);
   });
 
-  it('"Textbox Tools" appears only where it names the lasso panel', () => {
+  it('"Textbox Tools" appears only where it names the lasso panel or the former name', () => {
     const hits = FILES.filter(f => !LASSO_PANEL.has(rel(f)) && readFileSync(f, 'utf8').includes('Textbox Tools')).map(rel);
     expect(hits).toEqual([]);
   });

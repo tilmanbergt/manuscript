@@ -3,14 +3,11 @@
   "changes": [
     {
       "kind": "delete",
-      "summary": "Delete \"l[i]ve\"",
-      "detail": "Textbox 1, line 1 - 1 word",
+      "label": "Delete",
+      "says": "\"live\" → \"lve\"",
       "textbox": 1,
       "line": 0,
       "textStart": 4,
-      "words": [
-        "l[i]ve"
-      ],
       "strokes": [
         8,
         9,
@@ -18,15 +15,28 @@
       ]
     },
     {
+      "kind": "replace",
+      "label": "Replace 1",
+      "says": "\"licity\" → \"le\"",
+      "textbox": 1,
+      "line": 0,
+      "textStart": 22,
+      "strokes": [
+        11,
+        12,
+        13,
+        14
+      ],
+      "penEdit": 1,
+      "penStatus": "ready"
+    },
+    {
       "kind": "delete",
-      "summary": "Delete \"kind[ness]\"",
-      "detail": "Textbox 1, line 1 - 1 word",
+      "label": "Delete",
+      "says": "\"kindness\" → \"kind\"",
       "textbox": 1,
       "line": 0,
       "textStart": 46,
-      "words": [
-        "kind[ness]"
-      ],
       "strokes": [
         4,
         2,
@@ -35,47 +45,55 @@
     },
     {
       "kind": "delete",
-      "summary": "Delete \"things\"",
-      "detail": "Textbox 1, line 2 - 1 word",
+      "label": "Delete",
+      "says": "\"for things to\" → \"for to\"",
       "textbox": 1,
       "line": 1,
       "textStart": 63,
-      "words": [
-        "things"
-      ],
       "strokes": [
         5,
         6,
         7
       ]
-    },
-    {
-      "kind": "replace",
-      "summary": "Replace \"simp[licity]\" -> \"le\"",
-      "detail": "Textbox 1, line 1 - 1 word",
-      "textbox": 1,
-      "line": 0,
-      "textStart": 22,
-      "words": [
-        "simp[licity]"
-      ],
-      "strokes": [
-        11,
-        12,
-        13,
-        14
-      ],
-      "penEdit": 1
     }
   ],
-  "toDecide": [],
-  "after": [
+  "results": [
     {
       "textbox": 1,
-      "text": "To lve from such simple is already a kind of room for to appear"
+      "text": "To lve from such simp[+le] is already a kind of room for to appear",
+      "changes": 4
     }
   ],
   "newParagraphs": [],
+  "joins": [],
+  "toDecide": [],
+  "applyPlan": {
+    "changes": 4,
+    "strokes": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+    ],
+    "penEdits": 1,
+    "after": [
+      {
+        "textbox": 1,
+        "text": "To lve from such simple is already a kind of room for to appear"
+      }
+    ],
+    "newParagraphs": []
+  },
+  "pendingCount": 0,
   "fontWarning": null,
   "canApply": true
 }

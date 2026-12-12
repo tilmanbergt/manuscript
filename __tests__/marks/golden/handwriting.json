@@ -1,11 +1,14 @@
 {
   "about": "Handwriting in the margin and below the text, and a word written over the text: none of it is a mark.",
   "changes": [],
+  "results": [],
+  "newParagraphs": [],
+  "joins": [],
   "toDecide": [
     {
       "kind": "unclear",
       "summary": "Unclear strokes",
-      "reason": "The marker is too short to classify reliably.",
+      "reason": "The line is too short to read as a strike.",
       "strokes": [
         11,
         12
@@ -17,8 +20,8 @@
       "words": "car"
     }
   ],
-  "after": [],
-  "newParagraphs": [],
+  "applyPlan": null,
+  "pendingCount": 0,
   "fontWarning": null,
   "canApply": false
 }

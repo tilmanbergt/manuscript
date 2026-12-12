@@ -1,5 +1,6 @@
 import {PluginCommAPI, type Element} from 'sn-plugin-lib';
 import type {PageSize, StoredStroke} from '../domain/penEditModel';
+import type {RecognizerAnswer} from '../domain/recognitionReading';
 import {ELEMENT_TYPE_STROKE} from '../domain/textboxModel';
 import {sdkErrorText, type SdkResponse} from './sdkResult';
 import {recycleByUuid} from './sdkElements';
@@ -13,12 +14,8 @@ import {recycleByUuid} from './sdkElements';
  * One recognition at a time: calls are chained, the host recognizer is never asked twice at once.
  */
 
-export type RecognitionResult = {
-  text: string;
-  /** The host's error, e.g. '117: Recognition failed. Please try again!'; null when it worked. */
-  error: string | null;
-  ms: number;
-};
+/** The host's error is e.g. '117: Recognition failed. Please try again!'. */
+export type RecognitionResult = RecognizerAnswer;
 
 type Accessor<T> = {
   size(): Promise<number>;
@@ -27,6 +24,12 @@ type Accessor<T> = {
 };
 
 let chain: Promise<unknown> = Promise.resolve();
+/**
+ * Counts the cancels. `cancelRecognize` stops whatever the host recognizes, also a background
+ * recognition the Review didn't start: a recognition that failed while a cancel came in is
+ * reported as cancelled, not as unreadable handwriting.
+ */
+let cancels = 0;
 
 function serial<T>(job: () => Promise<T>): Promise<T> {
   const run = chain.then(job, job);
@@ -117,10 +120,11 @@ export async function buildStrokes(strokes: StoredStroke[], page: number): Promi
  */
 export function recognizeStrokes(strokes: StoredStroke[], size: PageSize | null, page: number): Promise<RecognitionResult> {
   if (strokes.length === 0) {
-    return Promise.resolve({text: '', error: null, ms: 0});
+    return Promise.resolve({text: '', error: null, ms: 0, cancelled: false});
   }
   return serial(async () => {
     const start = Date.now();
+    const cancelsAtStart = cancels;
     let built: Element[] = [];
     let text = '';
     let error: string | null = null;
@@ -143,17 +147,21 @@ export function recognizeStrokes(strokes: StoredStroke[], size: PageSize | null,
       recycleByUuid(built);
     }
     const ms = Date.now() - start;
-    if (error) {
-      console.warn('[StrokeRecognition] failed', JSON.stringify({strokes: strokes.length, ms, error}));
+    const cancelled = error !== null && cancels !== cancelsAtStart;
+    if (cancelled) {
+      console.log('[StrokeRecognition] cancelled', JSON.stringify({strokes: strokes.length, ms, error}));
+    } else if (error) {
+      console.warn('[StrokeRecognition] failed', JSON.stringify({strokes: strokes.length, ms, buildMs, error}));
     } else {
       console.log('[StrokeRecognition] done', JSON.stringify({strokes: strokes.length, chars: text.length, ms, buildMs}));
     }
-    return {text, error, ms};
+    return {text, error, ms, cancelled};
   });
 }
 
 /** Stops a running recognition (when the review closes). Never throws. */
 export async function cancelRecognition(): Promise<void> {
+  cancels += 1;
   try {
     await PluginCommAPI.cancelRecognize();
   } catch (error) {

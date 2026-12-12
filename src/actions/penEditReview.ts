@@ -32,10 +32,9 @@ import {boundsOfPoints, unionRects} from '../domain/geometry';
 import {
   isPenEditDecoration,
   parsePenEditUserData,
-  penEditNumberText,
 } from '../domain/penEditTags';
 import {isNoShift, type EdgeShift} from '../domain/edgeShift';
-import {normalizeRecognizedText} from '../domain/penEditText';
+import {readingToStore} from '../domain/recognitionReading';
 import {
   applyPageSync,
   isEmptyPageSync,
@@ -52,8 +51,8 @@ import {fileExists} from '../storage/housekeepingStore';
 import {readNotePageCount, readPageElements} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
 import {recordPageSync} from '../utils/penEditSyncLog';
-import {DEFAULT_FONT_SIZE, type Rect, type TextboxData, type TextElementData} from '../domain/textboxModel';
-import {fontLockedReason, NOTE_SYSTEM_FONT_PATH} from '../domain/fontPaths';
+import type {Rect, TextElementData} from '../domain/textboxModel';
+import {fontLockedReason} from '../domain/fontPaths';
 import {locateOnPage} from '../domain/marks/pass2';
 import type {TextboxView} from '../domain/marks/textboxView';
 import {
@@ -66,7 +65,7 @@ import {recognizeStrokes} from '../supernote/strokeRecognition';
 import type {MeasuredTextbox, TextboxMeasurer} from './markerMeasure';
 import type {CaretDirection} from '../domain/marks/shapes/caret';
 import type {CaretInsertMode, CaretTarget} from '../domain/marks/place/point';
-import {locateHere, type HereTextbox} from '../domain/marks/place/here';
+import {fallbackLineHeight, hereInsertion, type HereSource} from '../domain/marks/place/hereInsertion';
 
 /**
  * The pen edits' side of the Manuscript review (technical-design-pen-edits.md §3.6–§3.9):
@@ -130,6 +129,8 @@ export type ResolvedPenEdit = {
   strike: Element | null;
   /** The strike and its verticals, when they carry the tag. */
   markElements: Element[];
+  /** The brackets and sign around text in brackets: they go with the handwriting. */
+  frameElements: Element[];
   shift: {dx: number; dy: number};
 };
 
@@ -145,6 +146,7 @@ export function resolvePenEdit(
   const decorations: Element[] = [];
   const taggedStrokes: Element[] = [];
   const markElements: Element[] = [];
+  const frameElements: Element[] = [];
   const untagged: Array<{element: Element; rect: Rect | null}> = [];
   const tagged: Array<TaggedItem<Element>> = [];
   for (const element of elements) {
@@ -168,6 +170,8 @@ export function resolvePenEdit(
       taggedStrokes.push(element);
     } else if (role === 'mark') {
       markElements.push(element);
+    } else if (role === 'frame') {
+      frameElements.push(element);
     } else {
       decorations.push(element);
     }
@@ -197,7 +201,7 @@ export function resolvePenEdit(
       )[0];
     }
   }
-  return {badge, decorations, strokes, strike, markElements, shift};
+  return {badge, decorations, strokes, strike, markElements, frameElements, shift};
 }
 
 /** A tagged element's rect: its own, or a number's textbox. */
@@ -545,23 +549,9 @@ export async function placeCaretInsertions<T extends TextElementData>(
 }
 
 /** The style of a new textbox when no paragraph on the page gives one: system font, 36. */
-const DEFAULT_NEW_BOX_STYLE: Omit<TextboxData, 'textRect'> = {
-  fontSize: 36,
-  fontPath: NOTE_SYSTEM_FONT_PATH,
-  textContentFull: null,
-  textAlign: 0,
-  textBold: 0,
-  textItalics: 0,
-  textFrameWidthType: 0,
-  textFrameStyle: 0,
-  textEditable: 0,
-};
-
 /**
- * "Insert right here" (technical-design-fine-marks.md §8): the new paragraph's place from where
- * the handwriting starts. Between paragraphs it goes in like a caret in the gap; with no paragraph
- * near, it is a new textbox at the handwriting's top left (kept there by a gap of no height below
- * it, so anything it reaches is pushed down).
+ * "Insert right here" (technical-design-fine-marks.md §8): the page's textboxes measured for their
+ * first line, then placed by `hereInsertion`.
  */
 async function placeHere<T extends TextElementData>(
   entry: PenEditEntry,
@@ -570,58 +560,19 @@ async function placeHere<T extends TextElementData>(
   measurer: TextboxMeasurer,
   pageWidth: number,
 ): Promise<InsertionDraft | {reason: string}> {
-  const boxes: HereTextbox[] = [];
+  const boxes: HereSource[] = [];
   for (const textbox of pageTextboxes) {
     const measured = await measurer.measure(textbox);
     const first = measured?.box.lines[0];
-    const fontSize = textbox.textBox.fontSize || DEFAULT_FONT_SIZE;
     boxes.push({
       uuid: textbox.uuid,
       numInPage: textbox.numInPage,
       rect: {...textbox.textBox.textRect},
-      lineHeight: first ? first.bottom - first.top : fontSize * 1.4,
+      lineHeight: first ? first.bottom - first.top : fallbackLineHeight(textbox.textBox.fontSize),
+      textBox: textbox.textBox,
     });
   }
-  const place = locateHere(snippet, boxes, pageWidth, entry.number);
-  if (place.kind === 'unclear') {
-    return {reason: place.reason};
-  }
-  const byUuid = (uuid: string | null) => (uuid ? pageTextboxes.find(textbox => textbox.uuid === uuid) ?? null : null);
-  if (place.kind === 'gap') {
-    const above = byUuid(place.above);
-    const below = byUuid(place.below);
-    const styleSource = above ?? below;
-    if (!styleSource) {
-      return {reason: `Text ${penEditNumberText(entry.number, true)}: no paragraph to put it next to.`};
-    }
-    const rect = styleSource.textBox.textRect;
-    return {
-      penEditId: entry.id,
-      number: entry.number,
-      left: rect.left,
-      width: rect.right - rect.left,
-      style: {...styleSource.textBox},
-      aboveNumInPage: above?.numInPage ?? null,
-      belowNumInPage: below?.numInPage ?? null,
-      aboveRect: above ? {...above.textBox.textRect} : null,
-      belowRect: below ? {...below.textBox.textRect} : null,
-      here: 'gap',
-    };
-  }
-  const styleSource = byUuid(place.styleFrom);
-  const top = {left: place.left, top: place.top, right: place.left + place.width, bottom: place.top};
-  return {
-    penEditId: entry.id,
-    number: entry.number,
-    left: place.left,
-    width: place.width,
-    style: styleSource ? {...styleSource.textBox} : {...DEFAULT_NEW_BOX_STYLE, textRect: top},
-    aboveNumInPage: null,
-    belowNumInPage: null,
-    aboveRect: null,
-    belowRect: top,
-    here: 'newBox',
-  };
+  return hereInsertion(entry, snippet, boxes, pageWidth);
 }
 
 /**
@@ -700,7 +651,9 @@ export async function recognizePenEdit(
     return null;
   }
   // A copy shares its original's handwriting and recognized text: recognized once for all.
-  if (entry.recognition.status !== 'waiting') {
+  // Still waiting after the background run: it was cancelled (the Review closed). The background
+  // queues it again; the caller, maybe a closed Review, starts no recognition of its own.
+  if (entry.recognition.status !== 'waiting' || pending) {
     return stateOf(entry);
   }
   const data = await readPenEditStrokes(storageId(entry));
@@ -715,15 +668,11 @@ export async function recognizePenEdit(
     return null;
   }
   const result = await recognizeStrokes(data.strokes, data.pageSize, page);
-  const text = normalizeRecognizedText(result.text);
-  const recognition = result.error
-    ? {status: 'failed' as const, text: '', error: result.error, ms: result.ms}
-    : {
-        status: text ? ('done' as const) : ('empty' as const),
-        text,
-        error: null,
-        ms: result.ms,
-      };
+  const recognition = readingToStore(result);
+  if (!recognition) {
+    // Cancelled (technical-design-pen-up-record.md §5): the tag keeps waiting and is read again.
+    return stateOf(entry);
+  }
   const stored = await storeRecognition(id, recognition);
   return stored ? {...stateOf(stored.entry), ...(stored.keptEarlier ? {keptEarlier: true} : {})} : null;
 }
@@ -814,12 +763,19 @@ export async function setPenEditCorrection(
   );
 }
 
-/** The stored handwriting of the applied pen edits, for the backup. */
-export async function penEditBackupData(
-  ids: string[],
-): Promise<{entries: PenEditEntry[]; strokes: PenEditStrokeData[]}> {
+/** The index entries of these pen edits: what to remove from the page, and the backup's list. */
+export async function penEditEntries(ids: string[]): Promise<PenEditEntry[]> {
+  if (ids.length === 0) {
+    return [];
+  }
   const {index} = await readPenEditIndex();
-  const entries = index.entries.filter(entry => ids.includes(entry.id));
+  return index.entries.filter(entry => ids.includes(entry.id));
+}
+
+/** The stored handwriting of these entries, for the backup: read only when a backup is written. */
+export async function penEditBackupData(
+  entries: PenEditEntry[],
+): Promise<{entries: PenEditEntry[]; strokes: PenEditStrokeData[]}> {
   const strokes: PenEditStrokeData[] = [];
   // A copy's handwriting is its original's: stored once.
   for (const id of new Set(entries.map(storageId))) {
@@ -887,7 +843,7 @@ export function penEditElementNums(
         : [];
     for (const element of [
       ...resolved.decorations,
-      ...(options.handwriting ? resolved.strokes : []),
+      ...(options.handwriting ? [...resolved.strokes, ...resolved.frameElements] : []),
       ...marks,
     ]) {
       // Kept GTD's rule: remove by number only when the number is unique on the page.

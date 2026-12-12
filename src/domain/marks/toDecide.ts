@@ -1,4 +1,5 @@
-import type {RecognizedEditOperation} from '../markerTypes';
+import type {Change, PenOperationStatus} from '../markerTypes';
+import {changeLabel} from './kinds';
 import type {Rect} from '../textboxModel';
 import {boundsOfFlatLists, boundsOfPoints, unionRects} from '../geometry';
 import {intersects, pathLength, type MarkStroke} from './markStroke';
@@ -19,8 +20,9 @@ import type {DecideOption} from './decide';
  *   out (§13.3 Q5).
  * - `noMark`: tagged text without a mark ("?").
  * - `unclear`: strokes on or over the text that no family placed (and a paragraph mark in the
- *   margin beside it): a picture, the words under them, why, the readings pass 1 found. Strokes
- *   refused by the strike family that lie close together over one line form one item (§13.3 Q7).
+ *   margin beside it, or a caret without text just below or above it): a picture, the words
+ *   under them, why, the readings pass 1 found. Strokes refused by the strike family that lie
+ *   close together over one line form one item (§13.3 Q7).
  *   Strokes away from the text are handwriting: not listed.
  * - `noParagraph`: a comment or image with no paragraph on its page
  *   (technical-design-comments-images.md §5.3): ‹ › choose one on the pages beside it, or Drop.
@@ -37,6 +39,8 @@ export type ToDecideItem = {
   summary: string;
   reason: string;
   penEditId?: string;
+  /** Tagged text: its text as it reads now (`assemble`), for the page's To decide list. */
+  newText?: {status: PenOperationStatus; text: string};
   number?: number | null;
   /** Tagged text the user chose to insert right here: its ring shows the pin. */
   here?: boolean;
@@ -126,19 +130,22 @@ function flat(stroke: MarkStroke): number[] {
   return [stroke.rect.left, y, stroke.rect.right, y];
 }
 
-/** How far beside a textbox a paragraph mark is drawn (the < > margin, a step's runs), pixels. */
+/**
+ * How far beside a textbox a paragraph mark is drawn (the < > margin, a step's runs), pixels; a
+ * caret refused by pass 2 had its tip at the textbox, so its legs may reach this far too.
+ */
 const MARGIN_REACH_X = 120;
 const MARGIN_REACH_Y = 60;
 
 /**
  * Whether refused strokes are an unclear mark rather than handwriting: on or over a textbox, or
- * a paragraph mark (< > or a step, read by pass 1) in the margin beside one.
+ * a paragraph mark (< > or a step, read by pass 1) or a caret just beside one.
  */
 function onOrBeside(parts: MarkStroke[], refusal: Refusal, views: TextboxView[]): boolean {
   if (parts.some(part => views.some(view => intersects(part.rect, view.rect)))) {
     return true;
   }
-  if (!refusal.readings.some(reading => reading.kind === 'sideways' || reading.kind === 'step')) {
+  if (!refusal.readings.some(reading => reading.kind === 'sideways' || reading.kind === 'step' || reading.kind === 'caret')) {
     return false;
   }
   return parts.some(part =>
@@ -253,46 +260,47 @@ export function unclearItems(
   });
 }
 
-/** A change the assembly leaves out (§13.3 Q5): linked -> place open at its place; plain -> unclear. */
+/**
+ * A change the assembly leaves out (§13.3 Q5): linked -> place open at its place; plain -> unclear.
+ * Its row is named like the change, with the words of its range in `text` (its textbox's text).
+ */
 export function leftOutItem(
-  operation: RecognizedEditOperation,
+  change: Change & {textStart?: number},
   reason: string,
   points: Record<number, number[]>,
+  text: string,
 ): ToDecideItem {
-  const strokes = operation.consumedMarkerNums.map(num => points[num]).filter((item): item is number[] => !!item && item.length >= 2);
+  const strokes = change.strokes.map(num => points[num]).filter((item): item is number[] => !!item && item.length >= 2);
   const rect = boundsOfFlatLists(strokes);
-  const place: PlaceAt = {
-    uuid: operation.targetTextboxUuid,
-    numInPage: operation.targetTextboxNumInPage,
-    lineIndex: operation.lineIndex,
-    start: operation.textStart,
-    end: operation.textStart,
-  };
-  return operation.penEditId
+  const start = change.textStart ?? change.range.start;
+  const place: PlaceAt = {uuid: change.uuid, numInPage: change.numInPage, lineIndex: change.lineIndex, start, end: start};
+  const summary = changeLabel(change);
+  const words = text.slice(change.range.start, change.range.end).trim();
+  return change.owner
     ? {
         kind: 'placeOpen',
-        key: `open:${operation.id}`,
-        summary: operation.summary,
+        key: `open:${change.id}`,
+        summary,
         reason,
-        penEditId: operation.penEditId,
-        number: operation.penEditNumber ?? null,
+        penEditId: change.owner.penEditId,
+        number: change.owner.number,
         rect,
         strokes,
-        words: operation.words.join(' '),
+        words,
         readings: [],
         guess: place,
       }
     : {
         kind: 'unclear',
-        key: `left:${operation.id}`,
-        summary: operation.summary,
+        key: `left:${change.id}`,
+        summary,
         reason,
         rect,
         strokes,
-        words: operation.words.join(' '),
+        words,
         readings: [],
         guess: null,
-        ...(operation.consumedMarkerNums.length > 0 ? {removableNums: operation.consumedMarkerNums} : {}),
+        ...(change.strokes.length > 0 ? {removableNums: change.strokes} : {}),
         ...(rect ? {ignore: {rect, hash: strokeHash(strokes)}} : {}),
       };
 }

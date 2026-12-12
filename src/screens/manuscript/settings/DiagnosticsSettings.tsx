@@ -1,10 +1,10 @@
 /**
- * Settings → Diagnostics: the version, Write Diagnostic Data, calm tagging's fallbacks and loss line,
+ * Settings → Diagnostics: Write Diagnostic Data, calm tagging's fallbacks and loss line,
  * the timings (Speed) and the plugin's files (Storage).
  */
 import React, {useCallback, useEffect, useState} from 'react';
 import {pluginStorage, runHousekeeping} from '../../../actions/housekeeping';
-import {currentVersionLine, writeProblemReport} from '../../../actions/problemReport';
+import {writeProblemReport} from '../../../actions/problemReport';
 import {housekeepingResultText, storageSummaryText} from '../../../domain/housekeeping';
 import {fileNameOf, userMessage} from '../../../domain/userMessage';
 import {getSettings, updateSettings} from '../../../storage/settingsFile';
@@ -65,7 +65,6 @@ function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
   }, [includeText]);
   return (
     <Section title="Diagnostic data">
-      <Hint>{currentVersionLine()}</Hint>
       <Hint>
         Writes one file to EXPORT for a bug report: versions, settings, the last marks read, the tagged texts and
         layers of every page, timings and errors. Your text only if ticked.

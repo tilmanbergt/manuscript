@@ -11,8 +11,8 @@ import {
   rememberPage,
 } from '../../src/actions/manuscriptCache';
 import type {ScannedTextBox} from '../../src/domain/exportClassification';
-import {checkOrder, listChanged, openingQueue, relocatePreview} from '../../src/domain/manuscriptPages';
-import {assembleMarkerPreview} from '../../src/domain/markerAssembly';
+import {afterWrite, checkOrder, listChanged, openingQueue, relocatePreview} from '../../src/domain/manuscriptPages';
+import {assembleMarkerPreview} from '../../src/domain/marks/assemble';
 import type {MarkerPreviewBase} from '../../src/domain/markerTypes';
 import type {EditMarkerPreview} from '../../src/domain/markerTypes';
 import {pageFingerprint, snippetIdsOnPage, type FingerprintElement} from '../../src/domain/pageFingerprint';
@@ -111,23 +111,25 @@ describe('check order and list changes', () => {
     expect(openingQueue(0, 4, [], 0, [3]).map(item => item.page)).toEqual([3, 1, 2]);
   });
 
-  const preview = (labels: string[]): EditMarkerPreview =>
+  const preview = (kinds: string[], result = 'a b'): EditMarkerPreview =>
     ({
-      hunks: labels.map(label => ({operationId: label, label, before: 'a', segments: [], after: 'b', meta: ''})),
+      changes: kinds.map((kind, index) => ({id: `op${index}`, kind, uuid: 'tb'})),
+      results: {tb: {segments: [{text: result}], at: {}, changes: kinds.length}},
       toDecide: [],
     } as unknown as EditMarkerPreview);
 
   it('tells when a page shows a different list', () => {
-    const before = {state: 'read' as const, preview: preview(['Delete'])};
-    expect(listChanged(before, preview(['Delete']))).toBe(false);
-    expect(listChanged(before, preview(['Delete', 'Insert 2']))).toBe(true);
+    const before = {state: 'read' as const, preview: preview(['delete'])};
+    expect(listChanged(before, preview(['delete']))).toBe(false);
+    expect(listChanged(before, preview(['delete', 'space']))).toBe(true);
+    expect(listChanged(before, preview(['delete'], 'a c'))).toBe(true);
     expect(listChanged(undefined, preview([]))).toBe(true);
   });
 });
 
 describe('manuscript cache', () => {
   beforeEach(clearCacheForTests);
-  const preview = {hunks: []} as unknown as EditMarkerPreview;
+  const preview = {changes: []} as unknown as EditMarkerPreview;
 
   it('keeps pages per note; a page-count change forgets the page numbers, not the pool', () => {
     expect(openCachedNote('/n.note', 5).pages.size).toBe(0);
@@ -226,10 +228,9 @@ describe('a reading moved to another page number (review-speed §4.2)', () => {
   const base: MarkerPreviewBase = {
     notePath: '/n.note',
     page: 3,
-    drafts: [],
+    changes: [],
     toDecide: [],
     markPoints: {},
-    pageRects: [],
     textboxes: [],
     insertions: [],
     penEdits: [],
@@ -247,5 +248,27 @@ describe('a reading moved to another page number (review-speed §4.2)', () => {
     expect(relocatePreview(empty, 7)).toBe(empty);
     const withNotes = assembleMarkerPreview({...base, notes: [{id: 'c'} as never]}, {});
     expect(relocatePreview(withNotes, 4)).toBeNull();
+  });
+});
+
+describe('afterWrite (technical-design-page-workspace-fixes.md F5)', () => {
+  it('reads the written page at once and only checks the other pages read, nearest first', () => {
+    expect(afterWrite([0, 1, 2, 5, 9], [2], 2)).toEqual({
+      foreground: [2],
+      checks: [
+        {page: 1, mode: 'check'},
+        {page: 0, mode: 'check'},
+        {page: 5, mode: 'check'},
+        {page: 9, mode: 'check'},
+      ],
+    });
+  });
+
+  it('reads every written page after Apply All Edits and checks the rest', () => {
+    expect(afterWrite([0, 3, 4, 7], [3, 7], 3)).toEqual({foreground: [3, 7], checks: [{page: 4, mode: 'check'}, {page: 0, mode: 'check'}]});
+  });
+
+  it('reads a written page not read before', () => {
+    expect(afterWrite([1], [4], 4)).toEqual({foreground: [4], checks: [{page: 1, mode: 'check'}]});
   });
 });

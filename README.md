@@ -8,7 +8,8 @@ It targets the Android-based Supernote plugin runtime only. It does not support 
 ## Status
 
 Manuscript is in beta. It changes NOTE page elements directly: try it on a copy of a note before
-using it on an important notebook. It writes a backup of the pages before every change.
+using it on an important notebook. Every change is shown first; Settings → Export → Create a
+backup before changes (off by default) also writes a backup of the pages before every change.
 
 New to it? Open Manuscript and tap **?**: **Getting started** explains the buttons and the core
 marks and puts a cheat sheet of the marks on a page of your choice.
@@ -62,6 +63,7 @@ before/after picture in the help; the pictures are also in [docs/user/images/mar
 | <img src="docs/user/images/marks/paragraph-step-icon.png" alt="Paragraph break at a word" height="48"> | **Paragraph break at a word** | Step mark with a second line |
 | <img src="docs/user/images/marks/paragraph-sideways-icon.png" alt="Paragraph break between lines" height="48"> | **Paragraph break between lines** | < or > beside the text |
 | <img src="docs/user/images/marks/insert-paragraph-icon.png" alt="New paragraph" height="48"> | **New paragraph** · + text | < or > between paragraphs |
+| <img src="docs/user/images/marks/brackets-icon.png" alt="Brackets" height="48"> | **Brackets** · + text | + or ○, then [ text ] - no lasso |
 
 **+ text:** Mark the text, write the new words beside the textbox right after it, lasso only those words and tap Insertion or Replacement.
 
@@ -89,7 +91,7 @@ For a quick reference on the page, use **Put cheat sheet on this page** in Getti
 - Close up a space with an arc under the gap; join two lines or two paragraphs with two arcs
 - Put in punctuation with a caret and a small circle holding the mark, without tagging
 - Support both freehand strokes and Supernote straight-line geometry
-- Review all changes before applying them: removed words struck through, replacements in bold, one textbox at a time
+- Review all changes before applying them, on the page as it will read after Apply
 - Calibrate the text measurement (Manuscript → Settings → Calibration); Write Diagnostic Data (Settings → Diagnostics) saves how the last marks were read, for bug reports
 
 ### Replacement and Insertion
@@ -107,23 +109,22 @@ For a quick reference on the page, use **Put cheat sheet on this page** in Getti
 - Keep handwriting beside the text as a comment or an image with the lasso button "Comment or Image": a small card asks which; a comment gets a speech bubble with "C", an image a plain double frame (circles stay for the numbers of tagged text)
 - Comments and images never change the text: Apply leaves them alone
 - Text without a mark ("?") can become a comment or an image, and back: on the tag's cards and under To decide
-- Each belongs to the paragraph beside it; Manuscript's Notes tab lists them with their paragraph: read and correct a comment, choose another paragraph, tick it done, or drop it; an image goes before or after its paragraph
-- The Outline counts the comments and images of each paragraph across the whole note
+- Each belongs to the paragraph beside it; in the Review its sign stands beside that paragraph: tap it to read and correct a comment, choose another paragraph, tick it done, or drop it; an image goes before or after its paragraph
 - Not exported; images are written to a linked file in a later version
 
 ### Manuscript
 
 - The NOTE toolbar button "Manuscript" reads every edit mark on the current page
-- Every change in reading order, the changed text in full with a few words around it; the selected change on the right with its text, its edges and Drop
-- To decide, next to the changes: a numbered mark whose place stayed open (‹ › and Here), tagged text with a "?" (Select mark, Insert right here), strokes on the text that read as no clear mark (read as one of the marks offered, Ignore, Remove)
-- Two ways to review: the List of changes, or the Page view, the page as it will read after Apply with the changes marked (tap one to open it); ‹ 3 / 12 › turns every page, ‹ Edits › goes to the next page with changes, unread pages are read on the way
-- Apply every ready change of the pages read after the preview; one backup of those pages is written first
-- Outline: the note's linked files and headings on the left, the open heading's paragraphs on the right, details below; change a heading's level (with or without its subheadings), move paragraphs within a heading or to another one, move files, set aside or delete a section; statuses (open, review, final) and a filter for edits waiting or not final; headings of chosen levels get a NOTE title for the table of contents; headings you made with NOTE's own title tool are taken over when the Outline or Clean up changes their page
+- The Review is the page as it will read after Apply: new text bold, swapped words italic, handwriting not read yet as "✎ being read"; every change has its sign (the number of its tagged text, or a small picture of its mark) in one column right after the text
+- Tap a sign or a line to open its change in a panel over the right side: the handwriting, "Read as" to correct the recognized text in place, Drop…; fine tuning (where it goes, start and end, capitals, punctuation; a swap's edges) behind Adjust…, shown on the page at once
+- To decide, listed under the page's text: a mark whose place stayed open, tagged text with a "?" (Select mark, Insert right here), strokes on the text that read as no clear mark; each opens in the same panel
+- ‹ 3 / 12 › turns every page, ‹ Edits › goes to the previous or next page with changes or To decide items, reading unread pages on the way; a full page shrinks a little and is otherwise shown in parts; ☰ opens the contents with the pages and edits waiting
+- "Apply page 3" or "Apply All Edits" applies every ready change of the pages read (with backups switched on, one backup of those pages is written first)
+- Tap in the left margin beside a paragraph to set its status (open, review, final) or its level; a new level is checked and applied there. Headings of chosen levels get a NOTE title for the table of contents; headings you made with NOTE's own title tool are taken over when a level change or Clean up changes their page
 - A note imported linked to its text file: Apply also updates the file, and "Update <file>" writes changes made directly in the textboxes; untouched text is written back exactly, a file changed outside is never overwritten (Save as copy instead)
-- Set aside: paragraphs and sections go to pages at the end of the note under one heading "Set aside"; everything there stays in the note only (never written to a file or exported), Show › Set aside lists it under your own headings, Move back puts it into the text again
-- Move a block with ←, set it aside or delete it; the changes are planned first, each can be undone, and "Apply n changes" rebuilds the pages from the first change with one backup. A block with pending edits stays in place until its edits are applied
-- Clean up layout: lay the whole note or one linked file out again with the current margins and sizes; long paragraphs are cut to fit, handwriting stays where it is
-- Settings: the Outline's headings, the page layout (margins that leave room for handwriting, which headings start a new page, text sizes), the export rules, calibration and diagnostics
+- Text set aside in earlier versions stays on its pages at the end of the note under "Set aside" and is never written to a file or exported; moving paragraphs, Set aside and Move back come back in the page view in a later version
+- Clean up layout (Settings → Layout): lay the whole note or one linked file out again with the current margins and sizes; long paragraphs are cut to fit, handwriting stays where it is
+- Settings: Structure (the levels of headings, NOTE titles), the page layout (margins that leave room for handwriting, which headings start a new page, text sizes), the export rules, calibration and diagnostics; About shows the version, build and device and What's new in the last versions
 
 ### Files: Import and Export
 
@@ -142,7 +143,7 @@ without textboxes opens there.
 
 ## Fonts
 
-**Font for text** (Settings → Layout): the import, the Outline's level changes and Clean up
+**Font for text** (Settings → Layout): the import, level changes and Clean up
 layout set paragraphs, headings and file titles in one font you choose. The list shows Andika,
 your fonts in `MyStyle/fonts`, the system font and the Supernote's own fonts that the plugin knows
 of (those with a copy in `MyStyle/Manuscript/fonts`, and those your note uses). A font the plugin
@@ -170,8 +171,8 @@ be wrong.
 ## Settings
 
 The plugin remembers the import settings, the page layout, the export pages and rules, the
-edit-marker calibration and the Outline's heading settings in `settings.json` in its own plugin folder. Tagged replacements and insertions are
-kept in `pen-edits/` in the same folder, the Outline's block statuses in `block-status.json`, and
+edit-marker calibration and the heading settings (Structure) in `settings.json` in its own plugin folder. Tagged replacements and insertions are
+kept in `pen-edits/` in the same folder, the paragraphs' statuses in `block-status.json`, and
 what a linked import came from (the file's path and its original text) and which files a note is
 linked to in `sources/`, together with each linked file's text before the plugin's latest write
 to it. Getting started is shown by itself only once (`onboarding` in `settings.json`). What the
@@ -195,6 +196,8 @@ Something wrong? Right after it happens, open Manuscript → Settings → Diagno
 Diagnostic Data**. It saves one file to EXPORT with the version, device, settings, how the last
 marks were read, the steps of the last tagging actions (kept even when NOTE crashed) and the
 errors of this session - your text only if you tick it. Attach it to a bug report.
+
+Settings → About names the version you run, the build and the device.
 
 - Bugs, ideas and questions: [GitHub Issues](https://github.com/tilmanbergt/manuscript/issues)
   (the forms ask for what helps).

@@ -1,23 +1,23 @@
 import type {Element, TextBox} from 'sn-plugin-lib';
 import {buildLockedFontsMessage, fontLockedReason} from '../domain/fontPaths';
 import {boundsOfFlatLists, boundsOfPoints, cloneRect} from '../domain/geometry';
-import {assembleMarkerPreview} from '../domain/markerAssembly';
+import {assembleMarkerPreview} from '../domain/marks/assemble';
 import {buildRecognizeRect, isStraightLineGeometryElement, isSupportedEditMarkerElement} from '../domain/markerStrokes';
 import {buildTextboxLogSummary, countElementTypes, createEmptyPreview} from '../domain/markerText';
 import {isQuietPage, quietSummary} from '../domain/quietPage';
 import type {
+  Change,
   EditMarkerPreview,
   MarkerPreviewBase,
   MarkerTextboxBase,
-  OperationDraft,
   PenTextState,
 } from '../domain/markerTypes';
-import {draftOf, textboxesOf} from '../domain/marks/drafts';
+import {changeOf, changeOfInsertion, textboxesOf} from '../domain/marks/changes';
 import {placeLinked, type LinkedPlace} from '../domain/marks/linked';
 import type {MarkStroke} from '../domain/marks/markStroke';
 import {resolvePage, type PageResult, type PageStroke, type StrokeOwner, type StrokeRef} from '../domain/marks/pass2';
 import type {Reading} from '../domain/marks/reading';
-import {NO_MARK_FOR_TEXT} from '../domain/marks/reasons';
+import {BRACKET_NO_MARK, BRACKET_NO_SIGN, NO_MARK_FOR_TEXT} from '../domain/marks/reasons';
 import {readingOfStoredMark} from '../domain/marks/storedMark';
 import {decideOptions} from '../domain/marks/decide';
 import {isIgnored, paragraphOf, strokesById, unclearItems, type ToDecideItem} from '../domain/marks/toDecide';
@@ -39,6 +39,9 @@ import {getEditMarkerCalibration, noteDiagnosticsPage} from './markerCalibration
 import {createTextboxMeasurer, type MeasuredTextbox, type TextboxMeasurer} from './markerMeasure';
 import {cachedPage, poolHit, rememberPage} from './manuscriptCache';
 import {waitForPageWrites} from './pageWrites';
+import {settleBrackets} from './bracketSettle';
+import {hostWorkNow} from './hostWork';
+import {noteRead} from './reviewOpenLog';
 import {loadPenEditContext, pageBadges, placeCaretInsertions, stateOf, syncPenEditsWithPage} from './penEditReview';
 import {relocatePreview} from '../domain/manuscriptPages';
 import {pageTextOf, readNotesOfPage} from './notesRead';
@@ -47,8 +50,9 @@ import type {NoteRow} from '../domain/notes/noteRows';
 /**
  * Reading a page's edit marks into a review preview (technical-design-mark-dialogue.md §5.1): the
  * page's strokes and textboxes are read, tagged strokes taken out, pass 1 and pass 2
- * (`domain/marks/`) say what the marks are and where they act, the drafts and ignored rows follow
- * (`domain/marks/drafts.ts`), insertions are placed at their carets, and the preview is assembled.
+ * (`domain/marks/`) say what the marks are and where they act, the changes and ignored rows follow
+ * (`domain/marks/changes.ts`), insertions are placed at their carets, and the preview is assembled
+ * (`domain/marks/assemble.ts`).
  * Measuring is native and done here, only for the textboxes pass 2 asks for. Applying the preview
  * is `markerApply.ts`.
  */
@@ -98,14 +102,37 @@ async function readPage(
   resetFontWarnings();
   let pageElements: Element[] = [];
   const calibration = getEditMarkerCalibration();
-  const endRead = startTiming(options.full ? 'page.read' : 'page.probe', {page, reuse: options.reuse});
+  // The plugin's own host job running at the start and end of the read: a slow read waits for it
+  // (technical-design-review-fresh-on-open.md §4.1).
+  const hostAtStart = hostWorkNow();
+  const endTiming = startTiming(options.full ? 'page.read' : 'page.probe', {page, reuse: options.reuse});
+  const readStart = Date.now();
+  const endRead = (detail: Record<string, unknown>) => {
+    const host = {
+      hostJobAtStart: hostAtStart.job,
+      hostJobMsAtStart: hostAtStart.jobMs,
+      hostQueued: hostAtStart.queued,
+      hostJobAtEnd: hostWorkNow().job,
+    };
+    endTiming({...detail, ...host});
+    const kind = detail.reused ? 'reused' : detail.quiet ? 'quiet' : detail.needsRead ? 'needsRead' : options.full ? 'full' : 'probe';
+    noteRead({at: new Date(readStart).toISOString(), page, ms: Date.now() - readStart, kind, ...host});
+  };
   try {
     // A lasso action writing onto the page is finished first; the read time keeps a tag stored
     // during the read from being taken for lost (technical-design-ink-timing-probe.md §3).
     await waitForPageWrites(page);
-    const readAt = new Date().toISOString();
-    const context = await timed('page.getElements', () => readPageContext(notePath, page), {page});
+    let context = await timed('page.getElements', () => readPageContext(notePath, page), {page});
     pageElements = context.pageElements;
+    // Handwriting in brackets becomes tagged text before anything else reads the page
+    // (technical-design-bracket-text.md §7); a page that changed is read again.
+    if (await timed('page.brackets', () => settleBrackets(context), {page})) {
+      recycleElements(pageElements);
+      pageElements = [];
+      context = await timed('page.getElements', () => readPageContext(notePath, page), {page});
+      pageElements = context.pageElements;
+    }
+    const readAt = new Date().toISOString();
     const cached = options.reuse ? cachedPage(notePath, page) : null;
     const check = await timed('page.fingerprint', () => fingerprintOf(pageElements, calibration, notePath, page), {page});
     // The page as read before: under this page number, or - pages inserted, deleted or moved -
@@ -159,7 +186,7 @@ async function readPage(
       reused: false,
       elements: pageElements.length,
       textboxes: pageElements.filter(isNormalTextElement).length,
-      changes: preview.operations.length,
+      changes: preview.changes.length,
       penEdits: preview.penEdits.length,
     });
     return {preview, reused: false};
@@ -318,14 +345,14 @@ async function analyzePage(
   const textboxByUuid = new Map(pageTextboxes.map(textbox => [textbox.uuid, textbox]));
   const groupedTextboxes = new Map<string, TextElement>();
   const pageMarks = [...result.marks, ...placedLinked.flatMap(item => (item.place.kind === 'placed' ? [item.place.mark] : []))];
-  const drafts: OperationDraft[] = pageMarks.map(mark => {
+  const changes: Change[] = pageMarks.map(mark => {
     textboxesOf(mark).forEach(uuid => {
       const textbox = textboxByUuid.get(uuid);
       if (textbox) {
         groupedTextboxes.set(uuid, textbox);
       }
     });
-    return draftOf(mark);
+    return changeOf(mark);
   });
   const pairedPenEditIds = new Set(placedLinked.filter(item => item.place.kind === 'placed').map(item => item.linked.owner.id));
   const allStrokes = strokesById([...strokes, ...linkedStrokes]);
@@ -370,7 +397,9 @@ async function analyzePage(
   });
   placed.inline.forEach(item => {
     groupedTextboxes.set(item.textbox.uuid, item.textbox);
-    drafts.push(insertionDraft(item));
+    changes.push(
+      changeOfInsertion({penEditId: item.entry.id, number: item.entry.number, textbox: item.textbox, offset: item.offset, mode: item.mode, uncertain: item.uncertain}),
+    );
   });
   const insertedIds = new Set([
     ...placed.inline.map(item => item.entry.id),
@@ -384,14 +413,13 @@ async function analyzePage(
   const base: MarkerPreviewBase = {
     notePath,
     page,
-    drafts,
+    changes,
     toDecide: toDecide.map(item => ({
       ...item,
       ...(item.guess ? {text: views.find(view => view.uuid === item.guess?.uuid)?.text ?? ''} : {}),
       paragraph: paragraphOf(item.guess ? {uuid: item.guess.uuid} : {rect: item.rect}, views),
     })),
     markPoints: Object.fromEntries([...allStrokes.values()].map(stroke => [stroke.numInPage, flatPoints(stroke)])),
-    pageRects: views.map(view => ({...view.rect})),
     textboxes: sortTextElements([...groupedTextboxes.values()]).map(toTextboxBase),
     insertions: placed.gaps,
     // The texts of the changes, and those in To decide (their text is shown and can be corrected);
@@ -408,7 +436,7 @@ async function analyzePage(
 
   logEditMarker('previewResult', {
     markerCount: markers.length,
-    recognizedOperationCount: preview.operations.length,
+    recognizedOperationCount: preview.changes.length,
     penEdits: pen.entries.map(entry => ({
       id: entry.id,
       kind: entry.kind,
@@ -523,6 +551,16 @@ async function readPageStrokes(markers: Element[]): Promise<PageStroke[]> {
  * same size); an error answer is not kept.
  */
 const pageSizes = new Map<string, {width: number; height: number}>();
+/**
+ * Each note's page width as last read, kept when the card opens again: new paragraphs placed from
+ * the index on opening need it without asking NOTE (technical-design-review-fresh-on-open.md §2).
+ */
+const knownWidths = new Map<string, number>();
+
+/** The note's page width as last read, or 0 when it never was. */
+export function knownPageWidth(notePath: string): number {
+  return knownWidths.get(notePath) ?? 0;
+}
 
 async function pageSizeOf(notePath: string, page: number): Promise<{width: number; height: number} | string> {
   const known = pageSizes.get(notePath);
@@ -532,6 +570,7 @@ async function pageSizeOf(notePath: string, page: number): Promise<{width: numbe
   const size = await readPageSizeForDiagnostics(notePath, page);
   if (typeof size !== 'string') {
     pageSizes.set(notePath, size);
+    knownWidths.set(notePath, size.width);
   }
   return size;
 }
@@ -578,7 +617,7 @@ function noMarkItem(entry: PenEditEntry, rect: Rect): ToDecideItem {
     kind: 'noMark',
     key: `nomark:${entry.id}`,
     summary: `Text ${penEditNumberText(entry.number)}${entry.copyOf ? ' · copy' : ''}`,
-    reason: NO_MARK_FOR_TEXT,
+    reason: entry.bracket === 'noSign' ? BRACKET_NO_SIGN : entry.bracket === 'noMark' ? BRACKET_NO_MARK : NO_MARK_FOR_TEXT,
     penEditId: entry.id,
     number: entry.number,
     rect,
@@ -633,38 +672,6 @@ function flatPoints(stroke: MarkStroke): number[] {
   }
   const y = (stroke.rect.top + stroke.rect.bottom) / 2;
   return [stroke.rect.left, y, stroke.rect.right, y];
-}
-
-type InlineInsertion = Awaited<ReturnType<typeof placeCaretInsertions>>['inline'][number];
-
-function insertionDraft({entry, textbox, offset, mode, uncertain}: InlineInsertion): OperationDraft {
-  const place =
-    mode === 'inWord'
-      ? 'inside a word'
-      : mode === 'blankLine' || mode === 'paragraph'
-      ? 'new paragraph'
-      : 'between words';
-  return {
-    range: {kind: 'replace', start: offset, end: offset},
-    operation: {
-      id: `insert:${entry.id}`,
-      kind: 'insert',
-      markerUuid: entry.id,
-      markerNumInPage: 0,
-      consumedMarkerNums: [],
-      targetTextboxUuid: textbox.uuid,
-      targetTextboxNumInPage: textbox.numInPage,
-      lineIndex: 0,
-      summary: `Insert ${penEditNumberText(entry.number)}`,
-      detail: `Textbox ${textbox.numInPage} · ${place}`,
-      words: [],
-      textStart: offset,
-      penEditId: entry.id,
-      penEditNumber: entry.number,
-      insertMode: mode,
-      ...(uncertain ? {uncertain} : {}),
-    },
-  };
 }
 
 function toTextboxBase(textbox: TextElement): MarkerTextboxBase {

@@ -1,14 +1,13 @@
 {
-  "about": "A ∧ with a cross puts a space into \"bigred\"; a ∧ with a comma in its circle puts a comma after \"car\"; a ∧ with an empty circle is a caret waiting for text.",
+  "about": "A ∧ with a cross puts a space into \"bigred\"; a ∧ with a comma in its circle puts a comma after \"car\"; a ∧ with an empty circle is a caret without text, under To decide.",
   "changes": [
     {
       "kind": "space",
-      "summary": "Add space · he big|red ca",
-      "detail": "Textbox 1 · he big|red ca",
+      "label": "Add space",
+      "says": "\"bigred\" → \"big red\"",
       "textbox": 1,
       "line": 0,
       "textStart": 7,
-      "words": [],
       "strokes": [
         2,
         3,
@@ -17,18 +16,17 @@
     },
     {
       "kind": "punct",
-      "summary": "Insert \",\" · ed car| and m",
-      "detail": "Textbox 1",
+      "label": "Insert \",\"",
+      "says": "\"car and\" → \"car, and\"",
       "textbox": 1,
       "line": 0,
       "textStart": 14,
-      "words": [],
       "strokes": [
         5,
         6,
         7
       ],
-      "uncertain": "The mark could be a comma or an apostrophe: check it.",
+      "uncertain": "Comma or apostrophe? Tap the right one below.",
       "punct": {
         "offset": 14,
         "mode": "betweenWords",
@@ -38,24 +36,54 @@
       }
     }
   ],
-  "toDecide": [
-    {
-      "kind": "unclear",
-      "summary": "Unclear strokes",
-      "reason": "The marker does not land clearly inside exactly one main-layer textbox.",
-      "strokes": [
-        8
-      ],
-      "words": "more words"
-    }
-  ],
-  "after": [
+  "results": [
     {
       "textbox": 1,
-      "text": "the big red car, and more words here"
+      "text": "the big[+ ]red car[+,] and more words here",
+      "changes": 2
     }
   ],
   "newParagraphs": [],
+  "joins": [],
+  "toDecide": [
+    {
+      "kind": "unclear",
+      "summary": "Insert",
+      "reason": "Caret without text: write the new words right after it, lasso them and tap Insertion, or put a small circle with the punctuation mark between its legs.",
+      "strokes": [
+        8,
+        9
+      ],
+      "removable": [
+        8,
+        9
+      ],
+      "words": "more words",
+      "readings": [
+        "caret"
+      ]
+    }
+  ],
+  "applyPlan": {
+    "changes": 2,
+    "strokes": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "penEdits": 0,
+    "after": [
+      {
+        "textbox": 1,
+        "text": "the big red car, and more words here"
+      }
+    ],
+    "newParagraphs": []
+  },
+  "pendingCount": 0,
   "fontWarning": null,
   "canApply": true
 }

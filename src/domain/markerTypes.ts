@@ -21,15 +21,17 @@ import type {ToDecideItem} from './marks/toDecide';
 export type EditMarkerOperationKind = 'delete' | 'replace';
 
 /**
- * What a change in the review does; an insertion comes only from a pen edit. 'split': a paragraph
- * break from a < or > or a step mark with its second upright; 'space': a caret with a cross;
- * 'swap': two parts side by side change places (technical-design-swap-space-marks.md);
+ * What a change in the review does; an insertion comes only from a pen edit: 'insert' into a
+ * paragraph at its caret, 'newParagraph' as a paragraph of its own between two. 'split': a
+ * paragraph break from a < or > or a step mark with its second upright; 'space': a caret with a
+ * cross; 'swap': two parts side by side change places (technical-design-swap-space-marks.md);
  * 'closeUp': an arc removes the space between two words; 'punct': a caret with a filled circle
  * puts in a punctuation mark (technical-design-fine-marks.md).
  */
-export type ReviewOperationKind =
+export type ChangeKind =
   | EditMarkerOperationKind
   | 'insert'
+  | 'newParagraph'
   | 'split'
   | 'space'
   | 'swap'
@@ -97,70 +99,66 @@ export type EditMarkerHighlightRange = {
   end: number;
 };
 
-export type RecognizedEditOperation = {
-  id: string;
-  kind: ReviewOperationKind;
-  markerUuid: string;
-  markerNumInPage: number;
-  consumedMarkerNums: number[];
-  targetTextboxUuid: string;
-  targetTextboxNumInPage: number;
-  lineIndex: number;
-  summary: string;
-  detail: string;
-  words: string[];
-  replacementText?: string;
-  /** Where the operation's first range starts in the textbox's original text (review jumps there). */
-  textStart: number;
-  /** Set for a change whose new text comes from a tagged snippet. */
-  penEditId?: string;
-  penEditNumber?: number | null;
+/** The pen edit whose text a change puts in, and its number on the page. */
+export type ChangeOwner = {
+  penEditId: string;
+  number: number | null;
   /** Tagged text inserted right here: its ring shows the pin, not a number or "?". */
-  penEditHere?: boolean;
-  penStatus?: PenOperationStatus;
+  here?: boolean;
+};
+
+/**
+ * One change a mark makes (technical-design-consolidation-package-3.md §4.1), as pass 2 placed it:
+ * its textbox, its range in the textbox's original text, the strokes it takes, and the kind's own
+ * data. A new paragraph's textbox is `new:<pen edit id>`, with the paragraph above as `numInPage`.
+ */
+export type Change = {
+  id: string;
+  kind: ChangeKind;
+  uuid: string;
+  numInPage: number;
+  lineIndex: number;
+  range: TextMutationRange;
+  /** The page's mark strokes it takes (by number). */
+  strokes: number[];
+  owner?: ChangeOwner;
   /** An insertion at a caret: how its text joins the words around it. */
   insertMode?: CaretInsertMode;
-  /** Set when the caret's place was a close call: why it is worth a look ("Check place"). */
+  /** Set when the place was a close call: why it is worth a look, one sentence above "Looks right". */
   uncertain?: string;
-  /** Set by the assembly for changes inside a textbox: the edge control's view. */
-  edgeView?: EdgeView;
-  /** Set for a swap. */
   swap?: SwapInfo;
-  /** Set by the assembly for a change made inside a swapped part (the swap's operation id). */
-  insideSwap?: string;
-  /** Set for a close-up arc. */
   closeUp?: CloseUpInfo;
-  /** Set for a punctuation circle. */
   punct?: PunctInfo;
-  /** Set for a join of two paragraphs. */
   join?: JoinInfo;
-  /** Set for a slash: the change is one letter. */
+  /** A slash: the change is one letter. */
   letter?: boolean;
 };
 
 /**
- * One change as the review lists it (technical-design-manuscript.md §4.3): the changed text in
- * full, with the text before and after it in its textbox as context.
+ * A change as the review shows it: the change with what the assembly found - where it starts
+ * after the user's nudges, the pen edit's text and where it stands, the edges for Adjust, and the
+ * kind's data as chosen (a punctuation picked, a dash removed, capitals fixed).
  */
-export type ChangeHunk = {
-  operationId: string;
-  /** Its name from `changeLabel`: "Delete", "Replace 2", "Insert 3", "Add space", "New paragraph 4". */
-  label: string;
-  /** The textbox's text before the change, from its start (the list shows its last words). */
-  before: string;
-  segments: TextSegment[];
-  /** The textbox's text after the change, to its end. */
-  after: string;
-  /** Where it is: "Textbox 4 · line 3", "After textbox 6", with notes like "Check place". */
-  meta: string;
+export type ReviewChange = Change & {
+  /** Where it starts in the textbox's original text, after the nudges (the review jumps there). */
+  textStart: number;
+  penStatus?: PenOperationStatus;
+  replacementText?: string;
+  /** A replacement: the original text it takes out, after the nudges (the panel's "old → new"). */
+  replacedText?: string;
+  /** A ready change: the words it touches before and after it (`kinds/common.ts` changeOutline). */
+  outline?: {before: string; after: string};
+  /** Changes inside a textbox: the edge control's view. */
+  edgeView?: EdgeView;
+  /** A change made inside a swapped part: the swap's id. */
+  insideSwap?: string;
 };
 
 export type EditMarkerPreview = {
-  /** Every change in reading order (domain/markerHunks.ts). */
-  hunks: ChangeHunk[];
   /** Set when a textbox font couldn't be read and word positions were measured in a standard font. */
   fontWarning: string | null;
-  operations: RecognizedEditOperation[];
+  /** Every change, in reading order: by textbox, then by place. */
+  changes: ReviewChange[];
   /** What the review can't make a change of on its own (technical-design-mark-dialogue.md §5.2). */
   toDecide: ToDecideItem[];
   canApply: boolean;
@@ -248,12 +246,6 @@ export type PenEditView = {
   pictureUri: string | null;
 };
 
-/** A recognized change before its pen-edit text is known: the operation and its text range. */
-export type OperationDraft = {
-  operation: RecognizedEditOperation;
-  range: TextMutationRange;
-};
-
 /** An affected textbox as read for the preview (a TextMutationPlan without the new text). */
 export type MarkerTextboxBase = Omit<TextMutationPlan, 'nextText' | 'nextTextRect'>;
 
@@ -274,18 +266,21 @@ export type InsertionDraft = {
   belowRect: Rect | null;
   /** Set for "Insert right here": 'newBox' when it is a new textbox where the handwriting is. */
   here?: 'gap' | 'newBox';
+  /**
+   * Placed from the index when the card opened, before its page was read again
+   * (technical-design-review-fresh-on-open.md §2.3): shown, never applied; the check replaces it.
+   */
+  provisional?: true;
 };
 
 /** Everything the review needs that doesn't change while pen edits are recognized or corrected. */
 export type MarkerPreviewBase = {
   notePath: string;
   page: number;
-  drafts: OperationDraft[];
+  changes: Change[];
   toDecide: ToDecideItem[];
   /** The points of the page's mark strokes by number (flat x,y), for the pictures of To decide. */
   markPoints: Record<number, number[]>;
-  /** Every textbox of the page, for To decide's page map. */
-  pageRects: Rect[];
   textboxes: MarkerTextboxBase[];
   insertions: InsertionDraft[];
   penEdits: PenEditView[];
@@ -343,7 +338,8 @@ export type TextMutationPlan = {
 export type EditMarkerApplyPlan = {
   notePath: string;
   page: number;
-  operations: RecognizedEditOperation[];
+  /** The ready changes (counted for the message and the backup). */
+  changes: ReviewChange[];
   recognizedMarkerNums: number[];
   textMutations: TextMutationPlan[];
   /** Pen edits applied with this plan (their snippets, icons and numbers are removed). */

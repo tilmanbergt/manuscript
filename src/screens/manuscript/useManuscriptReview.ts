@@ -17,9 +17,15 @@ import {
   setEditMarkerCalibration,
 } from '../../actions/markerCalibration';
 import {openCachedNote} from '../../actions/manuscriptCache';
+import {withNewParagraphs} from '../../actions/hereOnOpen';
+import {holdHostWork, hostWorkNow} from '../../actions/hostWork';
+import {noteOpen, type OpenRecord} from '../../actions/reviewOpenLog';
+import {forgetChoices, keepChoice, keptChoices} from '../../actions/reviewChoices';
+import {choiceKeys, choicesToRestore, placeKeyOf} from '../../domain/reviewChoiceKeys';
 import {currentPenStates, forgetPageSizes, readMarkerPage, type MarkerPageRead} from '../../actions/markerPageAnalysis';
 import type {EdgeShift} from '../../domain/edgeShift';
 import {
+  afterWrite,
   combinePages,
   listChanged,
   openingQueue,
@@ -27,9 +33,9 @@ import {
   type ManuscriptView,
   type PageReview,
 } from '../../domain/manuscriptPages';
-import {assembleMarkerPreview} from '../../domain/markerAssembly';
+import {assembleMarkerPreview} from '../../domain/marks/assemble';
 import {createEmptyPreview} from '../../domain/markerText';
-import type {EditMarkerCalibration, PenTextState, RecognizedEditOperation} from '../../domain/markerTypes';
+import type {Change, EditMarkerCalibration, PenTextState, ReviewChange} from '../../domain/markerTypes';
 import type {PunctuationChar} from '../../domain/marks/shapes/punct';
 import type {ToDecideItem} from '../../domain/marks/toDecide';
 import type {SidemarkKind} from '../../domain/penEditModel';
@@ -61,7 +67,9 @@ export interface ManuscriptReview {
    */
   drop: (page: number, items: DropItem[], eraseHandwriting: boolean) => void;
   /** Moves one of a change's edges (its index in `edgeView.edges`) by one character. */
-  nudge: (operation: RecognizedEditOperation, edge: number, delta: number) => void;
+  nudge: (change: ReviewChange, edge: number, delta: number) => void;
+  /** Stores a tagged text's nudges still waiting to be stored (Adjust… ended). */
+  flushEdges: () => void;
   /** A swap's "Fix capitals" on or off (kept while the review is open). */
   setFixCase: (operationId: string, fixCase: boolean) => void;
   /** A close-up's "Also remove" punctuation on or off (kept while the review is open). */
@@ -90,17 +98,24 @@ export interface ManuscriptReview {
   here: (page: number, item: ToDecideItem, edges: EdgeShift | null, option?: number) => void;
   /** Ignore an unclear mark: remembered for this page, and the page is read again. */
   ignore: (page: number, item: ToDecideItem) => void;
+  /** An unsure place the user said looks right: kept like the other choices, until applied. */
+  placeConfirmed: (page: number, change: Change) => boolean;
+  confirmPlace: (page: number, change: Change) => void;
   loading: boolean;
   busy: boolean;
-  applied: boolean;
+  /** How many applies ran while the card is open: the files and the outline follow each one. */
+  appliedRound: number;
   status: FrameStatus | null;
   calibration: EditMarkerCalibration;
   changeCalibration: (next: Partial<EditMarkerCalibration>) => void;
   resetCalibration: () => void;
   /** Reads every page read so far again, from scratch (Settings → Calibration: Refresh preview). */
   refresh: () => void;
-  /** Checks every page read so far again; unchanged pages keep their analysis (after an Outline apply). */
-  recheck: () => void;
+  /**
+   * After an Outline apply or a Clean up: the page shown is read again, the others are checked in
+   * the background; unchanged pages keep their analysis.
+   */
+  recheck: (shown: number) => void;
   timings: ReturnType<typeof useTimingsExport>;
   /** Applies the ready changes of every read page. */
   apply: () => void;
@@ -124,11 +139,16 @@ export function useManuscriptReview(): ManuscriptReview {
   const [analyses, setAnalyses] = useState<Record<number, PageReview>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [applied, setApplied] = useState(false);
+  const [appliedRound, setAppliedRound] = useState(0);
   const [status, setStatus] = useState<FrameStatus | null>({text: 'Reading the page…'});
   const [calibration, setCalibration] = useState<EditMarkerCalibration>(getEditMarkerCalibration);
   const noteRef = useRef<NoteInfo | null>(null);
-  const options = useReviewOptions(busy || applied);
+  // Pages checked after a write of the card's own, or with new paragraphs placed from the index:
+  // a change found there is expected, not news.
+  const quietChecks = useRef(new Set<number>());
+  /** The card open as logged for Write Diagnostic Data; its pages' checks complete it. */
+  const openLog = useRef<OpenRecord | null>(null);
+  const options = useReviewOptions(busy);
   const {pageRead, forgetOperations, reset: resetOptions} = options;
 
   const onCheckedRef = useRef<(page: number, result: MarkerPageRead | null, mode: CheckMode) => void>(() => undefined);
@@ -138,7 +158,7 @@ export function useManuscriptReview(): ManuscriptReview {
     useCallback(() => undefined, []),
   );
   const {enqueue, forget, pause, resume, stop} = checks;
-  const pen = usePenEdits({analyses, loading, busy, applied, setStatus, stop});
+  const pen = usePenEdits({analyses, loading, busy, setStatus, stop});
   const {takeStates, mergeChecked} = pen;
 
   /** Reads pages one after the other; each shows in the list as soon as it is read. */
@@ -156,8 +176,11 @@ export function useManuscriptReview(): ManuscriptReview {
           setStatus({text: pages.length > 1 ? `Reading page ${page + 1}…` : 'Reading the page…'});
         }
         try {
-          const {preview} = await readMarkerPage(info.notePath, page, {reuse});
-          pageRead(page);
+          const {preview, reused} = await readMarkerPage(info.notePath, page, {reuse});
+          // A page whose analysis was kept keeps its choices (they belong to the same operations).
+          if (!reused) {
+            pageRead(page);
+          }
           setAnalyses(current => ({...current, [page]: {state: 'read', preview}}));
           takeStates(preview.base?.penStates ?? {});
         } catch (error) {
@@ -176,18 +199,37 @@ export function useManuscriptReview(): ManuscriptReview {
     [pageRead, takeStates],
   );
 
-  // Opening: pages read before show at once from the cache; the current page is read (or checked,
-  // when cached) first, then the cached pages are checked and the others probed, nearest first
-  // (technical-design-manuscript-cache.md §4, technical-design-review-speed.md §3).
+  // Opening: pages read before show at once from the cache, with the new paragraphs tagged since
+  // placed from the index (technical-design-review-fresh-on-open.md §2); the current page is read
+  // (or checked, when cached) first, then the cached pages are checked - those with new paragraphs
+  // first - and the others probed, nearest first (technical-design-manuscript-cache.md §4,
+  // technical-design-review-speed.md §3). Until the first list shows, the plugin's background jobs
+  // that haven't started wait (§3.1).
   const openCard = useCallback(() => {
     clearMarkerDiagnostics();
     forgetPageSizes();
     const endFirstList = startTiming('card.firstList');
+    const openStart = Date.now();
+    const host = hostWorkNow();
+    const release = holdHostWork();
     return timed('card.noteInfo', readNoteInfo)
       .then(async info => {
         noteRef.current = info;
         const opened = openCachedNote(info.notePath, info.pageCount);
-        const cached = opened.pages;
+        const fresh = await withNewParagraphs(info.notePath, opened.pages);
+        const cached = fresh.pages;
+        const patched = [...fresh.added.keys()];
+        const log = noteOpen({
+          at: new Date(openStart).toISOString(),
+          page: info.currentPage,
+          currentFrom: fresh.added.has(info.currentPage) ? 'patched' : cached.has(info.currentPage) ? 'cache' : 'read',
+          noteInfoMs: Date.now() - openStart,
+          hostJob: host.job,
+          hostJobMs: host.jobMs,
+          hostQueued: host.queued,
+          patched: Object.fromEntries(fresh.added),
+        });
+        openLog.current = log;
         perfEvent('card.open', {
           page: info.currentPage,
           pageCount: info.pageCount,
@@ -195,12 +237,14 @@ export function useManuscriptReview(): ManuscriptReview {
           currentCached: cached.has(info.currentPage),
           shifted: opened.shifted,
           written: opened.written.length,
+          patched: patched.length,
+          hostJob: host.job,
         });
         if (cached.size > 0) {
           const states = await currentPenStates(
             [...cached.values()].flatMap(preview => Object.keys(preview.base?.penStates ?? {})),
           );
-          takeStates(states, true);
+          takeStates({...fresh.states, ...states}, true);
         }
         // Pages the plugin created show as done until their probe says otherwise (§5).
         setAnalyses({
@@ -215,16 +259,22 @@ export function useManuscriptReview(): ManuscriptReview {
           setLoading(false);
           setStatus(null);
         }
-        endFirstList({fromCache: foreground === null});
-        // Then every other page in the background: written pages first, cached pages checked, the
-        // rest probed (after a page-count change they are found again by their fingerprint).
-        enqueue(openingQueue(info.currentPage, info.pageCount, [...cached.keys()], foreground, opened.written));
+        endFirstList({fromCache: foreground === null, patched: patched.length});
+        log.firstListMs = Date.now() - openStart;
+        release();
+        // Then every other page in the background: pages with new paragraphs placed from the index
+        // first (their check replaces the placing, quietly), written pages, cached pages checked,
+        // the rest probed (after a page-count change they are found again by their fingerprint).
+        patched.forEach(page => quietChecks.current.add(page));
+        const queue = openingQueue(info.currentPage, info.pageCount, [...cached.keys()], foreground, opened.written);
+        enqueue([...queue.filter(item => fresh.added.has(item.page)), ...queue.filter(item => !fresh.added.has(item.page))]);
       })
       .catch(error => {
         console.warn('[Manuscript] note not read', String(error));
         setLoading(false);
         setStatus({kind: 'error', text: userMessage(error, 'Could not read this note.')});
-      });
+      })
+      .finally(release);
   }, [enqueue, read, takeStates]);
 
   useEffect(() => {
@@ -241,16 +291,27 @@ export function useManuscriptReview(): ManuscriptReview {
     }
     const {preview, reused} = result;
     const before = analyses[page];
+    // New paragraphs placed from the index on opening: did the check keep them?
+    const placed = openLog.current?.patched[page];
+    if (placed && openLog.current) {
+      const listed = new Set((preview.base?.insertions ?? []).map(item => item.penEditId));
+      openLog.current.checked = {
+        ...openLog.current.checked,
+        [page]: {kept: placed.filter(id => listed.has(id)), gone: placed.filter(id => !listed.has(id))},
+      };
+    }
     mergeChecked(preview.base?.penStates ?? {});
-    // Unchanged and shown already: only the pen states were new.
-    if (reused && before?.state === 'read') {
+    // Unchanged and shown already: only the pen states were new (a page with placed paragraphs
+    // takes the reading, which has none).
+    if (reused && before?.state === 'read' && !placed) {
       return;
     }
     if (before?.state === 'read') {
-      forgetOperations(new Set(before.preview.operations.map(operation => operation.id)));
+      forgetOperations(new Set(before.preview.changes.map(change => change.id)));
     }
     setAnalyses(current => ({...current, [page]: {state: 'read', preview}}));
-    if (mode === 'check' && listChanged(before, preview)) {
+    const quiet = quietChecks.current.delete(page);
+    if (mode === 'check' && !quiet && listChanged(before, preview)) {
       setStatus({text: `Page ${page + 1} changed since it was read: its list is updated.`});
     }
   };
@@ -271,15 +332,15 @@ export function useManuscriptReview(): ManuscriptReview {
       const made = chosen[page] ?? {};
       const extra = base.toDecide.flatMap(item => {
         const option = made[item.key];
-        const draft = option === undefined ? null : item.options?.[option]?.draft;
-        return draft ? [draft] : [];
+        const change = option === undefined ? null : item.options?.[option]?.change;
+        return change ? [change] : [];
       });
       assembled[page] = {
         state: 'read',
         preview: {
           ...assembleMarkerPreview(
             extra.length > 0
-              ? {...base, drafts: [...base.drafts, ...extra], toDecide: base.toDecide.filter(item => made[item.key] === undefined)}
+              ? {...base, changes: [...base.changes, ...extra], toDecide: base.toDecide.filter(item => made[item.key] === undefined)}
               : base,
             penStates,
             review.preview.fontWarning,
@@ -294,17 +355,70 @@ export function useManuscriptReview(): ManuscriptReview {
   }, [analyses, chosen, penStates, plainShifts, rowOptions]);
   const view = useMemo(() => combinePages(pages), [pages]);
 
+  // Choices on plain marks outlive the card and a new reading (`actions/reviewChoices.ts`): each
+  // one made is kept by its key, and a page read again gets its marks' kept choices back.
+  const keys = useMemo(
+    () =>
+      choiceKeys(
+        Object.entries(analyses).flatMap(([page, review]) =>
+          review.state === 'read' && review.preview.base ? [{page: Number(page), changes: review.preview.base.changes}] : [],
+        ),
+      ),
+    [analyses],
+  );
+  const notePathNow = note?.notePath ?? null;
+  useEffect(() => {
+    if (!notePathNow) {
+      return;
+    }
+    keys.forEach((key, operationId) => {
+      const shift = plainShifts[operationId];
+      const row = rowOptions[operationId];
+      if (shift || row) {
+        keepChoice(notePathNow, key, {shift, row});
+      }
+    });
+  }, [keys, notePathNow, plainShifts, rowOptions]);
+  const {restore} = options;
+  useEffect(() => {
+    if (!notePathNow) {
+      return;
+    }
+    choicesToRestore(keys, keptChoices(notePathNow), {shifts: plainShifts, rows: rowOptions}).forEach(item =>
+      restore(item.operationId, item.choice),
+    );
+    // Only when the pages read change: a choice made meanwhile is kept by the effect above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keys, notePathNow]);
+
+  // "Looks right" on an unsure place: kept with the choices, so it outlives the card; `confirmRound`
+  // makes the page draw again when one is given.
+  const [confirmRound, setConfirmRound] = useState(0);
+  const placeConfirmed = useCallback(
+    (page: number, change: Change) => !!notePathNow && confirmRound >= 0 && !!keptChoices(notePathNow).get(placeKeyOf(page, change))?.confirmed,
+    [confirmRound, notePathNow],
+  );
+  const confirmPlace = useCallback(
+    (page: number, change: Change) => {
+      if (notePathNow) {
+        keepChoice(notePathNow, placeKeyOf(page, change), {confirmed: true});
+        setConfirmRound(round => round + 1);
+      }
+    },
+    [notePathNow],
+  );
+
   // Status: the font warning of a page read, unless something else is said.
   const shownStatus = status ?? (view.fontWarning ? {text: view.fontWarning} : null);
 
   const {nudgePlain} = options;
   const nudgePen = pen.nudge;
   const nudge = useCallback(
-    (operation: RecognizedEditOperation, edge: number, delta: number) => {
-      if (operation.penEditId) {
-        nudgePen(operation.penEditId, edge, delta);
+    (change: ReviewChange, edge: number, delta: number) => {
+      if (change.owner) {
+        nudgePen(change.owner.penEditId, edge, delta);
       } else {
-        nudgePlain(operation.id, edge, delta);
+        nudgePlain(change.id, edge, delta);
       }
     },
     [nudgePen, nudgePlain],
@@ -378,30 +492,57 @@ export function useManuscriptReview(): ManuscriptReview {
   }, [busy, loading, rereadAll]);
 
   /**
-   * After an Outline apply or a Clean up, which may have inserted pages: the same page count keeps
-   * the pages read and checks them; another page count opens the card's pages again, found by
-   * their fingerprint wherever they are now (technical-design-review-speed.md §4.3).
+   * After a write (technical-design-page-workspace-fixes.md F5): the pages written are read again
+   * at once, the other pages read before are checked in the background by their fingerprint and
+   * keep their analysis and choices when unchanged. Another page count (pages inserted) opens the
+   * card's pages again, found by their fingerprint wherever they are now
+   * (technical-design-review-speed.md §4.3).
    */
-  const recheck = useCallback(() => {
-    if (loading || busy) {
-      return;
-    }
-    void stop()
-      .then(readNoteInfo)
-      .then(info => {
-        if (info.pageCount === noteRef.current?.pageCount && info.notePath === noteRef.current?.notePath) {
-          return rereadAll(false, true);
-        }
+  const afterWriteOf = useCallback(
+    async (written: number[], current: number, keepStatus: boolean) => {
+      await stop();
+      // The note was written already: if its info can't be read, the written pages are still read
+      // again (a page that fails shows as failed), so no plan from before the write stays to apply.
+      const info = await readNoteInfo().catch(error => {
+        console.warn('[Manuscript] note info not read after a write', String(error));
+        return null;
+      });
+      if (info && (info.pageCount !== noteRef.current?.pageCount || info.notePath !== noteRef.current?.notePath)) {
         setLoading(true);
         setAnalyses({});
         resetOptions();
         return openCard();
-      })
-      .catch(error => {
+      }
+      const {foreground, checks: toCheck} = afterWrite(readPageList(analyses), written, current);
+      forgetOperations(
+        new Set(
+          foreground.flatMap(page => {
+            const review = analyses[page];
+            return review?.state === 'read' ? review.preview.changes.map(change => change.id) : [];
+          }),
+        ),
+      );
+      await read(foreground, keepStatus, false);
+      quietChecks.current.clear();
+      toCheck.forEach(item => quietChecks.current.add(item.page));
+      enqueue(toCheck);
+    },
+    [analyses, enqueue, forgetOperations, openCard, read, resetOptions, stop],
+  );
+
+  /** After an Outline apply or a Clean up: the page shown read again, the others checked. */
+  const recheck = useCallback(
+    (shown: number) => {
+      if (loading || busy) {
+        return;
+      }
+      afterWriteOf([shown], shown, false).catch(error => {
         console.warn('[Manuscript] recheck failed', String(error));
         setStatus({kind: 'error', text: userMessage(error, 'Could not read this note.')});
       });
-  }, [busy, loading, openCard, rereadAll, resetOptions, stop]);
+    },
+    [afterWriteOf, busy, loading],
+  );
 
   const timings = useTimingsExport(setStatus);
 
@@ -412,12 +553,17 @@ export function useManuscriptReview(): ManuscriptReview {
     loading,
     busy,
     setBusy,
-    applied,
-    setApplied,
+    onApplied: useCallback((applied: number[]) => {
+      const path = noteRef.current?.notePath;
+      if (path) {
+        forgetChoices(path, applied);
+      }
+      setAppliedRound(round => round + 1);
+    }, []),
     setStatus,
     stop,
     reread: useCallback((list: number[]) => read(list, true), [read]),
-    rereadAll: useCallback(() => rereadAll(true), [rereadAll]),
+    afterApply: useCallback((applied: number[]) => afterWriteOf(applied, applied[0] ?? 0, true), [afterWriteOf]),
     options,
   });
 
@@ -430,13 +576,16 @@ export function useManuscriptReview(): ManuscriptReview {
     recheckPage,
     checking: checks.checking,
     nudge,
+    flushEdges: pen.flushEdges,
     setFixCase: options.setFixCase,
     setRemovePunct: options.setRemovePunct,
     setPunctChar: options.setPunctChar,
+    placeConfirmed,
+    confirmPlace,
     readNote: pen.readNote,
     loading,
     busy,
-    applied,
+    appliedRound,
     status: shownStatus,
     calibration,
     changeCalibration,

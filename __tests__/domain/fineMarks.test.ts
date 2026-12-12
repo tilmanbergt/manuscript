@@ -7,8 +7,8 @@ import {analyzeArc} from '../../src/domain/marks/shapes/closeUp';
 import {analyzeCaret} from '../../src/domain/marks/shapes/caret';
 import type {Point} from '../../src/domain/marks/markStroke';
 import {analyzeCircle, findCaretCircle, readCircle, type PlainStroke} from '../../src/domain/marks/shapes/punct';
-import {closeUpSnippet, gapBetween, placeArc, punctuationAtGap} from '../../src/domain/marks/place/closeUp';
-import {bracketSnippet, characterAt, exactSpan, offsetAtVertical} from '../../src/domain/marks/place/exact';
+import {gapBetween, placeArc, punctuationAtGap} from '../../src/domain/marks/place/closeUp';
+import {characterAt, exactSpan, offsetAtVertical} from '../../src/domain/marks/place/exact';
 import {locateHere, type HereTextbox} from '../../src/domain/marks/place/here';
 import type {CaretTextbox} from '../../src/domain/marks/textboxView';
 import {placeSlash} from '../../src/domain/marks/place/slash';
@@ -134,11 +134,9 @@ describe('exact bounds (§3)', () => {
     expect(exactSpan(LINE.words, 150, 151)).toBeNull();
   });
 
-  it('finds the character under a point, and shows the marked part', () => {
+  it('finds the character under a point', () => {
     expect(characterAt(LINE.words, 243)).toBe(14);
     expect(characterAt(LINE.words, 170)).toBeNull();
-    expect(bracketSnippet('bigger', 4, 6)).toBe('bigg[er]');
-    expect(bracketSnippet('the cars are', 7, 8)).toBe('car[s]');
   });
 });
 
@@ -171,12 +169,26 @@ describe('slash (§4)', () => {
     expect(isSlashCandidateRect({left: 0, top: 0, right: 38, bottom: 26})).toBe(true);
   });
 
-  it('reads a slanted slash from 30° and marks it uncertain when wider than two letters', () => {
-    // 35°, crossing the middle of "big" (140–164) at x ≈ 153: the "i" (148–156).
-    const slanted = analyzeSlash(path([136, 112], [168, 89]));
+  it('reads a slanted slash from 30° and takes the letter where it crosses the small letters, sure however wide', () => {
+    // 35°, crossing the small letters' middle (y ≈ 103.6) of "big" (140–164) at x ≈ 152: the
+    // "i" (148–156), half into it.
+    const slanted = analyzeSlash(path([140, 112], [172, 89]));
     expect(slanted?.angleDeg).toBeGreaterThan(30);
-    expect(placeSlash(slanted!, LINE)).toMatchObject({kind: 'letter', offset: 5, uncertain: expect.stringContaining('slanted')});
+    const place = placeSlash(slanted!, LINE);
+    expect(place).toMatchObject({kind: 'letter', offset: 5});
+    expect(place && 'uncertain' in place ? place.uncertain : undefined).toBeUndefined();
     expect(analyzeSlash(path([136, 108], [176, 92]))).toBeNull();
+  });
+
+  it('marks a slash uncertain when it crosses the letters close to the edge of two of them', () => {
+    // Crosses at x ≈ 149: 0.15 into the "i" of "big", right next to the "b".
+    const nearEdge = analyzeSlash(path([157, 88], [145, 112]));
+    expect(placeSlash(nearEdge!, LINE)).toMatchObject({kind: 'letter', offset: 5, uncertain: expect.stringContaining('next letter')});
+    // At a word's own edge there is no letter beside it to mix up: sure.
+    const atWordStart = analyzeSlash(path([149, 88], [137, 112]));
+    const first = placeSlash(atWordStart!, LINE);
+    expect(first).toMatchObject({kind: 'letter', offset: 4});
+    expect(first && 'uncertain' in first ? first.uncertain : undefined).toBeUndefined();
   });
 });
 
@@ -218,7 +230,6 @@ describe('close-up arc (§6, §7)', () => {
     expect(punctuationAtGap('note- book', 5, 6)).toEqual({from: 4, to: 6, text: '-'});
     expect(punctuationAtGap('word ,next', 4, 5)).toEqual({from: 4, to: 6, text: ','});
     expect(punctuationAtGap('note book', 4, 5).text).toBe('');
-    expect(closeUpSnippet('note book', 4, 5)).toBe('note|book');
   });
 });
 
@@ -319,12 +330,12 @@ describe('insert right here (§8)', () => {
   it('refuses handwriting over text or beside a paragraph', () => {
     expect(locateHere({left: 120, top: 180, right: 600, bottom: 260}, [above, below], 1404, 7)).toMatchObject({
       kind: 'unclear',
-      reason: expect.stringContaining('lies over the text of textbox 1'),
+      reason: expect.stringContaining('lies over the text of a paragraph'),
     });
     const narrow: HereTextbox = {uuid: 'n', numInPage: 3, rect: {left: 100, top: 100, right: 500, bottom: 400}, lineHeight: 50};
     expect(locateHere({left: 700, top: 200, right: 900, bottom: 260}, [narrow], 1404, 7)).toMatchObject({
       kind: 'unclear',
-      reason: expect.stringContaining('beside textbox 3'),
+      reason: expect.stringContaining('beside a paragraph'),
     });
   });
 

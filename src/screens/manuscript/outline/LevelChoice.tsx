@@ -1,6 +1,6 @@
 /**
  * Changing the level of a heading that has subheadings (technical-design-outline-sections.md §4):
- * two choices side by side, each with how the headings will read — with its subheadings (the shape
+ * two choices one above the other, each with how the headings will read — with its subheadings (the shape
  * below stays) or only this heading (its subheadings become its siblings). The previews come from
  * the plan itself, so they show exactly what Apply will do.
  */
@@ -94,11 +94,9 @@ function Card({
 
 const styles = StyleSheet.create({
   row: {
-    flexDirection: 'row',
     gap: SPACING.base,
   },
   card: {
-    flex: 1,
     gap: SPACING.xs,
     padding: SPACING.md,
     borderWidth: 1,

@@ -50,11 +50,17 @@ export type RecordCounts = {
   readMsMax: number;
   lassoFromRecord: number;
   lassoReadHere: number;
+  /** Strokes NOTE reported again: in the same pen-up event, or in a later one. Noted once. */
+  repeatsInEvent: number;
+  repeatsLater: number;
 };
+
+/** A stroke reported again within this time, with the same number and place, is the same stroke. */
+export const REPEAT_MS = 2000;
 
 export class PenUpRecord {
   private entries: RecordEntry[] = [];
-  readonly counts: RecordCounts = {added: 0, reads: 0, readFailures: 0, readMsTotal: 0, readMsMax: 0, lassoFromRecord: 0, lassoReadHere: 0};
+  readonly counts: RecordCounts = {added: 0, reads: 0, readFailures: 0, readMsTotal: 0, readMsMax: 0, lassoFromRecord: 0, lassoReadHere: 0, repeatsInEvent: 0, repeatsLater: 0};
 
   constructor(private readonly cap = RECORD_CAP) {}
 
@@ -62,17 +68,44 @@ export class PenUpRecord {
     return this.entries.length;
   }
 
-  add(entry: RecordEntry): void {
+  /**
+   * Notes a stroke; NOTE can report one stroke twice (same number, same place), and then the
+   * entry already noted is kept and returned, so its points are read once and every lookup sees them.
+   */
+  add(entry: RecordEntry): RecordEntry {
+    const noted = this.repeatOf(entry);
+    if (noted) {
+      if (noted.at === entry.at) {
+        this.counts.repeatsInEvent += 1;
+      } else {
+        this.counts.repeatsLater += 1;
+      }
+      return noted;
+    }
     this.entries.push(entry);
     this.counts.added += 1;
     if (this.entries.length > this.cap) {
       this.entries.splice(0, this.entries.length - this.cap);
     }
+    return entry;
   }
 
-  /** Stores the points read for the entry noted at `at` with number `num`. */
-  setPoints(at: number, num: number, read: {points: XY[]; pressures: number[]; ms: number; error: string | null}): void {
-    const entry = this.entries.find(item => item.at === at && item.num === num);
+  private repeatOf(entry: RecordEntry): RecordEntry | null {
+    for (let index = this.entries.length - 1; index >= 0; index--) {
+      const item = this.entries[index];
+      if (entry.at - item.at > REPEAT_MS) {
+        return null;
+      }
+      const samePlace = item.rect && entry.rect ? sameStroke(item.rect, entry.rect) : item.rect === entry.rect;
+      if (item.page === entry.page && item.num === entry.num && item.kind === entry.kind && samePlace) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  /** Stores the points read for a noted entry (the one `add` returned). */
+  setPoints(entry: RecordEntry, read: {points: XY[]; pressures: number[]; ms: number; error: string | null}): void {
     this.counts.reads += 1;
     this.counts.readMsTotal += read.ms;
     this.counts.readMsMax = Math.max(this.counts.readMsMax, read.ms);
@@ -80,11 +113,9 @@ export class PenUpRecord {
     if (failed) {
       this.counts.readFailures += 1;
     }
-    if (entry) {
-      entry.points = failed ? null : read.points;
-      entry.pressures = failed ? null : read.pressures;
-      entry.error = read.error;
-    }
+    entry.points = failed ? null : read.points;
+    entry.pressures = failed ? null : read.pressures;
+    entry.error = read.error;
   }
 
   /** The newest entry of this note and page with this number and place. */
@@ -154,6 +185,22 @@ export function markStrokeOf(entry: RecordEntry, size: PageSize): MarkStroke | n
     return null;
   }
   return {id: recordStrokeId(entry.num), numInPage: entry.num, rect: entry.rect, points, straightLine: false};
+}
+
+/**
+ * The entry as a stroke in page pixels, its rect taken from its points (bracket text,
+ * technical-design-bracket-text.md §5): NOTE's rect in the pen-up event can be in pen coordinates
+ * like the points, which then no longer match it. Null without points.
+ */
+export function pageStrokeOf(entry: RecordEntry, size: PageSize): MarkStroke | null {
+  const points = pagePointsOf(entry, size);
+  if (!points || points.length === 0) {
+    return null;
+  }
+  const xs = points.map(point => point.x);
+  const ys = points.map(point => point.y);
+  const rect = {left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys)};
+  return {id: recordStrokeId(entry.num), numInPage: entry.num, rect, points, straightLine: false};
 }
 
 /** Why a mark wasn't taken from the record; today's look-back runs instead. */
@@ -243,11 +290,11 @@ export function recordNumberOf(id: string): number | null {
  */
 export function matchByPlace<T extends {rect: Rect | null; tagId: string | null}>(
   strokes: T[],
-  wanted: Array<{rect: Rect; role: 'stroke' | 'mark'}>,
+  wanted: Array<{rect: Rect; role: 'stroke' | 'mark' | 'frame'}>,
   ownId: string,
-): Array<{stroke: T; role: 'stroke' | 'mark'}> {
+): Array<{stroke: T; role: 'stroke' | 'mark' | 'frame'}> {
   const used = new Set<T>();
-  const found: Array<{stroke: T; role: 'stroke' | 'mark'}> = [];
+  const found: Array<{stroke: T; role: 'stroke' | 'mark' | 'frame'}> = [];
   for (const place of wanted) {
     const hits = strokes.filter(item => item.rect && sameStroke(item.rect, place.rect) && (item.tagId === null || item.tagId === ownId));
     if (hits.length === 1 && !used.has(hits[0])) {

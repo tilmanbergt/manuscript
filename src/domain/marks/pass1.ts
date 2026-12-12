@@ -273,9 +273,9 @@ export function findCarets(strokes: MarkStroke[]): Array<{legs: MarkStroke[]; sh
 const CARET_REACH_PX = 160;
 
 /**
- * What a V or ∧ is with the free strokes around its tip: a filled circle between its legs makes a
- * punctuation mark, an empty one is the caret's number place; a cross near its tip makes a space.
- * The plain caret otherwise.
+ * What a V or ∧ is with the free strokes around its tip: a filled circle between its legs (or just
+ * past their ends) makes a punctuation mark, an empty one is the caret's number place; a cross near
+ * its tip makes a space. The plain caret otherwise.
  */
 export function readAtCaret(caret: {legs: MarkStroke[]; shape: CaretShape}, free: MarkStroke[]): Reading {
   const tip = caret.shape.tip;
@@ -355,9 +355,17 @@ export function circleForVerticals(strike: MarkStroke, verticals: MarkStroke[], 
   return loopFor(strike, others) ?? numberCircleAfter([strike, ...verticals], candidates);
 }
 
-/** A strike among the candidates: long and flat, or short with a vertical at each end (one letter). */
+/** The points a strike is checked against: none for a straight line, which can't turn back. */
+export function strikePoints(stroke: MarkStroke): Point[] | null {
+  return stroke.straightLine ? null : stroke.points;
+}
+
+/**
+ * A strike among the candidates: long and flat (and running one way, where its points are read),
+ * or short with a vertical at each end (one letter).
+ */
 export function isStrikeStroke(stroke: MarkStroke, candidates: MarkStroke[]): boolean {
-  return isStrikeLike(stroke.rect) || (isShortStrikeRect(stroke.rect) && verticalsFor(stroke, candidates).length === 2);
+  return isStrikeLike(stroke.rect, strikePoints(stroke)) || (isShortStrikeRect(stroke.rect) && verticalsFor(stroke, candidates).length === 2);
 }
 
 /** A strike with its verticals (exact bounds), with a circle too (exact replace mark). */
@@ -382,7 +390,7 @@ export function loopFor(strike: MarkStroke, candidates: MarkStroke[]): MarkStrok
  */
 export function readStrike(stroke: MarkStroke, candidates: MarkStroke[]): {reading: Reading} | {reason: string} {
   const verticals = verticalsFor(stroke, candidates);
-  const refusal = verticals.length === 2 && isShortStrikeRect(stroke.rect) ? null : strikeShapeRefusal(stroke.rect);
+  const refusal = verticals.length === 2 && isShortStrikeRect(stroke.rect) ? null : strikeShapeRefusal(stroke.rect, strikePoints(stroke));
   if (refusal) {
     return {reason: refusal};
   }
@@ -676,8 +684,9 @@ export function lookBackPointsWanted(window: MarkStroke[], taken: TakenMarks): S
  * Which of the marks found in the look-back the text belongs to (technical-design-pen-edits-2.md
  * §3): only a mark written last, right before the text, counts - its strokes must include the
  * newest stroke of the window. When both qualify, a caret that reuses a stroke of the replace mark
- * (a loop read as a caret) is part of that replace mark; a slash and a caret: the caret, the larger
- * shape (a caret's leg is slash-sized); otherwise the newer one wins.
+ * (a loop read as a caret) is part of that replace mark, unless that mark is a plain strike made
+ * of the caret's own stroke (a flat < or V); a slash and a caret: the caret, the larger shape (a
+ * caret's leg is slash-sized); otherwise the newer one wins.
  */
 export function pickNewestMark(window: MarkStroke[], replace: Reading | null, caret: Reading | null): 'replace' | 'caret' | null {
   if (window.length === 0) {
@@ -692,7 +701,11 @@ export function pickNewestMark(window: MarkStroke[], replace: Reading | null, ca
     return 'caret';
   }
   if (replaceIsLast && caretIsLast) {
-    return (caret as Reading).strokes.some(id => (replace as Reading).strokes.includes(id)) ? 'replace' : 'caret';
+    const caretStrokes = (caret as Reading).strokes;
+    const replaceStrokes = (replace as Reading).strokes;
+    // A plain strike that is nothing but the caret's own stroke: the caret's shape is the specific one.
+    const strikeIsCaret = replace?.kind === 'strike' && replaceStrokes.every(id => caretStrokes.includes(id));
+    return !strikeIsCaret && caretStrokes.some(id => replaceStrokes.includes(id)) ? 'replace' : 'caret';
   }
   return replaceIsLast ? 'replace' : caretIsLast ? 'caret' : null;
 }

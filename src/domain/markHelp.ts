@@ -60,7 +60,7 @@ export const MARK_HELP: MarkHelpEntry[] = [
     draw: 'A ∧ or V on the line, its tip between two words or inside a word. Then, as the very next thing, write the new text beside the textbox and tag it. Manuscript puts the number in a ring between the legs.',
     keep: [
       'In a gap it adds words, with spaces; between letters it adds letters, without.',
-      '"Check place" means the tip was between two lines: look where the text went.',
+      'A tip between two lines goes to the nearer one; the panel says so until you tap "Looks right".',
     ],
   },
   {
@@ -101,7 +101,7 @@ export const MARK_HELP: MarkHelpEntry[] = [
     name: 'Punctuation',
     glance: '∧ or V with a filled circle',
     needsText: false,
-    draw: 'A ∧ or V with its tip where the mark goes, and a small circle between its legs with the mark written inside: , ; . : \' or -. Nothing to tag.',
+    draw: 'A ∧ or V with its tip where the mark goes, and a small circle between or below its legs with the mark written inside: , ; . : \' or -. Nothing to tag.',
     keep: [
       'Commas and full stops attach to the word before; a hyphen in a gap joins the two words.',
       'If it isn\'t read clearly, the review asks you to tap the right mark - it never puts in a letter.',
@@ -167,6 +167,18 @@ export const MARK_HELP: MarkHelpEntry[] = [
     draw: 'A < or > in the space between two paragraphs. Then, as the very next thing, write the new paragraph beside the text and tag it.',
     keep: ['The text becomes a textbox of its own; paragraphs below move down to make room.'],
   },
+  {
+    id: 'brackets',
+    name: 'Brackets',
+    glance: '+ or ○, then [ text ] - no lasso',
+    needsText: true,
+    draw: 'Write the new text, then a [ before it and a ] after it, each in one stroke, one right after the other. Then, left of the [, a + for a new paragraph right there, or a small circle for the text of the mark you drew right before the words. Manuscript puts a dot beside the + or the number in your circle and at the mark.',
+    keep: [
+      'The mark goes right before the words, or between the words and the brackets; the circle is as big as a number circle.',
+      'Brackets without a sign, or a circle without a mark: the text waits under To decide.',
+      'Wait a moment after the sign: write on once the dot or the number is there. Turn it off in Settings → Diagnostics → Calm tagging.',
+    ],
+  },
 ];
 
 /** The keys under the overview. */
@@ -181,48 +193,48 @@ export const REVIEW_HELP: HelpBlock[] = [
     text: 'The Manuscript button in the note toolbar reads every mark on the page. Strokes away from any textbox are your own handwriting and are left alone.',
   },
   {
-    title: 'The list',
-    text: 'Every change in reading order: the changed text in full, struck through or in bold, with a few words around it. Tap a change to see it on the right, with more of its text.',
+    title: 'The page',
+    text: 'The Review shows one page at a time as it will read after Apply: new text bold, swapped words italic, ✎ for handwriting not read yet, words beside removed text underlined. Right after the text one column of signs: per change the number of its tagged text as on the note, or a small picture of its mark; the note signs for comments and images. A full page gets smaller, but not below a readable size; what still doesn’t fit is in a second part of the page: “▾ Below” and “▴ Above” turn between them. At the bottom ‹ 3 / 12 › turns every page, ‹ Edits › goes to the previous or next page with changes or something to decide. Note › at the top shows the page in the note.',
   },
   {
-    title: 'List or Page',
-    text: 'The Review shows one page at a time, as a List of its changes or as the Page as it will read after Apply: new text bold, swapped words italic, ✎ for handwriting not read yet. Left of each line with changes, one sign per change: the number of its tagged text as on the note, or a small picture of its mark; words beside removed text are underlined. Tap a sign to open that change in the List, ‹ Page goes back. On the right: ? for something to decide, the note signs. At the bottom ‹ 3 / 12 › turns every page, ‹ Edits › goes to the previous or next page with changes or something to decide, in both. Outline › and Note › at the top show the page in the Outline or in the note. The Review opens as you left it.',
+    title: 'The panel',
+    text: 'Tap a sign or a line to open its change in the panel over the right side; × closes it, ‹ › go through the page, and › on the last one goes on to the next page with edits. On a line with several changes, their signs at the top of the panel switch between them. Adjust… holds the fine tuning: where it goes, start and end, capitals, punctuation; Apply there keeps it, Cancel goes back.',
   },
   {
     title: 'Tagged text',
-    text: 'Manuscript reads tagged handwriting in the background right after you tag it, so its text is usually there when the review opens; until then a grey placeholder stands in. On the right, tap the recognized text to correct it with the Supernote keyboard’s handwriting input, then Done. The handwriting is shown below it.',
+    text: 'Manuscript reads tagged handwriting in the background right after you tag it, so its text is usually there when the review opens. In the panel the handwriting is shown above “Read as” and its text: tap the text to correct it right there, then Done. Long handwriting shown small has “Show larger”: it opens beside the panel, as large as on the page if there is room, and opens by itself while you type; a tap closes it. Read again asks the recognition once more.',
   },
   {
     title: 'To decide',
-    text: 'The third tab: a numbered mark whose place stayed open (move it with ‹ › and tap Here), tagged text with a ? (Select mark, Insert right here - its ? becomes a pin and it goes in where its handwriting starts - or keep it as a Comment or an Image), strokes on the text that read as no clear mark (read them as one of the marks offered, Ignore, or Remove), and a comment or image on a page without a paragraph. Select mark: draw the mark (or lasso the one you drew), lasso only the mark and tap Insertion or Replacement within 5 minutes.',
+    text: 'What needs your decision is listed under the page’s text, “To decide on this page”, each with its sign and the whole text of tagged handwriting, and Apply page leaves it. Tap one to open it in the panel: a numbered mark whose place stayed open (Adjust… moves it, then Here), tagged text with a ? (Select mark, Insert right here, or keep it as a Comment or an Image), strokes that read as no clear mark (read them as one of the marks offered, Ignore, or Remove), and a comment or image on a page without a paragraph. Select mark: draw the mark (or lasso the one you drew), lasso only the mark and tap Insertion or Replacement within 5 minutes. A change whose place the Review is unsure of has a dashed sign and grey text until you tap “Looks right” in its panel.',
   },
   {
     title: 'Comments and images',
-    text: 'Lasso handwriting beside the text and tap Comment or Image, then choose. A comment gets a speech bubble with C, an image a double square frame; neither has a number, and Apply never changes them. Each belongs to the paragraph beside it. The Notes tab lists them: Read a comment, correct it, choose its paragraph with ‹ ›, tick it Done, or Use as text to make it tagged text again; for an image choose Before or After its paragraph. Drop takes the sign off; the handwriting stays. Images are written to the file in a later version.',
+    text: 'Lasso handwriting beside the text and tap Comment or Image, then choose. A comment gets a speech bubble with C, an image a double square frame; neither has a number, and Apply never changes them. Each belongs to the paragraph beside it. Tap its sign on the page: Read a comment, correct it, choose its paragraph with ‹ ›, tick it Done, or Use as text to make it tagged text again; for an image choose Before or After its paragraph. Drop takes the sign off; the handwriting stays. Images are written to the file in a later version.',
   },
   {
     title: 'A comma, a space, a letter',
-    text: 'On the right, ‹ › move an edge of the change by one character: one Place for an insertion, Start and End for a delete or replace, and for a swap the start of the first part, where the parts meet, and the end of the second part.',
+    text: 'Adjust… in the panel: ‹ › move an edge of the change by one character: one Place for an insertion, Start and End for a delete or replace, and for a swap the start of the first part, where the parts meet, and the end of the second part. The page shows the result as you go; Apply keeps it, Cancel goes back.',
   },
   {
     title: 'Not wanted',
-    text: 'Drop takes a mark or tagged text off the page without applying it; it asks on the right first. For tagged text you keep your handwriting or erase it too.',
+    text: 'Drop… takes a mark or tagged text off the page without applying it; it asks in the panel first. For tagged text you keep your handwriting or erase it too.',
   },
   {
     title: 'Apply',
-    text: 'Apply page n applies the ready changes of the page shown (Apply All Edits: of every page read), after writing a backup of the page. Tagged text still being recognized stays on the page for another pass. Used marks, numbers and tagged handwriting are removed.',
+    text: 'Apply page n applies the ready changes of the page shown (Apply All Edits: of every page read); with Create a backup before changes on (Settings → Export), a backup of the pages is written first. Tagged text still being recognized stays on the page for another pass. Used marks, numbers and tagged handwriting are removed.',
   },
   {
     title: 'Linked text files',
     text: 'A note imported with "Link to file" names its file (or "3 files") in the header; each file starts with its name as a title. Apply also updates the files that changed ("Also update …", untick it for one Apply). With no marks waiting but the note changed - typed in a textbox, joined, moved - the button is "Update …". A file changed outside since the last write is not overwritten: Files → Save as copy. Deleting a framed "kept as is" block asks before it leaves the file.',
   },
   {
-    title: 'Set aside',
-    text: 'In the Outline, Set aside moves a paragraph or a section to the end of the note, under the heading “Set aside”: it stays in the note and is never written to a file or exported. Show › Set aside lists it, under your own headings typed there; Move back puts it into the text again. Everything below “Set aside” is aside, also what you move there with the lasso.',
+    title: 'Paragraphs and contents',
+    text: 'Tap in the left margin beside a paragraph: the panel shows its status (Open, Review, Final, kept at once) and its level (¶, #, ##, ###). A new level is checked first: edits waiting on its pages come first; Apply rebuilds those pages. ☰ at the bottom left opens the contents: files and headings with their page and the edits waiting; tap one to show its page. Everything below a heading “Set aside” stays in the note and is never written to a file or exported.',
   },
   {
     title: 'Headings',
-    text: 'In the Outline a heading is a textbox starting with #, ## or ###, one made a heading there, or one under a NOTE title; without #s it has the default level (Settings → Outline). Level ¶ makes it a paragraph again. A NOTE title you made yourself becomes Manuscript’s when an Apply in the Outline or Clean up changes its page: the text stays as it is, Manuscript keeps the title from then on, and the file gets the heading with its #s.',
+    text: 'A heading is a textbox starting with #, ## or ###, one given a level in the panel, or one under a NOTE title; without #s it has the default level (Settings → Structure). Level ¶ makes it a paragraph again. A NOTE title you made yourself becomes Manuscript’s when a new level or Clean up changes its page: the text stays as it is, Manuscript keeps the title from then on, and the file gets the heading with its #s. Clean up layout is in Settings → Layout.',
   },
   {
     title: 'Fonts',
@@ -242,7 +254,7 @@ export const GETTING_STARTED: StartBlock[] = [
   },
   {
     title: 'The buttons',
-    text: 'Manuscript (note toolbar): the card - Review lists the marks of the pages and applies them, Outline shows headings and paragraphs to move, Files imports, links and exports, Settings. Insertion or Replacement (lasso toolbar, handwriting only): makes the new words you wrote beside the textbox right after a mark that mark’s new text. Comment or Image (lasso toolbar): keep handwriting beside the text as a comment or an image. Textbox Tools (lasso toolbar, with textboxes selected): split, join, clean up.',
+    text: 'Manuscript (note toolbar): the card - Review shows each page as it will read with its marks, applies them, and sets a paragraph’s status and level; Files imports, links and exports; Settings. Insertion or Replacement (lasso toolbar, handwriting only): makes the new words you wrote beside the textbox right after a mark that mark’s new text. Comment or Image (lasso toolbar): keep handwriting beside the text as a comment or an image. Textbox Tools (lasso toolbar, with textboxes selected): split, join, clean up.',
   },
   {
     title: 'The core marks',

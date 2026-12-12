@@ -1,12 +1,14 @@
 /**
- * The Review's choices that live only while the card is open: edge nudges of plain marks (a pen
- * edit's are stored with it), a swap's or close-up's row options and the readings chosen for
- * unclear plain marks with Here. They are cleared whenever the pages are read again from scratch.
+ * The Review's choices on plain marks, by operation id: edge nudges (a pen edit's are stored with
+ * it), a swap's or close-up's row options and the readings chosen for unclear plain marks with
+ * Here. Nudges and row options are also kept in memory beyond the card by `useManuscriptReview`
+ * (`actions/reviewChoices.ts`) and put back with `restore` when a page is read again.
  */
 import {useCallback, useState} from 'react';
 import {nudgeShift, type EdgeShift} from '../../../domain/edgeShift';
-import type {RowOptions} from '../../../domain/markerAssembly';
+import type {RowOptions} from '../../../domain/marks/assemble';
 import type {PunctuationChar} from '../../../domain/marks/shapes/punct';
+import type {KeptChoice} from '../../../domain/reviewChoiceKeys';
 
 export interface ReviewOptions {
   plainShifts: Record<string, EdgeShift>;
@@ -26,6 +28,8 @@ export interface ReviewOptions {
   forgetOperations: (operationIds: Set<string>) => void;
   /** Everything starts over (all pages read again). */
   reset: () => void;
+  /** Kept choices put back for an operation read again. */
+  restore: (operationId: string, choice: KeptChoice) => void;
 }
 
 /** `locked`: busy or applied, when no choice may change. */
@@ -91,7 +95,18 @@ export function useReviewOptions(locked: boolean): ReviewOptions {
     setChosen({});
   }, []);
 
+  const restore = useCallback((operationId: string, choice: KeptChoice) => {
+    const {shift, row} = choice;
+    if (shift) {
+      setPlainShifts(current => ({...current, [operationId]: shift}));
+    }
+    if (row) {
+      setRowOptions(current => ({...current, [operationId]: row}));
+    }
+  }, []);
+
   return {
+    restore,
     plainShifts,
     rowOptions,
     chosen,

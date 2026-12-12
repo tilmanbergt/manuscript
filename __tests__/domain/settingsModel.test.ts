@@ -39,8 +39,19 @@ describe('parseSettings', () => {
         },
       },
       markers: {calibration: {offsetX: -10, offsetY: 0, widthAdjustment: 24}},
+      backup: {beforeChanges: true},
     };
     expect(parseSettings(serializeSettings(settings))).toEqual(settings);
+  });
+
+  it('raises the old default width adjustment once and keeps a value set by hand', () => {
+    const read = (version: number | undefined, widthAdjustment: number) =>
+      parseSettings(JSON.stringify({version, markers: {calibration: {widthAdjustment}}})).markers.calibration.widthAdjustment;
+    expect(read(1, 30)).toBe(38);
+    expect(read(undefined, 30)).toBe(38);
+    expect(read(1, 35)).toBe(35);
+    expect(read(2, 30)).toBe(30);
+    expect(parseSettings(null).markers.calibration.widthAdjustment).toBe(38);
   });
 
   it('reads the Outline\'s heading settings field by field', () => {
@@ -82,7 +93,7 @@ describe('parseSettings', () => {
     expect(parsed.export.scope).toBe('pageRange');
     expect(parsed.export.rules.meta.minFontSize).toBe(DEFAULT_PLUGIN_SETTINGS.export.rules.meta.minFontSize);
     expect(parsed.export.rules.meta.italic).toBe('any');
-    expect(parsed.markers.calibration).toEqual({offsetX: 15, offsetY: 0, widthAdjustment: 30});
+    expect(parsed.markers.calibration).toEqual({offsetX: 15, offsetY: 0, widthAdjustment: 38});
     expect(parsed).not.toHaveProperty('future');
   });
 
@@ -105,6 +116,14 @@ describe('parseSettings', () => {
     expect(parseSettings('{}').import.structure.fontPath).toBe('/system/fonts/DroidSansFallbackFull.ttf');
   });
 
+  it('writes backups before changes only when switched on', () => {
+    expect(parseSettings(null).backup).toEqual({beforeChanges: false});
+    expect(parseSettings('{"version":2}').backup).toEqual({beforeChanges: false});
+    expect(parseSettings('{"backup":{"beforeChanges":"yes"}}').backup).toEqual({beforeChanges: false});
+    expect(parseSettings('{"backup":"on"}').backup).toEqual({beforeChanges: false});
+    expect(parseSettings('{"backup":{"beforeChanges":true}}').backup).toEqual({beforeChanges: true});
+  });
+
   it('logs tagging steps unless switched off', () => {
     expect(parseSettings('{}').diagnostics.logTagSteps).toBe(true);
     expect(parseSettings(JSON.stringify({diagnostics: {logTagSteps: false}})).diagnostics.logTagSteps).toBe(false);
@@ -112,12 +131,13 @@ describe('parseSettings', () => {
     expect(parseSettings('{}').diagnostics.tagStepsAtOnce).toBe(false);
     expect(parseSettings(JSON.stringify({diagnostics: {tagStepsAtOnce: true}})).diagnostics.tagStepsAtOnce).toBe(true);
     expect(parseSettings(JSON.stringify({diagnostics: {penTimeline: true, timing: {busyProbe: true}}})).diagnostics).toEqual({logTagSteps: true, tagStepsAtOnce: false});
-    expect(parseSettings('{}').experimental).toEqual({penUpRecord: true, markFromRecord: true, backgroundRecognition: true, drawnNumbers: true});
+    expect(parseSettings('{}').experimental).toEqual({penUpRecord: true, markFromRecord: true, backgroundRecognition: true, drawnNumbers: true, bracketText: true});
     expect(parseSettings(JSON.stringify({experimental: {penUpRecord: false, markFromRecord: 'no', insertFirst: false}})).experimental).toEqual({
       penUpRecord: false,
       markFromRecord: true,
       backgroundRecognition: true,
       drawnNumbers: true,
+      bracketText: true,
     });
   });
 

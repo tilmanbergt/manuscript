@@ -98,32 +98,42 @@ export function lineRanges(lines: MeasuredLine[], totalLength: number): TextLine
 }
 
 /**
- * Greedy pages: as many whole lines as fit `viewportHeight`, at least one line per page (an
- * oversize line is clipped by the box rather than leaving a page empty).
+ * Greedy runs of rows: as many whole rows as fit `viewportHeight`, at least one row per run (an
+ * oversize row is clipped by its box rather than leaving a run empty). Shared by the text pages
+ * here and the parts of the Review's page (`pageView/pageParts.ts`). `gaps`: room a row needs above
+ * it, but only when a row before it is in the same run (the gap before a paragraph).
  */
-export function pageRanges(lines: TextLine[], viewportHeight: number): TextPage[] {
-  const pages: TextPage[] = [];
+export function fitRows(heights: number[], viewportHeight: number, gaps: number[] = []): Array<{first: number; count: number}> {
+  const runs: Array<{first: number; count: number}> = [];
   let index = 0;
-  while (index < lines.length) {
+  while (index < heights.length) {
     let used = 0;
     let count = 0;
-    while (index + count < lines.length) {
-      const height = lines[index + count].height;
+    while (index + count < heights.length) {
+      const height = heights[index + count] + (count > 0 ? gaps[index + count] ?? 0 : 0);
       if (count > 0 && used + height > viewportHeight) {
         break;
       }
       used += height;
       count += 1;
     }
-    pages.push({
-      start: lines[index].start,
-      end: lines[index + count - 1].end,
-      firstLine: index,
-      lineCount: count,
-    });
+    runs.push({first: index, count});
     index += count;
   }
-  return pages;
+  return runs;
+}
+
+/** Greedy pages: as many whole lines as fit `viewportHeight` (`fitRows`). */
+export function pageRanges(lines: TextLine[], viewportHeight: number): TextPage[] {
+  return fitRows(
+    lines.map(line => line.height),
+    viewportHeight,
+  ).map(({first, count}) => ({
+    start: lines[first].start,
+    end: lines[first + count - 1].end,
+    firstLine: first,
+    lineCount: count,
+  }));
 }
 
 /** The page that holds `charIndex` (the last page for an index past the end, 0 for no pages). */

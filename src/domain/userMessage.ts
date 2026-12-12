@@ -16,5 +16,12 @@ export function userMessage(error: unknown, fallback: string): string {
   return message.replace(/^Error:\s*/, '');
 }
 
+import {fileName} from './devicePath';
+
 /** A path's file name, for messages. */
-export {fileName as fileNameOf} from './devicePath';
+export {fileName as fileNameOf};
+
+/** A result message with the backup it wrote named after it; just the message while backups are off. */
+export function withBackup(message: string, backupPath: string | null): string {
+  return backupPath ? `${message} Backup: ${fileName(backupPath)}` : message;
+}

@@ -127,10 +127,3 @@ export function punctuationAtGap(text: string, start: number, end: number): {fro
   }
   return {from, to, text: `${text.slice(from, start)}${text.slice(end, to)}`};
 }
-
-/** "note|book": the characters around a close-up, for the review's row. */
-export function closeUpSnippet(text: string, start: number, end: number, around = 6): string {
-  const head = text.slice(Math.max(0, start - around), start).replace(/\s+/g, ' ');
-  const tail = text.slice(end, end + around).replace(/\s+/g, ' ');
-  return `${head}|${tail}`;
-}
