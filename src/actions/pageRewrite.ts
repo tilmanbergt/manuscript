@@ -3,7 +3,7 @@ import {createOutlineBackupPayload} from '../domain/backupPayload';
 import {shiftedPage} from '../domain/outlineLayout';
 import {plural} from '../domain/plural';
 import {isNormalTextElement} from '../domain/textboxEditPlan';
-import {writeBackupFile} from '../storage/backupFile';
+import {backupBeforeChange} from '../storage/backupFile';
 import {deletePageElements, modifyPageElements, readNotePageCount, readPageElements, saveNote} from '../supernote/noteElements';
 import {appendNotePages, insertNotePages, insertTextboxesIntoFile, removeNotePages, type StyledTextboxInsert} from '../supernote/noteTextInsertion';
 import {recycleElements} from '../supernote/sdkElements';
@@ -80,7 +80,7 @@ export async function rewritePages(
   pageCount: number,
   rewrite: PageRewrite,
   onProgress: (message: string) => void,
-): Promise<{backupPath: string; takenOver: number}> {
+): Promise<{backupPath: string | null; takenOver: number}> {
   onProgress('Saving the note…');
   await saveNote(rewrite.reason);
 
@@ -99,13 +99,14 @@ export async function rewritePages(
     // NOTE titles of others become ours: the covered textboxes carry the mark from here on.
     const takeover = takeOverTitles(read, now);
 
-    onProgress('Writing the backup…');
-    const {backupPath} = await writeBackupFile(
-      createOutlineBackupPayload(
-        notePath,
-        rewrite.pages.map(page => ({page, textboxes: (read.get(page) ?? []).filter(isNormalTextElement)})),
-        takeover.backup,
-      ),
+    const {backupPath} = await backupBeforeChange(
+      () =>
+        createOutlineBackupPayload(
+          notePath,
+          rewrite.pages.map(page => ({page, textboxes: (read.get(page) ?? []).filter(isNormalTextElement)})),
+          takeover.backup,
+        ),
+      () => onProgress('Writing the backup…'),
     );
 
     if (shift.insertCount > 0) {

@@ -1,7 +1,7 @@
 /**
  * Settings → Layout → Clean up layout (technical-design-settings-layout-files.md §2): lays the
  * whole note or one linked file out again with the current layout and styles. Plan clean up checks
- * the pages and says what is in the way; the card's button applies it (with a backup), Cancel
+ * the pages and says what is in the way; the card's button applies it (after a backup if Settings asks), Cancel
  * forgets it. A file whose divider shares its page with the file before can only be cleaned up as
  * part of the whole note.
  */
@@ -80,7 +80,7 @@ export default function CleanupSection({outline}: Props): React.JSX.Element {
               ? 'Clean up planned: checking the pages…'
               : outline.check.blockers.length > 0
               ? `Clean up planned, but page ${outline.check.blockers[0].page + 1} ${outline.check.blockers[0].reason}.`
-              : `Clean up planned: ${plural(outline.check.pages.length, 'page')} will be laid out again. Apply clean up below does it, with a backup first.`}
+              : `Clean up planned: ${plural(outline.check.pages.length, 'page')} will be laid out again. Apply clean up below does it.`}
           </Text>
           <Row>
             <TextLink label="Cancel clean up" onPress={() => outline.undo(CLEANUP_KEY)} disabled={outline.busy} />

@@ -20,10 +20,11 @@ confirmed change to the open note - rather than around a generic editor architec
    export screen.
 4. The action flow in `src/actions/` builds a **preview**: it reads the lassoed or page elements
    through `src/supernote/`, lets `src/domain/` compute what would change, and the screen shows it.
-5. After the user confirms, the flow writes a **backup** of the affected text
-   (`src/storage/backupFile.ts`: a JSON file in the plugin folder),
+5. After the user confirms, the flow writes a **backup** of the affected text when Settings →
+   Diagnostics → Create a backup before changes is on (off by default; `backupBeforeChange` in
+   `src/storage/backupFile.ts`: a JSON file in the plugin folder, the payload built only then),
    then changes the page elements through `src/supernote/` and saves the note. The result message
-   names the backup file. Only the 3 newest backups of the last 14 days are kept.
+   names the backup file if one was written. Only the 3 newest backups of the last 14 days are kept.
 
 ## 2. Layers
 
@@ -427,8 +428,9 @@ marker preview, the textbox actions and the import append a warning to their mes
 ## 5. Why it is built this way
 
 - **Preview, backup, then change** keeps the user's text safe even when a heuristic is wrong: the
-  user sees the change first, and the backup holds the original text if something unexpected
-  happens anyway.
+  user sees the change first, and the backup (when switched on) holds the original text if
+  something unexpected happens anyway. Backups are off by default because writing them made every
+  change slow while the change flows proved stable.
 - **One shared textbox core** (`domain/geometry.ts`, `hitTesting.ts`, `textboxLayout.ts`, the
   pagination, and `supernote/textboxMetrics.ts`) keeps sizing and hit testing consistent across
   splitting, joining, markers and import; a fix in the core fixes every feature.

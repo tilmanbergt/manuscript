@@ -134,3 +134,16 @@ the tag-step switch in the same file (`useState(getSettings()…)` + `updateSett
 ## 7. Open points
 
 None. Undo from a backup and a cheaper backup are #102.
+
+## As built
+
+- As designed. The switch is a checkbox like the others in Diagnostics ("Create a backup before
+  changes", Storage section). `writeBackupFile` is private to `storage/backupFile.ts`.
+- `penEditReview.ts`: `penEditEntries(ids)` gives the entries; `penEditBackupData(entries)` reads
+  the strokes and is called only inside a backup's builder.
+- Status lines use `withBackup(message, backupPath)` (`domain/userMessage.ts`). The Drop status
+  says "Dropping…" in every case.
+- Texts that promised a backup (lasso help, mark help, the paragraph panel, Clean up, the Drop
+  hint) now say it only where the switch is named, or not at all.
+- Tests: `__tests__/storage/backupFile.test.ts` (off builds and writes nothing, on writes, a
+  failed write throws), `pageRewrite.test.ts` (same changes without a backup), settings parsing.

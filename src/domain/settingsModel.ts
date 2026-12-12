@@ -74,6 +74,11 @@ export type PluginSettings = {
    */
   diagnostics: {logTagSteps: boolean; tagStepsAtOnce: boolean};
   /**
+   * Settings → Diagnostics → Storage (technical-design-optional-backups.md): a backup of the
+   * affected text before every change to a note, off unless switched on.
+   */
+  backup: {beforeChanges: boolean};
+  /**
    * Settings → Diagnostics → Calm tagging (technical-design-pen-up-record.md,
    * technical-design-drawn-numbers-and-index.md): fallbacks, on unless switched off.
    */
@@ -111,6 +116,7 @@ export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = {
   urlImport: {recentUrls: [], targetFolder: IMPORT_FOLDER},
   onboarding: {seen: false},
   diagnostics: {logTagSteps: true, tagStepsAtOnce: false},
+  backup: {beforeChanges: false},
   experimental: {penUpRecord: true, markFromRecord: true, backgroundRecognition: true, drawnNumbers: true, bracketText: true},
 };
 
@@ -320,6 +326,7 @@ export function parseSettings(json: string | null): PluginSettings {
       logTagSteps: asObject(raw.diagnostics).logTagSteps !== false,
       tagStepsAtOnce: asObject(raw.diagnostics).tagStepsAtOnce === true,
     },
+    backup: {beforeChanges: asObject(raw.backup).beforeChanges === true},
     experimental: {
       penUpRecord: asObject(raw.experimental).penUpRecord !== false,
       markFromRecord: asObject(raw.experimental).markFromRecord !== false,

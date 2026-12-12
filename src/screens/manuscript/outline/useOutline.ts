@@ -38,7 +38,7 @@ import type {HeadingLevel} from '../../../domain/headingText';
 import type {HeadingContext} from '../../../domain/headingRule';
 import {legacyHeadingLevel} from '../../../domain/sourceBlocks';
 import type {SourceRecord} from '../../../domain/sourceRecord';
-import {fileNameOf, userMessage} from '../../../domain/userMessage';
+import {userMessage, withBackup} from '../../../domain/userMessage';
 import {readBlockStatuses} from '../../../storage/blockStatusStore';
 import {getSettings} from '../../../storage/settingsFile';
 import type {NoteInfo} from '../../../supernote/noteElements';
@@ -288,7 +288,7 @@ export function useOutline(
         setPlan([]);
         setItems(null);
         setFrameStatus({
-          text: `${result.message} Backup: ${fileNameOf(result.backupPath)}`,
+          text: withBackup(result.message, result.backupPath),
         });
       })
       .catch(error => {

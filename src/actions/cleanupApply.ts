@@ -33,7 +33,7 @@ import {hasLooseHandwriting, readTouchedPages, type RebuildBlocker, type ReviewP
  * text area cut into pieces, pieces cut before joined first. A clean up is planned on its own
  * (`useOutline` makes it replace any other change). For a file, pages are inserted or removed
  * before the next file, so the files after it don't move; pages left without text are removed
- * unless they hold handwriting, which stays where it is. One backup, one save before, our titles
+ * unless they hold handwriting, which stays where it is. One backup (when Settings asks for backups), one save before, our titles
  * put right afterwards.
  */
 
@@ -214,7 +214,7 @@ export async function applyCleanup(
   blocks: OutlineBlock[],
   check: CleanupCheck,
   onProgress: (message: string) => void,
-): Promise<{message: string; backupPath: string}> {
+): Promise<{message: string; backupPath: string | null}> {
   if (check.blockers.length > 0) {
     throw new Error('Something on these pages is in the way of the clean up.');
   }

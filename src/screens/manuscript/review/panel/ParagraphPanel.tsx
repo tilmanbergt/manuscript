@@ -2,7 +2,7 @@
  * A paragraph in the Review's panel (technical-design-page-workspace.md §5, canvas C14): opened by
  * a tap in the left margin beside it. Its kind and page, its text, its status (written at once)
  * and its level. A new level is planned first and shows what is in the way (edits waiting, a page
- * not read); Apply rebuilds the pages it touches with a backup, Cancel forgets it. A heading with
+ * not read); Apply rebuilds the pages it touches (after a backup if Settings asks), Cancel forgets it. A heading with
  * subheadings asks whether they change along. Moving and setting aside come later.
  */
 import React, {useEffect, useRef, useState} from 'react';
@@ -144,7 +144,7 @@ export default function ParagraphPanel({outline, page, numInPage, disabled, onRe
               ? 'Checking the pages…'
               : blockers.length > 0
               ? `Not yet: page ${blockers[0].page + 1} ${blockers[0].reason}. Choose the level again after that.`
-              : `Apply rebuilds ${plural(outline.check.pages.length, 'page')}, with a backup first.`}
+              : `Apply rebuilds ${plural(outline.check.pages.length, 'page')}.`}
           </Text>
           <View style={partStyles.links}>
             <TextLink

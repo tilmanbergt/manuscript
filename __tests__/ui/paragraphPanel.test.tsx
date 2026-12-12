@@ -119,7 +119,7 @@ describe('Paragraph panel', () => {
     expect(texts(tree.root)).toContain('Not yet: page 1 has 2 edits waiting');
     const free = fakeOutline(ESSAY, plan, {blockers: [], pages: [0, 1]} as never);
     act(() => tree.update(<ParagraphPanel outline={free} page={0} numInPage={1} disabled={false} />));
-    expect(texts(tree.root)).toContain('Apply rebuilds 2 pages, with a backup first.');
+    expect(texts(tree.root)).toContain('Apply rebuilds 2 pages.');
     pressText(tree, 'Apply');
     expect(free.apply).toHaveBeenCalled();
     pressText(tree, 'Cancel');

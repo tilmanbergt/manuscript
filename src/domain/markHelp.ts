@@ -222,7 +222,7 @@ export const REVIEW_HELP: HelpBlock[] = [
   },
   {
     title: 'Apply',
-    text: 'Apply page n applies the ready changes of the page shown (Apply All Edits: of every page read), after writing a backup of the page. Tagged text still being recognized stays on the page for another pass. Used marks, numbers and tagged handwriting are removed.',
+    text: 'Apply page n applies the ready changes of the page shown (Apply All Edits: of every page read); with Create a backup before changes on (Settings → Diagnostics), a backup of the pages is written first. Tagged text still being recognized stays on the page for another pass. Used marks, numbers and tagged handwriting are removed.',
   },
   {
     title: 'Linked text files',
@@ -230,7 +230,7 @@ export const REVIEW_HELP: HelpBlock[] = [
   },
   {
     title: 'Paragraphs and contents',
-    text: 'Tap in the left margin beside a paragraph: the panel shows its status (Open, Review, Final, kept at once) and its level (¶, #, ##, ###). A new level is checked first: edits waiting on its pages come first; Apply rebuilds those pages after a backup. ☰ at the bottom left opens the contents: files and headings with their page and the edits waiting; tap one to show its page. Everything below a heading “Set aside” stays in the note and is never written to a file or exported.',
+    text: 'Tap in the left margin beside a paragraph: the panel shows its status (Open, Review, Final, kept at once) and its level (¶, #, ##, ###). A new level is checked first: edits waiting on its pages come first; Apply rebuilds those pages. ☰ at the bottom left opens the contents: files and headings with their page and the edits waiting; tap one to show its page. Everything below a heading “Set aside” stays in the note and is never written to a file or exported.',
   },
   {
     title: 'Headings',

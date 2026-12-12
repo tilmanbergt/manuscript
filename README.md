@@ -8,7 +8,8 @@ It targets the Android-based Supernote plugin runtime only. It does not support 
 ## Status
 
 Manuscript is in beta. It changes NOTE page elements directly: try it on a copy of a note before
-using it on an important notebook. It writes a backup of the pages before every change.
+using it on an important notebook. Every change is shown first; Settings → Diagnostics → Create a
+backup before changes (off by default) also writes a backup of the pages before every change.
 
 New to it? Open Manuscript and tap **?**: **Getting started** explains the buttons and the core
 marks and puts a cheat sheet of the marks on a page of your choice.
@@ -118,11 +119,11 @@ For a quick reference on the page, use **Put cheat sheet on this page** in Getti
 - Every change in reading order, the changed text in full with a few words around it; the selected change on the right with its text, its edges and Drop
 - To decide, next to the changes: a numbered mark whose place stayed open (‹ › and Here), tagged text with a "?" (Select mark, Insert right here), strokes on the text that read as no clear mark (read as one of the marks offered, Ignore, Remove)
 - Two ways to review: the List of changes, or the Page view, the page as it will read after Apply with the changes marked (tap one to open it); ‹ 3 / 12 › turns every page, ‹ Edits › goes to the next page with changes, unread pages are read on the way
-- Apply every ready change of the pages read after the preview; one backup of those pages is written first
+- Apply every ready change of the pages read after the preview (with backups switched on, one backup of those pages is written first)
 - Outline: the note's linked files and headings on the left, the open heading's paragraphs on the right, details below; change a heading's level (with or without its subheadings), move paragraphs within a heading or to another one, move files, set aside or delete a section; statuses (open, review, final) and a filter for edits waiting or not final; headings of chosen levels get a NOTE title for the table of contents; headings you made with NOTE's own title tool are taken over when the Outline or Clean up changes their page
 - A note imported linked to its text file: Apply also updates the file, and "Update <file>" writes changes made directly in the textboxes; untouched text is written back exactly, a file changed outside is never overwritten (Save as copy instead)
 - Set aside: paragraphs and sections go to pages at the end of the note under one heading "Set aside"; everything there stays in the note only (never written to a file or exported), Show › Set aside lists it under your own headings, Move back puts it into the text again
-- Move a block with ←, set it aside or delete it; the changes are planned first, each can be undone, and "Apply n changes" rebuilds the pages from the first change with one backup. A block with pending edits stays in place until its edits are applied
+- Move a block with ←, set it aside or delete it; the changes are planned first, each can be undone, and "Apply n changes" rebuilds the pages from the first change. A block with pending edits stays in place until its edits are applied
 - Clean up layout: lay the whole note or one linked file out again with the current margins and sizes; long paragraphs are cut to fit, handwriting stays where it is
 - Settings: the Outline's headings, the page layout (margins that leave room for handwriting, which headings start a new page, text sizes), the export rules, calibration and diagnostics
 

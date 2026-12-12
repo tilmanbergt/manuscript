@@ -15,20 +15,21 @@ import {shiftRect} from '../domain/penEditMatching';
 import {plural} from '../domain/plural';
 import {isNormalTextElement} from '../domain/textboxEditPlan';
 import {DEFAULT_FONT_SIZE, type Rect, type TextboxData} from '../domain/textboxModel';
-import {writeBackupFile} from '../storage/backupFile';
+import {backupBeforeChange} from '../storage/backupFile';
 import {deletePageElements, modifyPageElements, readPageElements, saveNote} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
 import {insertTextboxesIntoFile, textboxStyle} from '../supernote/noteTextInsertion';
 import {buildResizedTextboxRect, estimateTextboxHeight} from '../supernote/textboxMetrics';
 import {logEditMarker} from '../utils/editMarkerLog';
 import {getEditMarkerCalibration} from './markerCalibration';
-import {markPenEditsApplied, penEditBackupData, penEditElementNums} from './penEditReview';
+import {markPenEditsApplied, penEditBackupData, penEditElementNums, penEditEntries} from './penEditReview';
 
 /**
  * Applying the ready edit marks of one or more pages (technical-design-manuscript.md §4.5): per
  * page the textboxes' new text and size, paragraph breaks and new paragraphs, the paragraphs below
  * pushed down, the marks and applied pen edits removed. Every page is read and checked first; then
- * one backup of all of them is written and the note is saved once before anything changes.
+ * one backup of all of them is written (when Settings asks for backups) and the note is saved
+ * once before anything changes.
  */
 
 export type EditMarkerProgressUpdate = {
@@ -38,7 +39,8 @@ export type EditMarkerProgressUpdate = {
 
 export type EditMarkerApplyResult = {
   message: string;
-  backupPath: string;
+  /** Null while backups are off (Settings). */
+  backupPath: string | null;
   appliedOperationCount: number;
   removedMarkerCount: number;
   affectedTextboxCount: number;
@@ -83,14 +85,15 @@ export async function applyMarkerPlans(
       prepared.push(await preparePage(plan, calibration));
     }
 
-    reportProgress(options, 'Writing the backup…', true);
     const penEditIds = plans.flatMap(plan => plan.penEditIds);
-    const penBackup = penEditIds.length > 0 ? await penEditBackupData(penEditIds) : null;
-    const backupPayload = {
-      ...createEditMarkerBackupPayload(prepared.map(page => ({...page.plan, textMutations: page.textMutations}))),
-      ...(penBackup ? {penEdits: penBackup} : {}),
-    };
-    const {backupPath} = await writeBackupFile(backupPayload);
+    const penEntries = await penEditEntries(penEditIds);
+    const {backupPath} = await backupBeforeChange(
+      async () => ({
+        ...createEditMarkerBackupPayload(prepared.map(page => ({...page.plan, textMutations: page.textMutations}))),
+        ...(penEntries.length > 0 ? {penEdits: await penEditBackupData(penEntries)} : {}),
+      }),
+      () => reportProgress(options, 'Writing the backup…', true),
+    );
 
     reportProgress(options, 'Saving the note…', false);
     await saveNote('applying edit markers');
@@ -98,7 +101,7 @@ export async function applyMarkerPlans(
     let movedCount = 0;
     for (const page of prepared) {
       reportProgress(options, `Applying page ${page.plan.page + 1}…`, false);
-      movedCount += await writePage(page, penBackup?.entries ?? [], calibration);
+      movedCount += await writePage(page, penEntries, calibration);
     }
 
     try {

@@ -21,8 +21,8 @@ No `FILE:DELETE`: Manuscript deletes nothing in the shared folders.
 | What | Where | When |
 |---|---|---|
 | Read | the open note; `.txt` files and folders you choose with the Supernote file selector; `MyStyle/Manuscript/fonts`, `MyStyle/fonts`, `/system/fonts` | when you open Manuscript, import or link |
-| Change | textboxes, pages and titles of the open note | only when you tap Apply (or Clean up) on a screen that showed the change first; a backup of the affected text is written to the plugin's folder before |
-| Erase | your handwriting of a tagged text | only when you drop it and choose to erase it; a backup is written first |
+| Change | textboxes, pages and titles of the open note | only when you tap Apply (or Clean up) on a screen that showed the change first; with Create a backup before changes on (Settings, off by default), a backup of the affected text is written to the plugin's folder before |
+| Erase | your handwriting of a tagged text | only when you drop it and choose to erase it; with backups on, a backup is written first |
 | Overwrite | a linked text file | only after Apply or Update, and only when the file wasn't changed outside since the plugin last wrote it; a copy of the earlier text stays in the plugin's folder |
 | Create | a copy next to a linked file (Save as copy); `index.txt` in a folder you bound to a note; a downloaded `.txt` (never overwrites, a new name instead); DOCX, diagnostic data and cheat sheet in EXPORT | on your action |
 | Delete | only in the plugin's own private folder: done pen edits after 3 days, old backups, temporary files, copies of an unlinked file | a few seconds after Manuscript opens, or Clean up now |

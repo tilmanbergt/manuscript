@@ -763,12 +763,19 @@ export async function setPenEditCorrection(
   );
 }
 
-/** The stored handwriting of the applied pen edits, for the backup. */
-export async function penEditBackupData(
-  ids: string[],
-): Promise<{entries: PenEditEntry[]; strokes: PenEditStrokeData[]}> {
+/** The index entries of these pen edits: what to remove from the page, and the backup's list. */
+export async function penEditEntries(ids: string[]): Promise<PenEditEntry[]> {
+  if (ids.length === 0) {
+    return [];
+  }
   const {index} = await readPenEditIndex();
-  const entries = index.entries.filter(entry => ids.includes(entry.id));
+  return index.entries.filter(entry => ids.includes(entry.id));
+}
+
+/** The stored handwriting of these entries, for the backup: read only when a backup is written. */
+export async function penEditBackupData(
+  entries: PenEditEntry[],
+): Promise<{entries: PenEditEntry[]; strokes: PenEditStrokeData[]}> {
   const strokes: PenEditStrokeData[] = [];
   // A copy's handwriting is its original's: stored once.
   for (const id of new Set(entries.map(storageId))) {

@@ -39,6 +39,7 @@ describe('parseSettings', () => {
         },
       },
       markers: {calibration: {offsetX: -10, offsetY: 0, widthAdjustment: 24}},
+      backup: {beforeChanges: true},
     };
     expect(parseSettings(serializeSettings(settings))).toEqual(settings);
   });
@@ -113,6 +114,14 @@ describe('parseSettings', () => {
     expect(font('Andika-Regular.ttf')).toBe('/system/fonts/DroidSansFallbackFull.ttf');
     expect(font(7)).toBe('/system/fonts/DroidSansFallbackFull.ttf');
     expect(parseSettings('{}').import.structure.fontPath).toBe('/system/fonts/DroidSansFallbackFull.ttf');
+  });
+
+  it('writes backups before changes only when switched on', () => {
+    expect(parseSettings(null).backup).toEqual({beforeChanges: false});
+    expect(parseSettings('{"version":2}').backup).toEqual({beforeChanges: false});
+    expect(parseSettings('{"backup":{"beforeChanges":"yes"}}').backup).toEqual({beforeChanges: false});
+    expect(parseSettings('{"backup":"on"}').backup).toEqual({beforeChanges: false});
+    expect(parseSettings('{"backup":{"beforeChanges":true}}').backup).toEqual({beforeChanges: true});
   });
 
   it('logs tagging steps unless switched off', () => {

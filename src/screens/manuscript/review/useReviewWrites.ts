@@ -1,7 +1,7 @@
 /**
  * What the Review writes into the note or the plugin folder (technical-design-manuscript.md §4.6,
  * technical-design-mark-dialogue.md §2.7, §5.6, technical-design-comments-images.md §3.3, §5.2):
- * applying the ready changes of all pages or one page (backup first), dropping changes, and the
+ * applying the ready changes of all pages or one page (backup first if Settings asks), dropping changes, and the
  * To decide and note actions that store something and read their page again. Each one stops the
  * background checks first and is refused while another runs.
  */
@@ -15,7 +15,7 @@ import type {EdgeShift} from '../../../domain/edgeShift';
 import type {ManuscriptView, PageReview} from '../../../domain/manuscriptPages';
 import type {ToDecideItem} from '../../../domain/marks/toDecide';
 import type {SidemarkKind} from '../../../domain/penEditModel';
-import {fileNameOf, userMessage} from '../../../domain/userMessage';
+import {userMessage, withBackup} from '../../../domain/userMessage';
 import {rememberIgnored} from '../../../storage/ignoredMarks';
 import type {FrameStatus} from '../../../ui/ScreenFrame';
 import {timed} from '../../../utils/perf';
@@ -65,7 +65,7 @@ export function useReviewWrites({
   afterApply,
   options,
 }: Options): ReviewWrites {
-  /** Applies these plans (one per page) after a backup; the card stays open and reads the pages again. */
+  /** Applies these plans (one per page), after a backup if Settings asks; the card stays open and reads the pages again. */
   const applyPlans = useCallback(
     (plans: ManuscriptView['plans'], leftForLater: number) => {
       if (plans.length === 0 || loading || busy) {
@@ -93,7 +93,7 @@ export function useReviewWrites({
           }
           // The Review stays as it is: the pages are read again and the next can be applied.
           onApplied(appliedPages);
-          setStatus({text: `${result.message} Backup: ${fileNameOf(result.backupPath)}`});
+          setStatus({text: withBackup(result.message, result.backupPath)});
           await afterApply(appliedPages);
         })
         .catch(error => {
@@ -125,7 +125,7 @@ export function useReviewWrites({
         return;
       }
       setBusy(true);
-      setStatus({text: eraseHandwriting ? 'Writing the backup…' : 'Dropping…'});
+      setStatus({text: 'Dropping…'});
       stop()
         .then(() =>
           timed('review.drop', () => dropItems(review.preview, items, eraseHandwriting), {

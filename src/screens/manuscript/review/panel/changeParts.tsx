@@ -205,7 +205,7 @@ export function DropConfirm({
       <Text style={styles.confirmTitle}>{title}</Text>
       <Text style={styles.hint}>
         {withHandwriting
-          ? 'The text stays as it is. Keep: the numbers and the mark go, your writing stays. Erase: the writing goes too (a backup is written first).'
+          ? 'The text stays as it is. Keep: the numbers and the mark go, your writing stays. Erase: the writing goes too.'
           : 'The text stays as it is; the mark is erased from the page.'}
       </Text>
       <View style={styles.column}>

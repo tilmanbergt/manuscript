@@ -78,8 +78,8 @@ the reason, in the design, the commit or a code comment.
 ## 7. The general principles stay safe
 
 The product principles (`DEVELOPMENT-POLICY.md` §2) and the P0 rules (`AGENTS.md`) are checked in
-every design and change, not only in review: the user's text is never lost (preview, then backup,
-then change), Supernote's own features first, calm and made for e-ink, network only on request,
+every design and change, not only in review: the user's text is never lost (preview, then backup
+when switched on, then change), Supernote's own features first, calm and made for e-ink, network only on request,
 no side effects outside the task, the pluginID never changes.
 
 ## 8. Performance and e-ink

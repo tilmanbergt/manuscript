@@ -7,8 +7,8 @@ import type {
 import type {ToDecideItem} from '../domain/marks/toDecide';
 import {isPenEditElement} from '../domain/penEditTags';
 import {plural} from '../domain/plural';
-import {fileNameOf} from '../domain/userMessage';
-import {writeBackupFile} from '../storage/backupFile';
+import {withBackup} from '../domain/userMessage';
+import {backupBeforeChange} from '../storage/backupFile';
 import {deletePageElements, readPageElements, saveNote} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
 import {logEditMarker} from '../utils/editMarkerLog';
@@ -16,6 +16,7 @@ import {
   markPenEditsDropped,
   penEditBackupData,
   penEditElementNums,
+  penEditEntries,
 } from './penEditReview';
 
 /**
@@ -48,8 +49,8 @@ export function dropItemOfChange(
 /**
  * Drops changes from the page without applying them. Always: a pen edit's badges and numbers and
  * its mark (a strike left behind would read as a delete next time), and a plain mark's strokes.
- * With `eraseHandwriting`, also the tagged handwriting; a backup holding it is written first (its
- * stored strokes and picture stay in the plugin folder as well). Reads the page fresh and deletes
+ * With `eraseHandwriting`, also the tagged handwriting; when Settings asks for backups, a backup
+ * holding it is written first (its stored strokes and picture stay in the plugin folder anyway). Reads the page fresh and deletes
  * only strokes still there under a unique number; never textboxes. The dropped pen edits are
  * marked so; the text of the textboxes is not touched.
  */
@@ -91,27 +92,25 @@ export async function dropItems(
           .filter((id): id is string => !!id),
       ),
     ];
-    const penBackup =
-      penIds.length > 0 ? await penEditBackupData(penIds) : null;
+    const penEntries = await penEditEntries(penIds);
     const penNums = penEditElementNums(
       penIds,
-      penBackup?.entries ?? [],
+      penEntries,
       pageElements,
       {handwriting: eraseHandwriting, replaceMark: true},
     );
 
     let backupPath: string | null = null;
-    if (eraseHandwriting && penBackup && penBackup.entries.length > 0) {
-      const written = await writeBackupFile({
+    if (eraseHandwriting && penEntries.length > 0) {
+      ({backupPath} = await backupBeforeChange(async () => ({
         action: 'edit-markers',
         createdAt: new Date().toISOString(),
         notePath: base.notePath,
         pages: [base.page],
         recognizedOperationCount: 0,
         texts: [],
-        penEdits: penBackup,
-      });
-      backupPath = written.backupPath;
+        penEdits: await penEditBackupData(penEntries),
+      })));
     }
 
     const nums = [...new Set([...markerNums, ...penNums])];
@@ -140,11 +139,10 @@ export async function dropItems(
     ].filter(Boolean);
     const kept =
       penIds.length > 0 && !eraseHandwriting ? ' Your handwriting stays.' : '';
-    const backup = backupPath ? ` Backup: ${fileNameOf(backupPath)}` : '';
     return {
       message:
         nums.length > 0
-          ? `Dropped ${parts.join(' and ')}.${kept}${backup}`
+          ? withBackup(`Dropped ${parts.join(' and ')}.${kept}`, backupPath)
           : 'Nothing was dropped: the strokes are no longer on the page.',
     };
   } finally {

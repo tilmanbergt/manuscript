@@ -25,7 +25,7 @@ import {HANDWRITING_IN_THE_WAY, hasLooseHandwriting, readTouchedPages, type Rebu
  * rewrites the textbox's #s and gives it the import's style for its level; if that makes it taller,
  * its page is laid out again from there. A textbox that stays on its page only gets a new place
  * (it keeps its number and tag); one that goes to another page is written there again with its
- * style and tag, then removed from where it was. One backup of every textbox on the pages touched,
+ * style and tag, then removed from where it was. One backup of every textbox on the pages touched (when Settings asks for backups),
  * one save before anything changes, our titles put right afterwards.
  */
 
@@ -177,7 +177,7 @@ export async function applyOutlinePlan(
   planned: PlannedOrder,
   check: RebuildCheck,
   onProgress: (message: string) => void,
-): Promise<{message: string; backupPath: string}> {
+): Promise<{message: string; backupPath: string | null}> {
   if (check.blockers.length > 0) {
     throw new Error('Something on these pages is in the way of the changes.');
   }

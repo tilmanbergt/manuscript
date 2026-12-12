@@ -8,6 +8,7 @@ const mockCalls: unknown[][] = [];
 const mockPages = new Map<number, unknown[]>();
 const mockRecycled: unknown[][] = [];
 const mockTitlePages: number[][] = [];
+let mockBackupsOn = true;
 jest.mock('../../src/supernote/noteElements', () => ({
   saveNote: async () => mockCalls.push(['save']),
   readPageElements: async (_note: string, page: number) => {
@@ -30,7 +31,11 @@ jest.mock('../../src/supernote/sdkElements', () => ({
   recycleElements: async (elements: unknown[]) => mockRecycled.push(elements),
 }));
 jest.mock('../../src/storage/backupFile', () => ({
-  writeBackupFile: async () => {
+  backupBeforeChange: async (build: () => unknown) => {
+    if (!mockBackupsOn) {
+      return {backupPath: null};
+    }
+    await build();
     mockCalls.push(['backup']);
     return {backupPath: '/backups/b.json'};
   },
@@ -81,6 +86,7 @@ describe('rewritePages', () => {
     mockCalls.length = 0;
     mockRecycled.length = 0;
     mockTitlePages.length = 0;
+    mockBackupsOn = true;
     mockPages.clear();
     mockPages.set(1, [textbox(1, 'One'), textbox(2, 'Two')]);
     mockPages.set(2, [textbox(1, 'Three')]);
@@ -108,6 +114,15 @@ describe('rewritePages', () => {
     // 5 pages + 1 inserted + 1 appended - 1 removed; page 2 is page 3 after the insert.
     expect(mockTitlePages).toEqual([[6, 2, 3]]);
     expect(mockRecycled).toHaveLength(2);
+  });
+
+  it('changes the pages the same way without a backup while backups are off', async () => {
+    mockBackupsOn = false;
+    const result = await rewritePages('/n.note', 5, rewrite(), () => undefined);
+    expect(result).toEqual({backupPath: null, takenOver: 0});
+    expect(mockCalls.map(call => call[0])).toEqual([
+      'save', 'read', 'read', 'insertPages', 'appendPages', 'remember', 'modify', 'delete', 'modify', 'delete', 'insert', 'removePages',
+    ]);
   });
 
   it('refuses before the backup when a textbox changed since it was read, and recycles what it read', async () => {
