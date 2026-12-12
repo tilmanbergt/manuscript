@@ -5,12 +5,11 @@
  * and Drop's question asked in place. Controls are text links, not framed buttons.
  */
 import React, {useEffect, useState} from 'react';
-import {Image, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
-import {loadPenEditStrokePoints} from '../../../../actions/penEditReview';
+import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import type {EdgePoint, EdgeView, PenEditView, PenOperationStatus} from '../../../../domain/markerTypes';
 import {PUNCTUATION_CHARS, type PunctuationChar} from '../../../../domain/marks/shapes/punct';
 import {penEditNumberText} from '../../../../domain/penEditTags';
-import StrokeDrawing from '../../../../ui/StrokeDrawing';
+import {Handwriting} from './Handwriting';
 import TextLink from '../../../../ui/TextLink';
 import {COLORS, FONT, SPACING} from '../../../../ui/theme';
 
@@ -59,7 +58,7 @@ export function PenText({
 
   return (
     <View style={styles.pen}>
-      <Handwriting view={pen.view} />
+      <Handwriting view={pen.view} editing={editing} />
       <Text style={styles.label}>Read as</Text>
       {editing ? (
         <>
@@ -100,39 +99,6 @@ export function PenText({
           ) : null}
         </>
       )}
-    </View>
-  );
-}
-
-/** The picture taken when tagging; without one, the handwriting drawn from its stored strokes. */
-export function Handwriting({view}: {view: PenEditView}): React.JSX.Element {
-  const [strokes, setStrokes] = useState<number[][] | null | undefined>(undefined);
-  useEffect(() => {
-    let alive = true;
-    if (view.pictureUri) {
-      return;
-    }
-    loadPenEditStrokePoints(view.id)
-      .then(points => alive && setStrokes(points))
-      .catch(error => {
-        console.warn('[ChangeDetail] strokes not read', String(error));
-        if (alive) {
-          setStrokes(null);
-        }
-      });
-    return () => {
-      alive = false;
-    };
-  }, [view.id, view.pictureUri]);
-  if (view.pictureUri) {
-    return <Image source={{uri: view.pictureUri}} style={styles.picture} resizeMode="contain" />;
-  }
-  if (strokes && strokes.length > 0) {
-    return <StrokeDrawing strokes={strokes} style={styles.picture} />;
-  }
-  return (
-    <View style={[styles.picture, styles.noPicture]}>
-      <Text style={styles.hint}>{strokes === undefined ? 'Reading…' : 'No picture kept.'}</Text>
     </View>
   );
 }
@@ -277,14 +243,6 @@ export const partStyles = StyleSheet.create({
 const styles = StyleSheet.create({
   pen: {
     gap: SPACING.xs,
-  },
-  picture: {
-    alignSelf: 'stretch',
-    height: 80,
-  },
-  noPicture: {
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   label: {
     fontSize: FONT.small,

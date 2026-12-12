@@ -202,7 +202,7 @@ export const REVIEW_HELP: HelpBlock[] = [
   },
   {
     title: 'Tagged text',
-    text: 'Manuscript reads tagged handwriting in the background right after you tag it, so its text is usually there when the review opens. In the panel the handwriting is shown above “Read as” and its text: tap the text to correct it right there, then Done. Read again asks the recognition once more.',
+    text: 'Manuscript reads tagged handwriting in the background right after you tag it, so its text is usually there when the review opens. In the panel the handwriting is shown above “Read as” and its text: tap the text to correct it right there, then Done. Long handwriting shown small has “Show larger”: it opens beside the panel, as large as on the page if there is room, and opens by itself while you type; a tap closes it. Read again asks the recognition once more.',
   },
   {
     title: 'To decide',

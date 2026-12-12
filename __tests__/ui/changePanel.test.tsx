@@ -2,7 +2,7 @@
 // technical-design-page-workspace.md §1): switches between the changes of one line, Adjust…
 // whose Cancel takes the nudges back, Drop… asked in place of the links.
 import React from 'react';
-import {Text} from 'react-native';
+import {Image, Text} from 'react-native';
 import renderer, {act, type ReactTestInstance} from 'react-test-renderer';
 import type {ReviewChange} from '../../src/domain/markerTypes';
 import ChangePanel from '../../src/screens/manuscript/review/panel/ChangePanel';
@@ -10,6 +10,8 @@ import ChangePanel from '../../src/screens/manuscript/review/panel/ChangePanel';
 jest.mock('sn-plugin-lib', () => ({}));
 jest.mock('react-native-fs', () => ({}));
 jest.mock('../../src/actions/penEditReview', () => ({loadPenEditStrokePoints: async () => null}));
+// The picture's size is the Handwriting test's business (handwriting.test.tsx).
+jest.spyOn(Image, 'getSize').mockImplementation(() => undefined);
 
 function findPress(tree: renderer.ReactTestRenderer, label: string): ReactTestInstance | null {
   const found = tree.root.findAll(node => (node.type === Text && String(node.props.children) === label) || node.props.accessibilityLabel === label)[0];

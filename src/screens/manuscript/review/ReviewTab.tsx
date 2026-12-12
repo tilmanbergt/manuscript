@@ -21,6 +21,7 @@ import {penTextOf} from '../../../domain/marks/kinds/common';
 import type {Hit} from '../../../domain/pageView/pageViewHits';
 import {plural} from '../../../domain/plural';
 import EmptyState from '../../../ui/EmptyState';
+import {HandwritingZoomArea} from '../../../ui/HandwritingZoom';
 import TextLink from '../../../ui/TextLink';
 import {COLORS, FONT, SPACING} from '../../../ui/theme';
 import NoteSide, {NoteDropConfirm} from '../NoteSide';
@@ -345,16 +346,18 @@ export default function ReviewTab({
   const locked = editing || adjusting || !!pendingDrop || droppingNote;
   const renderPanel = (frame: PageFrame) =>
     side ? (
-      <View style={[styles.panel, {left: frame.panelX, width: frame.panelWidth}]}>
-        <View style={styles.panelBody}>{side}</View>
-        <View style={styles.panelFoot}>
-          <StepButton label="‹" accessibilityLabel="Previous on this page" onPress={() => nav.stepItem(-1)} disabled={disabled || locked || !nav.canStepItem(-1)} />
-          <View style={styles.spacer} />
-          <StepButton label="×" accessibilityLabel="Close" onPress={() => nav.close()} disabled={locked} />
-          <View style={styles.spacer} />
-          <StepButton label="›" accessibilityLabel="Next" onPress={() => nav.stepItem(1)} disabled={disabled || locked || !nav.canStepItem(1)} />
+      <HandwritingZoomArea panelX={frame.panelX} panelWidth={frame.panelWidth}>
+        <View style={[styles.panel, {left: frame.panelX, width: frame.panelWidth}]}>
+          <View style={styles.panelBody}>{side}</View>
+          <View style={styles.panelFoot}>
+            <StepButton label="‹" accessibilityLabel="Previous on this page" onPress={() => nav.stepItem(-1)} disabled={disabled || locked || !nav.canStepItem(-1)} />
+            <View style={styles.spacer} />
+            <StepButton label="×" accessibilityLabel="Close" onPress={() => nav.close()} disabled={locked} />
+            <View style={styles.spacer} />
+            <StepButton label="›" accessibilityLabel="Next" onPress={() => nav.stepItem(1)} disabled={disabled || locked || !nav.canStepItem(1)} />
+          </View>
         </View>
-      </View>
+      </HandwritingZoomArea>
     ) : null;
 
   return (
