@@ -137,8 +137,9 @@ None. Undo from a backup and a cheaper backup are #102.
 
 ## As built
 
-- As designed. The switch is a checkbox like the others in Diagnostics ("Create a backup before
-  changes", Storage section). `writeBackupFile` is private to `storage/backupFile.ts`.
+- The switch is a checkbox "Create a backup before changes" in its own section **Backups** on
+  Settings → Export (`settings/BackupSettings.tsx`): in Diagnostics → Storage (§2.4) it didn't fit
+  the page on the device. `writeBackupFile` is private to `storage/backupFile.ts`.
 - `penEditReview.ts`: `penEditEntries(ids)` gives the entries; `penEditBackupData(entries)` reads
   the strokes and is called only inside a backup's builder.
 - Status lines use `withBackup(message, backupPath)` (`domain/userMessage.ts`). The Drop status

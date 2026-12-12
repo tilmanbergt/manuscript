@@ -21,7 +21,7 @@ confirmed change to the open note - rather than around a generic editor architec
 4. The action flow in `src/actions/` builds a **preview**: it reads the lassoed or page elements
    through `src/supernote/`, lets `src/domain/` compute what would change, and the screen shows it.
 5. After the user confirms, the flow writes a **backup** of the affected text when Settings →
-   Diagnostics → Create a backup before changes is on (off by default; `backupBeforeChange` in
+   Export → Create a backup before changes is on (off by default; `backupBeforeChange` in
    `src/storage/backupFile.ts`: a JSON file in the plugin folder, the payload built only then),
    then changes the page elements through `src/supernote/` and saves the note. The result message
    names the backup file if one was written. Only the 3 newest backups of the last 14 days are kept.

@@ -222,7 +222,7 @@ export const REVIEW_HELP: HelpBlock[] = [
   },
   {
     title: 'Apply',
-    text: 'Apply page n applies the ready changes of the page shown (Apply All Edits: of every page read); with Create a backup before changes on (Settings → Diagnostics), a backup of the pages is written first. Tagged text still being recognized stays on the page for another pass. Used marks, numbers and tagged handwriting are removed.',
+    text: 'Apply page n applies the ready changes of the page shown (Apply All Edits: of every page read); with Create a backup before changes on (Settings → Export), a backup of the pages is written first. Tagged text still being recognized stays on the page for another pass. Used marks, numbers and tagged handwriting are removed.',
   },
   {
     title: 'Linked text files',

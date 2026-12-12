@@ -8,7 +8,7 @@ It targets the Android-based Supernote plugin runtime only. It does not support 
 ## Status
 
 Manuscript is in beta. It changes NOTE page elements directly: try it on a copy of a note before
-using it on an important notebook. Every change is shown first; Settings → Diagnostics → Create a
+using it on an important notebook. Every change is shown first; Settings → Export → Create a
 backup before changes (off by default) also writes a backup of the pages before every change.
 
 New to it? Open Manuscript and tap **?**: **Getting started** explains the buttons and the core

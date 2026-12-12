@@ -16,6 +16,7 @@ import type {Outline} from '../outline/useOutline';
 import CalibrationSettings from './CalibrationSettings';
 import CleanupSection from './CleanupSection';
 import DiagnosticsSettings from './DiagnosticsSettings';
+import BackupSettings from './BackupSettings';
 import ExportSettings from './ExportSettings';
 import LayoutSettings from './LayoutSettings';
 import OutlineSettings from './OutlineSettings';
@@ -52,7 +53,12 @@ export default function SettingsScreen({review, source, outline, tab, onTab}: Pr
         {tab === 'layout' ? (
           <LayoutSettings cleanup={<CleanupSection outline={outline} />} />
         ) : null}
-        {tab === 'export' ? <ExportSettings /> : null}
+        {tab === 'export' ? (
+          <>
+            <ExportSettings />
+            <BackupSettings />
+          </>
+        ) : null}
         {tab === 'calibration' ? <CalibrationSettings review={review} /> : null}
         {tab === 'diagnostics' ? <DiagnosticsSettings review={review} /> : null}
       </View>

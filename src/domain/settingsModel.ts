@@ -74,7 +74,7 @@ export type PluginSettings = {
    */
   diagnostics: {logTagSteps: boolean; tagStepsAtOnce: boolean};
   /**
-   * Settings → Diagnostics → Storage (technical-design-optional-backups.md): a backup of the
+   * Settings → Export → Backups (technical-design-optional-backups.md): a backup of the
    * affected text before every change to a note, off unless switched on.
    */
   backup: {beforeChanges: boolean};

@@ -45,7 +45,7 @@ or code comment) and why. Silent exceptions are not allowed.
 ## 2. Product principles
 
 - **Your text is never lost.** Every action that changes a note shows a preview first and asks
-  for confirmation. With Create a backup before changes on (Settings → Diagnostics → Storage, off by
+  for confirmation. With Create a backup before changes on (Settings → Export → Backups, off by
   default, Tilman's decision for #101), the affected text is written to a backup file in the plugin
   folder before the first change to a page; if that backup fails, nothing is changed. Every action
   goes through `backupBeforeChange` (`src/storage/backupFile.ts`), which applies the switch.

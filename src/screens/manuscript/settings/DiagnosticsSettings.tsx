@@ -1,6 +1,6 @@
 /**
  * Settings → Diagnostics: the version, Write Diagnostic Data, calm tagging's fallbacks and loss line,
- * the timings (Speed) and the plugin's files (Storage), with the switch for backups before changes.
+ * the timings (Speed) and the plugin's files (Storage).
  */
 import React, {useCallback, useEffect, useState} from 'react';
 import {pluginStorage, runHousekeeping} from '../../../actions/housekeeping';
@@ -86,16 +86,8 @@ function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
   );
 }
 
-/**
- * Storage (technical-design-housekeeping.md §3): backups before changes
- * (technical-design-optional-backups.md), the plugin folder's size and Clean up now.
- */
+/** Storage (technical-design-housekeeping.md §3): the plugin folder's size and Clean up now. */
 function StorageSection({busy}: {busy: boolean}): React.JSX.Element {
-  const [backups, setBackups] = useState(() => getSettings().backup.beforeChanges);
-  const changeBackups = useCallback((on: boolean) => {
-    setBackups(on);
-    updateSettings(current => ({...current, backup: {beforeChanges: on}}));
-  }, []);
   const [summary, setSummary] = useState('Counting the plugin files…');
   const [result, setResult] = useState<string | null>(null);
   const [cleaning, setCleaning] = useState(false);
@@ -119,11 +111,6 @@ function StorageSection({busy}: {busy: boolean}): React.JSX.Element {
   }, [count]);
   return (
     <Section title="Storage">
-      <Checkbox label="Create a backup before changes" checked={backups} onChange={changeBackups} disabled={busy} />
-      <Hint>
-        Saves the original text in the plugin folder before every change to a note, for recovery by hand. Off by
-        default.
-      </Hint>
       <Hint>
         The plugin removes applied and dropped pen edits after 3 days and keeps the 3 newest backups of the last 14
         days. Clean up now does it at once.
