@@ -2,7 +2,7 @@
 // Version, build label and build info for the app, and small helpers for scripts/release.ps1.
 // Design: docs/dev/history/technical-design-release-scaffolding.md §3
 //
-//   node scripts/version.mjs                       write src/generated/buildInfo.ts (versionCode 0; npm run gen, postinstall)
+//   node scripts/version.mjs                       write src/generated/buildInfo.ts and changelog.ts (versionCode 0; npm run gen, postinstall)
 //   node scripts/version.mjs --build [--stage alpha|beta]
 //                                                  + compute versionCode, write build/build-info.json (buildPlugin.ps1)
 //   node scripts/version.mjs --patch-config <PluginConfig.json copy>   versionName + versionCode into the packaged copy
@@ -29,6 +29,8 @@ import {
   parseChangelog,
   releaseNotes,
   renderBuildInfoTs,
+  renderChangelogTs,
+  selectChangelogForApp,
   setJsonStringField,
   setLockfileVersion,
   stampChangelog,
@@ -131,6 +133,10 @@ function generate({build, stage = 'alpha'}) {
   const withoutDate = s => s.replace(/builtAt: .*/, '');
   const next = renderBuildInfoTs(info);
   if (build || withoutDate(prev) !== withoutDate(next)) writeIfChanged(buildInfoPath, next);
+
+  // What's new in Settings → About: a release build bundles no Unreleased section.
+  const releases = parseChangelog(read(P.changelog));
+  writeIfChanged(join(P.generatedDir, 'changelog.ts'), renderChangelogTs(selectChangelogForApp(releases, {includeUnreleased: !release}), releases.length));
 
   if (build) {
     mkdirSync(P.buildDir, {recursive: true});

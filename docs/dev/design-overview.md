@@ -292,8 +292,10 @@ and tagged elements read at that moment (`domain/reportSections.ts`), the page s
 session's errors, built by
 `domain/problemReport.ts`. Its page numbers count from 1 except in the marker trace
 (`pageNumbering`). Without "Include the text of this page" every text preview is replaced
-by its length and every path by its file name. The version line at the top of Diagnostics comes
-from `src/generated/buildInfo.ts`.
+by its length and every path by its file name. Settings → About shows the version, build, commit and device from
+`src/generated/buildInfo.ts` and What's new from `src/generated/changelog.ts`: the CHANGELOG's
+Unreleased section (not in a release build) and the newest versions, three in all, written by
+`scripts/version.mjs` and turned into paged text by `domain/aboutText.ts`.
 
 **Getting started and the cheat sheet** (technical-design-release-readiness.md §5, §6): the help
 behind "?" in Manuscript starts with `GETTING_STARTED` (`domain/markHelp.ts`), paged by

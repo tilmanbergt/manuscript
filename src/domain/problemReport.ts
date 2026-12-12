@@ -137,10 +137,3 @@ function emptyLike(value: unknown): unknown {
   return (value as unknown[]).map(v => (typeof v === 'string' ? `[${v.length} characters]` : redactText(v)));
 }
 
-/** "Manuscript 0.3.0-alpha+a1b2c3d · build 473462 · Supernote A5 X · Android 8.1". */
-export function versionLine(build: ReportBuild, device: ReportDevice): string {
-  const model = [device.manufacturer, device.model].filter(Boolean).join(' ');
-  return [`Manuscript ${build.label}`, build.versionCode ? `build ${build.versionCode}` : null, model || null, device.os]
-    .filter(Boolean)
-    .join(' · ');
-}

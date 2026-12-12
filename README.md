@@ -124,7 +124,7 @@ For a quick reference on the page, use **Put cheat sheet on this page** in Getti
 - A note imported linked to its text file: Apply also updates the file, and "Update <file>" writes changes made directly in the textboxes; untouched text is written back exactly, a file changed outside is never overwritten (Save as copy instead)
 - Text set aside in earlier versions stays on its pages at the end of the note under "Set aside" and is never written to a file or exported; moving paragraphs, Set aside and Move back come back in the page view in a later version
 - Clean up layout (Settings → Layout): lay the whole note or one linked file out again with the current margins and sizes; long paragraphs are cut to fit, handwriting stays where it is
-- Settings: Structure (the levels of headings, NOTE titles), the page layout (margins that leave room for handwriting, which headings start a new page, text sizes), the export rules, calibration and diagnostics
+- Settings: Structure (the levels of headings, NOTE titles), the page layout (margins that leave room for handwriting, which headings start a new page, text sizes), the export rules, calibration and diagnostics; About shows the version, build and device and What's new in the last versions
 
 ### Files: Import and Export
 
@@ -196,6 +196,8 @@ Something wrong? Right after it happens, open Manuscript → Settings → Diagno
 Diagnostic Data**. It saves one file to EXPORT with the version, device, settings, how the last
 marks were read, the steps of the last tagging actions (kept even when NOTE crashed) and the
 errors of this session - your text only if you tick it. Attach it to a bug report.
+
+Settings → About names the version you run, the build and the device.
 
 - Bugs, ideas and questions: [GitHub Issues](https://github.com/tilmanbergt/manuscript/issues)
   (the forms ask for what helps).
