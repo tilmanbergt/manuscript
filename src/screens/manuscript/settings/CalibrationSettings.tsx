@@ -3,6 +3,7 @@
  * review's state, so a change re-reads the page the review shows when going back.
  */
 import React from 'react';
+import Checkbox from '../../../ui/Checkbox';
 import PillButton from '../../../ui/PillButton';
 import type {ManuscriptReview} from '../useManuscriptReview';
 import {Hint, Row, Section, Stepper} from './SettingsParts';
@@ -35,6 +36,16 @@ export default function CalibrationSettings({review}: {review: ManuscriptReview}
         onPlus={() => review.changeCalibration({widthAdjustment: calibration.widthAdjustment + WIDTH_STEP})}
         step={WIDTH_STEP}
       />
+      <Checkbox
+        label="Subpixel letter widths"
+        checked={calibration.subpixelText === true}
+        onChange={on => review.changeCalibration({subpixelText: on})}
+        disabled={disabled}
+      />
+      <Hint>
+        Measures letters in fractions of a pixel instead of whole pixels. Try it when long lines wrap one word off;
+        it usually needs a few pixels more Width.
+      </Hint>
       <Row>
         <PillButton size="small" label="Reset" disabled={disabled} onPress={review.resetCalibration} />
         <PillButton size="small" label="Refresh preview" disabled={disabled} onPress={review.refresh} />

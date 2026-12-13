@@ -191,10 +191,14 @@ Library: `sn-plugin-lib` 0.2.3.
   until the user edits it. New textboxes from the plugin get the system font's path, and a
   textbox without one is measured in it (`NOTE_SYSTEM_FONT_PATH`).
 - The NOTE app wraps textbox text a little earlier than an Android `StaticLayout` of the same
-  width. `supernote/textboxMetrics.ts` measures with a width reduced by 38 px
-  (`widthAdjustment`), calibrated on the device. With 30 px, a paragraph of Andika 36 on the
-  A5 X wrapped one word later than in NOTE, and marks on the following lines hit the next word;
-  35 and 38 matched. Systematic measurement across fonts and devices: issue #89.
+  width. `supernote/textboxMetrics.ts` measures with a width reduced by 37 px
+  (`widthAdjustment`), calibrated on the device (A5 X, Andika 36): with 30 px a paragraph wrapped
+  one word later than in NOTE, with 38 px a 13-line paragraph wrapped one word earlier from line 7
+  on; 35–38 and 36–37 matched in the two cases. The native module measures letters in whole
+  pixels unless Settings → Calibration → "Subpixel letter widths" is on; whether NOTE measures
+  in whole pixels or in fractions is not known yet (issue #107; with fractions, that paragraph
+  needs about 42 px). Each measurement's line breaks are in Write Diagnostic Data
+  (`measuredLines`). Systematic measurement across fonts and devices: issue #89.
 - The NOTE app draws every explicit empty line in a textbox taller than a `StaticLayout` does.
   `estimateTextboxHeight` in `supernote/textboxMetrics.ts` adds an extra step per empty line
   (`getExtraLineStep`).

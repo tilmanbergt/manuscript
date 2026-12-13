@@ -41,6 +41,7 @@ The Review becomes one page you work on: the page as it will read after Apply, e
 
 ### Fixed
 
+- Marks in long wrapped paragraphs land on the word they are drawn at again: the default width calibration is 37 px instead of 38 (a stored 38 is changed once), as a 13-line paragraph showed that 38 wrapped one word early from its 7th line on, so space marks went into words of the line above. Settings → Calibration has a new switch, "Subpixel letter widths", to try a finer measurement, and Write Diagnostic Data lists where each paragraph was wrapped.
 - Two messages still pointed to the Outline: a failed title after an import now says Settings → Structure → Restore titles, and the folder setup no longer asks you to move files in the Outline.
 - A punctuation circle drawn just below a flat ∧ (or above a V) is read with it, as it is between the legs; before, the mark was ignored. A ∧ or V at the text with no tagged text and no filled circle is listed under To decide ("Caret without text") instead of being passed over.
 - A short strike between two verticals over one or two letters (`|-|`) deletes exactly those letters; before, the two verticals were read as a caret when their lower ends were close, and the strike was left over as "too short".

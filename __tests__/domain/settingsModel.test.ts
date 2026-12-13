@@ -38,20 +38,32 @@ describe('parseSettings', () => {
           comment: {...DEFAULT_PLUGIN_SETTINGS.export.rules.comment, bold: 'yes' as const},
         },
       },
-      markers: {calibration: {offsetX: -10, offsetY: 0, widthAdjustment: 24}},
+      markers: {calibration: {offsetX: -10, offsetY: 0, widthAdjustment: 24, subpixelText: true}},
       backup: {beforeChanges: true},
     };
     expect(parseSettings(serializeSettings(settings))).toEqual(settings);
   });
 
-  it('raises the old default width adjustment once and keeps a value set by hand', () => {
+  it('raises an old default width adjustment once and keeps a value set by hand', () => {
     const read = (version: number | undefined, widthAdjustment: number) =>
       parseSettings(JSON.stringify({version, markers: {calibration: {widthAdjustment}}})).markers.calibration.widthAdjustment;
-    expect(read(1, 30)).toBe(38);
-    expect(read(undefined, 30)).toBe(38);
+    expect(read(1, 30)).toBe(37);
+    expect(read(undefined, 30)).toBe(37);
     expect(read(1, 35)).toBe(35);
     expect(read(2, 30)).toBe(30);
-    expect(parseSettings(null).markers.calibration.widthAdjustment).toBe(38);
+    expect(read(2, 38)).toBe(37);
+    expect(read(3, 38)).toBe(38);
+    expect(read(2, 36)).toBe(36);
+    expect(parseSettings(null).markers.calibration.widthAdjustment).toBe(37);
+  });
+
+  it('measures with whole-pixel letter widths unless subpixel text is switched on', () => {
+    const read = (calibration: unknown) =>
+      parseSettings(JSON.stringify({version: 3, markers: {calibration}})).markers.calibration.subpixelText;
+    expect(parseSettings(null).markers.calibration.subpixelText).toBe(false);
+    expect(read({widthAdjustment: 37})).toBe(false);
+    expect(read({subpixelText: 'yes'})).toBe(false);
+    expect(read({subpixelText: true})).toBe(true);
   });
 
   it('reads the Outline\'s heading settings field by field', () => {
@@ -93,7 +105,7 @@ describe('parseSettings', () => {
     expect(parsed.export.scope).toBe('pageRange');
     expect(parsed.export.rules.meta.minFontSize).toBe(DEFAULT_PLUGIN_SETTINGS.export.rules.meta.minFontSize);
     expect(parsed.export.rules.meta.italic).toBe('any');
-    expect(parsed.markers.calibration).toEqual({offsetX: 15, offsetY: 0, widthAdjustment: 38});
+    expect(parsed.markers.calibration).toEqual({offsetX: 15, offsetY: 0, widthAdjustment: 37, subpixelText: false});
     expect(parsed).not.toHaveProperty('future');
   });
 

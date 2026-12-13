@@ -46,6 +46,7 @@ class TextboxMetricsModule(
         putInt("requestedWidth", measurement.width)
         putDouble("requestedFontSize", measurement.fontSize.toDouble())
         putBoolean("includePad", measurement.includePad)
+        putBoolean("subpixelText", measurement.subpixelText)
         putString("fontPath", measurement.fontPath)
         putString("typefaceStatus", measurement.typefaceStatus)
         putInt("layoutHeight", layout.height)
@@ -139,6 +140,7 @@ class TextboxMetricsModule(
         putInt("requestedWidth", measurement.width)
         putDouble("requestedFontSize", measurement.fontSize.toDouble())
         putBoolean("includePad", measurement.includePad)
+        putBoolean("subpixelText", measurement.subpixelText)
         putString("fontPath", measurement.fontPath)
         putString("typefaceStatus", measurement.typefaceStatus)
         putInt("layoutHeight", layout.height)
@@ -161,6 +163,7 @@ class TextboxMetricsModule(
     val width: Int,
     val fontSize: Float,
     val includePad: Boolean,
+    val subpixelText: Boolean,
     val fontPath: String?,
     val typefaceStatus: String,
     val layout: StaticLayout,
@@ -183,6 +186,9 @@ class TextboxMetricsModule(
     } else {
       true
     }
+    // Fractional letter widths instead of whole pixels; which one wraps like NOTE is a setting
+    // (Settings → Calibration, issue #107).
+    val subpixelText = options.hasKey("subpixelText") && options.getBoolean("subpixelText")
     val fontPath = if (options.hasKey("fontPath") && !options.isNull("fontPath")) {
       options.getString("fontPath")
     } else {
@@ -205,6 +211,7 @@ class TextboxMetricsModule(
     val typefaceResult = loadTypeface(fontPath, fontFallbackPaths)
     val paint = TextPaint().apply {
       isAntiAlias = true
+      isSubpixelText = subpixelText
       textSize = fontSize
       typeface = typefaceResult.typeface
     }
@@ -242,6 +249,7 @@ class TextboxMetricsModule(
       width = width,
       fontSize = fontSize,
       includePad = includePad,
+      subpixelText = subpixelText,
       fontPath = fontPath,
       typefaceStatus = typefaceResult.status,
       layout = layout,
