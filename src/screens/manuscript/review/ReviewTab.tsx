@@ -7,7 +7,9 @@
  * page one quiet line: "Reading page n…" while ‹ Edits › waits, and the links "Read n more pages ›" and
  * "Note ›". While a text
  * is being corrected, Adjust… is open or Drop asks, Apply, the page turns, Close and "Note ›" wait
- * (`onBlockedChange`).
+ * (`onBlockedChange`). Pick a mark (technical-design-pick-mark-in-review.md §3): the "?" panel's
+ * Pick a mark closes the panel; the line above the page asks to tap the mark, the page frames the
+ * candidates, and a tap opens the preview (`panel/PickPanel`) with Link.
  */
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
@@ -18,6 +20,7 @@ import type {PageFrame} from '../../../domain/pageView/pageFrame';
 import {marginSignOf} from '../../../domain/pageView/marginSigns';
 import {changeLabel} from '../../../domain/marks/kinds';
 import {penTextOf} from '../../../domain/marks/kinds/common';
+import {pickCandidates, pickKey, type PickCandidate} from '../../../domain/marks/pickCandidates';
 import type {Hit} from '../../../domain/pageView/pageViewHits';
 import {plural} from '../../../domain/plural';
 import EmptyState from '../../../ui/EmptyState';
@@ -33,6 +36,7 @@ import ChangePanel from './panel/ChangePanel';
 import {DropConfirm, type PenDetail} from './panel/changeParts';
 import ContentsPanel from './panel/ContentsPanel';
 import ParagraphPanel from './panel/ParagraphPanel';
+import PickPanel from './panel/PickPanel';
 import {subjectKey, type ReviewNav} from './useReviewNav';
 import type {Outline} from '../outline/useOutline';
 
@@ -42,6 +46,9 @@ import type {Outline} from '../outline/useOutline';
  * drop old numbers.
  */
 type PendingDrop = {title: string; page: number; withHandwriting: boolean; forAttention: boolean};
+
+/** Pick a mark: the text that picks (its To decide row, to go back to) and the mark tapped. */
+type Picking = {page: number; penEditId: string; name: string; decideKey: string; picked: PickCandidate | null};
 
 interface Props {
   review: ManuscriptReview;
@@ -73,10 +80,14 @@ export default function ReviewTab({
   const [droppingNote, setDroppingNote] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
   const [lines, setLines] = useState<string[][]>([]);
+  const [picking, setPicking] = useState<Picking | null>(null);
   const notes = useNotes(review);
   const {page, subject, open, showPage} = nav;
 
-  useEffect(() => onBlockedChange(editing || adjusting || !!pendingDrop || droppingNote), [adjusting, droppingNote, editing, onBlockedChange, pendingDrop]);
+  useEffect(
+    () => onBlockedChange(editing || adjusting || !!pendingDrop || droppingNote || !!picking),
+    [adjusting, droppingNote, editing, onBlockedChange, pendingDrop, picking],
+  );
   // Adjust… ended (Apply or Cancel): its nudges are stored now, not after a pause.
   const {flushEdges} = review;
   useEffect(() => {
@@ -190,6 +201,32 @@ export default function ReviewTab({
     }
   }, [busy, loading, page, pageCount, readPages, viewReview]);
 
+  // Pick a mark: the page's candidates, and the end of picking when the page turns.
+  const candidates = useMemo(() => (viewReview?.state === 'read' ? pickCandidates(viewReview.preview) : []), [viewReview]);
+  useEffect(() => {
+    if (picking && picking.page !== page) {
+      setPicking(null);
+    }
+  }, [page, picking]);
+  const pickSet = useMemo(
+    () => (picking && !picking.picked ? new Set(candidates.map(candidate => pickKey(candidate.target))) : null),
+    [candidates, picking],
+  );
+  const endPicking = (back: boolean) => {
+    const was = picking;
+    setPicking(null);
+    if (back && was) {
+      nav.open({kind: 'decide', key: was.decideKey});
+    }
+  };
+  const pickHit = (hit: Hit) => {
+    const key = hit.kind === 'change' ? hit.opId : hit.key;
+    const candidate = candidates.find(item => pickKey(item.target) === key);
+    if (picking && candidate) {
+      setPicking({...picking, picked: candidate});
+    }
+  };
+
   // The open item's sign is filled on the page.
   const current: {kind: Hit['kind']; id: string} | null = selected
     ? {kind: 'change', id: selected.change.id}
@@ -228,7 +265,23 @@ export default function ReviewTab({
         return entry ? [{opId, sign: marginSignOf(entry.change)}] : [];
       })
     : [];
-  const side = selected ? (
+  const side = picking?.picked ? (
+    <PickPanel
+      name={picking.name}
+      candidate={picking.picked}
+      insert={penTextOf(review.penStates[picking.penEditId])}
+      busy={busy || loading}
+      onLink={() => {
+        const {page: at, penEditId, picked} = picking;
+        setPicking(null);
+        if (picked) {
+          review.linkMark(at, penEditId, picked.strokeNums);
+        }
+      }}
+      onPickAnother={() => setPicking({...picking, picked: null})}
+      onCancel={() => endPicking(true)}
+    />
+  ) : selected ? (
     <ChangePanel
       change={selected.change}
       siblings={siblings}
@@ -277,6 +330,16 @@ export default function ReviewTab({
       onRecognizeAgain={() => decidedPen && review.recognizeAgain(decidedPen.id)}
       onHere={(edges, option) => review.here(decided.page, decided.item, edges, option)}
       onSelectMark={() => decided.item.penEditId && review.selectMark(decided.item.penEditId, onClose)}
+      onPickMark={
+        decided.item.kind === 'noMark' && decided.item.penEditId && decided.page === page && candidates.length > 0
+          ? () => {
+              const id = decided.item.penEditId as string;
+              leave();
+              setPicking({page, penEditId: id, name: decided.item.summary, decideKey: decided.key, picked: null});
+              nav.close();
+            }
+          : null
+      }
       onPlaceHere={() => decided.item.penEditId && review.placeHere(decided.page, decided.item.penEditId)}
       onKeepAs={kind => decided.item.penEditId && review.convert(decided.page, decided.item.penEditId, kind)}
       onStepParagraph={direction => decided.item.penEditId && notes.step({id: decided.item.penEditId, page: decided.page, at: null}, direction)}
@@ -343,7 +406,7 @@ export default function ReviewTab({
     />
   ) : null;
 
-  const locked = editing || adjusting || !!pendingDrop || droppingNote;
+  const locked = editing || adjusting || !!pendingDrop || droppingNote || !!picking;
   const renderPanel = (frame: PageFrame) =>
     side ? (
       <HandwritingZoomArea panelX={frame.panelX} panelWidth={frame.panelWidth}>
@@ -352,7 +415,12 @@ export default function ReviewTab({
           <View style={styles.panelFoot}>
             <StepButton label="‹" accessibilityLabel="Previous on this page" onPress={() => nav.stepItem(-1)} disabled={disabled || locked || !nav.canStepItem(-1)} />
             <View style={styles.spacer} />
-            <StepButton label="×" accessibilityLabel="Close" onPress={() => nav.close()} disabled={locked} />
+            <StepButton
+              label="×"
+              accessibilityLabel="Close"
+              onPress={() => (picking ? endPicking(true) : nav.close())}
+              disabled={locked && !picking}
+            />
             <View style={styles.spacer} />
             <StepButton label="›" accessibilityLabel="Next" onPress={() => nav.stepItem(1)} disabled={disabled || locked || !nav.canStepItem(1)} />
           </View>
@@ -362,12 +430,21 @@ export default function ReviewTab({
 
   return (
     <View style={styles.tab}>
-      <View style={styles.links}>
-        {nav.readingFor !== null ? <Text style={styles.linkText}>{`Reading page ${nav.readingFor + 1}…`}</Text> : null}
-        <View style={styles.spacer} />
-        {unread.length > 0 ? <TextLink label={`Read ${plural(unread.length, 'more page')} ›`} accessibilityLabel={`Read ${plural(unread.length, 'more page')}`} onPress={() => readPages(unread)} disabled={disabled} /> : null}
-        {pageCount > 0 ? <TextLink label="Note ›" accessibilityLabel="Open this page in the note" onPress={() => onGoToPage(page)} disabled={disabled || locked} /> : null}
-      </View>
+      {picking ? (
+        <View style={[styles.links, styles.strip]}>
+          <Text style={styles.stripText} numberOfLines={2}>
+            {pickPrompt(picking, penTextOf(review.penStates[picking.penEditId]))}
+          </Text>
+          <TextLink label="Cancel" accessibilityLabel="Stop picking a mark" onPress={() => endPicking(true)} disabled={busy} />
+        </View>
+      ) : (
+        <View style={styles.links}>
+          {nav.readingFor !== null ? <Text style={styles.linkText}>{`Reading page ${nav.readingFor + 1}…`}</Text> : null}
+          <View style={styles.spacer} />
+          {unread.length > 0 ? <TextLink label={`Read ${plural(unread.length, 'more page')} ›`} accessibilityLabel={`Read ${plural(unread.length, 'more page')}`} onPress={() => readPages(unread)} disabled={disabled} /> : null}
+          {pageCount > 0 ? <TextLink label="Note ›" accessibilityLabel="Open this page in the note" onPress={() => onGoToPage(page)} disabled={disabled || locked} /> : null}
+        </View>
+      )}
       <View style={styles.page}>
         {viewReview?.state === 'failed' ? (
           <EmptyState title={`Page ${page + 1} could not be read`} text={viewReview.message} />
@@ -377,7 +454,9 @@ export default function ReviewTab({
             preview={viewReview?.state === 'read' ? viewReview.preview : null}
             current={current}
             onOpen={hit => {
-              if (!locked) {
+              if (picking) {
+                pickHit(hit);
+              } else if (!locked) {
                 leave();
                 nav.openHit(hit);
               }
@@ -393,6 +472,7 @@ export default function ReviewTab({
             paragraphUuid={paragraphUuid}
             holdSize={locked}
             unsure={unsure}
+            pick={pickSet}
           />
         )}
       </View>
@@ -430,6 +510,16 @@ export function reviewContext(review: ManuscriptReview): string {
     .join(' · ');
 }
 
+/** The line above the page while picking: which text, and what to do. */
+function pickPrompt(picking: Picking, text: string): string {
+  if (picking.picked) {
+    return `${picking.name}: check the preview, then Link`;
+  }
+  const words = text.trim();
+  const shown = words.length > 28 ? `${words.slice(0, 27)}…` : words;
+  return `${picking.name}${shown ? ` "${shown}"` : ''}: tap the mark it belongs to`;
+}
+
 /** A To decide text's state for its pen text: being recognized until its text is known. */
 function penStatusOf(state: PenTextState | undefined): PenDetail['status'] {
   if (!state || state.status === 'recognizing' || state.status === 'waiting') {
@@ -456,6 +546,16 @@ const styles = StyleSheet.create({
   },
   spacer: {
     flex: 1,
+  },
+  strip: {
+    borderBottomWidth: 2,
+    borderBottomColor: COLORS.text,
+  },
+  stripText: {
+    flex: 1,
+    fontSize: FONT.small,
+    fontWeight: '600',
+    color: COLORS.text,
   },
   page: {
     flex: 1,

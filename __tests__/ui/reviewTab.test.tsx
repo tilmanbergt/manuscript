@@ -35,7 +35,7 @@ const viewWith = (nums: number[]): ManuscriptView =>
 function reviewWith(view: ManuscriptView, drop: jest.Mock): ManuscriptReview {
   return {
     note: {notePath: '/n.note', pageCount: 1, currentPage: 0},
-    pages: {0: {state: 'read', preview: {penEdits: [], changes: [], pageText: {textboxes: []}, base: null}}},
+    pages: {0: {state: 'read', preview: {penEdits: [], changes: [], toDecide: [], pageText: {textboxes: []}, base: null}}},
     placeConfirmed: () => false,
     confirmPlace: jest.fn(),
     view,

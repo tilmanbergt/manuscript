@@ -7,8 +7,8 @@
  * (`domain/marks/decideActions.ts`, technical-design-review-clarity.md §4). Kinds:
  *
  * - Place open: the new text at the nearest place found, Here · Insert right here · Drop….
- * - Text without a mark: "Put it in the text" Insert right here · Select mark ›, "Keep it beside
- *   the text" Comment · Image, then Drop….
+ * - Text without a mark: "Put it in the text" Pick a mark on this page › (when the page has one) ·
+ *   Insert right here · Draw a mark in the note ›, "Keep it beside the text" Comment · Image, then Drop….
  * - Unclear: the readings pass 1 found; a chosen one shows its place, Here; Ignore · Remove strokes….
  * - A comment or image without a paragraph: ‹ Paragraph above · Paragraph below › · Drop….
  */
@@ -45,6 +45,8 @@ interface Props {
   onRecognizeAgain: () => void;
   onHere: (edges: EdgeShift | null, option?: number) => void;
   onSelectMark: () => void;
+  /** Pick a mark on this page; null when the page has none to offer. */
+  onPickMark?: (() => void) | null;
   onPlaceHere: () => void;
   /** Text without a mark kept as a comment or an image. */
   onKeepAs: (kind: NoteKind) => void;
@@ -68,6 +70,7 @@ export default function DecidePanel({
   onRecognizeAgain,
   onHere,
   onSelectMark,
+  onPickMark = null,
   onPlaceHere,
   onKeepAs,
   onStepParagraph,
@@ -100,12 +103,14 @@ export default function DecidePanel({
     canPlaceHere: item.kind === 'placeOpen' && !!item.canPlaceHere,
     canIgnore: item.kind === 'unclear' && !!item.ignore,
     canDrop: !!onDrop,
+    canPick: !!onPickMark,
   });
   const handlers: Record<DecideActionId, () => void> = {
     here: () => (item.kind === 'unclear' ? onHere(edges, option ?? undefined) : onHere(edges)),
     adjust: () => setAdjusting(true),
     insertHere: onPlaceHere,
     selectMark: onSelectMark,
+    pickMark: () => onPickMark?.(),
     paragraphAbove: () => onStepParagraph('above'),
     paragraphBelow: () => onStepParagraph('below'),
     comment: () => onKeepAs('comment'),

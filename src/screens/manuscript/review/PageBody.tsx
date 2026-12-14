@@ -42,6 +42,8 @@ const NO_UNSURE: ReadonlySet<string> = new Set();
 const PART_LINE = 40;
 /** Where a To decide row's sign sits below the row's top: beside its first line. */
 const DECIDE_SIGN_Y = 18;
+/** The ring around a sign that can be picked, in dp. */
+const RING = FRAME.sign + 12;
 /** Half the side of a sign's tap square, in dp (requirements §2.4: ~44 dp). */
 const TOLERANCE = {sign: 22, line: 0, gap: 0};
 
@@ -64,6 +66,12 @@ interface Props {
   holdSize?: boolean;
   /** Changes whose place is unsure and not yet said to look right: dashed sign, grey text. */
   unsure?: ReadonlySet<string>;
+  /**
+   * Pick a mark (technical-design-pick-mark-in-review.md §3): the changes (op ids) and To decide
+   * rows (keys) that can be picked. Their lines and rows are framed, their signs ringed, and only
+   * they answer a tap; the text itself stays as it is.
+   */
+  pick?: ReadonlySet<string> | null;
 }
 
 export default function PageBody({
@@ -77,6 +85,7 @@ export default function PageBody({
   paragraphUuid = null,
   holdSize = false,
   unsure = NO_UNSURE,
+  pick = null,
 }: Props): React.JSX.Element {
   const [room, setRoom] = useState<{width: number; height: number} | null>(null);
   const data = useMemo(() => (preview ? pageViewInputOf(preview) : null), [preview]);
@@ -111,6 +120,7 @@ export default function PageBody({
           paragraphUuid={paragraphUuid}
           holdSize={holdSize}
           unsure={unsure}
+          pick={pick}
         />
       ) : null}
     </View>
@@ -236,6 +246,7 @@ function DrawnPage({
   paragraphUuid,
   holdSize,
   unsure,
+  pick,
 }: {
   paragraphs: ViewParagraph[];
   data: NonNullable<ReturnType<typeof pageViewInputOf>>;
@@ -248,6 +259,7 @@ function DrawnPage({
   paragraphUuid: string | null;
   holdSize: boolean;
   unsure: ReadonlySet<string>;
+  pick: ReadonlySet<string> | null;
 }): React.JSX.Element {
   const frame = useMemo(() => flowFrame(room), [room]);
   const rows = useMemo(() => decideRows(data.toDecide), [data.toDecide]);
@@ -394,6 +406,15 @@ function DrawnPage({
     }
     const point = {x: event.nativeEvent.locationX, y: event.nativeEvent.locationY};
     const hit = hitTest([], targets, point, TOLERANCE);
+    if (pick) {
+      // Picking: only a candidate's sign or a line with a candidate answers.
+      const picked = hit && hit.kind !== 'note' && pick.has(hit.kind === 'change' ? hit.opId : hit.key) ? hit : null;
+      const opId = picked ? null : lineHit(layout.frameLines, point.y, pick);
+      if (picked || opId) {
+        onOpen(picked ?? {kind: 'change', opId: opId as string});
+      }
+      return;
+    }
     if (hit) {
       onOpen(hit);
       return;
@@ -423,6 +444,15 @@ function DrawnPage({
     }
     return current.kind !== 'change' && sign.key === current.id;
   };
+  const pickable = (sign: ColumnSign): boolean =>
+    !!pick && (pick.has(sign.key) || !!sign.opIds?.some(opId => pick.has(opId)));
+  // Frames around the lines and To decide rows that can be picked (over the text, never in it).
+  const pickFrames = pick
+    ? [
+        ...(layout?.frameLines ?? []).filter(line => line.opIds.some(opId => pick.has(opId))).map(line => ({key: `l:${line.top}`, top: line.top, bottom: line.bottom})),
+        ...(layout?.decide ?? []).filter(row => pick.has(row.key)).map(row => ({key: `d:${row.key}`, top: row.top, bottom: row.bottom})),
+      ].filter(item => inPart(item.top))
+    : [];
   const marked = paragraphUuid ? paragraphs.find(item => item.uuid === paragraphUuid) : undefined;
   const markedAt = marked ? layout?.origins.get(marked.id) : undefined;
   return (
@@ -456,6 +486,18 @@ function DrawnPage({
               ))}
               <DecideList rows={rows} fontSize={FLOW.body * scale} onPlace={reportPlace} headingKey={HEADING_KEY} />
             </View>
+            {pickFrames.map(item => (
+              <View
+                key={item.key}
+                style={[styles.abs, styles.pickFrame, {left: FRAME.textLeft - 6, top: item.top - 2, width: frame.columnX - FRAME.textLeft + 2, height: item.bottom - item.top + 4}]}
+              />
+            ))}
+            {visibleSigns.filter(pickable).map(sign => (
+              <View
+                key={`ring:${sign.kind}:${sign.key}`}
+                style={[styles.abs, styles.pickRing, {left: sign.x - RING / 2, top: sign.y - RING / 2, width: RING, height: RING}]}
+              />
+            ))}
             {visibleSigns.map(sign => (
               <View key={`${sign.kind}:${sign.key}`} style={[styles.abs, {left: sign.x - FRAME.sign / 2, top: sign.y - FRAME.sign / 2}]}>
                 {sign.kind === 'change' ? (
@@ -479,7 +521,7 @@ function DrawnPage({
                 key={row.key}
                 accessibilityRole="button"
                 accessibilityLabel={`To decide: ${item?.head ?? ''}`}
-                onPress={() => onOpen({kind: 'decide', key: row.key})}
+                onPress={() => (!pick || pick.has(row.key)) && onOpen({kind: 'decide', key: row.key})}
                 style={[styles.abs, {left: FRAME.textLeft, top: row.top, width: frame.columnX + FRAME.sign - FRAME.textLeft, height: row.bottom - row.top}]}
               />
             );
@@ -587,6 +629,16 @@ const styles = StyleSheet.create({
   },
   noteSign: {
     transform: [{scale: 0.75}],
+  },
+  pickFrame: {
+    borderWidth: 2,
+    borderColor: COLORS.text,
+    borderRadius: 4,
+  },
+  pickRing: {
+    borderWidth: 3,
+    borderColor: COLORS.text,
+    borderRadius: RING / 2,
   },
   signCurrent: {
     borderWidth: 1.5,

@@ -141,8 +141,9 @@ export function columnSigns(
   ];
 }
 
-/** A tap on the text: the first change of the line under it (lines with changes only). */
-export function lineHit(lines: FrameLine[], y: number): string | null {
-  const line = lines.find(item => y >= item.top && y <= item.bottom && item.opIds.length > 0);
-  return line ? line.opIds[0] : null;
+/** A tap on the text: the first change of the line under it (lines with changes only), of `only` when given. */
+export function lineHit(lines: FrameLine[], y: number, only?: ReadonlySet<string>): string | null {
+  const ids = (item: FrameLine) => (only ? item.opIds.filter(opId => only.has(opId)) : item.opIds);
+  const line = lines.find(item => y >= item.top && y <= item.bottom && ids(item).length > 0);
+  return line ? ids(line)[0] : null;
 }

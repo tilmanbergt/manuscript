@@ -80,6 +80,14 @@ describe("To decide's actions in groups (§4)", () => {
     ]);
   });
 
+  it('offers Pick a mark first when the page has a mark for the text (pick-mark §1)', () => {
+    expect(decideActionGroups(offer({kind: 'noMark', canPick: true}))[0]).toEqual({
+      caption: 'Put it in the text',
+      actions: ['pickMark', 'insertHere', 'selectMark'],
+    });
+    expect(decideActionGroups(offer({kind: 'placeOpen', canPick: true}))[0].actions).not.toContain('pickMark');
+  });
+
   it('shows no captions when there is one way forward', () => {
     expect(decideActionGroups(offer({canHere: true, canAdjust: true, canPlaceHere: true}))).toEqual([
       {caption: null, actions: ['here', 'adjust', 'insertHere']},

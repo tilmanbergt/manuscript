@@ -9,6 +9,7 @@ import {useCallback} from 'react';
 import {dropItems, type DropItem} from '../../../actions/editMarkerDrop';
 import {forgetPages} from '../../../actions/manuscriptCache';
 import {applyMarkerPlans} from '../../../actions/markerApply';
+import {linkMarkFromReview} from '../../../actions/attachMark';
 import {confirmPenEditPlace, setPenEditEdges} from '../../../actions/penEditReview';
 import {convertSidemark, placePenEditHere} from '../../../actions/sidemarkConvert';
 import type {EdgeShift} from '../../../domain/edgeShift';
@@ -26,6 +27,8 @@ export interface ReviewWrites {
   applyPage: (page: number) => void;
   drop: (page: number, items: DropItem[], eraseHandwriting: boolean) => void;
   placeHere: (page: number, id: string) => void;
+  /** Pick a mark: these strokes of the page become the text's mark (technical-design-pick-mark-in-review.md §4). */
+  linkMark: (page: number, id: string, strokeNums: number[]) => void;
   convert: (page: number, id: string, kind: SidemarkKind) => void;
   writeNote: (page: number, write: () => Promise<void>, failure: string) => void;
   here: (page: number, item: ToDecideItem, edges: EdgeShift | null, option?: number) => void;
@@ -149,7 +152,7 @@ export function useReviewWrites({
 
   /** Stores something about a page's pen edit or marks, then reads the page again. */
   const storeAndReread = useCallback(
-    (page: number, write: () => Promise<void>, failure: string) => {
+    (page: number, write: () => Promise<void>, failure: string | ((error: unknown) => string)) => {
       if (loading || busy) {
         return;
       }
@@ -162,7 +165,7 @@ export function useReviewWrites({
         })
         .catch(error => {
           console.warn('[Manuscript] not stored', String(error));
-          setStatus({kind: 'error', text: failure});
+          setStatus({kind: 'error', text: typeof failure === 'string' ? failure : failure(error)});
         })
         .finally(() => setBusy(false));
     },
@@ -172,6 +175,12 @@ export function useReviewWrites({
   const placeHere = useCallback(
     (page: number, id: string) =>
       storeAndReread(page, () => placePenEditHere(id), 'Could not store "Insert right here". Please try again.'),
+    [storeAndReread],
+  );
+
+  const linkMark = useCallback(
+    (page: number, id: string, strokeNums: number[]) =>
+      storeAndReread(page, () => linkMarkFromReview(id, strokeNums), error => userMessage(error, 'Could not link the mark. Please try again.')),
     [storeAndReread],
   );
 
@@ -215,5 +224,5 @@ export function useReviewWrites({
     [notePath, storeAndReread],
   );
 
-  return {apply, applyPage, drop, placeHere, convert, writeNote: storeAndReread, here, ignore};
+  return {apply, applyPage, drop, placeHere, linkMark, convert, writeNote: storeAndReread, here, ignore};
 }

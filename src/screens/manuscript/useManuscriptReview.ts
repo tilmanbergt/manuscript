@@ -78,6 +78,8 @@ export interface ManuscriptReview {
   setPunctChar: (operationId: string, char: PunctuationChar) => void;
   /** "Insert right here": tagged text without a usable mark goes in where its handwriting starts. */
   placeHere: (page: number, id: string) => void;
+  /** Pick a mark: these strokes of the page become the text's mark, then the page is read again. */
+  linkMark: (page: number, id: string, strokeNums: number[]) => void;
   /**
    * A sidemark becomes "?", a comment or an image (technical-design-comments-images.md §3.3): the
    * entry and its sign change at once, then the page is read again.

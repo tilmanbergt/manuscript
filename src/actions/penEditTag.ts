@@ -5,24 +5,17 @@ import {findMark} from './markFromRecord';
 import {holdHostWork} from './hostWork';
 import {
   activePenEditsOnPage,
-  badgeAnchor,
-  tagId,
   awaitingEntry,
   kindOfMark,
   linkedNumbersOnPage,
-  linkPenEdit,
   MAX_DECLARED_MARK_STROKES,
   takenCaretRects,
   takenStrikeRects,
-  updatePenEdit,
   type PenEditEntry,
   type PenEditMark,
 } from '../domain/penEditModel';
 import {ownedRects} from '../domain/penEditPairing';
 import type {MarkStroke} from '../domain/marks/markStroke';
-import {readDeclared} from '../domain/marks/pass1';
-import {idsWithRole, type Reading} from '../domain/marks/reading';
-import {NO_MARK_REASON} from '../domain/marks/reasons';
 import {storedMarkOf} from '../domain/marks/storedMark';
 import {
   newPenEditId,
@@ -30,14 +23,11 @@ import {
   parsePenEditUserData,
   type PenEditKind,
 } from '../domain/penEditTags';
-import {changePenEditIndex, readPenEditIndex} from '../storage/penEditStore';
+import {readPenEditIndex} from '../storage/penEditStore';
 import type {LassoSnapshot} from '../supernote/lassoRead';
-import {insertTagElements, setSnippetNumber, tagUserStrokes} from '../supernote/penEditElements';
 import {recycleWindow} from '../supernote/penEditPageRead';
-import {startTiming} from '../utils/perf';
-import {beginPageWrite} from './pageWrites';
 import {startTagLog} from './tagStepLog';
-import {getSettings} from '../storage/settingsFile';
+import {attachMark, markKindOf} from './attachMark';
 import {
   discardSidemarkData,
   lassoSource,
@@ -331,11 +321,6 @@ async function tagPenEditHeld(
   }
 }
 
-/** The mark's kind for the log: `caret-down`, `slash`, `loop`, `strike`. */
-function markKindOf(reading: Reading): string {
-  return reading.direction ? `caret-${reading.direction}` : reading.kind === 'replaceLoop' ? 'loop' : reading.kind;
-}
-
 /** The lasso's strokes with their points and recognize rects, as a selected mark is read from them. */
 function declaredStrokes(snap: LassoSnapshot): MarkStroke[] {
   const strokes: MarkStroke[] = [];
@@ -357,119 +342,18 @@ function declaredStrokes(snap: LassoSnapshot): MarkStroke[] {
 
 /**
  * Select mark (technical-design-mark-dialogue.md §4.2): the lassoed strokes become the waiting
- * text's mark (pass 1, `readDeclared`). The index first - the mark, its kind and the next number
- * of the page - then the page: the text's "?" becomes its number, the mark gets its ring and
- * number, the strokes the text's `mark` tag. If the page can't be changed, the index is set back.
- * A lasso that reads as no mark that takes text writes nothing; the card shows the strokes and why.
+ * text's mark (`attachMark`, shared with Pick a mark in the Review). The lasso closes first: the
+ * page is written only once it has settled.
  */
 async function attachSelectedMark(
   snap: LassoSnapshot,
   waiting: PenEditEntry,
   lassoHiddenAt: number,
 ): Promise<PenEditTagOutcome> {
-  const endTotal = startTiming('selectMark.total', {page: waiting.page});
-  const page = waiting.page;
-  const log = await startTagLog('selectMark', waiting.id, {page, strokes: snap.strokes.length});
-  const declared = readDeclared(declaredStrokes(snap));
-  const reading = declared.readings.length === 1 ? declared.readings[0] : null;
-  const mark = reading ? storedMarkOf(reading) : null;
-  if (!reading || !mark) {
-    await log('end', {outcome: 'notClear', readings: declared.readings.length});
-    console.log(
-      '[PenEdit] select mark',
-      JSON.stringify({id: waiting.id, result: 'notClear', strokes: snap.strokes.length, readings: declared.readings.length}),
-    );
-    endTotal({result: 'notClear'});
-    return {
-      kind: 'markNotClear',
-      id: waiting.id,
-      strokes: snap.strokes.map(stroke => stroke.points).filter(points => points.length >= 4),
-      reason: declared.reason ?? NO_MARK_REASON,
-    };
-  }
-  const {index} = await readPenEditIndex();
-  const number = waiting.number ?? nextPenEditNumber(linkedNumbersOnPage(index, waiting.notePath, page));
-  const before = waiting;
-  await log('index.write', {mark: markKindOf(reading), number});
-  await changePenEditIndex(current => linkPenEdit(current, waiting.id, mark, number));
-  const setBack = async (detail: string): Promise<PenEditTagOutcome> => {
-    await log('end', {outcome: 'failed', detail});
-    await changePenEditIndex(current => updatePenEdit(current, waiting.id, () => before)).catch(error =>
-      console.warn('[PenEdit] select mark not set back', String(error)),
-    );
-    endTotal({result: 'failed'});
-    return {kind: 'failed', detail};
-  };
-
-  const elementsByUuid = new Map(snap.strokeElements.map(element => [element.uuid, element]));
-  await log('settle');
-  await settleAfterLasso(lassoHiddenAt);
-  // Page reads wait until the mark's tag, number and ring are saved (technical-design-ink-timing-probe.md §3).
-  const endWrite = beginPageWrite('selectMark');
-  try {
-    // A copy's elements carry its original's tag (technical-design-copies-and-insert-here.md §1.2).
-    const tag = tagId(waiting);
-    const anchor = badgeAnchor(waiting);
-    await log('strokes.tag', {mark: reading.strokes.length});
-    const tagged = await tagUserStrokes(
-      page,
-      tag,
-      reading.strokes
-        .map(strokeId => elementsByUuid.get(strokeId))
-        .filter((element): element is Element => !!element)
-        .map(element => ({element, role: 'mark' as const})),
-    );
-    await log('number.set', {tagged: tagged.tagged});
-    const renumbered = await setSnippetNumber(waiting.notePath, page, tag, number, anchor);
-    if (!renumbered.changed) {
-      console.warn('[PenEdit] select mark: "?" not changed', JSON.stringify({id: waiting.id, error: renumbered.error}));
-    }
-    const markTags = markBadges(reading, number, snap.pageSize?.width ?? 0);
-    const placed = await insertTagElements({
-      page,
-      id: tag,
-      badges: markTags.badges,
-      numbers: markTags.numbers,
-      onStep: log,
-      drawn: getSettings().experimental.drawnNumbers,
-    });
-    await log('placed', {placed: placed.placed, saved: placed.saved, retried: placed.retried, error: placed.error, renumbered: renumbered.changed});
-    if (!placed.placed) {
-      if (renumbered.changed) {
-        await setSnippetNumber(waiting.notePath, page, tag, waiting.number, anchor, waiting.placement === 'here');
-      }
-      return setBack(`Could not put the number on the mark (${placed.error ?? 'unknown error'}). Please try again.`);
-    }
-    if (!tagged.tagged) {
-      await changePenEditIndex(current => updatePenEdit(current, waiting.id, entry => ({...entry, strokesTagged: false})));
-    }
-    const tagKind = kindOfMark(mark);
-    const fromReview = waiting.awaitingMark?.from === 'review';
-    console.log(
-      '[PenEdit] select mark',
-      JSON.stringify({
-        id: waiting.id,
-        result: 'attached',
-        markKind: markKindOf(reading),
-        number,
-        questionMarkChanged: renumbered.changed,
-        strokes: snap.strokes.length,
-        markStrokes: reading.strokes.length,
-        numberCircle: idsWithRole(reading, 'number').length > 0,
-        strokesTagged: tagged.tagged,
-        fromReview,
-      }),
-    );
-    endTotal({result: 'attached'});
-    await log('end', {outcome: 'attached'});
-    return {
-      kind: 'markAttached',
-      tagKind,
-      number,
-      fromReview,
-      focus: {notePath: waiting.notePath, page, penEditId: waiting.id, number, kind: tagKind},
-    };
-  } finally {
-    endWrite();
-  }
+  return attachMark(waiting, {
+    strokes: declaredStrokes(snap),
+    elements: snap.strokeElements,
+    pageWidth: snap.pageSize?.width ?? 0,
+    beforeWrite: () => settleAfterLasso(lassoHiddenAt),
+  });
 }

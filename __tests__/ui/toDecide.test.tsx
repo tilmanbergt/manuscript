@@ -1,12 +1,14 @@
 // Renders the To decide panel (src/screens/manuscript/review/panel/DecidePanel.tsx,
 // technical-design-page-parts-to-decide.md §3.5) and its actions: place open (Here with its edges
-// behind Adjust…), "?" (Select mark ›, Insert right here) and unclear (a reading, then Here; Ignore).
+// behind Adjust…), "?" (Pick a mark on this page ›, Insert right here, Draw a mark in the note ›) and unclear (a reading, then Here; Ignore).
 import React from 'react';
 import {Text} from 'react-native';
 import renderer, {act, type ReactTestInstance} from 'react-test-renderer';
 import type {DecideEntry} from '../../src/domain/manuscriptPages';
 import type {ToDecideItem} from '../../src/domain/marks/toDecide';
+import type {PickCandidate} from '../../src/domain/marks/pickCandidates';
 import DecidePanel from '../../src/screens/manuscript/review/panel/DecidePanel';
+import PickPanel from '../../src/screens/manuscript/review/panel/PickPanel';
 
 jest.mock('sn-plugin-lib', () => ({}));
 jest.mock('react-native-fs', () => ({}));
@@ -25,8 +27,8 @@ const TEXT = 'the big red car and more words here';
 const base: ToDecideItem = {kind: 'unclear', key: 'k', summary: '', reason: 'why', rect: {left: 100, top: 200, right: 150, bottom: 240}, strokes: [], words: '', readings: [], guess: null};
 const at = {uuid: 'tb1', numInPage: 1, lineIndex: 0, start: 4, end: 7};
 
-function render(item: ToDecideItem) {
-  const calls = {here: jest.fn(), selectMark: jest.fn(), placeHere: jest.fn(), keepAs: jest.fn(), step: jest.fn(), ignore: jest.fn(), drop: jest.fn()};
+function render(item: ToDecideItem, canPick = false) {
+  const calls = {here: jest.fn(), selectMark: jest.fn(), pickMark: jest.fn(), placeHere: jest.fn(), keepAs: jest.fn(), step: jest.fn(), ignore: jest.fn(), drop: jest.fn()};
   let tree!: renderer.ReactTestRenderer;
   act(() => {
     tree = renderer.create(
@@ -41,6 +43,7 @@ function render(item: ToDecideItem) {
         onRecognizeAgain={() => undefined}
         onHere={calls.here}
         onSelectMark={calls.selectMark}
+        onPickMark={canPick ? calls.pickMark : null}
         onPlaceHere={calls.placeHere}
         onKeepAs={calls.keepAs}
         onStepParagraph={calls.step}
@@ -65,15 +68,24 @@ describe('To decide panel', () => {
     expect(calls.here).toHaveBeenCalledWith([1]);
   });
 
-  it('"?": Select mark ›, Insert right here, Comment, Image, Drop…', () => {
+  it('"?": Insert right here, Draw a mark in the note ›, Comment, Image, Drop…; no Pick a mark without one on the page', () => {
     const {tree, calls} = render({...base, kind: 'noMark', summary: 'Text ?', penEditId: 'pe', canPlaceHere: true});
-    press(tree, 'Select mark ›');
+    expect(JSON.stringify(tree.toJSON())).not.toContain('Pick a mark');
+    press(tree, 'Draw a mark in the note ›');
     press(tree, 'Insert right here');
     press(tree, 'Comment');
     press(tree, 'Image');
     press(tree, 'Drop…');
     expect([calls.selectMark, calls.placeHere, calls.drop].map(call => call.mock.calls.length)).toEqual([1, 1, 1]);
     expect(calls.keepAs.mock.calls).toEqual([['comment'], ['image']]);
+  });
+
+  it('"?" with a mark on the page: Pick a mark on this page › comes first', () => {
+    const {tree, calls} = render({...base, kind: 'noMark', summary: 'Text ?', penEditId: 'pe', canPlaceHere: true}, true);
+    const labels = tree.root.findAll(node => node.type === Text).map(node => String(node.props.children));
+    expect(labels.indexOf('Pick a mark on this page ›')).toBeLessThan(labels.indexOf('Insert right here'));
+    press(tree, 'Pick a mark on this page ›');
+    expect(calls.pickMark).toHaveBeenCalledTimes(1);
   });
 
   it('place open and unclear offer no Comment or Image (only text without a mark is a sidemark to keep)', () => {
@@ -119,5 +131,26 @@ describe('To decide panel', () => {
     expect(block.findAll(node => node.type === Text).map(node => String(node.props.children))).toEqual(['Here', 'Adjust…', 'Drop…']);
     press(tree, 'Adjust…');
     expect(tree.root.findAll(node => JSON.stringify(node.props.style ?? '').includes('"marginTop":"auto"'))).toHaveLength(0);
+  });
+});
+
+describe('Pick a mark: the preview', () => {
+  const candidate: PickCandidate = {target: {kind: 'change', opId: 'd1'}, strokeNums: [11], kind: 'replacement', place: {...at, start: 8, end: 11}, text: TEXT};
+
+  it('names what the mark does, shows the text as it will read, and offers Link · Pick another · Cancel', () => {
+    const calls = {link: jest.fn(), another: jest.fn(), cancel: jest.fn()};
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <PickPanel name="Text ?" candidate={candidate} insert="small" busy={false} onLink={calls.link} onPickAnother={calls.another} onCancel={calls.cancel} />,
+      );
+    });
+    const json = JSON.stringify(tree.toJSON());
+    expect(json).toContain('Text ? replaces \\"red\\"');
+    expect(json).toContain('small');
+    press(tree, 'Link');
+    press(tree, 'Pick another');
+    press(tree, 'Cancel');
+    expect([calls.link, calls.another, calls.cancel].map(call => call.mock.calls.length)).toEqual([1, 1, 1]);
   });
 });

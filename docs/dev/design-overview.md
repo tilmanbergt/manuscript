@@ -197,7 +197,9 @@ texts; text without a mark shows "?" (`number: null`), and the index entry is in
 `pen-edits/pending.json` before anything is put on the page; `storage/penEditStore.ts` keeps the
 index in memory and writes the file a moment later, never while a tag runs. New numbers, "?" and
 "C" are drawn lines (geometry, `domain/digitGlyphs.ts`); older pages keep number textboxes. A snippet without a mark can be given one later (Select mark, pass 1's
-`readDeclared`, which turns its "?" into the next number), or go in as a new paragraph
+`readDeclared`, which turns its "?" into the next number; or Pick a mark in the Review, which hands
+the strokes of a free mark the Review found to the same steps, `actions/attachMark.ts`,
+`domain/marks/pickCandidates.ts`), or go in as a new paragraph
 where its handwriting starts (Insert right here, `domain/marks/place/here.ts`, offered on the "No
 mark found" card and under To decide). The tagged strokes and a picture are stored in the plugin folder (`pen-edits/`);
 the review recognizes them while it is open and the user can edit the text in place. A recognized
