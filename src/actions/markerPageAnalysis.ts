@@ -32,6 +32,7 @@ import {readPageContext, readPageSizeForDiagnostics, type PageContext} from '../
 import {recycleElements} from '../supernote/sdkElements';
 import {resetFontWarnings} from '../supernote/textboxMetrics';
 import {readIgnoredMarks} from '../storage/ignoredMarks';
+import {getSettings} from '../storage/settingsFile';
 import {peekPenEditIndex, readPenEditIndex} from '../storage/penEditStore';
 import {logEditMarker} from '../utils/editMarkerLog';
 import {perfEvent, startTiming, timed} from '../utils/perf';
@@ -370,7 +371,7 @@ async function analyzePage(
   const placed = await timed(
     'page.carets',
     () =>
-      placeCaretInsertions(pen.entries, pen.carets, pageTextboxes, measurer, {
+      placeCaretInsertions(pen.entries, pen.carets, pageTextboxes, measurer, getSettings().import.structure, {
         snippetRects: pen.snippetRects,
         pageWidth,
       }),

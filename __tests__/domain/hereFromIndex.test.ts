@@ -1,6 +1,7 @@
 import {withHereInsertions} from '../../src/domain/hereFromIndex';
 import {assembleMarkerPreview} from '../../src/domain/marks/assemble';
 import {hereInsertion, fallbackLineHeight} from '../../src/domain/marks/place/hereInsertion';
+import {DEFAULT_TEXTBOX_IMPORT_SETTINGS} from '../../src/domain/importSettings';
 import {createEmptyPreview} from '../../src/domain/markerText';
 import type {EditMarkerPreview, MarkerPreviewBase, PageTextbox, PenTextState} from '../../src/domain/markerTypes';
 import {WAITING_RECOGNITION, type PenEditEntry} from '../../src/domain/penEditModel';
@@ -8,6 +9,7 @@ import type {Rect} from '../../src/domain/textboxModel';
 
 const NOTE = '/storage/emulated/0/Note/a.note';
 const PAGE_WIDTH = 1404;
+const STYLES = DEFAULT_TEXTBOX_IMPORT_SETTINGS.structure;
 
 const box = (uuid: string, numInPage: number, top: number, bottom: number): PageTextbox => ({
   uuid,
@@ -65,7 +67,7 @@ const entry = (id: string, strokes: Rect[], overrides: Partial<PenEditEntry> = {
 describe('new paragraphs from the index when the card opens', () => {
   it('puts handwriting below the last paragraph after it, shown as being read', () => {
     const atEnd = entry('pe-end', [{left: 300, top: 1380, right: 1300, bottom: 1810}]);
-    const {preview, added} = withHereInsertions(reading(), [atEnd], {'pe-end': waiting}, PAGE_WIDTH);
+    const {preview, added} = withHereInsertions(reading(), [atEnd], {'pe-end': waiting}, PAGE_WIDTH, STYLES);
     expect(added).toEqual(['pe-end']);
     expect(preview.base?.insertions[0]).toMatchObject({penEditId: 'pe-end', here: 'gap', aboveNumInPage: 3, belowNumInPage: null});
     expect(preview.base?.penEdits).toEqual([{id: 'pe-end', kind: 'insertion', number: null, pictureUri: null}]);
@@ -75,7 +77,7 @@ describe('new paragraphs from the index when the card opens', () => {
 
   it('never applies a paragraph placed from the index, even once its text is there', () => {
     const atEnd = entry('pe-end', [{left: 300, top: 1380, right: 1300, bottom: 1810}]);
-    const {preview} = withHereInsertions(reading(), [atEnd], {'pe-end': waiting}, PAGE_WIDTH);
+    const {preview} = withHereInsertions(reading(), [atEnd], {'pe-end': waiting}, PAGE_WIDTH, STYLES);
     const ready: PenTextState = {status: 'done', text: 'A new paragraph', correctedText: null, edges: null};
     const shown = assembleMarkerPreview(preview.base!, {'pe-end': ready});
     expect(shown.newParagraphs?.[0].segments).toEqual([{text: 'A new paragraph', style: 'inserted'}]);
@@ -84,7 +86,7 @@ describe('new paragraphs from the index when the card opens', () => {
 
   it('puts handwriting between two paragraphs between them', () => {
     const between = entry('pe-mid', [{left: 300, top: 250, right: 900, bottom: 262}, {left: 320, top: 252, right: 700, bottom: 264}]);
-    const {preview} = withHereInsertions(reading(), [between], {'pe-mid': waiting}, PAGE_WIDTH);
+    const {preview} = withHereInsertions(reading(), [between], {'pe-mid': waiting}, PAGE_WIDTH, STYLES);
     expect(preview.base?.insertions[0]).toMatchObject({here: 'gap', aboveNumInPage: 1, belowNumInPage: 2});
   });
 
@@ -95,10 +97,9 @@ describe('new paragraphs from the index when the card opens', () => {
       numInPage: textbox.numInPage,
       rect: textbox.rect,
       lineHeight: fallbackLineHeight(textbox.fontSize),
-      textBox: {fontSize: 36, fontPath: 'DroidSansFallbackFull.ttf', textContentFull: null, textRect: textbox.rect, textAlign: 0, textBold: 0, textItalics: 0, textFrameWidthType: 0, textFrameStyle: 0, textEditable: 0},
     }));
-    const read = hereInsertion({id: 'pe-end', number: null}, strokes[0], boxes, PAGE_WIDTH);
-    const {preview} = withHereInsertions(reading(), [entry('pe-end', strokes)], {'pe-end': waiting}, PAGE_WIDTH);
+    const read = hereInsertion({id: 'pe-end', number: null}, strokes[0], boxes, PAGE_WIDTH, STYLES);
+    const {preview} = withHereInsertions(reading(), [entry('pe-end', strokes)], {'pe-end': waiting}, PAGE_WIDTH, STYLES);
     expect(preview.base?.insertions[0]).toEqual({...read, provisional: true});
   });
 
@@ -114,13 +115,13 @@ describe('new paragraphs from the index when the card opens', () => {
       entry('pe-over', [{left: 300, top: 170, right: 900, bottom: 230}]),
     ];
     const states = Object.fromEntries(entries.map(item => [item.id, waiting]));
-    const {preview, added} = withHereInsertions(reading({'pe-known': waiting}), entries, states, PAGE_WIDTH);
+    const {preview, added} = withHereInsertions(reading({'pe-known': waiting}), entries, states, PAGE_WIDTH, STYLES);
     expect(added).toEqual([]);
     expect(preview.base?.insertions).toEqual([]);
   });
 
   it('keeps a reading without its page text as it is', () => {
     const bare = {...reading(), pageText: undefined};
-    expect(withHereInsertions(bare, [entry('pe-end', [])], {'pe-end': waiting}, PAGE_WIDTH).added).toEqual([]);
+    expect(withHereInsertions(bare, [entry('pe-end', [])], {'pe-end': waiting}, PAGE_WIDTH, STYLES).added).toEqual([]);
   });
 });

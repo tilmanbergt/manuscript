@@ -5,7 +5,8 @@ import type {ParagraphResult} from './markerDiff';
 import type {RecognitionStatus} from './penEditModel';
 import type {PenEditKind} from './penEditTags';
 import type {NoteRow, PageParagraph} from './notes/noteRows';
-import type {Rect, TextboxData} from './textboxModel';
+import type {Rect} from './textboxModel';
+import type {LevelStyles, NewTextboxStyle} from './importSettings';
 import type {PunctuationChar} from './marks/shapes/punct';
 import type {CaretInsertMode} from './marks/place/point';
 import type {SwapZones} from './marks/place/swap';
@@ -250,16 +251,17 @@ export type PenEditView = {
 export type MarkerTextboxBase = Omit<TextMutationPlan, 'nextText' | 'nextTextRect'>;
 
 /**
- * An insertion whose caret is in the space between two paragraphs: a new textbox there, styled
- * like the paragraph above (or below). Its top and the push of the paragraphs below are worked out
- * at apply, once its height is measured.
+ * An insertion whose caret is in the space between two paragraphs: a new textbox there, as wide
+ * as the paragraph above (or below), in the style its text asks for (`newTextboxStyle`). Its top
+ * and the push of the paragraphs below are worked out at apply, once its height is measured.
  */
 export type InsertionDraft = {
   penEditId: string;
   number: number | null;
   left: number;
   width: number;
-  style: TextboxData;
+  /** The styles of Settings → Layout when the page was read. */
+  styles: LevelStyles;
   aboveNumInPage: number | null;
   belowNumInPage: number | null;
   aboveRect: Rect | null;
@@ -298,7 +300,7 @@ export type InsertionPlan = {
   text: string;
   left: number;
   width: number;
-  style: TextboxData;
+  style: NewTextboxStyle;
   aboveRect: Rect | null;
   belowRect: Rect | null;
 };

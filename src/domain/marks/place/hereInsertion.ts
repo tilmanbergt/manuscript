@@ -1,7 +1,7 @@
-import {NOTE_SYSTEM_FONT_PATH} from '../../fontPaths';
+import type {LevelStyles} from '../../importSettings';
 import type {InsertionDraft} from '../../markerTypes';
 import {penEditNumberText} from '../../penEditTags';
-import {DEFAULT_FONT_SIZE, type Rect, type TextboxData} from '../../textboxModel';
+import {DEFAULT_FONT_SIZE, type Rect} from '../../textboxModel';
 import {locateHere, type HereTextbox} from './here';
 
 /**
@@ -12,32 +12,20 @@ import {locateHere, type HereTextbox} from './here';
  * (technical-design-review-fresh-on-open.md §2: line heights from the font size). Pure.
  */
 
-/** A textbox as the placing needs it: its place, its first line's height and its style. */
-export type HereSource = HereTextbox & {textBox: TextboxData};
+/** A textbox as the placing needs it: its place and its first line's height. */
+export type HereSource = HereTextbox;
 
 /** The first line's height when the textbox isn't measured. */
 export function fallbackLineHeight(fontSize: number): number {
   return (fontSize || DEFAULT_FONT_SIZE) * 1.4;
 }
 
-/** A new textbox's style when no paragraph gives one. */
-export const DEFAULT_NEW_BOX_STYLE: Omit<TextboxData, 'textRect'> = {
-  fontSize: 36,
-  fontPath: NOTE_SYSTEM_FONT_PATH,
-  textContentFull: null,
-  textAlign: 0,
-  textBold: 0,
-  textItalics: 0,
-  textFrameWidthType: 0,
-  textFrameStyle: 0,
-  textEditable: 0,
-};
-
 export function hereInsertion(
   entry: {id: string; number: number | null},
   snippet: Rect,
   boxes: HereSource[],
   pageWidth: number,
+  styles: LevelStyles,
 ): InsertionDraft | {reason: string} {
   const place = locateHere(snippet, boxes, pageWidth, entry.number);
   if (place.kind === 'unclear') {
@@ -47,32 +35,31 @@ export function hereInsertion(
   if (place.kind === 'gap') {
     const above = byUuid(place.above);
     const below = byUuid(place.below);
-    const styleSource = above ?? below;
-    if (!styleSource) {
+    const neighbour = above ?? below;
+    if (!neighbour) {
       return {reason: `Text ${penEditNumberText(entry.number, true)}: no paragraph to put it next to.`};
     }
-    const rect = styleSource.textBox.textRect;
+    const rect = neighbour.rect;
     return {
       penEditId: entry.id,
       number: entry.number,
       left: rect.left,
       width: rect.right - rect.left,
-      style: {...styleSource.textBox},
+      styles,
       aboveNumInPage: above?.numInPage ?? null,
       belowNumInPage: below?.numInPage ?? null,
-      aboveRect: above ? {...above.textBox.textRect} : null,
-      belowRect: below ? {...below.textBox.textRect} : null,
+      aboveRect: above ? {...above.rect} : null,
+      belowRect: below ? {...below.rect} : null,
       here: 'gap',
     };
   }
-  const styleSource = byUuid(place.styleFrom);
   const top = {left: place.left, top: place.top, right: place.left + place.width, bottom: place.top};
   return {
     penEditId: entry.id,
     number: entry.number,
     left: place.left,
     width: place.width,
-    style: styleSource ? {...styleSource.textBox} : {...DEFAULT_NEW_BOX_STYLE, textRect: top},
+    styles,
     aboveNumInPage: null,
     belowNumInPage: null,
     aboveRect: null,

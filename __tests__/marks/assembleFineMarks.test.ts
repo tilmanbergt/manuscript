@@ -1,4 +1,5 @@
 import {assembleMarkerPreview} from '../../src/domain/marks/assemble';
+import {DEFAULT_TEXTBOX_IMPORT_SETTINGS} from '../../src/domain/importSettings';
 import type {Change, MarkerPreviewBase, TextMutationRange} from '../../src/domain/markerTypes';
 import {punctuationAtGap} from '../../src/domain/marks/place/closeUp';
 import {changeLabel} from '../../src/domain/marks/kinds';
@@ -121,7 +122,7 @@ describe('a new textbox for "Insert right here" (§8)', () => {
             number: 3,
             left: 200,
             width: 600,
-            style: {...textboxOf(''), textContentFull: null},
+            styles: DEFAULT_TEXTBOX_IMPORT_SETTINGS.structure,
             aboveNumInPage: null,
             belowNumInPage: null,
             aboveRect: null,

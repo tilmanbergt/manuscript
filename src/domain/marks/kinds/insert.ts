@@ -1,4 +1,4 @@
-import {DEFAULT_FONT_SIZE} from '../../textboxModel';
+import {newTextboxStyle} from '../../importSettings';
 import type {InsertionDraft, InsertionPlan, NewParagraphDraft, PenTextState, ReviewChange} from '../../markerTypes';
 import {showSplits, splitChangeText} from '../../paragraphMarks';
 import {caretInsertionText} from '../../penEditCaret';
@@ -6,7 +6,7 @@ import {edgeViewOf, penOperationStatus, penTextOf, penTextFor, placeholder, repl
 
 /**
  * Tagged text put in: at its caret inside a paragraph (with the spaces it needs), or as a new
- * paragraph between two (`newParagraphOf`: a textbox of its own, styled like its neighbour).
+ * paragraph between two (`newParagraphOf`: a textbox of its own, in the style its text asks for).
  * Pure.
  */
 export function resolveInsert(change: ReviewChange, context: KindContext): Resolved {
@@ -51,6 +51,8 @@ export function newParagraphOf(
     penStatus: status,
     replacementText: text || undefined,
   };
+  // Its own look, by its text (`#`s at its start make it a heading), whatever is next to it.
+  const style = newTextboxStyle(insertion.styles, text);
   const draft: NewParagraphDraft = {
     opId: id,
     segments: [{text: shown, style: text ? 'inserted' : 'muted'}],
@@ -58,9 +60,9 @@ export function newParagraphOf(
     belowNumInPage: insertion.belowNumInPage,
     left: insertion.left,
     width: insertion.width,
-    fontSize: insertion.style.fontSize || DEFAULT_FONT_SIZE,
-    fontPath: insertion.style.fontPath || null,
-    bold: (insertion.style.textBold ?? 0) !== 0,
+    fontSize: style.fontSize,
+    fontPath: style.fontPath,
+    bold: style.textBold !== 0,
     ...(insertion.here === 'newBox' && insertion.belowRect ? {top: insertion.belowRect.top} : {}),
   };
   const plan: InsertionPlan | null =
@@ -70,7 +72,7 @@ export function newParagraphOf(
           text,
           left: insertion.left,
           width: insertion.width,
-          style: insertion.style,
+          style,
           aboveRect: insertion.aboveRect,
           belowRect: insertion.belowRect,
         }

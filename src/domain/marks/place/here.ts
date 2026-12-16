@@ -14,7 +14,7 @@ export type HereTextbox = {uuid: string; numInPage: number; rect: Rect; lineHeig
 
 export type HerePlace =
   | {kind: 'gap'; above: string | null; below: string | null}
-  | {kind: 'newBox'; left: number; top: number; width: number; styleFrom: string | null}
+  | {kind: 'newBox'; left: number; top: number; width: number}
   | {kind: 'unclear'; reason: string};
 
 /** How far beside a textbox handwriting still counts as "beside it" (not "no paragraph near"). */
@@ -88,9 +88,9 @@ export function locateHere(
     };
   }
 
-  const styleBox = nearest ?? null;
+  // The nearest paragraph gives the width; the look is the new textbox's own (`newTextboxStyle`).
   const maxWidth = pageWidth > 0 ? pageWidth - NEW_BOX_MARGIN_PX - left : NEW_BOX_MIN_WIDTH;
-  const wanted = styleBox ? styleBox.rect.right - styleBox.rect.left : maxWidth;
+  const wanted = nearest ? nearest.rect.right - nearest.rect.left : maxWidth;
   const width = Math.max(Math.min(NEW_BOX_MIN_WIDTH, Math.max(1, maxWidth)), Math.min(wanted, maxWidth));
-  return {kind: 'newBox', left: Math.round(left), top: Math.round(top), width: Math.round(width), styleFrom: styleBox?.uuid ?? null};
+  return {kind: 'newBox', left: Math.round(left), top: Math.round(top), width: Math.round(width)};
 }

@@ -359,12 +359,10 @@ describe('insert right here (§8)', () => {
       left: 200,
       top: 900,
       width: 1144,
-      styleFrom: null,
     });
     const narrow: HereTextbox = {uuid: 'n', numInPage: 3, rect: {left: 100, top: 100, right: 500, bottom: 400}, lineHeight: 50};
     expect(locateHere({left: 900, top: 1200, right: 1100, bottom: 1260}, [narrow], 1404, 7)).toMatchObject({
       kind: 'newBox',
-      styleFrom: 'n',
       width: 400,
     });
   });

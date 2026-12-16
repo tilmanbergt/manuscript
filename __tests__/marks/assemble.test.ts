@@ -1,4 +1,5 @@
 import {SPLIT_SIGN} from '../../src/domain/paragraphMarks';
+import {DEFAULT_TEXTBOX_IMPORT_SETTINGS} from '../../src/domain/importSettings';
 import {assembleMarkerPreview} from '../../src/domain/marks/assemble';
 import {penOperationStatus} from '../../src/domain/marks/kinds/common';
 import type {Change, EditMarkerPreview, MarkerPreviewBase, PenTextState} from '../../src/domain/markerTypes';
@@ -127,7 +128,7 @@ describe('assembleMarkerPreview', () => {
           number: 2,
           left: 144,
           width: 1104,
-          style: {...textbox, textContentFull: TEXT},
+          styles: DEFAULT_TEXTBOX_IMPORT_SETTINGS.structure,
           aboveNumInPage: 2,
           belowNumInPage: 17,
           aboveRect: {left: 144, top: 155, right: 1248, bottom: 372},
@@ -331,7 +332,7 @@ describe('reading order', () => {
             number: 2,
             left: 144,
             width: 1104,
-            style: {...textbox, textContentFull: TEXT},
+            styles: DEFAULT_TEXTBOX_IMPORT_SETTINGS.structure,
             aboveNumInPage: 2,
             belowNumInPage: 5,
             aboveRect: textbox.textRect,

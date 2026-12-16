@@ -1,8 +1,9 @@
 import {fallbackLineHeight, hereInsertion, type HereSource} from './marks/place/hereInsertion';
-import type {EditMarkerPreview, PageTextbox, PenTextState} from './markerTypes';
+import type {EditMarkerPreview, PenTextState} from './markerTypes';
 import type {PenEditEntry} from './penEditModel';
-import type {Rect, TextboxData} from './textboxModel';
+import type {Rect} from './textboxModel';
 import {unionRects} from './geometry';
+import type {LevelStyles} from './importSettings';
 
 /**
  * New paragraphs shown at once when the card opens (technical-design-review-fresh-on-open.md §2):
@@ -11,22 +12,6 @@ import {unionRects} from './geometry';
  * reading's own textboxes, with no page read; the page's background check replaces the result
  * with a full reading. Pure.
  */
-
-/** What a textbox of the page view gives as a style: its font; the rest as a new textbox has it. */
-function styleOf(textbox: PageTextbox): TextboxData {
-  return {
-    fontSize: textbox.fontSize,
-    fontPath: textbox.fontPath,
-    textContentFull: null,
-    textRect: {...textbox.rect},
-    textAlign: 0,
-    textBold: textbox.bold ? 1 : 0,
-    textItalics: 0,
-    textFrameWidthType: 0,
-    textFrameStyle: 0,
-    textEditable: 0,
-  };
-}
 
 /** Where the handwriting was tagged: its strokes' bounds, like the page read takes them; else the tag's rect. */
 function snippetOf(entry: PenEditEntry): Rect {
@@ -54,6 +39,7 @@ export function withHereInsertions(
   entries: PenEditEntry[],
   states: Record<string, PenTextState>,
   pageWidth: number,
+  styles: LevelStyles,
 ): {preview: EditMarkerPreview; added: string[]} {
   const base = preview.base;
   if (!base || !preview.pageText) {
@@ -68,14 +54,13 @@ export function withHereInsertions(
     numInPage: textbox.numInPage,
     rect: {...textbox.rect},
     lineHeight: fallbackLineHeight(textbox.fontSize),
-    textBox: styleOf(textbox),
   }));
   const insertions = [...base.insertions];
   const penEdits = [...base.penEdits];
   const penStates = {...base.penStates};
   const added: string[] = [];
   for (const entry of fresh) {
-    const placed = hereInsertion(entry, snippetOf(entry), boxes, pageWidth);
+    const placed = hereInsertion(entry, snippetOf(entry), boxes, pageWidth, styles);
     const state = states[entry.id];
     if ('reason' in placed || !state) {
       continue;

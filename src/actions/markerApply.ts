@@ -1,7 +1,7 @@
 import type {Element, TextBox} from 'sn-plugin-lib';
 import {createEditMarkerBackupPayload} from '../domain/backupPayload';
-import {NOTE_SYSTEM_FONT_PATH} from '../domain/fontPaths';
 import {rectHeight, rectWidth} from '../domain/geometry';
+import {newTextboxStyle, type NewTextboxStyle} from '../domain/importSettings';
 import {cloneTextElementForMutation} from '../domain/markerText';
 import type {EditMarkerApplyPlan, TextMutationPlan} from '../domain/markerTypes';
 import {SPLIT_SIGN, splitParagraphParts} from '../domain/paragraphMarks';
@@ -14,8 +14,9 @@ import {
 import {shiftRect} from '../domain/penEditMatching';
 import {plural} from '../domain/plural';
 import {isNormalTextElement} from '../domain/textboxEditPlan';
-import {DEFAULT_FONT_SIZE, type Rect, type TextboxData} from '../domain/textboxModel';
+import type {Rect} from '../domain/textboxModel';
 import {backupBeforeChange} from '../storage/backupFile';
+import {getSettings} from '../storage/settingsFile';
 import {deletePageElements, modifyPageElements, readPageElements, saveNote} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
 import {insertTextboxesIntoFile, textboxStyle} from '../supernote/noteTextInsertion';
@@ -199,13 +200,14 @@ async function writePage(
 ): Promise<number> {
   // New paragraphs, measured now: insertions in the gaps between paragraphs, and the parts of
   // split paragraphs, which follow their paragraph's new (shorter) text.
+  const styles = getSettings().import.structure;
   type NewParagraph = {
     key: string;
     group: string;
     text: string;
     left: number;
     width: number;
-    style: TextboxData;
+    style: NewTextboxStyle;
     above: Rect | null;
     below: Rect | null;
   };
@@ -231,37 +233,30 @@ async function writePage(
       above: insertion.aboveRect,
       below: insertion.belowRect,
     })),
-    ...textMutations.flatMap(mutation => {
-      const textbox = pageTextboxByNum.get(mutation.numInPage);
-      return (splitTails.get(mutation.numInPage) ?? []).map(
+    // A part after a paragraph break is a new textbox: its own look, not the split one's (a heading's).
+    ...textMutations.flatMap(mutation =>
+      (splitTails.get(mutation.numInPage) ?? []).map(
         (text, index) => ({
           key: `split:${mutation.numInPage}:${index}`,
           group: `split:${mutation.numInPage}`,
           text,
           left: mutation.textRect.left,
           width: rectWidth(mutation.textRect),
-          style: {
-            ...(textbox?.textBox ?? {}),
-            fontSize: mutation.fontSize,
-            fontPath: mutation.fontPath,
-          } as TextboxData,
+          style: newTextboxStyle(styles, text),
           above: mutation.nextTextRect,
           below: textboxBelow(mutation.textRect),
         }),
-      );
-    }),
+      ),
+    ),
   ];
   const gapParagraphs = await Promise.all(
     newParagraphs.map(async paragraph => {
-      const style = {
-        ...paragraph.style,
-        fontPath: paragraph.style.fontPath || NOTE_SYSTEM_FONT_PATH,
-      };
+      const style = paragraph.style;
       const height = await estimateTextboxHeight(
         paragraph.text,
         paragraph.width,
-        style.fontSize || DEFAULT_FONT_SIZE,
-        style.fontPath,
+        style.fontSize,
+        style.fontPath ?? undefined,
         calibration,
       );
       return {paragraph, style, height};

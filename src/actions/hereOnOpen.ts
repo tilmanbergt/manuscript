@@ -1,6 +1,7 @@
 import {withHereInsertions} from '../domain/hereFromIndex';
 import type {EditMarkerPreview, PenTextState} from '../domain/markerTypes';
 import {peekPenEditIndex} from '../storage/penEditStore';
+import {getSettings} from '../storage/settingsFile';
 import {knownPageWidth} from './markerPageAnalysis';
 import {stateOf} from './penEditReview';
 
@@ -28,9 +29,10 @@ export async function withNewParagraphs(
     states[entry.id] = stateOf(entry);
   });
   const width = knownPageWidth(notePath);
+  const styles = getSettings().import.structure;
   const pages = new Map<number, EditMarkerPreview>();
   cached.forEach((preview, page) => {
-    const result = withHereInsertions(preview, entries, states, width);
+    const result = withHereInsertions(preview, entries, states, width, styles);
     pages.set(page, result.preview);
     if (result.added.length > 0) {
       added.set(page, result.added);

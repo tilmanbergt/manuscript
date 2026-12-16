@@ -52,6 +52,7 @@ import {readNotePageCount, readPageElements} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
 import {recordPageSync} from '../utils/penEditSyncLog';
 import type {Rect, TextElementData} from '../domain/textboxModel';
+import type {LevelStyles} from '../domain/importSettings';
 import {fontLockedReason} from '../domain/fontPaths';
 import {locateOnPage} from '../domain/marks/pass2';
 import type {TextboxView} from '../domain/marks/textboxView';
@@ -452,8 +453,9 @@ export type CaretInline = {
 
 /**
  * Where each insertion goes (technical-design-pen-edits.md As built, caret): into the paragraph
- * its caret points to, or as a new paragraph in the space between two. Only the textboxes in the
- * caret's column near its tip are measured. An insertion without a usable caret comes back with
+ * its caret points to, or as a new paragraph in the space between two, in the `styles` of
+ * Settings (never the neighbour's look). Only the textboxes in the caret's column near its tip are
+ * measured. An insertion without a usable caret comes back with
  * the reason.
  */
 export async function placeCaretInsertions<T extends TextElementData>(
@@ -461,6 +463,7 @@ export async function placeCaretInsertions<T extends TextElementData>(
   carets: PenEditContext['carets'],
   pageTextboxes: T[],
   measurer: TextboxMeasurer,
+  styles: LevelStyles,
   here: {snippetRects: Map<string, Rect>; pageWidth: number} = {snippetRects: new Map(), pageWidth: 0},
 ): Promise<{
   inline: Array<CaretInline & {textbox: T}>;
@@ -475,7 +478,7 @@ export async function placeCaretInsertions<T extends TextElementData>(
       continue;
     }
     if (entry.placement === 'here') {
-      const placed = await placeHere(entry, here.snippetRects.get(entry.id) ?? entry.rect, pageTextboxes, measurer, here.pageWidth);
+      const placed = await placeHere(entry, here.snippetRects.get(entry.id) ?? entry.rect, pageTextboxes, measurer, here.pageWidth, styles);
       if ('reason' in placed) {
         ignored.push({entry, reason: placed.reason});
       } else {
@@ -529,17 +532,18 @@ export async function placeCaretInsertions<T extends TextElementData>(
     }
     const above = near.find(item => item.uuid === target.above) ?? null;
     const below = near.find(item => item.uuid === target.below) ?? null;
-    const styleSource = above ?? below;
-    if (!styleSource) {
+    // The neighbour gives the place and width; the look is the new textbox's own (`newTextboxStyle`).
+    const neighbour = above ?? below;
+    if (!neighbour) {
       continue;
     }
-    const rect = styleSource.textBox.textRect;
+    const rect = neighbour.textBox.textRect;
     gaps.push({
       penEditId: entry.id,
       number: entry.number,
       left: rect.left,
       width: rect.right - rect.left,
-      style: {...styleSource.textBox},
+      styles,
       aboveNumInPage: above?.numInPage ?? null,
       belowNumInPage: below?.numInPage ?? null,
       aboveRect: above ? {...above.textBox.textRect} : null,
@@ -549,7 +553,6 @@ export async function placeCaretInsertions<T extends TextElementData>(
   return {inline, gaps, ignored};
 }
 
-/** The style of a new textbox when no paragraph on the page gives one: system font, 36. */
 /**
  * "Insert right here" (technical-design-fine-marks.md §8): the page's textboxes measured for their
  * first line, then placed by `hereInsertion`.
@@ -560,6 +563,7 @@ async function placeHere<T extends TextElementData>(
   pageTextboxes: T[],
   measurer: TextboxMeasurer,
   pageWidth: number,
+  styles: LevelStyles,
 ): Promise<InsertionDraft | {reason: string}> {
   const boxes: HereSource[] = [];
   for (const textbox of pageTextboxes) {
@@ -570,10 +574,9 @@ async function placeHere<T extends TextElementData>(
       numInPage: textbox.numInPage,
       rect: {...textbox.textBox.textRect},
       lineHeight: first ? first.bottom - first.top : fallbackLineHeight(textbox.textBox.fontSize),
-      textBox: textbox.textBox,
     });
   }
-  return hereInsertion(entry, snippet, boxes, pageWidth);
+  return hereInsertion(entry, snippet, boxes, pageWidth, styles);
 }
 
 /**

@@ -1,4 +1,5 @@
 import {assembleMarkerPreview} from '../../../src/domain/marks/assemble';
+import {DEFAULT_TEXTBOX_IMPORT_SETTINGS} from '../../../src/domain/importSettings';
 import type {MarkerPreviewBase, PageTextbox} from '../../../src/domain/markerTypes';
 import {pageViewInputOf} from '../../../src/domain/pageView/pageViewInput';
 import {buildPageView, viewText} from '../../../src/domain/pageView/pageViewModel';
@@ -52,7 +53,7 @@ const base: MarkerPreviewBase = {
       number: 2,
       left: 144,
       width: 1104,
-      style: {...textbox, textContentFull: TEXT},
+      styles: DEFAULT_TEXTBOX_IMPORT_SETTINGS.structure,
       aboveNumInPage: 2,
       belowNumInPage: 17,
       aboveRect: textbox.textRect,
