@@ -137,7 +137,8 @@ export function recognizeStrokes(strokes: StoredStroke[], size: PageSize | null,
       buildMs = Date.now() - start;
       const response = (await PluginCommAPI.recognizeElements(built, size)) as SdkResponse<string>;
       if (response?.success) {
-        text = (response.result ?? '').trim();
+        // Untrimmed: the reading normalizes it, and a kept raw answer shows it as the host gave it.
+        text = response.result ?? '';
       } else {
         error = sdkErrorText(response, 'recognition failed');
       }

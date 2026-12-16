@@ -71,8 +71,10 @@ export type PluginSettings = {
    * Settings → Diagnostics: the tagging step log (technical-design-mark-number-circles.md §10), on
    * unless switched off; kept in memory during a tag and written after it, or written before each
    * step when `tagStepsAtOnce` is on (for a crash: slower, off unless switched on).
+   * `keepRawRecognition` stores the recognizer's answer as the host gave it with each reading, so
+   * Write Diagnostic Data can show it with the text (off unless switched on).
    */
-  diagnostics: {logTagSteps: boolean; tagStepsAtOnce: boolean};
+  diagnostics: {logTagSteps: boolean; tagStepsAtOnce: boolean; keepRawRecognition: boolean};
   /**
    * Settings → Export → Backups (technical-design-optional-backups.md): a backup of the
    * affected text before every change to a note, off unless switched on.
@@ -115,7 +117,7 @@ export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = {
   outline: DEFAULT_OUTLINE_SETTINGS,
   urlImport: {recentUrls: [], targetFolder: IMPORT_FOLDER},
   onboarding: {seen: false},
-  diagnostics: {logTagSteps: true, tagStepsAtOnce: false},
+  diagnostics: {logTagSteps: true, tagStepsAtOnce: false, keepRawRecognition: false},
   backup: {beforeChanges: false},
   experimental: {penUpRecord: true, markFromRecord: true, backgroundRecognition: true, drawnNumbers: true, bracketText: true},
 };
@@ -329,6 +331,7 @@ export function parseSettings(json: string | null): PluginSettings {
     diagnostics: {
       logTagSteps: asObject(raw.diagnostics).logTagSteps !== false,
       tagStepsAtOnce: asObject(raw.diagnostics).tagStepsAtOnce === true,
+      keepRawRecognition: asObject(raw.diagnostics).keepRawRecognition === true,
     },
     backup: {beforeChanges: asObject(raw.backup).beforeChanges === true},
     experimental: {

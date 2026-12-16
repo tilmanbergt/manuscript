@@ -61,6 +61,7 @@ import {
   readPenEditIndex,
   readPenEditStrokes,
 } from '../storage/penEditStore';
+import {getSettings} from '../storage/settingsFile';
 import {recognizeStrokes} from '../supernote/strokeRecognition';
 import type {MeasuredTextbox, TextboxMeasurer} from './markerMeasure';
 import type {CaretDirection} from '../domain/marks/shapes/caret';
@@ -668,7 +669,7 @@ export async function recognizePenEdit(
     return null;
   }
   const result = await recognizeStrokes(data.strokes, data.pageSize, page);
-  const recognition = readingToStore(result);
+  const recognition = readingToStore(result, getSettings().diagnostics.keepRawRecognition);
   if (!recognition) {
     // Cancelled (technical-design-pen-up-record.md §5): the tag keeps waiting and is read again.
     return stateOf(entry);

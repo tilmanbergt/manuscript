@@ -69,6 +69,11 @@ export type PenEditRecognition = {
   text: string;
   error: string | null;
   ms: number;
+  /**
+   * The recognizer's answer exactly as the host gave it, before `normalizeRecognizedText`; only
+   * with Settings → Diagnostics → "Keep raw recognized text", for Write Diagnostic Data.
+   */
+  raw?: string;
 };
 
 /**
@@ -250,6 +255,7 @@ function parseRecognition(value: unknown): PenEditRecognition {
     text: isString(value.text) ? value.text : '',
     error: isString(value.error) ? value.error : null,
     ms: isFiniteNumber(value.ms) ? value.ms : 0,
+    ...(isString(value.raw) ? {raw: value.raw} : {}),
   };
 }
 

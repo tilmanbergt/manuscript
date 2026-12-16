@@ -292,7 +292,9 @@ points recognition used), the open note's pen-edit entries in every state, every
 and tagged elements read at that moment (`domain/reportSections.ts`), the page sync's decisions
 (`utils/penEditSyncLog.ts`), the newest lines of the tagging step log, the timings and the
 session's errors, built by
-`domain/problemReport.ts`. Its page numbers count from 1 except in the marker trace
+`domain/problemReport.ts`. With "Keep the raw recognized text" switched on, each reading also
+stores the recognizer's answer as the host gave it (`PenEditRecognition.raw`), and the pen-edit
+entries list it as `recognizedRaw` beside the text. Its page numbers count from 1 except in the marker trace
 (`pageNumbering`). Without "Include the text of this page" every text preview is replaced
 by its length and every path by its file name. Settings → About shows the version, build, commit and device from
 `src/generated/buildInfo.ts` and What's new from `src/generated/changelog.ts`: the CHANGELOG's

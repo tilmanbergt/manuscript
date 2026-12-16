@@ -136,13 +136,23 @@ describe('parseSettings', () => {
     expect(parseSettings('{"backup":{"beforeChanges":true}}').backup).toEqual({beforeChanges: true});
   });
 
+  it("keeps the recognizer's raw text only when switched on", () => {
+    expect(parseSettings('{}').diagnostics.keepRawRecognition).toBe(false);
+    expect(parseSettings(JSON.stringify({diagnostics: {keepRawRecognition: 'yes'}})).diagnostics.keepRawRecognition).toBe(false);
+    expect(parseSettings(JSON.stringify({diagnostics: {keepRawRecognition: true}})).diagnostics.keepRawRecognition).toBe(true);
+  });
+
   it('logs tagging steps unless switched off', () => {
     expect(parseSettings('{}').diagnostics.logTagSteps).toBe(true);
     expect(parseSettings(JSON.stringify({diagnostics: {logTagSteps: false}})).diagnostics.logTagSteps).toBe(false);
     expect(parseSettings(JSON.stringify({diagnostics: {logTagSteps: 'no'}})).diagnostics.logTagSteps).toBe(true);
     expect(parseSettings('{}').diagnostics.tagStepsAtOnce).toBe(false);
     expect(parseSettings(JSON.stringify({diagnostics: {tagStepsAtOnce: true}})).diagnostics.tagStepsAtOnce).toBe(true);
-    expect(parseSettings(JSON.stringify({diagnostics: {penTimeline: true, timing: {busyProbe: true}}})).diagnostics).toEqual({logTagSteps: true, tagStepsAtOnce: false});
+    expect(parseSettings(JSON.stringify({diagnostics: {penTimeline: true, timing: {busyProbe: true}}})).diagnostics).toEqual({
+      logTagSteps: true,
+      tagStepsAtOnce: false,
+      keepRawRecognition: false,
+    });
     expect(parseSettings('{}').experimental).toEqual({penUpRecord: true, markFromRecord: true, backgroundRecognition: true, drawnNumbers: true, bracketText: true});
     expect(parseSettings(JSON.stringify({experimental: {penUpRecord: false, markFromRecord: 'no', insertFirst: false}})).experimental).toEqual({
       penUpRecord: false,

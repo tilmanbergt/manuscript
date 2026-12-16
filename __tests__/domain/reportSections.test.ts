@@ -61,6 +61,13 @@ describe('report: pen edits', () => {
     expect(reportPenEdits(entries, NOTE, true)[0].recognized).toBe('neue Worte');
   });
 
+  it("lists the recognizer's raw answer, when one was kept, only with the text", () => {
+    const kept = [entry('raw', {recognition: {status: 'done', text: 'peter, who', error: null, ms: 1, raw: 'peter,who'}})];
+    expect(reportPenEdits(kept, NOTE, true)[0].recognizedRaw).toBe('peter,who');
+    expect(reportPenEdits(kept, NOTE, false)[0]).not.toHaveProperty('recognizedRaw');
+    expect(reportPenEdits([entry('none')], NOTE, true)[0]).not.toHaveProperty('recognizedRaw');
+  });
+
   it(`keeps at most ${REPORT_PEN_EDIT_LIMIT}`, () => {
     const many = Array.from({length: REPORT_PEN_EDIT_LIMIT + 5}, (_, n) => entry(`e${n}`));
     expect(reportPenEdits(many, NOTE, false)).toHaveLength(REPORT_PEN_EDIT_LIMIT);

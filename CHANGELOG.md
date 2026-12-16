@@ -12,6 +12,7 @@ The Review becomes one page you work on: the page as it will read after Apply, e
 - Handwriting in brackets becomes text without a lasso: write the text, then `[` and `]` around it (each in one stroke, one right after the other) and a `+` left of the `[` for a new paragraph right there, or a small circle for the text of the mark you drew right before it. Wait a moment after the sign: Manuscript puts the dot or the numbers on the page, reads the text in the background and keeps a picture of it. Brackets without a sign wait under To decide when you open the Review. The mark help has a new page "Brackets"; Settings → Diagnostics → Calm tagging can switch it off.
 - Pick a mark on this page: tagged text with a "?" can be linked to a mark that is already on its page, right in the Review. Its panel offers "Pick a mark on this page ›" first when the page has one; the page then frames the marks it can take (a deletion becomes a replacement; a caret without text, listed under To decide, an insertion) and rings their signs, the line above the page says what to do, and a tap shows how the text will read with Link · Pick another · Cancel. Link puts the numbers on the note at once. In the Review, Select mark is now "Draw a mark in the note ›" and works as before.
 - Settings → About: the version you run, build, commit and device, where to report problems and ideas, and What's new in the last three versions, paged. The version line moved there from Settings → Diagnostics.
+- Settings → Diagnostics → "Keep the raw recognized text" (off by default): each tagged text read from then on keeps the recognizer's answer exactly as NOTE gave it, and Write Diagnostic Data lists it beside the text when "Include the text of this page" is ticked.
 
 ### Changed
 
@@ -42,6 +43,7 @@ The Review becomes one page you work on: the page as it will read after Apply, e
 
 ### Fixed
 
+- Handwriting over several lines whose line ends with a comma, period or other punctuation is read with a space after it: `peter, who` instead of `peter,who`. Numbers such as `3,5` or `1.5`, `U.S.` and names such as `Node.js` stay as written. A text read before keeps its spaces until "Read again".
 - Split Sentences keeps a closing quote or bracket with its sentence: `He said "Stop." Then he left.` becomes `He said "Stop."` and `Then he left.`; before, the second textbox started with the `"`. The same for ”, », « and ).
 - When NOTE's permission check doesn't answer at start-up or while tagging, Manuscript no longer waits for it forever: after 8 s the permission dialog decides, and a dialog left without an answer for 2 minutes shows the permission screen.
 - Marks in long wrapped paragraphs land on the word they are drawn at again: the default width calibration is 37 px instead of 38 (a stored 38 is changed once), as a 13-line paragraph showed that 38 wrapped one word early from its 7th line on, so space marks went into words of the line above. Settings → Calibration has a new switch, "Subpixel letter widths", to try a finer measurement, and Write Diagnostic Data lists where each paragraph was wrapped.

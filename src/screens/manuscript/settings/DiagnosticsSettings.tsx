@@ -37,7 +37,10 @@ export default function DiagnosticsSettings({review}: {review: ManuscriptReview}
   );
 }
 
-/** Write Diagnostic Data (technical-design-release-readiness.md §4): one file in EXPORT for a bug report. */
+/**
+ * Write Diagnostic Data (technical-design-release-readiness.md §4): one file in EXPORT for a bug
+ * report, and the switches for what is kept for it (tagging steps, the recognizer's raw text).
+ */
 function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
   const [includeText, setIncludeText] = useState(false);
   const [logSteps, setLogSteps] = useState(() => getSettings().diagnostics.logTagSteps);
@@ -49,6 +52,11 @@ function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
   const changeAtOnce = useCallback((on: boolean) => {
     setAtOnce(on);
     updateSettings(current => ({...current, diagnostics: {...current.diagnostics, tagStepsAtOnce: on}}));
+  }, []);
+  const [keepRaw, setKeepRaw] = useState(() => getSettings().diagnostics.keepRawRecognition);
+  const changeKeepRaw = useCallback((on: boolean) => {
+    setKeepRaw(on);
+    updateSettings(current => ({...current, diagnostics: {...current.diagnostics, keepRawRecognition: on}}));
   }, []);
   const [writing, setWriting] = useState(false);
   const [result, setResult] = useState<string | null>(null);
@@ -76,6 +84,12 @@ function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
         checked={atOnce}
         onChange={changeAtOnce}
         disabled={writing || !logSteps}
+      />
+      <Checkbox
+        label="Keep the raw recognized text (in the file with the text)"
+        checked={keepRaw}
+        onChange={changeKeepRaw}
+        disabled={writing}
       />
       <Row>
         <PillButton size="small" label={writing ? 'Writing…' : 'Write Diagnostic Data'} disabled={busy || writing} onPress={report} />

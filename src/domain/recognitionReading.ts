@@ -14,9 +14,10 @@ export type RecognizerAnswer = {
 /**
  * The reading to store for a recognizer answer, or null when there is nothing to store: a
  * cancelled recognition says nothing about the handwriting, so the tag keeps waiting and is read
- * again later instead of counting as failed. Pure.
+ * again later instead of counting as failed. `keepRaw` keeps the answer as the host gave it beside
+ * the text, for Write Diagnostic Data. Pure.
  */
-export function readingToStore(answer: RecognizerAnswer): PenEditRecognition | null {
+export function readingToStore(answer: RecognizerAnswer, keepRaw = false): PenEditRecognition | null {
   if (answer.cancelled) {
     return null;
   }
@@ -24,5 +25,5 @@ export function readingToStore(answer: RecognizerAnswer): PenEditRecognition | n
     return {status: 'failed', text: '', error: answer.error, ms: answer.ms};
   }
   const text = normalizeRecognizedText(answer.text);
-  return {status: text ? 'done' : 'empty', text, error: null, ms: answer.ms};
+  return {status: text ? 'done' : 'empty', text, error: null, ms: answer.ms, ...(keepRaw ? {raw: answer.text} : {})};
 }
