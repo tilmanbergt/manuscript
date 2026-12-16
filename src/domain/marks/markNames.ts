@@ -1,4 +1,3 @@
-import type {RecognizedEditOperation} from '../markerTypes';
 import type {MarkKind} from './reading';
 
 /**
@@ -27,31 +26,3 @@ export const JOIN_NAME = 'Join';
 export const NO_MARK_NAME = 'Text without a mark';
 /** Strokes over the text that read as no mark. */
 export const UNCLEAR_NAME = 'Unclear strokes';
-
-const numbered = (label: string, number: number | null | undefined) =>
-  typeof number === 'number' ? `${label} ${number}` : label;
-
-/** How the review's list names one change. */
-export function changeLabel(operation: RecognizedEditOperation): string {
-  const number = operation.penEditNumber;
-  switch (operation.kind) {
-    case 'insert':
-      return numbered(operation.targetTextboxUuid.startsWith('new:') ? 'New paragraph' : MARK_NAME.caret, number);
-    case 'split':
-      return MARK_NAME.step;
-    case 'space':
-      return MARK_NAME.space;
-    case 'swap':
-      return MARK_NAME.swap;
-    case 'closeUp':
-      return operation.closeUp?.wrap ? `${JOIN_NAME} lines` : MARK_NAME.closeUp;
-    case 'join':
-      return `${JOIN_NAME} paragraphs`;
-    case 'punct':
-      return operation.punct?.char ? `Insert "${operation.punct.char}"` : MARK_NAME.punct;
-    case 'replace':
-      return numbered(operation.letter ? 'Replace letter' : 'Replace', number);
-    default:
-      return operation.letter ? 'Delete letter' : 'Delete';
-  }
-}

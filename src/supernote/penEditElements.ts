@@ -217,7 +217,7 @@ export async function insertTagElements(asked: TagElementsRequest): Promise<TagE
 export async function tagUserStrokes(
   page: number,
   id: string,
-  strokes: Array<{element: Element; role: Extract<PenEditRole, 'stroke' | 'mark'>}>,
+  strokes: Array<{element: Element; role: Extract<PenEditRole, 'stroke' | 'mark' | 'frame'>}>,
 ): Promise<{tagged: boolean; error: string | null; ms: number}> {
   const start = Date.now();
   if (strokes.length === 0) {
@@ -403,7 +403,7 @@ export async function removeSidemarkTags(
     const own = occurrenceOf(elements, id, anchor);
     const strokes = own.filter(element => {
       const role = parsePenEditUserData(element.userData)?.role;
-      return role === 'stroke' || role === 'mark';
+      return role === 'stroke' || role === 'mark' || role === 'frame';
     });
     const signs = own.filter(element => !strokes.includes(element));
     if (strokes.length > 0) {
@@ -452,7 +452,7 @@ export async function tagStrokesByPlace(
   notePath: string,
   page: number,
   id: string,
-  wanted: Array<{rect: Rect; role: Extract<PenEditRole, 'stroke' | 'mark'>}>,
+  wanted: Array<{rect: Rect; role: Extract<PenEditRole, 'stroke' | 'mark' | 'frame'>}>,
   noted: RecordEntry[] = [],
 ): Promise<LaterTagResult> {
   const start = Date.now();

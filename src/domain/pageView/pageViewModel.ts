@@ -6,7 +6,7 @@
  */
 import {stackBoxes, type StackBox} from '../blockStacking';
 import type {ParagraphResult, ResultSegment} from '../markerDiff';
-import type {PageTextbox, ReviewOperationKind} from '../markerTypes';
+import type {ChangeKind, PageTextbox} from '../markerTypes';
 import {textArea, type PageLayout} from '../pageLayout';
 import type {Rect} from '../textboxModel';
 
@@ -37,7 +37,7 @@ export type PageViewInput = {
   textboxes: PageTextbox[];
   results: Record<string, ParagraphResult>;
   newParagraphs: NewParagraphResult[];
-  kindOf: Record<string, ReviewOperationKind>;
+  kindOf: Record<string, ChangeKind>;
   /** Pen edits not ready: whether they are still being recognized (else they gave no text). */
   pendingReading?: Record<string, boolean>;
   /** Ready joins in the order they apply: the lower paragraph's text goes into the upper one. */
@@ -326,8 +326,13 @@ export function placeMarginSigns(
     signs.push({kind: 'decide', key: item.key, y: middle < nearest.rect.top ? drawnTop(nearest) : drawnTop(nearest) + drawnHeight(nearest)});
   });
   notes.forEach(note => {
-    const paragraph = note.paragraphUuid ? original.find(item => item.uuid === note.paragraphUuid) : undefined;
-    signs.push({kind: note.kind, key: note.key, y: paragraph ? drawnTop(paragraph) : note.rect.top});
+    // Beside its paragraph; without one on the page, beside the paragraph nearest to it (its own
+    // place is in page pixels, not in the drawn column).
+    const middle = (note.rect.top + note.rect.bottom) / 2;
+    const paragraph =
+      (note.paragraphUuid ? original.find(item => item.uuid === note.paragraphUuid) : undefined) ??
+      [...original].sort((a, b) => distance(middle, a.rect) - distance(middle, b.rect))[0];
+    signs.push({kind: note.kind, key: note.key, y: paragraph ? drawnTop(paragraph) : 0});
   });
   return signs.sort((a, b) => a.y - b.y);
 }

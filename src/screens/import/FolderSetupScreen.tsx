@@ -72,7 +72,7 @@ export default function FolderSetupScreen({folder, setup, onChange, status, onBa
               />
               <Text style={styles.hint}>
                 {setup.ordered
-                  ? 'The plugin creates index.txt with the order of the files on the note; move files in the Outline to change it.'
+                  ? 'The plugin creates index.txt with the order of the files on the note.'
                   : 'Files by name; their order on the note is not written anywhere.'}
               </Text>
               {setup.ordered && (

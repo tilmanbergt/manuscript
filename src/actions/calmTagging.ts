@@ -7,9 +7,11 @@ import {getSettings, updateSettings} from '../storage/settingsFile';
 import {hostWorkSnapshot} from './hostWork';
 import {penEditIndexSnapshot} from '../storage/penEditStore';
 import {backgroundRecognitionSnapshot} from './backgroundRecognition';
+import {bracketWatchSnapshot} from './bracketWatch';
 import {deferredStrokeTagSnapshot, strokeLossLine} from './deferredStrokeTag';
 import {markFromRecordSnapshot} from './markFromRecord';
 import {applyPenUpRecordSetting, penUpRecordSnapshot} from './penUpRecord';
+import {reviewOpenSnapshot} from './reviewOpenLog';
 
 export type CalmTaggingSwitch = keyof ExperimentalSettings;
 
@@ -34,6 +36,8 @@ export function calmTaggingSnapshot(): Record<string, unknown> {
     record: penUpRecordSnapshot(),
     marks: markFromRecordSnapshot(),
     recognition: backgroundRecognitionSnapshot(),
+    brackets: bracketWatchSnapshot(),
+    review: reviewOpenSnapshot(),
     tagLater: deferredStrokeTagSnapshot(),
     hostWork: hostWorkSnapshot(),
     index: penEditIndexSnapshot(),

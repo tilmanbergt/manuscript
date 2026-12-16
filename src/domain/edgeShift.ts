@@ -95,8 +95,11 @@ export function insertModeAt(text: string, offset: number, mode: CaretInsertMode
   return before && after && WORD_CHAR.test(before) && WORD_CHAR.test(after) ? 'inWord' : 'betweenWords';
 }
 
-/** The characters around an edge, for showing it with a bar between them. */
-export function edgeContext(text: string, offset: number, width = 10): {before: string; after: string} {
+/**
+ * The characters around an edge, for showing it with a bar between them: only the few right next
+ * to it, since they are what Adjust moves the edge over (a wider window gets cut in the panel).
+ */
+export function edgeContext(text: string, offset: number, width = 4): {before: string; after: string} {
   const at = clamp(offset, 0, text.length);
   const show = (part: string) => part.replace(/\n/g, '¶');
   return {

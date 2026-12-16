@@ -20,10 +20,3 @@ export function spaceRefusal(text: string, offset: number): string | null {
   }
   return null;
 }
-
-/** "this|word": the characters around the place, for the review's row. */
-export function spaceSnippet(text: string, offset: number, around = 6): string {
-  const head = text.slice(Math.max(0, offset - around), offset).replace(/\s+/g, ' ');
-  const tail = text.slice(offset, offset + around).replace(/\s+/g, ' ');
-  return `${head}|${tail}`;
-}

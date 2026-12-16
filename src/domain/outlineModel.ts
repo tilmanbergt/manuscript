@@ -104,11 +104,11 @@ export function pendingByTextbox(pages: Record<number, PageReview>): Map<string,
     if (review.state !== 'read') {
       continue;
     }
-    for (const operation of review.preview.operations) {
-      if (operation.targetTextboxUuid.startsWith('new:')) {
+    for (const change of review.preview.changes) {
+      if (change.kind === 'newParagraph') {
         continue;
       }
-      const id = `${key}:${operation.targetTextboxNumInPage}`;
+      const id = `${key}:${change.numInPage}`;
       counts.set(id, (counts.get(id) ?? 0) + 1);
     }
   }

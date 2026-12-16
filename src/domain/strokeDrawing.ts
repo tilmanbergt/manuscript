@@ -15,7 +15,10 @@ export const MIN_SEGMENT_PX = 3;
 /** Above this many segments the step grows, so a long snippet still draws quickly. */
 export const MAX_SEGMENTS = 900;
 
-export function strokeSegments(strokes: number[][], box: DrawBox, padding = 8): DrawSegment[] {
+/** Room kept around the drawn strokes inside their box. */
+export const STROKE_PADDING = 8;
+
+export function strokeSegments(strokes: number[][], box: DrawBox, padding = STROKE_PADDING): DrawSegment[] {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;

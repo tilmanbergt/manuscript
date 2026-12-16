@@ -1,5 +1,5 @@
 import {unionRects} from '../geometry';
-import {firstWords} from '../markerHunks';
+import {firstWords} from '../markerText';
 import {shiftRect} from '../penEditMatching';
 import type {NoteInfo, PenEditEntry} from '../penEditModel';
 import type {NoteKind} from '../penEditTags';

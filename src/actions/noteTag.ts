@@ -7,6 +7,7 @@ import {
   readSidemarkLasso,
   recycleLasso,
   storeSidemarkData,
+  lassoSource,
   writeSidemark,
   type SidemarkLasso,
   type SidemarkStoring,
@@ -119,7 +120,7 @@ async function chooseNoteKindHeld(kind: NoteKind): Promise<PenEditTagOutcome | n
     const result = await writeSidemark({
       id: current.id,
       kind,
-      lasso: current.lasso,
+      source: lassoSource(current.lasso),
       number: null,
       mark: null,
       note: {},

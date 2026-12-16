@@ -1,7 +1,7 @@
 /**
  * What the Review writes into the note or the plugin folder (technical-design-manuscript.md §4.6,
  * technical-design-mark-dialogue.md §2.7, §5.6, technical-design-comments-images.md §3.3, §5.2):
- * applying the ready changes of all pages or one page (backup first), dropping changes, and the
+ * applying the ready changes of all pages or one page (backup first if Settings asks), dropping changes, and the
  * To decide and note actions that store something and read their page again. Each one stops the
  * background checks first and is refused while another runs.
  */
@@ -9,13 +9,14 @@ import {useCallback} from 'react';
 import {dropItems, type DropItem} from '../../../actions/editMarkerDrop';
 import {forgetPages} from '../../../actions/manuscriptCache';
 import {applyMarkerPlans} from '../../../actions/markerApply';
+import {linkMarkFromReview} from '../../../actions/attachMark';
 import {confirmPenEditPlace, setPenEditEdges} from '../../../actions/penEditReview';
 import {convertSidemark, placePenEditHere} from '../../../actions/sidemarkConvert';
 import type {EdgeShift} from '../../../domain/edgeShift';
 import type {ManuscriptView, PageReview} from '../../../domain/manuscriptPages';
 import type {ToDecideItem} from '../../../domain/marks/toDecide';
 import type {SidemarkKind} from '../../../domain/penEditModel';
-import {fileNameOf, userMessage} from '../../../domain/userMessage';
+import {userMessage, withBackup} from '../../../domain/userMessage';
 import {rememberIgnored} from '../../../storage/ignoredMarks';
 import type {FrameStatus} from '../../../ui/ScreenFrame';
 import {timed} from '../../../utils/perf';
@@ -26,6 +27,8 @@ export interface ReviewWrites {
   applyPage: (page: number) => void;
   drop: (page: number, items: DropItem[], eraseHandwriting: boolean) => void;
   placeHere: (page: number, id: string) => void;
+  /** Pick a mark: these strokes of the page become the text's mark (technical-design-pick-mark-in-review.md §4). */
+  linkMark: (page: number, id: string, strokeNums: number[]) => void;
   convert: (page: number, id: string, kind: SidemarkKind) => void;
   writeNote: (page: number, write: () => Promise<void>, failure: string) => void;
   here: (page: number, item: ToDecideItem, edges: EdgeShift | null, option?: number) => void;
@@ -40,15 +43,14 @@ type Options = {
   /** A write runs (set here, read by the other parts of the Review). */
   busy: boolean;
   setBusy: (busy: boolean) => void;
-  /** Every page's changes were applied. */
-  applied: boolean;
-  setApplied: (applied: boolean) => void;
+  /** An apply was done on these pages: the card writes the linked files and forgets the outline. */
+  onApplied: (pages: number[]) => void;
   setStatus: (status: FrameStatus | null) => void;
   stop: () => Promise<void>;
   /** Reads these pages again, keeping the status line. */
   reread: (pages: number[]) => Promise<void>;
-  /** Reads every page read so far again (unchanged pages keep their analysis). */
-  rereadAll: () => Promise<void>;
+  /** After an apply: the applied pages read again, the others checked in the background. */
+  afterApply: (applied: number[]) => Promise<void>;
   options: Pick<ReviewOptions, 'choose'>;
 };
 
@@ -59,16 +61,14 @@ export function useReviewWrites({
   loading,
   busy,
   setBusy,
-  applied,
-  setApplied,
+  onApplied,
   setStatus,
   stop,
   reread,
-  rereadAll,
+  afterApply,
   options,
 }: Options): ReviewWrites {
-  const planCount = view.plans.length;
-  /** Applies these plans (one per page) after a backup; the card stays open and reads the pages again. */
+  /** Applies these plans (one per page), after a backup if Settings asks; the card stays open and reads the pages again. */
   const applyPlans = useCallback(
     (plans: ManuscriptView['plans'], leftForLater: number) => {
       if (plans.length === 0 || loading || busy) {
@@ -77,7 +77,7 @@ export function useReviewWrites({
       setBusy(true);
       const appliedPages = plans.map(plan => plan.page);
       const path = notePath();
-      const edits = plans.reduce((sum, plan) => sum + plan.operations.length, 0);
+      const edits = plans.reduce((sum, plan) => sum + plan.changes.length, 0);
       stop()
         .then(() =>
           timed(
@@ -94,10 +94,10 @@ export function useReviewWrites({
           if (path) {
             forgetPages(path, appliedPages);
           }
-          // Applying one page leaves the others to apply: the card stays as it was for them.
-          setApplied(plans.length === planCount);
-          setStatus({text: `${result.message} Backup: ${fileNameOf(result.backupPath)}`});
-          await rereadAll();
+          // The Review stays as it is: the pages are read again and the next can be applied.
+          onApplied(appliedPages);
+          setStatus({text: withBackup(result.message, result.backupPath)});
+          await afterApply(appliedPages);
         })
         .catch(error => {
           console.warn('[Manuscript] apply failed', String(error));
@@ -105,7 +105,7 @@ export function useReviewWrites({
         })
         .finally(() => setBusy(false));
     },
-    [busy, loading, notePath, planCount, rereadAll, setApplied, setBusy, setStatus, stop],
+    [afterApply, busy, loading, notePath, onApplied, setBusy, setStatus, stop],
   );
 
   const apply = useCallback(() => applyPlans(view.plans, view.pendingCount), [applyPlans, view]);
@@ -128,7 +128,7 @@ export function useReviewWrites({
         return;
       }
       setBusy(true);
-      setStatus({text: eraseHandwriting ? 'Writing the backup…' : 'Dropping…'});
+      setStatus({text: 'Dropping…'});
       stop()
         .then(() =>
           timed('review.drop', () => dropItems(review.preview, items, eraseHandwriting), {
@@ -152,8 +152,8 @@ export function useReviewWrites({
 
   /** Stores something about a page's pen edit or marks, then reads the page again. */
   const storeAndReread = useCallback(
-    (page: number, write: () => Promise<void>, failure: string) => {
-      if (loading || busy || applied) {
+    (page: number, write: () => Promise<void>, failure: string | ((error: unknown) => string)) => {
+      if (loading || busy) {
         return;
       }
       setBusy(true);
@@ -165,16 +165,22 @@ export function useReviewWrites({
         })
         .catch(error => {
           console.warn('[Manuscript] not stored', String(error));
-          setStatus({kind: 'error', text: failure});
+          setStatus({kind: 'error', text: typeof failure === 'string' ? failure : failure(error)});
         })
         .finally(() => setBusy(false));
     },
-    [applied, busy, loading, notePath, reread, setBusy, setStatus, stop],
+    [busy, loading, notePath, reread, setBusy, setStatus, stop],
   );
 
   const placeHere = useCallback(
     (page: number, id: string) =>
       storeAndReread(page, () => placePenEditHere(id), 'Could not store "Insert right here". Please try again.'),
+    [storeAndReread],
+  );
+
+  const linkMark = useCallback(
+    (page: number, id: string, strokeNums: number[]) =>
+      storeAndReread(page, () => linkMarkFromReview(id, strokeNums), error => userMessage(error, 'Could not link the mark. Please try again.')),
     [storeAndReread],
   );
 
@@ -199,9 +205,9 @@ export function useReviewWrites({
         );
         return;
       }
-      const draft = option === undefined ? null : item.options?.[option]?.draft;
-      if (draft && option !== undefined) {
-        choose(page, item.key, option, draft.operation.id, edges);
+      const change = option === undefined ? null : item.options?.[option]?.change;
+      if (change && option !== undefined) {
+        choose(page, item.key, option, change.id, edges);
       }
     },
     [choose, storeAndReread],
@@ -218,5 +224,5 @@ export function useReviewWrites({
     [notePath, storeAndReread],
   );
 
-  return {apply, applyPage, drop, placeHere, convert, writeNote: storeAndReread, here, ignore};
+  return {apply, applyPage, drop, placeHere, linkMark, convert, writeNote: storeAndReread, here, ignore};
 }

@@ -16,7 +16,7 @@ const KEYS = [MARK_HELP_KEYS.text, MARK_HELP_KEYS.numbers];
 const PICTURES = Object.fromEntries(
   MARK_HELP.map((entry, index) => [
     entry.id,
-    {width: 480, height: [168, 231, 231, 187, 168, 231, 195, 171, 197, 168, 221, 353, 389][index]},
+    {width: 480, height: [168, 231, 231, 187, 168, 231, 195, 171, 197, 168, 221, 353, 389, 300][index]},
   ]),
 );
 
@@ -61,11 +61,14 @@ describe('estimateLines', () => {
 });
 
 describe('markHelpPages', () => {
-  it('A5 X portrait: one overview, the marks on few pages, then the review', () => {
+  it('A5 X portrait: the overview on two pages at most, the marks on few pages, then the review', () => {
     const pages = markHelpPages(MARK_HELP, REVIEW_HELP, KEYS, PICTURES, 654, 760);
-    expect(pages[0]).toEqual({kind: 'overview', ids: MARK_HELP.map(e => e.id), first: true});
+    const overviews = pages.filter(p => p.kind === 'overview');
+    expect(overviews.length).toBeLessThanOrEqual(2);
+    expect(overviews[0]).toMatchObject({first: true});
+    expect(overviews.flatMap(p => (p.kind === 'overview' ? p.ids : []))).toEqual(MARK_HELP.map(e => e.id));
     const markPages = pages.filter(p => p.kind === 'marks');
-    expect(markPages.length).toBeLessThanOrEqual(10);
+    expect(markPages.length).toBeLessThanOrEqual(11);
     expect(markPages.some(p => p.kind === 'marks' && p.entries.length === 2)).toBe(true);
     expect(pages[pages.length - 1].kind).toBe('text');
   });

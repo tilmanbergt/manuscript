@@ -3,6 +3,7 @@ import type {CaretDirection} from '../shapes/caret';
 import type {Point} from '../markStroke';
 import type {CaretTextbox} from '../textboxView';
 import {charPositionInWord} from '../../textOffsets';
+import {UNSURE} from '../reasons';
 
 /**
  * Where a caret's tip points in the text (technical-design-pen-edits.md §8, As built): a line of a
@@ -43,7 +44,7 @@ export type CaretTarget =
  * see `textLeftX`.)
  */
 export const WORD_EDGE_SNAP_CHARS = 0.6;
-/** A snap from further inside the word than this is shown as "Check place". */
+/** A snap from further inside the word than this is worth a look ("Looks right"). */
 export const UNCERTAIN_SNAP_CHARS = 0.3;
 /** Horizontal slack around a textbox for a caret drawn just left or right of the text. */
 const COLUMN_SLACK_PX = 24;
@@ -182,9 +183,9 @@ export function locateCaret(
     const {offset, mode, snapped} = offsetOnLine(tip.x, line, words, textbox.text);
     const uncertain =
       best.score >= 1
-        ? "The caret's tip was between two lines; it went to the nearer one."
+        ? UNSURE.caretBetweenLines
         : snapped !== undefined && snapped > UNCERTAIN_SNAP_CHARS
-        ? "The caret's tip was inside a word; it went to the word's edge."
+        ? UNSURE.caretInsideWord
         : undefined;
     return {
       kind: 'text',

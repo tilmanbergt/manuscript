@@ -1,4 +1,5 @@
-import {assembleMarkerPreview} from '../../../src/domain/markerAssembly';
+import {assembleMarkerPreview} from '../../../src/domain/marks/assemble';
+import {DEFAULT_TEXTBOX_IMPORT_SETTINGS} from '../../../src/domain/importSettings';
 import type {MarkerPreviewBase, PageTextbox} from '../../../src/domain/markerTypes';
 import {pageViewInputOf} from '../../../src/domain/pageView/pageViewInput';
 import {buildPageView, viewText} from '../../../src/domain/pageView/pageViewModel';
@@ -31,30 +32,20 @@ const pageText = {textboxes};
 const base: MarkerPreviewBase = {
   notePath: '/n.note',
   page: 3,
-  drafts: [
+  changes: [
     {
+      id: 'r',
+      kind: 'replace',
+      uuid: 'tb',
+      numInPage: 2,
+      lineIndex: 0,
       range: {kind: 'replace', start: 14, end: 21},
-      operation: {
-        id: 'r',
-        kind: 'replace',
-        markerUuid: 'r',
-        markerNumInPage: 4,
-        consumedMarkerNums: [4],
-        targetTextboxUuid: 'tb',
-        targetTextboxNumInPage: 2,
-        lineIndex: 0,
-        summary: '',
-        detail: '',
-        words: ['humble,'],
-        textStart: 14,
-        penEditId: 'pe1',
-        penEditNumber: 1,
-      },
+      strokes: [4],
+      owner: {penEditId: 'pe1', number: 1},
     },
   ],
   toDecide: [],
   markPoints: {},
-  pageRects: [],
   textboxes: [textbox],
   insertions: [
     {
@@ -62,7 +53,7 @@ const base: MarkerPreviewBase = {
       number: 2,
       left: 144,
       width: 1104,
-      style: {...textbox, textContentFull: TEXT},
+      styles: DEFAULT_TEXTBOX_IMPORT_SETTINGS.structure,
       aboveNumInPage: 2,
       belowNumInPage: 17,
       aboveRect: textbox.textRect,

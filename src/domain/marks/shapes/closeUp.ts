@@ -16,6 +16,13 @@ export type ArcShape = {
 
 export const ARC_MIN_CHORD = 16;
 export const ARC_MAX_CHORD = 220;
+/**
+ * The share of the whole turn an arc may take in 15 % of its length. A hand-drawn arc deeper on
+ * one side bends more there (over half of its turn); a V has nearly all of it in its tip.
+ */
+const ARC_MAX_CORNER_SHARE = 0.7;
+/** A stroke turning less than this in all is too straight to have a corner worth checking. */
+const ARC_CORNER_MIN_TURN = Math.PI / 6;
 /** The chord's angle to the horizontal, at most. */
 const ARC_MAX_TILT_DEG = 25;
 
@@ -86,7 +93,7 @@ export function analyzeArc(input: Point[]): ArcShape | null {
   const window = Math.max(1, Math.round(turns.length * 0.15));
   for (let index = 0; index + window <= turns.length; index += 1) {
     const part = turns.slice(index, index + window).reduce((sum, value) => sum + value, 0);
-    if (part > total * 0.5 && total > Math.PI / 3) {
+    if (part > total * ARC_MAX_CORNER_SHARE && total > ARC_CORNER_MIN_TURN) {
       return null;
     }
   }

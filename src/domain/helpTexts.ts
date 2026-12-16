@@ -44,7 +44,7 @@ Remove Line Breaks: manual line breaks inside the textbox go.
 An action that doesn't fit the lasso selection is greyed, with the reason next to it. After shows the result, Before the textboxes as they are now.
 
 ## Apply
-A backup of the textboxes is written first; the status line names it.`;
+With Create a backup before changes on (Settings → Export → Backups), a backup of the textboxes is written first; the status line names it.`;
 
 export const IMPORT_HELP = `## The file
 A plain UTF-8 .txt file from any folder, for example INBOX. Choose › opens the Supernote file selector in the folder the note sits in. Windows and Unix line endings both work.
@@ -96,7 +96,7 @@ export const EXPORT_HELP = `## What is exported
 The text of the note's textboxes, in reading order, as a Word file (DOCX) in the Supernote's EXPORT folder. The note doesn't change.
 
 ## Headings, paragraphs, comments
-Headings are found as in the Outline: a textbox starting with #, ##, ### (that level), one made a heading in the Outline, or one under a NOTE title (the default level, Settings → Outline). Every other textbox gets a class from its font size and style: paragraph, comment or meta. Headings and paragraphs are always exported, comments only with "Include comments", meta never. The rules are under Classification rules › (Settings → Export).
+Headings are found as in the Review: a textbox starting with #, ##, ### (that level), one given a level in the Review's panel, or one under a NOTE title (the default level, Settings → Structure). Every other textbox gets a class from its font size and style: paragraph, comment or meta. Headings and paragraphs are always exported, comments only with "Include comments", meta never. The rules are under Classification rules › (Settings → Export).
 
 ## Pages
 This page, the whole note, or a page range. The list on the right updates by itself after every change.`;
@@ -108,10 +108,4 @@ export type EmptyText = {title: string; text: string};
 export const NO_MARKS: EmptyText = {
   title: 'No edit marks on this page.',
   text: 'Delete: draw a line through the words. Replace: the same line, then write the new words beside the textbox as the very next thing; lasso only them (not the textbox) and tap Insertion or Replacement. ? shows every mark.',
-};
-
-/** The Outline's Set aside view with nothing set aside (technical-design-aside-area.md §5.3). */
-export const NOTHING_SET_ASIDE: EmptyText = {
-  title: 'Nothing set aside yet.',
-  text: 'Material you set aside stays in this note and is never written to your files. Set aside a paragraph or a section from Show › All: it moves to pages at the end of the note, under the heading “Set aside”. Add your own headings there on the page to sort it. Bring something back with Move back, or move it with the lasso above the “Set aside” heading.',
 };

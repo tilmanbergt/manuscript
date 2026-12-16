@@ -31,6 +31,7 @@ type TextboxMetricsModuleType = {
     width: number;
     fontSize: number;
     includePad?: boolean;
+    subpixelText?: boolean;
     fontPath?: string;
     fontFallbackPaths?: string[];
   }) => Promise<NativeTextMeasurement>;
@@ -39,6 +40,7 @@ type TextboxMetricsModuleType = {
     width: number;
     fontSize: number;
     includePad?: boolean;
+    subpixelText?: boolean;
     fontPath?: string;
     fontFallbackPaths?: string[];
   }) => Promise<NativeDetailedMeasurement>;
@@ -98,6 +100,7 @@ export async function measureTextLayout(
       width: getRequestedWidth(width, calibration),
       fontSize,
       includePad: true,
+      subpixelText: calibration.subpixelText === true,
       ...buildFontOptions(fontPath),
     });
     noteTypefaceStatus(effectiveFontPath(fontPath), measurement?.typefaceStatus);
@@ -124,6 +127,7 @@ export async function measureDetailedTextLayout(
       width: getRequestedWidth(width, calibration),
       fontSize,
       includePad: true,
+      subpixelText: calibration.subpixelText === true,
       ...buildFontOptions(fontPath),
     });
     noteTypefaceStatus(effectiveFontPath(fontPath), measurement?.typefaceStatus);

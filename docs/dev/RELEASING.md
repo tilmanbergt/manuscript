@@ -115,7 +115,8 @@ npm run test-notes               # build\TESTING.md: what this branch contains a
   tagged, clean release commit). `.dirty` at the end means the build contains uncommitted changes.
   Without a `nextVersion` above the current version a build is labelled `0.2.2+dev.a1b2c3d` and
   the build prints a reminder.
-- The build stamps version, stage and commit into the app (`src/generated/buildInfo.ts`), bundles,
+- The build stamps version, stage and commit into the app (`src/generated/buildInfo.ts`) and the
+  newest CHANGELOG sections for Settings → About (`src/generated/changelog.ts`), bundles,
   compiles the native module and writes `build\outputs\manuscript.snplg` plus a copy named after
   the label, e.g. `manuscript-0.3.0-alpha+a1b2c3d.snplg`. The Supernote's plugin list shows
   `0.3.0-alpha`.

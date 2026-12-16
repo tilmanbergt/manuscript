@@ -54,19 +54,22 @@ const TABLES: Record<string, Case[]> = {
       strokes: [caret('up', {x: 300, y: 900}), cross(300, 950)],
       marks: [],
       refused: [
-        '1: The marker does not land clearly inside exactly one main-layer textbox',
-        '2: The marker does not land clearly inside exactly one main-layer textbox',
-        '3: The marker does not land clearly inside exactly one main-layer textbox',
+        '1: The strike is not clearly on one paragraph',
+        '2: The strike is not clearly on one paragraph',
+        '3: The strike is not clearly on one paragraph',
       ],
     },
     {
-      name: "a ∧ with an empty circle is a caret's number place: no mark without text",
+      name: "a ∧ with an empty circle is a caret's number place: no mark without text, refused with its circle (#96)",
       strokes: [caret('up', {x: x(7) + 9, y: 246}, 44), circle(x(7) + 9, 274, 9)],
       marks: [],
-      refused: [
-        '1: The marker does not land clearly inside exactly one main-layer textbox',
-        '2: The marker does not land clearly inside exactly one main-layer textbox',
-      ],
+      refused: ['1: Caret without text (remove 1+2)'],
+    },
+    {
+      name: 'a bare ∧ at the text is refused, not left to the strike family (#96)',
+      strokes: [caret('up', {x: x(7) + 9, y: 246}, 44)],
+      marks: [],
+      refused: ['1: Caret without text (remove 1)'],
     },
     {
       name: 'a space mark on a space is refused and keeps its strokes',
@@ -81,9 +84,9 @@ const TABLES: Record<string, Case[]> = {
       strokes: [strike(x(4), x(15), MID), [[{x: x(8) + 1, y: MID - 20}, {x: x(8) + 2, y: MID + 20}]], [[{x: x(10), y: MID - 20}, {x: x(10) + 1, y: MID + 20}]], [[{x: x(11) - 1, y: MID - 20}, {x: x(11), y: MID + 20}]]],
       marks: ['delete 1 [4, 15)'],
       refused: [
-        '2: The marker is too short to classify reliably (remove 2)',
-        '3: The marker is too short to classify reliably (remove 3)',
-        '4: The marker is too short to classify reliably (remove 4)',
+        '2: The line is too short to read as a strike (remove 2)',
+        '3: The line is too short to read as a strike (remove 3)',
+        '4: The line is too short to read as a strike (remove 4)',
       ],
     },
     {
@@ -91,8 +94,8 @@ const TABLES: Record<string, Case[]> = {
       strokes: [vertical(x(28)), strike(x(28) + 1, x(30) - 1, MID), vertical(x(30))],
       marks: ['delete 2+1+3 [28, 30)'],
       refused: [
-        '1: The marker is too short to classify reliably (remove 1)',
-        '3: The marker is too short to classify reliably (remove 3)',
+        '1: The line is too short to read as a strike (remove 1)',
+        '3: The line is too short to read as a strike (remove 3)',
       ],
     },
     {
@@ -100,8 +103,8 @@ const TABLES: Record<string, Case[]> = {
       strokes: [strike(x(26) - 3, x(33) + 3, MID), verticals(x(26) + 1, x(33) - 1, MID)],
       marks: ['delete 1+2+3 [26, 33)'],
       refused: [
-        '2: The marker is too short to classify reliably (remove 2)',
-        '3: The marker is too short to classify reliably (remove 3)',
+        '2: The line is too short to read as a strike (remove 2)',
+        '3: The line is too short to read as a strike (remove 3)',
       ],
     },
     {
@@ -109,8 +112,8 @@ const TABLES: Record<string, Case[]> = {
       strokes: [strike(x(9) + 2, x(10) - 2, MID), verticals(x(9) + 1, x(10) - 1, MID)],
       marks: ['delete 1+2+3 [9, 10)'],
       refused: [
-        '2: The marker is too short to classify reliably (remove 2)',
-        '3: The marker is too short to classify reliably (remove 3)',
+        '2: The line is too short to read as a strike (remove 2)',
+        '3: The line is too short to read as a strike (remove 3)',
       ],
     },
     {
@@ -118,9 +121,9 @@ const TABLES: Record<string, Case[]> = {
       strokes: [strike(x(4) - 3, x(7) + 3, MID), verticals(x(4) + 1, x(7) - 1, MID), loop(x(7) + 24, MID)],
       marks: [],
       refused: [
-        '2: The marker is too short to classify reliably (remove 2)',
-        '3: The marker is too short to classify reliably (remove 3)',
-        '4: The marker is too short to classify reliably (remove 4)',
+        '2: The line is too short to read as a strike (remove 2)',
+        '3: The line is too short to read as a strike (remove 3)',
+        '4: The line is too short to read as a strike (remove 4)',
         '1: Replace mark without new text (remove 1+2+3+4)',
       ],
     },
@@ -128,22 +131,22 @@ const TABLES: Record<string, Case[]> = {
       name: 'one vertical is no pair: the strike takes whole words',
       strokes: [strike(x(4), x(15), MID), [[{x: x(8) + 1, y: MID - 20}, {x: x(8) + 2, y: MID + 20}]]],
       marks: ['delete 1 [4, 15)'],
-      refused: ['2: The marker is too short to classify reliably (remove 2)'],
+      refused: ['2: The line is too short to read as a strike (remove 2)'],
     },
     {
       name: "verticals reaching far off the strike's line are no pair",
       strokes: [strike(x(4), x(15), MID), [[{x: x(8) + 1, y: MID - 90}, {x: x(8) + 2, y: MID + 20}]], [[{x: x(11) - 1, y: MID - 90}, {x: x(11), y: MID + 20}]]],
       marks: ['delete 1 [4, 15)'],
       refused: [
-        '2: The marker does not land clearly inside exactly one main-layer textbox',
-        '3: The marker does not land clearly inside exactly one main-layer textbox',
+        '2: The strike is not clearly on one paragraph',
+        '3: The strike is not clearly on one paragraph',
       ],
     },
     {
       name: 'two strikes near one loop: the first in text order takes it',
       strokes: [strike(x(8) + 2, x(11) - 2, MID), strike(x(12) + 2, x(15) - 2, MID), loop(x(12), MID - 34)],
       marks: ['delete 2 [12, 15)'],
-      refused: ['3: The marker does not land clearly inside exactly one main-layer textbox', '1: Replace mark without new text (remove 1+3)'],
+      refused: ['3: The strike is not clearly on one paragraph', '1: Replace mark without new text (remove 1+3)'],
     },
     {
       name: 'a second strike over the same word takes nothing',
@@ -161,7 +164,7 @@ const TABLES: Record<string, Case[]> = {
       name: 'a slash away from the text stays free: handwriting, never offered for removal',
       strokes: [slash(300, 600, 60, 40)],
       marks: [],
-      refused: ['1: The marker does not land clearly inside exactly one main-layer textbox'],
+      refused: ['1: The strike is not clearly on one paragraph'],
     },
     {
       name: 'a short slash at 35° through a letter (flat: long, not tall)',

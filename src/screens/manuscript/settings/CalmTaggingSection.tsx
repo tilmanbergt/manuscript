@@ -34,6 +34,7 @@ export default function CalmTaggingSection(): React.JSX.Element {
       />
       <Checkbox label="Recognise in the background" checked={switches.backgroundRecognition} onChange={on => toggle('backgroundRecognition', on)} />
       <Checkbox label="Numbers as drawn lines" checked={switches.drawnNumbers} onChange={on => toggle('drawnNumbers', on)} />
+      <Checkbox label="Handwriting in brackets [ ] becomes text" checked={switches.bracketText} onChange={on => toggle('bracketText', on)} />
     </Section>
   );
 }

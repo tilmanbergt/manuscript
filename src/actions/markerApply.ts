@@ -1,7 +1,7 @@
 import type {Element, TextBox} from 'sn-plugin-lib';
 import {createEditMarkerBackupPayload} from '../domain/backupPayload';
-import {NOTE_SYSTEM_FONT_PATH} from '../domain/fontPaths';
 import {rectHeight, rectWidth} from '../domain/geometry';
+import {newTextboxStyle, type NewTextboxStyle} from '../domain/importSettings';
 import {cloneTextElementForMutation} from '../domain/markerText';
 import type {EditMarkerApplyPlan, TextMutationPlan} from '../domain/markerTypes';
 import {SPLIT_SIGN, splitParagraphParts} from '../domain/paragraphMarks';
@@ -14,21 +14,23 @@ import {
 import {shiftRect} from '../domain/penEditMatching';
 import {plural} from '../domain/plural';
 import {isNormalTextElement} from '../domain/textboxEditPlan';
-import {DEFAULT_FONT_SIZE, type Rect, type TextboxData} from '../domain/textboxModel';
-import {writeBackupFile} from '../storage/backupFile';
+import type {Rect} from '../domain/textboxModel';
+import {backupBeforeChange} from '../storage/backupFile';
+import {getSettings} from '../storage/settingsFile';
 import {deletePageElements, modifyPageElements, readPageElements, saveNote} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
 import {insertTextboxesIntoFile, textboxStyle} from '../supernote/noteTextInsertion';
 import {buildResizedTextboxRect, estimateTextboxHeight} from '../supernote/textboxMetrics';
 import {logEditMarker} from '../utils/editMarkerLog';
 import {getEditMarkerCalibration} from './markerCalibration';
-import {markPenEditsApplied, penEditBackupData, penEditElementNums} from './penEditReview';
+import {markPenEditsApplied, penEditBackupData, penEditElementNums, penEditEntries} from './penEditReview';
 
 /**
  * Applying the ready edit marks of one or more pages (technical-design-manuscript.md §4.5): per
  * page the textboxes' new text and size, paragraph breaks and new paragraphs, the paragraphs below
  * pushed down, the marks and applied pen edits removed. Every page is read and checked first; then
- * one backup of all of them is written and the note is saved once before anything changes.
+ * one backup of all of them is written (when Settings asks for backups) and the note is saved
+ * once before anything changes.
  */
 
 export type EditMarkerProgressUpdate = {
@@ -38,7 +40,8 @@ export type EditMarkerProgressUpdate = {
 
 export type EditMarkerApplyResult = {
   message: string;
-  backupPath: string;
+  /** Null while backups are off (Settings). */
+  backupPath: string | null;
   appliedOperationCount: number;
   removedMarkerCount: number;
   affectedTextboxCount: number;
@@ -83,14 +86,15 @@ export async function applyMarkerPlans(
       prepared.push(await preparePage(plan, calibration));
     }
 
-    reportProgress(options, 'Writing the backup…', true);
     const penEditIds = plans.flatMap(plan => plan.penEditIds);
-    const penBackup = penEditIds.length > 0 ? await penEditBackupData(penEditIds) : null;
-    const backupPayload = {
-      ...createEditMarkerBackupPayload(prepared.map(page => ({...page.plan, textMutations: page.textMutations}))),
-      ...(penBackup ? {penEdits: penBackup} : {}),
-    };
-    const {backupPath} = await writeBackupFile(backupPayload);
+    const penEntries = await penEditEntries(penEditIds);
+    const {backupPath} = await backupBeforeChange(
+      async () => ({
+        ...createEditMarkerBackupPayload(prepared.map(page => ({...page.plan, textMutations: page.textMutations}))),
+        ...(penEntries.length > 0 ? {penEdits: await penEditBackupData(penEntries)} : {}),
+      }),
+      () => reportProgress(options, 'Writing the backup…', true),
+    );
 
     reportProgress(options, 'Saving the note…', false);
     await saveNote('applying edit markers');
@@ -98,7 +102,7 @@ export async function applyMarkerPlans(
     let movedCount = 0;
     for (const page of prepared) {
       reportProgress(options, `Applying page ${page.plan.page + 1}…`, false);
-      movedCount += await writePage(page, penBackup?.entries ?? [], calibration);
+      movedCount += await writePage(page, penEntries, calibration);
     }
 
     try {
@@ -107,7 +111,7 @@ export async function applyMarkerPlans(
       console.warn('[EditMarkerActions] pen edits not marked applied', String(error));
     }
 
-    const operationCount = plans.reduce((sum, plan) => sum + plan.operations.length, 0);
+    const operationCount = plans.reduce((sum, plan) => sum + plan.changes.length, 0);
     const markCount = plans.reduce((sum, plan) => sum + plan.recognizedMarkerNums.length, 0);
     const left = options?.leftForLater ?? 0;
     const leftNote = left > 0 ? ` ${plural(left, 'pen edit')} left for later.` : '';
@@ -196,13 +200,14 @@ async function writePage(
 ): Promise<number> {
   // New paragraphs, measured now: insertions in the gaps between paragraphs, and the parts of
   // split paragraphs, which follow their paragraph's new (shorter) text.
+  const styles = getSettings().import.structure;
   type NewParagraph = {
     key: string;
     group: string;
     text: string;
     left: number;
     width: number;
-    style: TextboxData;
+    style: NewTextboxStyle;
     above: Rect | null;
     below: Rect | null;
   };
@@ -228,37 +233,30 @@ async function writePage(
       above: insertion.aboveRect,
       below: insertion.belowRect,
     })),
-    ...textMutations.flatMap(mutation => {
-      const textbox = pageTextboxByNum.get(mutation.numInPage);
-      return (splitTails.get(mutation.numInPage) ?? []).map(
+    // A part after a paragraph break is a new textbox: its own look, not the split one's (a heading's).
+    ...textMutations.flatMap(mutation =>
+      (splitTails.get(mutation.numInPage) ?? []).map(
         (text, index) => ({
           key: `split:${mutation.numInPage}:${index}`,
           group: `split:${mutation.numInPage}`,
           text,
           left: mutation.textRect.left,
           width: rectWidth(mutation.textRect),
-          style: {
-            ...(textbox?.textBox ?? {}),
-            fontSize: mutation.fontSize,
-            fontPath: mutation.fontPath,
-          } as TextboxData,
+          style: newTextboxStyle(styles, text),
           above: mutation.nextTextRect,
           below: textboxBelow(mutation.textRect),
         }),
-      );
-    }),
+      ),
+    ),
   ];
   const gapParagraphs = await Promise.all(
     newParagraphs.map(async paragraph => {
-      const style = {
-        ...paragraph.style,
-        fontPath: paragraph.style.fontPath || NOTE_SYSTEM_FONT_PATH,
-      };
+      const style = paragraph.style;
       const height = await estimateTextboxHeight(
         paragraph.text,
         paragraph.width,
-        style.fontSize || DEFAULT_FONT_SIZE,
-        style.fontPath,
+        style.fontSize,
+        style.fontPath ?? undefined,
         calibration,
       );
       return {paragraph, style, height};

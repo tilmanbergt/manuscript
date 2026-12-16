@@ -32,7 +32,7 @@ npm is the package manager; there is no `yarn.lock`.
 
 `npm run check` runs, in this order, and stops at the first failure:
 
-1. `npm run gen` - writes `src/generated/buildInfo.ts` (`scripts/version.mjs`) and bundles the
+1. `npm run gen` - writes `src/generated/buildInfo.ts` and `changelog.ts` (`scripts/version.mjs`) and bundles the
    help pictures into `src/ui/generated/` (`scripts/gen-mark-images.mjs`);
 2. `node scripts/marks.mjs --check` - every help picture is drawn from the current spec;
 3. `npm run test:scripts` - tests of the scripts (`test-marks.mjs`, `test-versioning.mjs`,
@@ -89,7 +89,7 @@ fails when they are older than the script. `index.js` registers the toolbar icon
 | `__tests__/marks/` | The edit marks' tests, in the shape of the two passes: pass 1 (`pass1.read`, `pass1.sameJudge`, `pass1.lookBack`; cases in `pass1.cases.ts`), pass 2 (`pass2.place`), both together on a page (`pass12.resolve`); builders that draw marks and lay out textboxes (`build.ts`), and the golden record of the review (`golden.test.ts`): pages served by a fake host (`golden/host.ts`, `golden/pages.ts`) and the changes and ignored marks today's review gives for each (`golden/*.json`). Helpers there are no test files: Jest runs only `*.test.ts(x)`. |
 | `scripts/` | `marks.mjs`, `gen-mark-images.mjs`, `test-marks.mjs`: drawing, bundling and checking the help pictures. `version.mjs` and `lib/versioning.mjs` (tested by `test-versioning.mjs`): build labels, build info and the release helpers. `ci-build.mjs`, `lib/ciBuild.mjs` (`test-ci-build.mjs`): steps of the GitHub builds. `test-notes.mjs`, `lib/testNotes.mjs` (`test-test-notes.mjs`): TESTING.md. `release.ps1`: the release (`RELEASING.md` §5). `cheatsheet.mjs` (`npm run cheatsheet`): draws the cheat sheet of the editing marks from `docs/user/marks/cheatsheet.mjs` to `docs/user/images/cheatsheet/` (committed; `--check` in `npm run check`). `icons.mjs` (`npm run icons`): the plugin and toolbar icons in `assets/icons/` (committed; `--check` in `npm run check`). |
 | `.github/workflows/` | `check.yml`: checks and a test build on every push. `beta.yml`: a beta pre-release by button. |
-| `src/generated/` | `buildInfo.ts`: version, label and commit of the build (written by `scripts/version.mjs`, not committed). |
+| `src/generated/` | `buildInfo.ts`: version, label and commit of the build; `changelog.ts`: the CHANGELOG sections Settings → About shows (both written by `scripts/version.mjs`, not committed). |
 | `docs/user/marks/`, `docs/user/images/marks/` | The help pictures' spec and the drawn PNGs. |
 | `android/.../com/textboxhelper/TextboxMetricsModule.kt` | Native module: Android `StaticLayout` text measurement for textbox sizes and hit testing. |
 

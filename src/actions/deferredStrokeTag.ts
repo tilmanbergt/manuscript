@@ -27,7 +27,7 @@ export type LaterTag = {
   id: string;
   notePath: string;
   page: number;
-  wanted: Array<{rect: Rect; role: 'stroke' | 'mark'}>;
+  wanted: Array<{rect: Rect; role: 'stroke' | 'mark' | 'frame'}>;
   /** When the lasso box closed: strokes the record noted from then on are checked against the page. */
   from: number;
   /** Tries so far; NOTE's "not bound" error is tried again (technical-design-drawn-numbers-and-index.md §4.3). */

@@ -1,14 +1,16 @@
 // The page view's margin signs (src/domain/pageView/marginSigns.ts): the sign each change gets,
 // at most three per line and "+n", the words underlined beside removed text, and the segments cut
 // for those underlines.
+import type {Change} from '../../../src/domain/markerTypes';
 import {gapUnderlines, lineSigns, marginSignOf, signStrokes, underlineSegments, SIGN_UNITS, type SignShape} from '../../../src/domain/pageView/marginSigns';
 
 describe('marginSignOf', () => {
   it("gives tagged text the pen edit's number, '?' without one, a dot for Insert right here", () => {
-    expect(marginSignOf({kind: 'insert', penEditId: 'a', penEditNumber: 3})).toEqual({type: 'number', label: '3'});
-    expect(marginSignOf({kind: 'replace', penEditId: 'a', penEditNumber: null})).toEqual({type: 'number', label: '?'});
-    expect(marginSignOf({kind: 'insert', penEditId: 'a', penEditNumber: null, penEditHere: true})).toEqual({type: 'number', label: '•'});
-    expect(marginSignOf({kind: 'replace', penEditId: 'a', penEditNumber: 5, letter: true})).toEqual({type: 'number', label: '5'});
+    const sign = (change: Partial<Change>) => marginSignOf(change as Change);
+    expect(sign({kind: 'insert', owner: {penEditId: 'a', number: 3}})).toEqual({type: 'number', label: '3'});
+    expect(sign({kind: 'replace', owner: {penEditId: 'a', number: null}})).toEqual({type: 'number', label: '?'});
+    expect(sign({kind: 'newParagraph', owner: {penEditId: 'a', number: null, here: true}})).toEqual({type: 'number', label: '•'});
+    expect(sign({kind: 'replace', owner: {penEditId: 'a', number: 5}, letter: true})).toEqual({type: 'number', label: '5'});
   });
 
   it('gives every other change the shape of its mark', () => {

@@ -93,7 +93,7 @@ export type CrossingOptions = {
   lookup?: Map<string, RecordPart>;
   /** This file's blocks in the aside area: left out, counted as set aside, not missing. */
   aside?: Set<number>;
-  /** The level of a heading without `#`s (Settings → Outline); 1 when not given. */
+  /** The level of a heading without `#`s (Settings → Structure); 1 when not given. */
   defaultLevel?: HeadingLevel;
 };
 

@@ -1,4 +1,4 @@
-// The light controls of the Outline (technical-design-outline-sections.md §3.1): text choices and
+// The light controls (technical-design-outline-sections.md §3.1): text choices and
 // the action bar with its ⋯ row.
 import React from 'react';
 import {Text} from 'react-native';

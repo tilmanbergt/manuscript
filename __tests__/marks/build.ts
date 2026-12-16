@@ -150,6 +150,21 @@ export function arc(x1: number, x2: number, y: number, bulge: 'down' | 'up', sag
 }
 
 /**
+ * A hand-drawn arc ‿ deeper on one side: from (x1, y1) to (x2, y2), its lowest point `sag` below
+ * the chord at x `deepX`, the curve flat at both sides of it.
+ */
+export function unevenArc(from: Pt, to: Pt, deepX: number, sag: number, steps = 32): Drawn {
+  const points: Pt[] = [];
+  for (let index = 0; index <= steps; index += 1) {
+    const x = from.x + ((to.x - from.x) * index) / steps;
+    const chordY = from.y + ((to.y - from.y) * index) / steps;
+    const t = x <= deepX ? (x - from.x) / (deepX - from.x) : (to.x - x) / (to.x - deepX);
+    points.push({x, y: chordY + sag * Math.sin((t * Math.PI) / 2)});
+  }
+  return [round(points)];
+}
+
+/**
  * A circle at (cx, cy) with radius r, drawn once around; `fill` adds what is written inside it:
  * a dot ('.'), a comma (','), two dots (':').
  */

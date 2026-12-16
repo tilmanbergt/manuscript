@@ -14,6 +14,7 @@ import {
   readParagraphMark,
   readSlash,
   replaceVerticalsReading,
+  strikePoints,
   strikeReading,
   verticalsFor,
 } from './pass1';
@@ -290,6 +291,8 @@ export type PageResult = {
 
 export const REPLACE_WITHOUT_TEXT =
   'Replace mark without new text: write the new words right after it, lasso them and tap Insertion or Replacement. (A strike with two short verticals and no text deletes exactly what is between them.)';
+export const CARET_WITHOUT_TEXT =
+  'Caret without text: write the new words right after it, lasso them and tap Insertion, or put a small circle with the punctuation mark between its legs.';
 export const DUPLICATE_STRIKE = 'This marker duplicates text already covered by another recognized marker.';
 export const NO_GEOMETRY = 'No usable page-coordinate marker geometry was available.';
 
@@ -389,7 +392,8 @@ export function resolvePage(
     shapeRefused.push(refusedFor(reading.strokes, reason, [reading]));
   }
 
-  // 2. A ∧ or V with a filled circle between its legs (punctuation) or a cross at its tip (space).
+  // 2. A ∧ or V with a filled circle between or just past its legs (punctuation) or a cross at its
+  // tip (space); a bare one without text goes to To decide.
   const carets = findCarets(free());
   for (const caret of carets) {
     if (caret.legs.some(leg => consumed.has(leg.id))) {
@@ -402,7 +406,12 @@ export function resolvePage(
     }
     const reading = readAtCaret(caret, free());
     if (reading.kind !== 'punct' && reading.kind !== 'space') {
-      // An empty circle is the caret's number place: an ordinary caret, which needs tagged text.
+      // A caret with tagged text is a linked mark and never free here: this one has no text and
+      // no filled circle (an empty circle is only its number place). It goes to To decide rather
+      // than vanish.
+      use(reading.strokes);
+      log('bareCaret', {markerNums: refs(reading.strokes).map(ref => ref.numInPage), tip});
+      shapeRefused.push(refusedFor(reading.strokes, CARET_WITHOUT_TEXT, [reading]));
       continue;
     }
     use(reading.strokes);
@@ -665,7 +674,7 @@ function resolveStrikes(
     // A vertical at each end: exact bounds, also over a part of a word or a short strike (§13.4).
     const ends = verticalsFor(item.stroke, pool);
     const exact = ends.length === 2 ? ends.map(stroke => stroke.rect) : null;
-    const shapeRefusal = exact && isShortStrikeRect(item.stroke.rect) ? null : strikeShapeRefusal(item.stroke.rect);
+    const shapeRefusal = exact && isShortStrikeRect(item.stroke.rect) ? null : strikeShapeRefusal(item.stroke.rect, strikePoints(item.stroke));
     const placed = placeStrike(item.stroke, views, shapeRefusal, want, exact);
     log(placed.ok ? 'markerCandidate' : 'markerRejected', {
       markerNumInPage: item.numInPage,

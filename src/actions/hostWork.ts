@@ -38,6 +38,12 @@ export function startIndexFlushOnLife(): void {
   });
 }
 
-export function hostWorkSnapshot(): Record<string, number | boolean> {
+export function hostWorkSnapshot(): Record<string, unknown> {
   return queue.snapshot();
+}
+
+/** The plugin's own host job running now (label, how long it has run) and how many wait: for the timings. */
+export function hostWorkNow(): {job: string | null; jobMs: number | null; queued: number} {
+  const running = queue.runningJob();
+  return {job: running?.label ?? null, jobMs: running?.ms ?? null, queued: queue.queued};
 }

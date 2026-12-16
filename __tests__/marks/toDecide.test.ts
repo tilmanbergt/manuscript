@@ -1,4 +1,4 @@
-import type {RecognizedEditOperation} from '../../src/domain/markerTypes';
+import type {Change} from '../../src/domain/markerTypes';
 import {resolvePage} from '../../src/domain/marks/pass2';
 import {
   isIgnored,
@@ -9,7 +9,7 @@ import {
   unclearItems,
   withIgnored,
 } from '../../src/domain/marks/toDecide';
-import {at, caret, hand, loop, page, sideways, slash, step, strike, textbox, view, type Drawn} from './build';
+import {at, caret, circle, hand, loop, page, path, sideways, slash, step, strike, textbox, view, type Drawn} from './build';
 
 /**
  * Building To decide (technical-design-mark-dialogue.md §5.2, §13.3 Q5–Q7): from a page's strokes
@@ -31,7 +31,21 @@ type Case = {name: string; strokes: Drawn[]; box?: typeof A; items: Array<{summa
 const speck = (cx: number, cy: number): Drawn => [[{x: cx, y: cy}, {x: cx + 1, y: cy + 1}, {x: cx + 2, y: cy}]];
 const iDot = (cx: number, cy: number): Drawn => [[{x: cx, y: cy}, {x: cx + 1, y: cy + 6}, {x: cx + 2, y: cy + 12}]];
 
+// A flat ∧ under the line's end, its tip 18 px above the textbox's bottom (seen on the device, #96).
+const FLAT_CARET: Drawn = [path([[x(30) - 50, 282], [x(30), 230], [x(30) + 30, 263], [x(30) + 67, 277]])];
+
 const CASES: Case[] = [
+  {
+    name: 'a caret without text or circle is one item, not left out (#96)',
+    strokes: [FLAT_CARET],
+    items: [{summary: 'Insert', strokes: [2], reason: 'Caret without text'}],
+  },
+  {
+    name: 'a caret with an empty circle (its number place) but no text is one item with its circle',
+    strokes: [caret('up', {x: x(7) + 9, y: 236}, 44), circle(x(7) + 9, 264, 9)],
+    items: [{summary: 'Insert', strokes: [2, 3], reason: 'Caret without text'}],
+  },
+  {name: 'a flat caret with the punctuation circle below its legs is no item: it is punctuation', strokes: [FLAT_CARET, circle(x(30) - 6, 312, 31, ',')], items: []},
   {name: 'a speck on the text is not listed (review-speed §14)', strokes: [speck(x(5), MID)], items: []},
   {name: 'two specks on the text are not listed', strokes: [speck(x(5), MID), speck(x(20), MID - 10)], items: []},
   {name: 'handwriting beside the text is not listed', strokes: [hand('note', 20, 100), hand('later', 300, 600)], items: []},
@@ -132,25 +146,21 @@ describe('To decide from a page', () => {
 });
 
 describe('a change left out (§13.3 Q5)', () => {
-  const operation = (penEditId?: string): RecognizedEditOperation => ({
+  const TEXT = 'the big red car';
+  const change = (penEditId?: string): Change => ({
     id: 'op',
     kind: 'closeUp',
-    markerUuid: 's4',
-    markerNumInPage: 4,
-    consumedMarkerNums: [4],
-    targetTextboxUuid: 'tb1',
-    targetTextboxNumInPage: 1,
+    uuid: 'tb1',
+    numInPage: 1,
     lineIndex: 0,
-    summary: 'Close up · red|car',
-    detail: '',
-    words: [],
-    textStart: 11,
-    ...(penEditId ? {penEditId, penEditNumber: 3} : {}),
+    range: {kind: 'replace', start: 11, end: 12, replacementText: '', joins: true},
+    strokes: [4],
+    ...(penEditId ? {owner: {penEditId, number: 3}} : {}),
   });
   const points = {4: [100, 240, 140, 250, 180, 240]};
 
   it('a linked one: place open at its place', () => {
-    expect(leftOutItem(operation('pe-3'), 'Another change at its gap.', points)).toMatchObject({
+    expect(leftOutItem(change('pe-3'), 'Another change at its gap.', points, TEXT)).toMatchObject({
       kind: 'placeOpen',
       penEditId: 'pe-3',
       number: 3,
@@ -160,8 +170,9 @@ describe('a change left out (§13.3 Q5)', () => {
   });
 
   it('a plain one: unclear, its strokes removable', () => {
-    expect(leftOutItem(operation(), 'Another change at its gap.', points)).toMatchObject({
+    expect(leftOutItem(change(), 'Another change at its gap.', points, TEXT)).toMatchObject({
       kind: 'unclear',
+      summary: 'Close up',
       reason: 'Another change at its gap.',
       removableNums: [4],
       strokes: [points[4]],
@@ -205,7 +216,7 @@ describe('what To decide offers (§5.3)', () => {
     const [item] = unclearItems(resolvePage(strokes, views).refused, strokesById(strokes), views);
     const [option] = decideOptions(item.readings, views, new Map([['s1', 1]]));
     expect(option).toMatchObject({label: 'One letter', reason: expect.stringContaining('one letter'), at: {start: 18, end: 19}, text: TEXT});
-    expect(option.draft?.range).toEqual({kind: 'delete', start: 18, end: 19});
+    expect(option.change?.range).toEqual({kind: 'delete', start: 18, end: 19});
   });
 
   it('shows a place with its edges moved, and the text as it will read', () => {

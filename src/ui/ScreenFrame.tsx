@@ -47,6 +47,8 @@ export interface FramePrimary {
 export interface FrameStatus {
   text: string;
   kind?: 'info' | 'error';
+  /** A × after the text puts the message away. */
+  onDismiss?: () => void;
 }
 
 interface Props {
@@ -63,6 +65,8 @@ interface Props {
     | {title: string; text: string}
     | {title: string; marks: true; firstStart?: boolean; onFirstStartDone?: () => void; onCheatSheet?: () => void};
   onClose?: () => void;
+  /** Close waits (a text being typed or a question open that must be finished or cancelled first). */
+  closeDisabled?: boolean;
   status?: FrameStatus | null;
   primary?: FramePrimary;
   /** Shown right before the primary button. */
@@ -80,6 +84,7 @@ export default function ScreenFrame({
   actions,
   help,
   onClose,
+  closeDisabled = false,
   status,
   primary,
   accessory,
@@ -131,7 +136,7 @@ export default function ScreenFrame({
             />
           ))}
           {help && <PillButton label="?" accessibilityLabel="Help" onPress={() => setHelpOpen(true)} />}
-          {onClose && <PillButton label="Close" onPress={onClose} />}
+          {onClose && <PillButton label="Close" onPress={onClose} disabled={closeDisabled} />}
         </View>
       </View>
       <View style={styles.body}>
@@ -165,6 +170,11 @@ export default function ScreenFrame({
           accessibilityLiveRegion="polite">
           {status?.text ?? ''}
         </Text>
+        {status?.onDismiss ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Dismiss the message" onPress={status.onDismiss} style={styles.dismiss}>
+            <Text style={styles.dismissText}>×</Text>
+          </Pressable>
+        ) : null}
         {accessory}
         {primary && (
           <PillButton
@@ -238,6 +248,16 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: FONT.small,
     color: COLORS.muted,
+  },
+  dismiss: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dismissText: {
+    fontSize: FONT.large,
+    color: COLORS.text,
   },
   statusError: {
     color: COLORS.text,

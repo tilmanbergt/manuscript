@@ -1,10 +1,9 @@
-import {spaceRefusal, spaceSnippet} from '../../src/domain/spaceMark';
+import {spaceRefusal} from '../../src/domain/spaceMark';
 import {
   capsAvailable,
   composeSwap,
   startsSentence,
   swapParts,
-  swapSummary,
 } from '../../src/domain/swapText';
 import {SPLIT_SIGN} from '../../src/domain/paragraphMarks';
 import {analyzeStepMark, isSecondUpright, analyzeCaret} from '../../src/domain/marks/shapes/caret';
@@ -143,7 +142,6 @@ describe('insert-space mark: ∧ or V with a cross', () => {
     expect(spaceRefusal('end.Next', 4)).toBeNull();
     expect(spaceRefusal('this word', 4)).toBe('There is already a space here.');
     expect(spaceRefusal('word', 0)).not.toBeNull();
-    expect(spaceSnippet('a thisword b', 6)).toBe('a this|word b');
   });
 });
 
@@ -295,10 +293,6 @@ describe('swap text', () => {
     expect(swapParts('I', ' ', 'often', true, true)).toBe('Often I');
     expect(swapParts('NASA', ' ', 'says', true, true)).toBe('Says NASA');
     expect(capsAvailable('the', 'big', true)).toBe(false);
-  });
-
-  it('summarizes the two parts', () => {
-    expect(swapSummary('big', 'red')).toBe('"big" ⇄ "red"');
   });
 });
 

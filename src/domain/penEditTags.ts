@@ -28,11 +28,12 @@ export function isNoteKind(kind: string): kind is NoteKind {
 /**
  * What a tagged page element is: the badge at the snippet (its shape is the entry's anchor on the
  * page) and its number, the badge at the mark and its number, and the user's own strokes the tag
- * marked: the snippet's handwriting and the replace mark.
+ * marked: the snippet's handwriting, the replace mark, and the brackets and sign around text in
+ * brackets (`frame`, technical-design-bracket-text.md), which go and stay with the handwriting.
  */
-export type PenEditRole = 'snippet' | 'snippetnum' | 'markring' | 'marknum' | 'stroke' | 'mark';
+export type PenEditRole = 'snippet' | 'snippetnum' | 'markring' | 'marknum' | 'stroke' | 'mark' | 'frame';
 
-const ROLES: readonly PenEditRole[] = ['snippet', 'snippetnum', 'markring', 'marknum', 'stroke', 'mark'];
+const ROLES: readonly PenEditRole[] = ['snippet', 'snippetnum', 'markring', 'marknum', 'stroke', 'mark', 'frame'];
 
 export const PEN_EDIT_USERDATA_PREFIX = 'tbh:pe:';
 
