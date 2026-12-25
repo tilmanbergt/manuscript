@@ -48,7 +48,7 @@ stored in the plugin: the note itself holds the pages and their links.
   its `userData`, replaced by delete and insert. This is the same way `supernote/noteTitles.ts`
   writes titles. `PluginNoteAPI.insertTextLink` can't carry `userData` and needs the page open, so
   neither plugin uses it. Kept GTD links to other files' first page (`destPage` 0); a link to a
-  page of the same note is unproven (§8).
+  page of the same note works the same (Tilman); checked with the first build (§8).
 
 ## 3. How it works for the user (first version)
 
@@ -157,6 +157,21 @@ for 30 days as after any such Drop.
 - The outline is read in the background once the Review's own page checks are done, so the signs come
   without a tap. From the cache they show at once.
 
+### 5.6 Lasso Join and Split keep the block id (#113)
+
+Part of this feature (Tilman), as links would lose their section otherwise. `textboxEdits.ts` writes
+the new textboxes with `insertText`, which carries no `userData`. It uses the shared insert (S1)
+instead: Join keeps the tag of its first textbox, Split gives it to the first piece (`pieceTag`, as
+Clean up does). A link to a later textbox of a Join finds no section any more, and the tab says so.
+
+### 5.7 Text and edits on thinking pages
+
+They work as on every page: tagging, Insertion or Replacement, "Insert right here", brackets, marks and
+Apply go by page and never ask whether it is in the aside area. Nothing to build. New textboxes there
+belong to the thinking page by position. As on every page, Apply moves textboxes that are in the way
+of longer text, but not free handwriting, nor the links. Only a title that grows to a second line can
+run into the links.
+
 ## 6. Simplifications of existing code
 
 Each is a commit of its own before the feature, without a change for the user.
@@ -183,20 +198,12 @@ brings Set aside back, it is a part named "Set aside" beside the thinking pages.
 | Status choice for open and archived | paragraph status |
 | Entry in ☰ and in NOTE's table of contents | aside divider and its title |
 
-## 8. Device check first
+## 8. Links: checked with the first build
 
-One hidden test button under Diagnostics, before anything else is built. It decides whether §5.3 holds:
-
-1. A link element (category 0, linkType 0) to a page of the same note opens that page; is `destPage`
-   counted from 0 or 1?
-2. Its `userData` survives save, close and reopen, and a lasso move.
-3. After a page is inserted before the target in NOTE: does NOTE correct the link by itself?
-4. Can it be erased and moved like a link made by hand?
-5. How long does inserting eight links in one call take?
-
-If linkType 0 doesn't work through the file API, linkType 1 with the note's own path is the
-alternative (Kept GTD's proven form). If the target page can't be set, the links open the note only;
-then the design comes back to Tilman.
+A link to a page of the same note works like one to another file (Tilman, 2026-12-25), so there is no
+probe beforehand. The first device test looks at: the link opens the right page (`destPage` counted
+from 0 or 1), its `userData` survives save and reopen, and whether NOTE corrects a link by itself when
+a page is inserted before its target.
 
 ## 9. Too complicated for the first version
 
@@ -204,7 +211,7 @@ then the design comes back to Tilman.
 |---|---|---|---|
 | Put its text into the essay by the plugin | inserts across pages, lays them out again, meets handwriting in the way; it is the engine of #77 with a new screen | lasso copy and paste, then Archived | with #77; the tags (`c: 1`) are there already |
 | T1 as a sign and link on the essay page itself | it would have to move with its paragraph at every apply and Clean up, counts as handwriting in the way, and the margin is narrow | T1 in the Review's margin; ☰ | after #109, which moves things with their paragraph |
-| Add a comment to an existing thinking page | needs free space among handwriting | link the section to it; copy the comment with the lasso | own small feature, if missed |
+| Add a comment to an existing thinking page | needs free space among handwriting | link the section to it; copy the comment with the lasso | not needed (Tilman) |
 | Rename, remove link, add a page, delete in the Thinking tab | NOTE does all of it on the page itself | edit, erase, insert or delete a page in NOTE | not planned |
 | Opening the Thinking tab from the toolbar | second rule for where Manuscript opens | row framed in the tab | if missed |
 
@@ -221,6 +228,7 @@ then the design comes back to Tilman.
 | `supernote/noteLinkElements.ts` (new) | the link builder |
 | `actions/titleSync.ts`, `pageRewrite.ts`, `importLinking.ts` | S3, `syncLinks` |
 | `actions/editMarkerDrop.ts` | S2 |
+| `actions/textboxEdits.ts` | §5.6 |
 | `actions/thinkingPages.ts` (new) | §5.1 |
 | `actions/rewriteCheck.ts` | our links are not handwriting in the way |
 | `screens/manuscript/*` | §5.5; `ManuscriptScreen` one more tab |
@@ -228,8 +236,8 @@ then the design comes back to Tilman.
 
 ## 11. Steps
 
-1. Device check (§8).
-2. S1, S2, S3.
+1. S1, S2, S3.
+2. Lasso Join and Split keep the block id (§5.6, #113).
 3. Pages, links and their sync; comment panel and paragraph panel. Usable from here on: ☰ lists the
    pages.
 4. Margin signs and Thinking tab.
@@ -238,6 +246,8 @@ then the design comes back to Tilman.
 ## 12. Test plan
 
 Jest:
+- `textboxEdits`: Join and Split keep the block id (#113).
+- Review and Apply on a thinking page: an insertion as a new textbox, an edit of a textbox.
 - `blockTag`: new fields read and written; a tag without them unchanged.
 - `noteRegions`: thinking title starts the area; pasted title in the text doesn't; a copied thinking page
   stays outside the text; the last title moved up on purpose does start it.
@@ -253,8 +263,8 @@ Jest:
 - Screens: the comment's question, the panel's list, the tab, the signs with one and three pages.
 
 Device (in the issue with the build): make a page from a comment and from a section; follow the
-links; Clean up and add a page before, follow again; copy a textbox into the essay and export; archive and
-open again; delete the page in NOTE.
+links; Clean up and add a page before, follow again; copy a textbox into the essay and export; insert
+handwriting as a textbox on the thinking page and edit it with marks; archive and open again; delete the page in NOTE.
 
 ## 13. Quality (`QUALITY-STANDARDS.md` §9)
 
@@ -269,11 +279,10 @@ open again; delete the page in NOTE.
   switched on, handwriting stored 30 days.
 - Host calls: none more on opening except the background scan; links are written only when wrong.
 
-## 14. Open points for Tilman
+## 14. Open points
 
-1. **Title of a new page**: the section's title ("T1 · The first steps"), changed in NOTE if wanted.
-   Suggested, because it needs no typing. The alternative is the comment's first words.
-2. **The left-out list (§9)**, above all T1 on the essay page itself: fine to start without?
-3. **#113** (lasso Join and Split lose the block id) would make links lose their section. Suggested: do it
-   before or together with this feature.
-4. **Version**: suggested 0.7.0, after headings and layout (0.6.0), which change the same files.
+- **Title of a new page**: suggested "T1 · " and the title of its section; asked again.
+- **Version**: 0.6.0 or 0.7.0; asked.
+
+Decided (Tilman, 2026-12-25): start without T1 on the essay page itself; #113 is part of this; no link
+probe beforehand; adding comments to existing thinking pages is not needed.
