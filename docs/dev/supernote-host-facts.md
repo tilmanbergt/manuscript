@@ -66,6 +66,9 @@ Library: `sn-plugin-lib` 0.2.3.
   `userData`. `controlTrailNums` from `getTitles` don't always name the page's element numbers, so
   the plugin matches a title to its textbox by their rectangles. Whether NOTE keeps a title's
   `userData` through saves and edits is checked on the device.
+- **A textbox under a title is locked on the page** (reported from the device): its text can't be edited
+  until the title is removed, and pen marks on it are no use there. The plugin can still change it
+  through the file API.
 - **Pictures:** `PluginNoteAPI.insertImage(path)` puts a PNG (or JPG) into the open page; the
   host checks that the file exists, and where the picture lands is its choice (the middle of the page)
   (`supernote/noteImage.ts`, the cheat sheet). The file is written to the plugin's own folder

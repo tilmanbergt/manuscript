@@ -62,8 +62,8 @@ stored in the plugin: the note itself holds the pages and their links.
    Level it lists "Thinking pages": each open one with "Go to the page ›", then "New thinking page"
    and "Link to a thinking page…" (a list of the note's open ones; a tap writes the link). A paragraph
    links itself, a heading its section.
-3. **On the page.** Title on top ("T1 · The first steps", the section's title, changed in NOTE like
-   any text), under it the links, then the comment's text, then free space. A link is removed by
+3. **On the page.** Title on top ("T1 · The first steps", the section's title, changed in the
+   Review like any heading, #119: under its NOTE title it can't be edited on the page), under it the links, then the comment's text, then free space. A link is removed by
    erasing it, a thinking page by deleting its page: both in NOTE, no buttons in the plugin.
 4. **In the Review.** T1 stands in the left margin beside the linked heading or paragraph. The margin
    is one tap area already, so the sign needs no touch handling of its own.
@@ -212,7 +212,7 @@ a page is inserted before its target.
 | Put its text into the essay by the plugin | inserts across pages, lays them out again, meets handwriting in the way; it is the engine of #77 with a new screen | lasso copy and paste, then Archived | with #77; the tags (`c: 1`) are there already |
 | T1 as a sign and link on the essay page itself | it would have to move with its paragraph at every apply and Clean up, counts as handwriting in the way, and the margin is narrow | T1 in the Review's margin; ☰ | after #109, which moves things with their paragraph |
 | Add a comment to an existing thinking page | needs free space among handwriting | link the section to it; copy the comment with the lasso | not needed (Tilman) |
-| Rename, remove link, add a page, delete in the Thinking tab | NOTE does all of it on the page itself | edit, erase, insert or delete a page in NOTE | not planned |
+| Rename, remove link, add a page, delete in the Thinking tab | NOTE does all of it on the page itself | the title: Edit in the Review (#119); the rest: erase, insert or delete a page in NOTE | not planned |
 | Opening the Thinking tab from the toolbar | second rule for where Manuscript opens | row framed in the tab | if missed |
 
 ## 10. Files
@@ -279,10 +279,8 @@ handwriting as a textbox on the thinking page and edit it with marks; archive an
   switched on, handwriting stored 30 days.
 - Host calls: none more on opening except the background scan; links are written only when wrong.
 
-## 14. Open points
+## 14. Decisions
 
-- **Title of a new page**: suggested "T1 · " and the title of its section; asked again.
-- **Version**: 0.6.0 or 0.7.0; asked.
-
-Decided (Tilman, 2026-12-25): start without T1 on the essay page itself; #113 is part of this; no link
-probe beforehand; adding comments to existing thinking pages is not needed.
+Tilman, 2026-12-25: a new page's title is "T1 · " and the title of its section; the feature goes into
+0.6.0; start without T1 on the essay page itself; #113 is part of this; no link probe beforehand; adding
+comments to existing thinking pages is not needed. Order within 0.6.0: `technical-design-0.6.0-together.md`.
