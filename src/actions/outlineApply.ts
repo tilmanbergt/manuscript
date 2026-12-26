@@ -1,7 +1,7 @@
 import type {Element} from 'sn-plugin-lib';
 import {withHeadingMark} from '../domain/blockTag';
-import {relevel} from '../domain/headingRule';
-import type {HeadingLevel} from '../domain/headingText';
+import {writtenHeadingText} from '../domain/headingRule';
+import {headingLevelOf, withHeadingLevel, type HeadingLevel} from '../domain/headingText';
 import {styleForLevel, type LevelStyle} from '../domain/importSettings';
 import {layoutAside, layoutNote, type NoteRebuild, type PageFrame, type Placement} from '../domain/outlineLayout';
 import type {OutlineBlock} from '../domain/outlineModel';
@@ -31,8 +31,11 @@ import {HANDWRITING_IN_THE_WAY, hasLooseHandwriting, readTouchedPages, type Rebu
 
 export type RebuildCheck = {
   layout: NoteRebuild | null;
-  /** Headings whose level changes: their new text, style and size (at their old place). */
-  levels: Map<string, LevelEdit>;
+  /**
+   * Headings written anew: a new level, or their `#`s added on a page that is rewritten anyway. Their
+   * new text, style and size (at their old place).
+   */
+  headings: Map<string, HeadingEdit>;
   aside: Map<string, Placement>;
   /** Where a new aside divider goes (after the inserted pages), or null. */
   divider: Placement | null;
@@ -44,33 +47,59 @@ export type RebuildCheck = {
   takeover: number;
 };
 
-/** A level change: the new text, the default-heading mark (`relevel`), the level's style and the new rect. */
-export type LevelEdit = {text: string; marked: boolean; style: LevelStyle; rect: Rect};
+/** A heading (or a former one) as it will be: its text, its level's style, its new rect. */
+export type HeadingEdit = {text: string; style: LevelStyle; rect: Rect};
 
 /** Below this, a new height is the same height (measuring isn't exact to the pixel). */
 const GROWN_PX = 4;
 
-/**
- * Every level change with its new text, its level's whole style (the text font included,
- * `styleForLevel`) and its size measured in that style.
- */
-async function levelEdits(blocks: OutlineBlock[], planned: PlannedOrder): Promise<Map<string, LevelEdit>> {
-  const edits = new Map<string, LevelEdit>();
+/** Whether an edit makes its textbox taller, so its page has to be laid out again. */
+function grows(block: OutlineBlock, edit: HeadingEdit): boolean {
+  return edit.rect.bottom - block.rect.bottom > GROWN_PX;
+}
+
+/** A block with its new text in its level's whole style (the text font included), measured in it. */
+async function headingEdit(block: OutlineBlock, text: string, level: number): Promise<HeadingEdit> {
+  const style = styleForLevel(getSettings().import.structure, level);
+  const height = await estimateTextboxHeight(text, block.rect.right - block.rect.left, style.fontSize, style.fontPath);
+  return {text, style, rect: {...block.rect, bottom: block.rect.top + Math.ceil(height)}};
+}
+
+/** The headings the plan changes. */
+async function plannedEdits(blocks: OutlineBlock[], planned: PlannedOrder): Promise<Map<string, HeadingEdit>> {
+  const edits = new Map<string, HeadingEdit>();
   const staying = new Set(planned.order.map(block => block.key));
-  const settings = getSettings();
-  const structure = settings.import.structure;
-  const context = {defaultLevel: settings.outline.defaultHeadingLevel};
   for (const block of blocks) {
     const change = planned.levels.get(block.key);
-    if (!change || !staying.has(block.key)) {
-      continue;
+    if (change && staying.has(block.key)) {
+      edits.set(block.key, await headingEdit(block, withHeadingLevel(block.text, change.to as 0 | HeadingLevel), change.to));
     }
-    const {text, marked} = relevel(block.text, change.to as 0 | HeadingLevel, context);
-    const style = styleForLevel(structure, change.to);
-    const height = await estimateTextboxHeight(text, block.rect.right - block.rect.left, style.fontSize, style.fontPath);
-    edits.set(block.key, {text, marked, style, rect: {...block.rect, bottom: block.rect.top + Math.ceil(height)}});
   }
   return edits;
+}
+
+/**
+ * Headings without `#`s on the pages the plan writes anyway get them now. One that would grow is
+ * left alone on a page that isn't laid out again (`rebuilt`): the user asked for no change there.
+ */
+async function missingHashes(
+  order: OutlineBlock[],
+  edits: Map<string, HeadingEdit>,
+  pages: Set<number>,
+  rebuilt: Set<number>,
+): Promise<Map<string, HeadingEdit>> {
+  const added = new Map<string, HeadingEdit>();
+  for (const block of order) {
+    const plain = block.kind === 'heading' && !block.placeholder && headingLevelOf(block.text) === 0;
+    if (!plain || edits.has(block.key) || !pages.has(block.page)) {
+      continue;
+    }
+    const edit = await headingEdit(block, writtenHeadingText(block.text, block.level as HeadingLevel), block.level as number);
+    if (rebuilt.has(block.page) || !grows(block, edit)) {
+      added.set(block.key, edit);
+    }
+  }
+  return added;
 }
 
 /** Reads the touched pages and says what stands in the way of the rebuild. */
@@ -84,16 +113,7 @@ export async function checkRebuild(
   const area = await pageArea(notePath, blocks);
   const frame: PageFrame = {top: area.top, bottom: area.bottom};
   const layoutSettings = getSettings().layout;
-  const levels = await levelEdits(blocks, planned);
-  // A heading that grows lays its page out again; one that shrinks keeps its place.
-  const heights = new Map(
-    [...levels]
-      .filter(([key, edit]) => {
-        const block = blocks.find(item => item.key === key);
-        return !!block && edit.rect.bottom - block.rect.bottom > GROWN_PX;
-      })
-      .map(([key, edit]) => [key, edit.rect.bottom - edit.rect.top]),
-  );
+  const edits = await plannedEdits(blocks, planned);
   // Whether a block starts a page, and is a heading kept with the block after it, goes by its planned level.
   const layoutBlocks = blocks.map(block => {
     const level = planned.levels.get(block.key)?.to ?? block.level;
@@ -107,21 +127,37 @@ export async function checkRebuild(
   // Set aside before the divider existed: the divider gets a page of its own before the area.
   const legacy = blocks.some(block => block.aside) && !blocks.some(block => block.kind === 'aside');
   const planAside = planned.order.findIndex(block => block.aside);
-  const layout = layoutNote(
-    layoutBlocks,
-    planned.order.map(block => block.key),
-    planAside >= 0 ? planAside : planned.order.length,
-    frame,
-    pageCount,
-    heights,
-    legacy,
-  );
+  const layOut = (headings: Map<string, HeadingEdit>) =>
+    layoutNote(
+      layoutBlocks,
+      planned.order.map(block => block.key),
+      planAside >= 0 ? planAside : planned.order.length,
+      frame,
+      pageCount,
+      // A heading that grows lays its page out again; one that shrinks keeps its place.
+      new Map(
+        blocks.flatMap(block => {
+          const edit = headings.get(block.key);
+          return edit && grows(block, edit) ? [[block.key, edit.rect.bottom - edit.rect.top] as const] : [];
+        }),
+      ),
+      legacy,
+    );
   const removedPages = [...planned.aside, ...planned.deleted].map(
     block => block.page,
   );
+  const editPages = blocks.filter(block => edits.has(block.key)).map(block => block.page);
+  const planOnly = layOut(edits);
+  const added = await missingHashes(
+    planned.order,
+    edits,
+    new Set([...(planOnly?.pages ?? []), ...removedPages, ...editPages]),
+    new Set(planOnly?.pages ?? []),
+  );
+  const headings = new Map([...edits, ...added]);
+  const layout = added.size > 0 ? layOut(headings) : planOnly;
   const rebuilt = new Set([...(layout?.pages ?? []), ...removedPages]);
-  const levelPages = blocks.filter(block => levels.has(block.key)).map(block => block.page);
-  const pages = [...new Set([...rebuilt, ...levelPages])].sort((a, b) => a - b);
+  const pages = [...new Set([...rebuilt, ...editPages])].sort((a, b) => a - b);
   const lastPage = pageCount - 1 + (layout?.insertCount ?? 0) + (layout?.appendCount ?? 0);
   // The first set aside of a note without aside area starts it with the divider.
   const newDivider = planned.aside.length > 0 && !blocks.some(block => block.aside);
@@ -150,7 +186,7 @@ export async function checkRebuild(
   );
   blockers.push(...read.blockers);
   const takeover = read.takeover;
-  return {layout, levels, aside, divider, pages, frame, blockers, takeover};
+  return {layout, headings, aside, divider, pages, frame, blockers, takeover};
 }
 
 /**
@@ -184,7 +220,7 @@ export async function applyOutlinePlan(
   const placements = new Map([...(check.layout?.placements ?? []), ...check.aside]);
   const removed = new Set(planned.deleted.map(block => block.key));
   const changed = blocks.filter(
-    block => placements.has(block.key) || removed.has(block.key) || check.levels.has(block.key),
+    block => placements.has(block.key) || removed.has(block.key) || check.headings.has(block.key),
   );
   // Pages before the aside area first (text that grew, a divider of its own), then at the end.
   const insertCount = check.layout?.insertCount ?? 0;
@@ -213,9 +249,9 @@ export async function applyOutlinePlan(
           add(inserts, check.divider.page, asideDividerInsert(check.divider));
         }
         for (const block of changed) {
-          const element = withLevel(
+          const element = withHeading(
             found.get(block.key) as TextElement,
-            removed.has(block.key) ? undefined : check.levels.get(block.key),
+            removed.has(block.key) ? undefined : check.headings.get(block.key),
             now,
           );
           const place = placements.get(block.key);
@@ -242,7 +278,7 @@ export async function applyOutlinePlan(
 
   const moves = [...planned.marks.values()].filter(mark => mark === 'moved').length;
   const counts = [
-    check.levels.size > 0 ? `${plural(check.levels.size, 'heading level')} changed` : null,
+    planned.levels.size > 0 ? `${plural(planned.levels.size, 'heading level')} changed` : null,
     moves > 0 ? `${plural(moves, 'block')} moved` : null,
     planned.aside.length > 0 ? `${planned.aside.length} set aside` : null,
     planned.deleted.length > 0 ? `${planned.deleted.length} deleted` : null,
@@ -252,14 +288,17 @@ export async function applyOutlinePlan(
   return {message: `${counts.join(', ')} on ${plural(check.pages.length, 'page')}.`, backupPath};
 }
 
-/** The textbox with its heading's new level: text, mark, size, weight and height; as it was without one. */
-function withLevel(element: TextElement, edit: LevelEdit | undefined, now: Date): TextElement {
+/**
+ * The textbox as its heading edit wants it: text, size, weight and height, without the mark (the text
+ * says what it is); as it was without an edit.
+ */
+function withHeading(element: TextElement, edit: HeadingEdit | undefined, now: Date): TextElement {
   if (!edit) {
     return element;
   }
   return {
     ...element,
-    userData: withHeadingMark(typeof element.userData === 'string' ? element.userData : null, edit.marked, now) ?? element.userData,
+    userData: withHeadingMark(typeof element.userData === 'string' ? element.userData : null, false, now) ?? element.userData,
     textBox: {
       ...element.textBox,
       textContentFull: edit.text,

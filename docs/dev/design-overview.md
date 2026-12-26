@@ -386,9 +386,10 @@ all ask it whether a textbox is a heading and of which level; the look never dec
 `#`s in the text (`domain/headingText.ts`; the import writes `## Methods` into the textbox); the
 block tag's default-heading mark `d` (default level, no `#`s); a record made before headings kept
 their `#`s (`sourceBlocks.ts` `legacyHeadingLevel`); a NOTE title over it (`covers`, default
-level). `relevel` changes a level: ¶ drops `#`s and mark, a text with `#`s keeps the `#` form, one
-without gets the mark for the default level and `#`s for others. The write-back gives a heading
-without `#`s its level's `#`s in the file (`fileHeadingText`).
+level). Whatever Manuscript writes as a heading has its `#`s: a new level is
+`headingText.ts` `withHeadingLevel`; Clean up, the linked file and the Outline's pages give a
+heading without `#`s its level's (`writtenHeadingText`), and the mark goes then. The Outline does so
+on the pages a plan writes anyway, except where the heading would grow on a page that isn't laid out.
 
 **NOTE titles of others are taken over** by an Outline apply and by Clean up on every page they
 rewrite: `noteTitlesPlan.ts` `planTakeover` lists the titles over textboxes (titles over

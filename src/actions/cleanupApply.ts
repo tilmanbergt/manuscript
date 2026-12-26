@@ -1,5 +1,5 @@
 import type {Element} from 'sn-plugin-lib';
-import {pieceTag} from '../domain/blockTag';
+import {pieceTag, withHeadingMark} from '../domain/blockTag';
 import {
   blocksInScope,
   cleanupRange,
@@ -10,6 +10,8 @@ import {
   pieceGroups,
   type CleanupBox,
 } from '../domain/cleanupLayout';
+import {writtenHeadingText} from '../domain/headingRule';
+import type {HeadingLevel} from '../domain/headingText';
 import {styleForLevel, type LevelStyle} from '../domain/importSettings';
 import type {Placement} from '../domain/outlineLayout';
 import type {OutlineBlock} from '../domain/outlineModel';
@@ -149,7 +151,8 @@ export async function checkCleanup(
     const head = group[0];
     const at = original.get(head.key) ?? head;
     const style = styleOf(head);
-    const text = groupText(group);
+    // A heading marked or under a NOTE title only gets its #s here, so they are measured with it.
+    const text = writtenHeadingText(groupText(group), head.kind === 'heading' ? (head.level as HeadingLevel) : 0);
     const fontSize = style?.fontSize ?? 0;
     const fitted =
       style === null
@@ -240,11 +243,15 @@ export async function applyCleanup(
           const head = at(group.blocks[0]);
           const element = found.get(head.key) as TextElement;
           const place = check.placements.get(group.pieces[0].id) as Placement;
+          const own = typeof element.userData === 'string' ? element.userData : null;
+          // The #s are in a heading's text now: its mark goes.
+          const userData = head.kind === 'heading' ? withHeadingMark(own, false, now) : own;
           // One block that stays one textbox on its page is changed in place.
           if (group.blocks.length === 1 && group.pieces.length === 1 && place.page === head.page) {
             const style = styled(element, group.style);
             add(modify, head.page, {
               ...element,
+              userData: userData ?? element.userData,
               textBox: {
                 ...element.textBox,
                 textContentFull: group.pieces[0].text,
@@ -259,7 +266,6 @@ export async function applyCleanup(
           for (const block of group.blocks) {
             add(remove, at(block).page, (found.get(block.key) as TextElement).numInPage);
           }
-          const userData = typeof element.userData === 'string' ? element.userData : null;
           group.pieces.forEach((piece, index) => {
             const target = check.placements.get(piece.id) as Placement;
             add(inserts, target.page, {

@@ -116,6 +116,8 @@ describe('outline plan', () => {
       {kind: 'level', key: 'A', level: 2, withSubheadings: false},
     ]);
     expect(made.order[1]).toMatchObject({kind: 'heading', level: 3, text: '### x'});
+    // The default level gets its #s like any other: the text says that it is a heading.
+    expect(plannedOrder(levels, [{kind: 'level', key: 'x', level: 1, withSubheadings: false}]).order[1].text).toBe('# x');
     const files = [block('F', 0, false, 's'), block('p', 0)];
     expect(plannedOrder(files, [{kind: 'level', key: 'F', level: 1, withSubheadings: false}]).levels.size).toBe(0);
     expect(

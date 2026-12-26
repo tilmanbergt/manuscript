@@ -33,8 +33,9 @@ export type BlockTag = {
   /** A title of ours over a heading: the heading's level (1–3). */
   h?: number;
   /**
-   * On a textbox: a heading at the default level without `#`s in its text
-   * (technical-design-note-title-takeover.md §3, `headingRule.ts`). Never on a piece after the first.
+   * On a textbox: a heading at the default level without `#`s in its text, taken over from a NOTE
+   * title (technical-design-note-title-takeover.md §3, `headingRule.ts`). Goes once Manuscript writes
+   * the heading, which then has its `#`s. Never on a piece after the first.
    */
   d?: 1;
   /**

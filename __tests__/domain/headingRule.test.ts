@@ -1,5 +1,5 @@
 import type {BlockTag} from '../../src/domain/blockTag';
-import {fileHeadingText, headingLevel, relevel, type HeadingContext} from '../../src/domain/headingRule';
+import {headingLevel, writtenHeadingText, type HeadingContext} from '../../src/domain/headingRule';
 
 const marked: BlockTag = {v: 1, id: 'b-1', d: 1};
 const linked: BlockTag = {v: 1, id: 'b-2', s: 's1', i: 3};
@@ -17,18 +17,9 @@ describe('heading rule', () => {
     expect(headingLevel(item, context)).toBe(level);
   });
 
-  it.each([
-    ['¶ drops #s and the mark', '## Methods', 0, {text: 'Methods', marked: false}],
-    ['a text with #s keeps the # form, even at the default level', '### Methods', 2, {text: '## Methods', marked: false}],
-    ['without #s, the default level is the mark', 'Methods', 2, {text: 'Methods', marked: true}],
-    ['without #s, another level writes #s', 'Methods', 1, {text: '# Methods', marked: false}],
-  ] as const)('relevel: %s', (_, text, level, expected) => {
-    expect(relevel(text, level, context)).toEqual(expected);
-  });
-
-  it('gives a heading without #s its #s in a file, and leaves the rest', () => {
-    expect(fileHeadingText('Methods', 2)).toBe('## Methods');
-    expect(fileHeadingText('# Methods', 2)).toBe('# Methods');
-    expect(fileHeadingText('Methods', 0)).toBe('Methods');
+  it("writes a heading without #s with its level's #s, and leaves the rest", () => {
+    expect(writtenHeadingText('Methods', 2)).toBe('## Methods');
+    expect(writtenHeadingText('# Methods', 2)).toBe('# Methods');
+    expect(writtenHeadingText('Methods', 0)).toBe('Methods');
   });
 });

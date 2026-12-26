@@ -25,7 +25,7 @@
  *   the move (`CrossingOptions`); then it is written here and is missing in its own file.
  */
 import type {BlockTag} from './blockTag';
-import {fileHeadingText, headingLevel} from './headingRule';
+import {writtenHeadingText, headingLevel} from './headingRule';
 import type {HeadingLevel} from './headingText';
 import {blockName, legacyHeadingLevel, type SourceBlock} from './sourceBlocks';
 import type {SourceRecord} from './sourceRecord';
@@ -130,7 +130,7 @@ function serialize(item: SourceItem, block: SourceBlock | undefined, text: strin
     {text, tag: item.tag, underTitle: item.underTitle},
     {defaultLevel, recordLevel: () => legacyHeadingLevel(block)},
   );
-  return fileHeadingText(text, level);
+  return writtenHeadingText(text, level);
 }
 
 function linkCounts(text: string): number[] {

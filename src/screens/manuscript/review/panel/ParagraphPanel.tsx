@@ -124,7 +124,6 @@ export default function ParagraphPanel({outline, page, numInPage, disabled, onRe
           <LevelChoice
             order={blocks}
             plan={outline.plan}
-            context={outline.headingContext}
             headingKey={block.key}
             level={ask}
             onChoose={withSubheadings => {

@@ -4,6 +4,10 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ## [Unreleased]
 
+### Changed
+
+- A heading always has its `#`s in its text now, also at the default level. A paragraph you make a heading gets them, and Clean up layout and level changes add them to older headings without `#`s on the pages they write. So a heading stays a heading when you join, split, move or type into it; before, it could turn back into a paragraph.
+
 ### Fixed
 
 - Join and Split (lasso panel) keep what Manuscript knows about a textbox: its status, its place in a linked file and its heading. The joined textbox stays the first one, and after a split the first part stays the old one. Before, all of it was lost.

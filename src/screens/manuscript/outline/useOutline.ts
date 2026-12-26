@@ -50,8 +50,6 @@ import type {PenEditEntry} from '../../../domain/penEditModel';
 
 export interface Outline {
   blocks: OutlineBlock[] | null;
-  /** How headings are told apart (`headingRule.ts`), for previews of planned levels. */
-  headingContext: HeadingContext;
   loading: boolean;
   busy: boolean;
   status: FrameStatus | null;
@@ -183,8 +181,8 @@ export function useOutline(
     return counts.size === 0 ? built : built.map(block => (counts.has(block.key) ? {...block, notes: counts.get(block.key)} : block));
   }, [headingContext, items, noteEntries, pages, statuses]);
   const planned = useMemo(
-    () => (blocks && plan.length > 0 ? plannedOrder(blocks, plan, headingContext) : null),
-    [blocks, headingContext, plan],
+    () => (blocks && plan.length > 0 ? plannedOrder(blocks, plan) : null),
+    [blocks, plan],
   );
 
   // The Review's knowledge of the pages: edits waiting on each, and pages not read yet.
@@ -338,7 +336,6 @@ export function useOutline(
 
   return {
     blocks,
-    headingContext,
     loading,
     busy,
     status,

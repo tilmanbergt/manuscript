@@ -6,8 +6,8 @@
  *
  * First match:
  * 1. `#`s at the start of the text: their level.
- * 2. The block tag's default-heading mark (`d`, a heading Manuscript took over or made without
- *    `#`s): the default level.
+ * 2. The block tag's default-heading mark (`d`, a heading taken over from a NOTE title and not
+ *    written since): the default level.
  * 3. A linked file's record (notes linked before headings kept their `#`s on the page): its level.
  * 4. Covered by a NOTE title (anyone's): the default level.
  * Otherwise a paragraph (0).
@@ -50,25 +50,10 @@ export function headingLevel(item: HeadingInputs, context: HeadingContext): 0 | 
 }
 
 /**
- * A textbox's text and default-heading mark for a new level: 0 drops the `#`s and the mark; a text
- * with `#`s keeps the `#` form; one without gets the mark for the default level and `#`s for any
- * other.
+ * A heading's text as Manuscript writes it, on the page and in a linked file: always with its
+ * level's `#`s, so it stays a heading through Join, Split, typing and moving. A text that has `#`s
+ * keeps them; a paragraph (0) stays as it is. A new level is `withHeadingLevel`.
  */
-export function relevel(
-  text: string,
-  level: 0 | HeadingLevel,
-  context: Pick<HeadingContext, 'defaultLevel'>,
-): {text: string; marked: boolean} {
-  if (level === 0) {
-    return {text: withHeadingLevel(text, 0), marked: false};
-  }
-  if (headingLevelOf(text) === 0 && level === context.defaultLevel) {
-    return {text, marked: true};
-  }
-  return {text: withHeadingLevel(text, level), marked: false};
-}
-
-/** The text as a linked file gets it: a heading without `#`s gets its level's `#`s there. */
-export function fileHeadingText(text: string, level: 0 | HeadingLevel): string {
+export function writtenHeadingText(text: string, level: 0 | HeadingLevel): string {
   return level > 0 && headingLevelOf(text) === 0 ? withHeadingLevel(text, level) : text;
 }
