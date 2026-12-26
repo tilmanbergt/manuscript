@@ -80,6 +80,7 @@ function side(item: NoteEntry, penText = '') {
         onUseAsText={calls.useAsText}
         onUpdateImage={calls.updateImage}
         onDrop={calls.drop}
+        renderMove={(text, onCancel) => <Text onPress={onCancel}>{`Where should “${text}” go?`}</Text>}
       />,
     );
   });
@@ -88,6 +89,18 @@ function side(item: NoteEntry, penText = '') {
 }
 
 describe('Notes tab', () => {
+  it('comment side: Move to a thinking page waits until it is read, then asks in place of the buttons', () => {
+    const unread = side(entry('comment')).tree;
+    const move = unread.root.findAll(node => node.props.label === 'Move to a thinking page ›')[0];
+    expect(move.props.disabled).toBe(true);
+    const {tree} = side(entry('comment'), 'What is responsibility?');
+    press(tree, 'Move to a thinking page ›');
+    expect(labels(tree)).toContain('Where should “What is responsibility?” go?');
+    expect(labels(tree)).not.toContain('Drop');
+    press(tree, 'Where should “What is responsibility?” go?');
+    expect(labels(tree)).toContain('Drop');
+  });
+
   it('comment side: Read, ‹ ›, Done ✓, Use as text ›, Drop asks first', () => {
     const {tree, calls} = side(entry('comment'));
     expect(labels(tree)).toEqual(expect.arrayContaining(['Comment · ¶ 2', 'Belongs to', 'Not read yet.', 'Read', 'Use as text ›']));

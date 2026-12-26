@@ -1,4 +1,4 @@
-import {formatBlockTag, linkTag} from '../domain/blockTag';
+import {formatBlockTag, linkTag, parseBlockTag} from '../domain/blockTag';
 import {failedTitlesNote} from '../domain/noteTitlesPlan';
 import {plural} from '../domain/plural';
 import {linkTargets, planLinks, type LinkFix} from '../domain/thinkingLinks';
@@ -6,20 +6,21 @@ import {getSettings} from '../storage/settingsFile';
 import {deletePageElements, saveNote} from '../supernote/noteElements';
 import {insertLinks} from '../supernote/noteLinkElements';
 import {timed} from '../utils/perf';
-import {mayHaveLinks, rememberLink, rememberOutline} from './manuscriptCache';
+import {forgetOutline, mayHaveLinks, rememberLink, rememberOutline} from './manuscriptCache';
 import {scanTextBoxes} from './textboxScan';
 import {syncTitles} from './titleSync';
 
 /**
  * The elements of ours that follow the text: NOTE titles over headings and files, and the links on
  * thinking pages (technical-design-thinking-pages.md §5.3). One call puts both right after anything
- * that moves text or pages. Safe to run again; the caller saves the note afterwards.
+ * that moves text or pages. Safe to run again.
  */
 
 /**
  * Puts our links right: one whose section moved to another page or got another title is written anew
  * on its place. A link whose section is gone stays, and so do links of others. Reads the whole note,
- * so only for a note that may have links of ours. Returns how many links changed.
+ * so only for a note that may have links of ours. Saves the note when it changed some, and returns how
+ * many.
  */
 export async function syncLinks(notePath: string): Promise<number> {
   if (!mayHaveLinks(notePath)) {
@@ -28,7 +29,7 @@ export async function syncLinks(notePath: string): Promise<number> {
   const scan = await timed('links.scan', () =>
     scanTextBoxes({notePath, currentPage: null, scope: 'wholeNote', config: getSettings().export.rules}),
   );
-  const fixes = planLinks(scan.links, linkTargets(scan.items));
+  const fixes = planLinks(scan.links, linkTargets(scan.items.map(item => ({id: parseBlockTag(item.userData)?.id ?? null, text: item.text, page: item.page}))));
   if (fixes.length === 0) {
     rememberOutline(notePath, scan.scannedPages.length, scan);
     return 0;
@@ -49,7 +50,10 @@ export async function syncLinks(notePath: string): Promise<number> {
       })),
     );
   }
+  // What a scan read before has other element numbers now.
+  forgetOutline(notePath);
   rememberLink(notePath);
+  await saveNote('putting the links right');
   console.log('[OwnElements] links put right', JSON.stringify({links: scan.links.length, fixed: fixes.length}));
   return fixes.length;
 }

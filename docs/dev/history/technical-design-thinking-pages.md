@@ -1,6 +1,6 @@
 # Technical design: thinking pages
 
-Status: design, not built. Issue: #118. Screen designs:
+Status: built on `release/0.6.0`, waiting for its device test (§15: where the build differs). Issue: #118. Screen designs:
 https://claude.ai/artifact/WHnq9Kbyc1zWQe1AGSK4NN, boards 1 to 8 (the last board, putting text into the essay, is
 not part of this design, §9).
 
@@ -333,3 +333,18 @@ Tilman, 2026-12-25: a new page's title is "T1 · " and the title of its section;
 0.6.0; start without T1 on the essay page itself; #113 is part of this; no link probe beforehand.
 2026-12-26: "Move to a thinking page" is part of it, for paragraphs and comments, to new and existing pages
 (R7). Order within 0.6.0: `technical-design-0.6.0-together.md`.
+
+## 15. Where the build differs
+
+- `syncLinks` and `syncOwnElements` are in `actions/ownElements.ts`, not in `titleSync.ts`: links need the
+  scan of the whole note, titles don't. Restore titles moved there too.
+- A link's title is cut at a fixed 24 letters instead of by the link's width, so a link NOTE draws narrower isn't
+  written anew each time.
+- No `fitText`: a text that doesn't fit under the links of a new page starts that page's second one. A
+  paragraph keeps its own size, style and width.
+- `domain/thinkingPages.ts` holds the list, signs and questions, `domain/thinkingLinks.ts` only places on the page.
+- Writes run through a new `changeNote` of the Review instead of `writeNote`: pages come and go, so the note
+  is read again as after an apply.
+- The margin shows "T1" and "+1" side by side, not one below the other, so a one-line paragraph has room.
+- The way out of a thinking page for a paragraph is NOTE's lasso; Move is offered for paragraphs of the text only.
+- Text on thinking pages is never laid out again when a heading there grows.

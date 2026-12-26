@@ -1,7 +1,8 @@
 /**
  * The Manuscript card (technical-design-manuscript.md §6; canvas row "Manuscript"): one card for
- * the whole note, with three tabs (technical-design-page-workspace.md §1). Review: the page as it
+ * the whole note, with four tabs (technical-design-page-workspace.md §1). Review: the page as it
  * will read, with its changes, To decide, a paragraph's status and level, and the contents.
+ * Thinking (technical-design-thinking-pages.md §3): the note's thinking pages with their sections.
  * Files (technical-design-settings-layout-files.md §4): the linked files, Import and Export DOCX as
  * sub-screens; an empty note opens here. Settings: structure, layout with Clean up layout, export
  * rules, calibration, diagnostics. Edits first, then structure: a page with edits waiting can't be
@@ -41,11 +42,13 @@ import SettingsScreen, {type SettingsTab} from './settings/SettingsScreen';
 import ReviewTab, {reviewContext} from './review/ReviewTab';
 import {useManuscriptReview} from './useManuscriptReview';
 import {useOutline, type Outline} from './outline/useOutline';
+import ThinkingTab from './thinking/ThinkingTab';
+import {useThinking} from './thinking/useThinking';
 import {useLinkedFiles, type LinkedFiles} from './useLinkedFiles';
 import ReviewNavBar from './review/ReviewNavBar';
 import {useReviewNav} from './review/useReviewNav';
 
-type Tab = 'review' | 'files' | 'settings';
+type Tab = 'review' | 'thinking' | 'files' | 'settings';
 
 interface Props {
   onClose: () => void;
@@ -212,6 +215,13 @@ function ManuscriptCard({
     }
   }, [outline.applied]);
 
+  const thinking = useThinking({
+    review,
+    outline,
+    onChanged: useCallback(() => sourceAfterApply.current.refind(), []),
+    onGoToPage: goToPage,
+  });
+
   if (view === 'import') {
     return (
       <ImportScreen
@@ -265,6 +275,8 @@ function ManuscriptCard({
   const primary: FramePrimary | undefined =
     tab === 'files'
       ? filesPrimary(source)
+      : tab === 'thinking'
+      ? undefined
       : tab === 'settings'
       ? outlinePrimary(outline, reviewPage)
       : source.added
@@ -341,6 +353,8 @@ function ManuscriptCard({
     ? {kind: 'error' as const, text: jumpError}
     : tab === 'settings'
     ? outline.status ?? source.status ?? review.status
+    : tab === 'thinking'
+    ? (outline.status?.kind === 'error' ? outline.status : null) ?? review.status
     : tab === 'files'
     ? source.status ?? (notice ? {text: notice} : null) ?? upToDate(source, loading)
     : reviewStatus(review.status, source, focusNote, changes.readyCount, loading);
@@ -374,6 +388,7 @@ function ManuscriptCard({
         <CountTabs<Tab>
           tabs={[
             {key: 'review', label: 'Review'},
+            {key: 'thinking', label: 'Thinking', count: thinking.open.length || undefined},
             {key: 'files', label: 'Files', count: source.note?.files.length || undefined},
             {key: 'settings', label: 'Settings'},
           ]}
@@ -407,7 +422,10 @@ function ManuscriptCard({
           nav={nav}
           onGoToPage={goToPage}
           outline={outline}
+          thinking={thinking}
         />
+      ) : tab === 'thinking' ? (
+        <ThinkingTab thinking={thinking} outline={outline} openedOn={review.note?.currentPage ?? null} onReviewPage={reviewPage} />
       ) : (
         <SettingsScreen review={review} source={source} outline={outline} tab={settingsTab} onTab={setSettingsTab} />
       )}

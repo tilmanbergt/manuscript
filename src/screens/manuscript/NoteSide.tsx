@@ -5,7 +5,8 @@
  * - Comment: its handwriting large; "Read as" with Read (recognized only when asked), corrected by a tap on it;
  *   Belongs to: the page map with the note and its paragraph framed, the paragraph's first words,
  *   ‹ Paragraph above · Paragraph below ›; Done ✓ (toggles; the row greys) · Use as text › (back
- *   to "?") · Drop (the sign goes, the handwriting stays).
+ *   to "?") · Move to a thinking page › (once it is read; asks where, in place of the paragraph and
+ *   the buttons) · Drop (the sign goes, the handwriting stays).
  * - Image: its picture; Belongs to with ‹ ›; Place: Before ¶ n · After ¶ n; "Written to the file
  *   in a later version"; Update image (the picture from its strokes as they are now) · Drop.
  */
@@ -15,11 +16,12 @@ import type {NoteEntry} from '../../domain/manuscriptPages';
 import type {PenTextState} from '../../domain/markerTypes';
 import {noteRowTitle, paragraphLabel} from '../../domain/notes/noteRows';
 import type {Rect} from '../../domain/textboxModel';
+import AskInPlace from '../../ui/AskInPlace';
 import EditableText from '../../ui/EditableText';
 import PageMap from '../../ui/PageMap';
 import PillButton from '../../ui/PillButton';
 import TextLink from '../../ui/TextLink';
-import {COLORS, FONT, RADII, SPACING} from '../../ui/theme';
+import {COLORS, FONT, SPACING} from '../../ui/theme';
 import {Handwriting} from './review/panel/Handwriting';
 
 interface Props {
@@ -39,6 +41,8 @@ interface Props {
   onUseAsText: () => void;
   onUpdateImage: () => void;
   onDrop: () => void;
+  /** The choice of a thinking page for its text (`text`, as read or corrected). */
+  renderMove: (text: string, onCancel: () => void) => React.ReactNode;
 }
 
 export default function NoteSide({
@@ -56,11 +60,17 @@ export default function NoteSide({
   onUseAsText,
   onUpdateImage,
   onDrop,
+  renderMove,
 }: Props): React.JSX.Element {
   const {row} = entry;
   const comment = row.kind === 'comment';
   const [asking, setAsking] = useState(false);
-  useEffect(() => setAsking(false), [entry.key]);
+  const [moving, setMoving] = useState(false);
+  useEffect(() => {
+    setAsking(false);
+    setMoving(false);
+  }, [entry.key]);
+  const text = penState?.status === 'done' ? (penState.correctedText ?? penState.text).trim() : '';
   const gone = 'gone' in row.paragraph && row.paragraph.gone;
 
   return (
@@ -73,6 +83,8 @@ export default function NoteSide({
       {comment ? (
         <ReadAs penState={penState} busy={busy} editing={editing} onEditing={onEditing} onRead={onRead} onSaveText={onSaveText} />
       ) : null}
+      {moving && text ? renderMove(text, () => setMoving(false)) : null}
+      {moving && text ? null : (
       <View>
         <Text style={styles.label}>Belongs to</Text>
         <View style={styles.mapRow}>
@@ -89,6 +101,7 @@ export default function NoteSide({
           </View>
         </View>
       </View>
+      )}
       {!comment && row.at ? (
         <View>
           <Text style={styles.label}>Place</Text>
@@ -99,7 +112,7 @@ export default function NoteSide({
           <Text style={styles.hint}>Written to the file in a later version.</Text>
         </View>
       ) : null}
-      {asking ? (
+      {moving && text ? null : asking ? (
         <NoteDropConfirm
           kind={row.kind}
           busy={busy}
@@ -115,6 +128,7 @@ export default function NoteSide({
             <>
               <PillButton size="small" primary label={row.note.done ? 'Done ✓' : 'Done'} onPress={() => onDone(!row.note.done)} disabled={busy} />
               <PillButton size="small" label="Use as text ›" onPress={onUseAsText} disabled={busy} />
+              <PillButton size="small" label="Move to a thinking page ›" onPress={() => setMoving(true)} disabled={busy || editing || !text} />
             </>
           ) : (
             <PillButton size="small" label="Update image" onPress={onUpdateImage} disabled={busy} />
@@ -127,26 +141,8 @@ export default function NoteSide({
 }
 
 /** Drop's question for a comment or image: its sign goes, its handwriting stays (§5.4). */
-export function NoteDropConfirm({
-  kind,
-  busy,
-  onDrop,
-  onCancel,
-}: {
-  kind: 'comment' | 'image';
-  busy: boolean;
-  onDrop: () => void;
-  onCancel: () => void;
-}): React.JSX.Element {
-  return (
-    <View style={styles.confirm}>
-      <Text style={styles.confirmTitle}>{`Drop ${kind}? The handwriting stays.`}</Text>
-      <View style={styles.buttons}>
-        <PillButton size="small" label="Drop" onPress={onDrop} disabled={busy} />
-        <PillButton size="small" label="Cancel" onPress={onCancel} disabled={busy} />
-      </View>
-    </View>
-  );
+export function NoteDropConfirm({kind, busy, onDrop, onCancel}: {kind: 'comment' | 'image'; busy: boolean; onDrop: () => void; onCancel: () => void}): React.JSX.Element {
+  return <AskInPlace title={`Drop ${kind}? The handwriting stays.`} yes="Drop" busy={busy} onYes={onDrop} onCancel={onCancel} />;
 }
 
 /** "Read as …": a comment is recognized only when asked (Read); its text can be corrected. */
@@ -226,17 +222,5 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: SPACING.sm,
-  },
-  confirm: {
-    gap: SPACING.sm,
-    padding: SPACING.sm,
-    borderWidth: 2,
-    borderColor: COLORS.accent,
-    borderRadius: RADII.sm,
-  },
-  confirmTitle: {
-    fontSize: FONT.medium,
-    fontWeight: '700',
-    color: COLORS.text,
   },
 });

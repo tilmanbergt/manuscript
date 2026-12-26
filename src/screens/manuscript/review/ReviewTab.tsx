@@ -22,6 +22,7 @@ import {changeLabel} from '../../../domain/marks/kinds';
 import {penTextOf} from '../../../domain/marks/kinds/common';
 import {pickCandidates, pickKey, type PickCandidate} from '../../../domain/marks/pickCandidates';
 import type {Hit} from '../../../domain/pageView/pageViewHits';
+import type {NoteRow} from '../../../domain/notes/noteRows';
 import {plural} from '../../../domain/plural';
 import EmptyState from '../../../ui/EmptyState';
 import {HandwritingZoomArea} from '../../../ui/HandwritingZoom';
@@ -39,6 +40,8 @@ import ParagraphPanel from './panel/ParagraphPanel';
 import PickPanel from './panel/PickPanel';
 import {subjectKey, type ReviewNav} from './useReviewNav';
 import type {Outline} from '../outline/useOutline';
+import type {Thinking} from '../thinking/useThinking';
+import MoveToThinkingPage from './panel/MoveToThinkingPage';
 
 /**
  * Drop's question: it stays until answered or its item goes (the subject closes). What is dropped
@@ -63,6 +66,8 @@ interface Props {
   onGoToPage: (page: number) => void;
   /** The note's outline: a paragraph's status and level, the contents. */
   outline: Outline;
+  /** The note's thinking pages: their signs, and what the panels offer. */
+  thinking: Thinking;
 }
 
 export default function ReviewTab({
@@ -73,6 +78,7 @@ export default function ReviewTab({
   onBlockedChange,
   onGoToPage,
   outline,
+  thinking,
 }: Props): React.JSX.Element {
   const {note, pages, view, loading, busy} = review;
   const [editing, setEditing] = useState(false);
@@ -246,7 +252,7 @@ export default function ReviewTab({
       ),
     [page, review, viewReview],
   );
-  const textboxes = viewReview?.state === 'read' ? viewReview.preview.pageText?.textboxes ?? [] : [];
+  const textboxes = useMemo(() => (viewReview?.state === 'read' ? viewReview.preview.pageText?.textboxes ?? [] : []), [viewReview]);
   const openParagraph = (uuid: string) => {
     const textbox = textboxes.find(item => item.uuid === uuid);
     if (textbox) {
@@ -258,6 +264,24 @@ export default function ReviewTab({
       ? textboxes.find(item => item.numInPage === subject.numInPage)?.uuid ?? null
       : null;
   const disabled = busy || loading;
+  const {signs} = thinking;
+  const thinkingSigns = useMemo(() => {
+    const byNum = signs(page);
+    return new Map(textboxes.flatMap(item => (byNum.has(item.numInPage) ? [[item.uuid, byNum.get(item.numInPage) as string[]] as const] : [])));
+  }, [page, signs, textboxes]);
+  // The outline is needed to say which section a comment belongs to.
+  const {blocks, load: loadOutline} = outline;
+  const wantsOutline = !!noted && !blocks;
+  useEffect(() => {
+    if (wantsOutline) {
+      loadOutline();
+    }
+  }, [loadOutline, wantsOutline]);
+  /** The outline's block of the paragraph a comment belongs to. */
+  const blockOfNote = ({at}: NoteRow) => {
+    const paragraph = at ? notes.paragraphs(at.page).find(item => item.uuid === at.uuid) : undefined;
+    return blocks?.find(block => block.page === paragraph?.page && block.numInPage === paragraph?.numInPage) ?? null;
+  };
 
   const siblings = selected
     ? (lines.find(line => line.includes(selected.change.id)) ?? [selected.change.id]).flatMap(opId => {
@@ -391,16 +415,28 @@ export default function ReviewTab({
       onUseAsText={() => notes.useAsText(noted.row)}
       onUpdateImage={() => notes.updateImage(noted.row)}
       onDrop={() => notes.drop(noted.row)}
+      renderMove={(text, onCancel) => (
+        <MoveToThinkingPage
+          thinking={thinking}
+          source={{kind: 'comment', id: noted.row.id, text}}
+          place={blockOfNote(noted.row)}
+          from={noted.page}
+          onMoved={nav.close}
+          onCancel={onCancel}
+        />
+      )}
     />
   ) : subject?.kind === 'paragraph' ? (
     <ParagraphPanel
       outline={outline}
+      thinking={thinking}
       page={subject.page}
       numInPage={subject.numInPage}
       disabled={busy || loading}
       editing={editing}
       onEditing={setEditing}
       onReviewPage={showPage}
+      onMoved={nav.close}
     />
   ) : subject?.kind === 'contents' ? (
     <ContentsPanel
@@ -478,6 +514,7 @@ export default function ReviewTab({
               }
             }}
             paragraphUuid={paragraphUuid}
+            thinkingSigns={thinkingSigns}
             holdSize={locked}
             unsure={unsure}
             pick={pickSet}

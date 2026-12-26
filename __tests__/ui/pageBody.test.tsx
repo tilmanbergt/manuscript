@@ -10,6 +10,7 @@ import {FRAME, flowFrame} from '../../src/domain/pageView/pageFrame';
 import TextLink from '../../src/ui/TextLink';
 import {COLORS} from '../../src/ui/theme';
 import DecideList from '../../src/screens/manuscript/review/DecideList';
+import ThinkingSigns from '../../src/screens/manuscript/review/ThinkingSigns';
 import PageBody from '../../src/screens/manuscript/review/PageBody';
 
 jest.mock('sn-plugin-lib', () => ({}));
@@ -104,6 +105,16 @@ const SIGN_X = frame.columnX;
 const LINE_Y = FRAME.textTop + 15;
 
 describe('PageBody', () => {
+  it('shows the signs of thinking pages left of the text', async () => {
+    const {tree} = await draw({thinkingSigns: new Map([['a', ['T1', '+2']], ['other', ['T5']]])});
+    const signs = tree.root.findAllByType(ThinkingSigns)[0];
+    expect(signs.props.rows).toEqual([{key: expect.any(String), top: FRAME.textTop, labels: ['T1', '+2']}]);
+    expect(texts(signs)).toEqual(['T1', '+2']);
+    const lefts = signs.findAll(node => node.type === View && Array.isArray(node.props.style)).map(node => node.props.style[1].left);
+    lefts.forEach(left => expect(left).toBeGreaterThanOrEqual(0));
+    expect(Math.max(...lefts) + FRAME.sign).toBeLessThan(FRAME.textLeft - 16);
+  });
+
   it('draws the page as it will read, the change in bold', async () => {
     const {tree} = await draw();
     expect(texts(tree.root)).toContain('slow');

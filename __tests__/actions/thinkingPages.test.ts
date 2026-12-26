@@ -1,7 +1,7 @@
 import {formatBlockTag, parseBlockTag} from '../../src/domain/blockTag';
 import {buildOutline, type OutlineBlock} from '../../src/domain/outlineModel';
 import {ELEMENT_TYPE_LINK, ELEMENT_TYPE_STROKE, TEXT_TYPE_NORMAL} from '../../src/domain/textboxModel';
-import {homeOf, thinkingPages} from '../../src/domain/thinkingPages';
+import {homeOf, newThinkingPage, thinkingPages} from '../../src/domain/thinkingPages';
 
 /**
  * Thinking pages on a note kept in memory (technical-design-thinking-pages.md §12): what is written, in
@@ -144,7 +144,7 @@ const move = (source: MoveSource | null, homeText: string | null, onto: number |
       pageCount: mockNote.length,
       source,
       home: homeText === null ? null : find(homeText),
-      target: onto === null ? pagesNow().length + 1 : pagesNow().filter(page => page.number === onto)[0],
+      target: onto === null ? newThinkingPage(outline(), homeText === null ? null : find(homeText), '') : pagesNow().filter(page => page.number === onto)[0],
     },
     () => undefined,
   );
@@ -244,7 +244,7 @@ describe('thinking pages', () => {
 
   it('refuses when pages came or went since the note was read', async () => {
     await expect(
-      moveToThinkingPage({notePath: '/n.note', pageCount: 9, source: comment, home: null, target: 1}, () => undefined),
+      moveToThinkingPage({notePath: '/n.note', pageCount: 9, source: comment, home: null, target: {number: 1, name: 'T1 · X'}}, () => undefined),
     ).rejects.toThrow('Pages were added or removed');
     expect(mockSteps).toEqual([]);
   });

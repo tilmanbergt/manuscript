@@ -109,11 +109,10 @@ export function planLinks(links: ScannedLink[], targets: Map<string, LinkTarget>
   });
 }
 
-/** Each tagged textbox by its id; a copy later in the note doesn't replace the first one. */
-export function linkTargets(textboxes: Array<{userData?: string | null; text: string; page: number}>): Map<string, LinkTarget> {
+/** Each textbox with an id by that id; a copy later in the note doesn't replace the first one. */
+export function linkTargets(textboxes: Array<{id: string | null; text: string; page: number}>): Map<string, LinkTarget> {
   const targets = new Map<string, LinkTarget>();
-  for (const {userData, text, page} of textboxes) {
-    const id = parseBlockTag(userData)?.id;
+  for (const {id, text, page} of textboxes) {
     if (id && !targets.has(id)) {
       targets.set(id, {text, page});
     }

@@ -14,7 +14,8 @@
  * shape, at most three and "+n"), "?" and the note signs - goes into one column right after the
  * text, where the panel opens over them (`renderPanel`). A tap on a sign opens it; a tap on a
  * line opens the line's first change; a tap in the left margin, the paragraph beside it. The open
- * item's sign is filled.
+ * item's sign is filled. The left margin also shows which paragraphs have a thinking page
+ * (`ThinkingSigns`).
  */
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent} from 'react-native';
@@ -34,9 +35,11 @@ import {COLORS, FONT} from '../../../ui/theme';
 import {requestEinkRefresh} from '../../../utils/screenRefresh';
 import {startTiming} from '../../../utils/perf';
 import DecideList from './DecideList';
+import ThinkingSigns from './ThinkingSigns';
 import {renderView} from './flowText';
 
 const NO_UNSURE: ReadonlySet<string> = new Set();
+const NO_SIGNS: ReadonlyMap<string, string[]> = new Map();
 
 /** The line at a part's foot ("▾ Below") and top ("▴ Above"), in dp. */
 const PART_LINE = 40;
@@ -62,6 +65,8 @@ interface Props {
   onParagraph?: (uuid: string) => void;
   /** The paragraph open in the panel: a bar beside it in the left margin. */
   paragraphUuid?: string | null;
+  /** The signs of thinking pages beside a paragraph, by its textbox uuid. */
+  thinkingSigns?: ReadonlyMap<string, string[]>;
   /** A field or Adjust is open: the page keeps its size while the text changes. */
   holdSize?: boolean;
   /** Changes whose place is unsure and not yet said to look right: dashed sign, grey text. */
@@ -83,6 +88,7 @@ export default function PageBody({
   onLines,
   onParagraph,
   paragraphUuid = null,
+  thinkingSigns = NO_SIGNS,
   holdSize = false,
   unsure = NO_UNSURE,
   pick = null,
@@ -118,6 +124,7 @@ export default function PageBody({
           onLines={onLines}
           onParagraph={onParagraph}
           paragraphUuid={paragraphUuid}
+          thinkingSigns={thinkingSigns}
           holdSize={holdSize}
           unsure={unsure}
           pick={pick}
@@ -244,6 +251,7 @@ function DrawnPage({
   onLines,
   onParagraph,
   paragraphUuid,
+  thinkingSigns,
   holdSize,
   unsure,
   pick,
@@ -257,6 +265,7 @@ function DrawnPage({
   onLines: Props['onLines'];
   onParagraph: Props['onParagraph'];
   paragraphUuid: string | null;
+  thinkingSigns: ReadonlyMap<string, string[]>;
   holdSize: boolean;
   unsure: ReadonlySet<string>;
   pick: ReadonlySet<string> | null;
@@ -471,6 +480,13 @@ function DrawnPage({
             {markedAt ? (
               <View style={[styles.abs, styles.paragraphBar, {left: FRAME.textLeft - 16, top: markedAt.y, height: Math.max(markedAt.height, FRAME.sign)}]} />
             ) : null}
+            <ThinkingSigns
+              rows={paragraphs.flatMap(paragraph => {
+                const labels = paragraph.uuid ? thinkingSigns.get(paragraph.uuid) : undefined;
+                const origin = layout?.origins.get(paragraph.id);
+                return labels && origin && inPart(origin.y) ? [{key: paragraph.id, top: origin.y, labels}] : [];
+              })}
+            />
             <View style={[styles.abs, {left: FRAME.textLeft, top: FRAME.textTop, width: frame.textWidth}]}>
               {paragraphs.length === 0 ? <Text style={styles.hint}>No text on this page.</Text> : null}
               {paragraphs.map((paragraph, index) => (

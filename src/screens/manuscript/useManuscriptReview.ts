@@ -47,7 +47,7 @@ import {perfEvent, startTiming, timed} from '../../utils/perf';
 import {usePageChecks, type CheckMode} from './usePageChecks';
 import {usePenEdits} from './review/usePenEdits';
 import {useReviewOptions} from './review/useReviewOptions';
-import {useReviewWrites} from './review/useReviewWrites';
+import {useReviewWrites, type NoteWrite} from './review/useReviewWrites';
 import {useTimingsExport} from './useTimingsExport';
 
 export interface ManuscriptReview {
@@ -90,6 +90,8 @@ export interface ManuscriptReview {
    * then the page is read again. `failure` is shown if the write fails.
    */
   writeNote: (page: number, write: () => Promise<void>, failure: string) => void;
+  /** A write that may change the note beyond its page; the note is read again after it. */
+  changeNote: (change: NoteWrite) => void;
   /** Read on a comment: its handwriting is recognized now (notes are never recognized unasked). */
   readNote: (id: string, page: number) => void;
   /**

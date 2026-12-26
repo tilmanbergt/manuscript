@@ -3,13 +3,15 @@
  * a tap in the left margin beside it. Its kind and page, its text, its status (written at once)
  * and its level; a heading's text is edited right there. A new text or level is planned first and shows what is in the way (edits waiting, a page
  * not read); Apply rebuilds the pages it touches (after a backup if Settings asks), Cancel forgets it. A heading with
- * subheadings asks whether they change along. Moving and setting aside come later.
+ * subheadings asks whether they change along. Below, its thinking pages (`ThinkingLinks`); a paragraph can
+ * move to one, asked in place of everything below its text (`MoveToThinkingPage`). A thinking page's
+ * own title shows whether it is open or archived.
  */
 import React, {useEffect, useRef, useState} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
-import {HEADING_LEVELS, headingTitleOf, typedHeadingTitle, type HeadingLevel} from '../../../../domain/headingText';
+import {HEADING_LEVELS, typedHeadingTitle, type HeadingLevel} from '../../../../domain/headingText';
 import {BLOCK_STATUSES, STATUS_GLYPH, STATUS_LABEL, type OutlineBlock} from '../../../../domain/outlineModel';
-import {canChangeText, sectionOf, type PlannedChange} from '../../../../domain/outlinePlan';
+import {canChangeText, editedTitle, sectionOf, type PlannedChange} from '../../../../domain/outlinePlan';
 import {plural} from '../../../../domain/plural';
 import {strayNote} from '../../../../domain/strayMarks';
 import EditableText from '../../../../ui/EditableText';
@@ -18,13 +20,21 @@ import TextLink from '../../../../ui/TextLink';
 import {COLORS, FONT, SPACING} from '../../../../ui/theme';
 import LevelChoice from '../../outline/LevelChoice';
 import type {Outline} from '../../outline/useOutline';
+import type {Thinking} from '../../thinking/useThinking';
 import {partStyles} from './changeParts';
+import MoveToThinkingPage from './MoveToThinkingPage';
+import ThinkingLinks from './ThinkingLinks';
 
 const LEVEL_CHOICES = [
   {key: 0, label: '¶', accessibilityLabel: 'Paragraph'},
   ...HEADING_LEVELS.map(level => ({key: level, label: '#'.repeat(level), accessibilityLabel: `Heading level ${level}`})),
 ];
 const STATUS_CHOICES = BLOCK_STATUSES.map(status => ({key: status, label: `${STATUS_GLYPH[status]} ${STATUS_LABEL[status]}`}));
+
+const PAGE_STATES = [
+  {key: 'open' as const, label: 'Open'},
+  {key: 'final' as const, label: 'Archived'},
+];
 
 /** A change planned in this panel for the block. */
 const isHere = (change: PlannedChange, key: string | null) =>
@@ -39,6 +49,7 @@ const KIND_LABEL: Record<OutlineBlock['kind'], string> = {
 
 interface Props {
   outline: Outline;
+  thinking: Thinking;
   page: number;
   numInPage: number;
   disabled: boolean;
@@ -47,9 +58,21 @@ interface Props {
   onEditing: (editing: boolean) => void;
   /** Show a page in the Review (a planned change waits for its edits). */
   onReviewPage?: (page: number) => void;
+  /** The paragraph went to a thinking page. */
+  onMoved: () => void;
 }
 
-export default function ParagraphPanel({outline, page, numInPage, disabled, editing, onEditing, onReviewPage}: Props): React.JSX.Element {
+export default function ParagraphPanel({
+  outline,
+  thinking,
+  page,
+  numInPage,
+  disabled,
+  editing,
+  onEditing,
+  onReviewPage,
+  onMoved,
+}: Props): React.JSX.Element {
   const {blocks, loading, load} = outline;
   useEffect(() => {
     if (!blocks) {
@@ -58,7 +81,11 @@ export default function ParagraphPanel({outline, page, numInPage, disabled, edit
   }, [blocks, load]);
   const block = blocks?.find(item => item.page === page && item.numInPage === numInPage) ?? null;
   const [ask, setAsk] = useState<0 | HeadingLevel | null>(null);
-  useEffect(() => setAsk(null), [page, numInPage]);
+  const [moving, setMoving] = useState(false);
+  useEffect(() => {
+    setAsk(null);
+    setMoving(false);
+  }, [page, numInPage]);
   // A level or text chosen here but not applied goes with the panel: nothing waits where it can't be seen.
   const blockKey = block?.key ?? null;
   const latest = useRef(outline);
@@ -82,7 +109,7 @@ export default function ParagraphPanel({outline, page, numInPage, disabled, edit
   const plannedLevel = plans.flatMap(change => (change.kind === 'level' ? [change.level] : []))[0] ?? null;
   const plannedText = plans.flatMap(change => (change.kind === 'text' ? [change.text] : []))[0] ?? null;
   const planned = plans.length > 0;
-  const title = headingTitleOf(block.text);
+  const title = editedTitle(block);
   const edits = block.pendingEdits ?? 0;
   const subheadings =
     block.kind === 'heading' && blocks
@@ -109,10 +136,13 @@ export default function ParagraphPanel({outline, page, numInPage, disabled, edit
 
   const note = outline.check && 'stray' in outline.check ? strayNote(outline.check.stray) : null;
 
+  // Its place and text stay above the question: what is asked is about them.
+  const canMove = block.kind === 'paragraph' && !block.placeholder && edits === 0 && !planned;
+  const asking = moving && canMove;
   return (
     <View style={styles.panel}>
       <Text style={partStyles.hint}>
-        {`${KIND_LABEL[block.kind]}${block.kind === 'heading' && block.level ? ` ${'#'.repeat(block.level)}` : ''} · page ${block.page + 1}${
+        {`${block.thinking === null ? KIND_LABEL[block.kind] : 'Thinking page'}${block.kind === 'heading' && block.level ? ` ${'#'.repeat(block.level)}` : ''} · page ${block.page + 1}${
           block.pendingEdits === null ? '' : edits > 0 ? ` · ${plural(edits, 'edit')} waiting` : ''
         }`}
       </Text>
@@ -120,7 +150,7 @@ export default function ParagraphPanel({outline, page, numInPage, disabled, edit
         <>
           <EditableText
             text={plannedText ?? title}
-            name="the heading"
+            name={block.thinking === null ? 'the heading' : 'the title'}
             editing={editing}
             onEditing={onEditing}
             onDone={saveText}
@@ -135,7 +165,27 @@ export default function ParagraphPanel({outline, page, numInPage, disabled, edit
           {block.text}
         </Text>
       )}
-      {block.kind === 'heading' || block.kind === 'paragraph' ? (
+      {asking ? (
+        <MoveToThinkingPage
+          thinking={thinking}
+          source={{kind: 'paragraph', block}}
+          place={block}
+          from={block.page}
+          onMoved={onMoved}
+          onCancel={() => setMoving(false)}
+        />
+      ) : null}
+      {block.thinking !== null ? (
+        <TextChoices
+          caption="Status"
+          size="small"
+          choices={PAGE_STATES}
+          value={block.status === 'final' ? 'final' : 'open'}
+          onChange={status => outline.setStatus(block, status)}
+          disabled={busy}
+        />
+      ) : null}
+      {!asking && (block.kind === 'heading' || block.kind === 'paragraph') ? (
         <>
           <TextChoices
             caption="Status"
@@ -199,6 +249,9 @@ export default function ParagraphPanel({outline, page, numInPage, disabled, edit
             ) : null}
           </View>
         </View>
+      ) : null}
+      {!asking && !planned && ask === null && !block.aside && (block.kind === 'heading' || block.kind === 'paragraph') ? (
+        <ThinkingLinks thinking={thinking} block={block} disabled={busy} onMove={canMove ? () => setMoving(true) : null} />
       ) : null}
     </View>
   );

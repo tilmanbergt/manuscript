@@ -1,6 +1,6 @@
 # Technical design: headings keep their #s, titles after Clean up, one Layout tab
 
-Status: design, not built. Issues: #108 (headings turn back into paragraphs), #111 (NOTE titles
+Status: built on `release/0.6.0`, waiting for the device test. Issues: #108 (headings turn back into paragraphs), #111 (NOTE titles
 missing after Clean up layout), #112 (small stray marks block a heading change), #110 (one Layout
 tab), #119 (edit a heading in the Review), #120 (contents at full height). Screen designs:
 https://claude.ai/artifact/WHnq9Kbyc1zWQe1AGSK4NN, boards 9 to 11 (#119), 12 (#120) and 13 (#110). How this fits with the

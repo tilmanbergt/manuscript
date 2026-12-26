@@ -1,6 +1,6 @@
 # Technical design: 0.6.0 "Shape the text", how the parts fit
 
-Status: proposal, nothing built. This note covers what the single designs don't: what they share, where they
+Status: all steps of §4 are built on `release/0.6.0`, waiting for the device test. This note covers what the single designs don't: what they share, where they
 collide and in which order to build. The scope itself is the milestone 0.6.0 on GitHub.
 
 Designs: `technical-design-headings-and-layout-tab.md` (#108, #110, #111, #112, #119, #120),

@@ -22,6 +22,19 @@ import type {FrameStatus} from '../../../ui/ScreenFrame';
 import {timed} from '../../../utils/perf';
 import type {ReviewOptions} from './useReviewOptions';
 
+/** What a write says when it is done; `problem`: the change is there, but not everything went well. */
+export type NoteWriteResult = {message: string; problem: boolean};
+
+/** A write that changes the note beyond its page: pages may come, text may go. */
+export type NoteWrite = {
+  /** The pages it writes that are there before, the one shown first. */
+  pages: number[];
+  write: (onProgress: (message: string) => void) => Promise<NoteWriteResult>;
+  failure: string;
+  /** Runs after it, also when it failed on the way: what was read of the note is old. */
+  onDone: () => void;
+};
+
 export interface ReviewWrites {
   apply: () => void;
   applyPage: (page: number) => void;
@@ -31,6 +44,8 @@ export interface ReviewWrites {
   linkMark: (page: number, id: string, strokeNums: number[]) => void;
   convert: (page: number, id: string, kind: SidemarkKind) => void;
   writeNote: (page: number, write: () => Promise<void>, failure: string) => void;
+  /** Runs a write that changes the note beyond its page, then reads the note again (thinking pages). */
+  changeNote: (change: NoteWrite) => void;
   here: (page: number, item: ToDecideItem, edges: EdgeShift | null, option?: number) => void;
   ignore: (page: number, item: ToDecideItem) => void;
 }
@@ -172,6 +187,36 @@ export function useReviewWrites({
     [busy, loading, notePath, reread, setBusy, setStatus, stop],
   );
 
+  const changeNote = useCallback(
+    ({pages: written, write, failure, onDone}: NoteWrite) => {
+      if (loading || busy) {
+        return;
+      }
+      setBusy(true);
+      stop()
+        .then(() => write(text => setStatus({text})))
+        .then(
+          (result): FrameStatus => ({kind: result.problem ? 'error' : 'info', text: result.message}),
+          (error): FrameStatus => {
+            console.warn('[Manuscript] note not changed', String(error));
+            return {kind: 'error', text: userMessage(error, failure)};
+          },
+        )
+        .then(async status => {
+          forgetPages(notePath() ?? '', written);
+          onDone();
+          await afterApply(written);
+          setStatus(status);
+        })
+        .catch(error => {
+          console.warn('[Manuscript] not read after a change', String(error));
+          setStatus({kind: 'error', text: userMessage(error, 'Could not read this note.')});
+        })
+        .finally(() => setBusy(false));
+    },
+    [afterApply, busy, loading, notePath, setBusy, setStatus, stop],
+  );
+
   const placeHere = useCallback(
     (page: number, id: string) =>
       storeAndReread(page, () => placePenEditHere(id), 'Could not store "Insert right here". Please try again.'),
@@ -224,5 +269,5 @@ export function useReviewWrites({
     [notePath, storeAndReread],
   );
 
-  return {apply, applyPage, drop, placeHere, linkMark, convert, writeNote: storeAndReread, here, ignore};
+  return {apply, applyPage, drop, placeHere, linkMark, convert, writeNote: storeAndReread, changeNote, here, ignore};
 }

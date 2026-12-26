@@ -66,6 +66,12 @@ Library: `sn-plugin-lib` 0.2.3.
   `userData`. `controlTrailNums` from `getTitles` don't always name the page's element numbers, so
   the plugin matches a title to its textbox by their rectangles. Whether NOTE keeps a title's
   `userData` through saves and edits is checked on the device.
+- **Links to a page of the same note** are written like titles: an element of type 600 from
+  `createElement`, its `link` with category 0 (text), style 0 (underline), link type 0 (a page of a note), the
+  note's path, the page counted from 0, its rectangle and text (`supernote/noteLinkElements.ts`).
+  `PluginNoteAPI.insertTextLink` can't carry `userData` and needs the page open. Whether NOTE keeps a
+  link's `userData` and text through saves, and corrects its page when pages are inserted before it, is checked on the
+  device.
 - **A textbox under a title is locked on the page** (reported from the device): its text can't be edited
   until the title is removed, and pen marks on it are no use there. The plugin can still change it
   through the file API.

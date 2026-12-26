@@ -93,9 +93,13 @@ export function thinkingSigns(pages: ThinkingPage[], blocks: OutlineBlock[], pag
 
 /**
  * The section a comment or a moved paragraph comes from: the heading or file name it stands under;
- * without one, a comment's own paragraph, for a moved paragraph (`leaves`) the one above. Null: none.
+ * without one, a comment's own paragraph, for a moved paragraph (`leaves`) the one above. Null: none,
+ * as for a comment on a thinking page.
  */
 export function homeOf(blocks: OutlineBlock[], block: OutlineBlock, leaves: boolean): OutlineBlock | null {
+  if (block.aside) {
+    return null;
+  }
   const at = blocks.findIndex(item => item.key === block.key);
   for (let index = at; index >= 0; index--) {
     if (blocks[index].kind === 'heading' || blocks[index].kind === 'file') {
@@ -103,6 +107,15 @@ export function homeOf(blocks: OutlineBlock[], block: OutlineBlock, leaves: bool
     }
   }
   return leaves ? blocks[at - 1] ?? null : block;
+}
+
+/** A thinking page that isn't there yet: its number and its title on the page. */
+export type NewThinkingPage = {number: number; name: string};
+
+/** The page a text would start: named after its section, or by its own first words when it has none. */
+export function newThinkingPage(blocks: OutlineBlock[], section: OutlineBlock | null, text: string): NewThinkingPage {
+  const number = nextThinkingNumber(blocks);
+  return {number, name: thinkingName(number, sectionTitle(section?.text ?? text))};
 }
 
 /** What moves to a thinking page. */

@@ -17,7 +17,7 @@ import {
   sectionTitle,
   type TextPlace,
 } from '../domain/thinkingLinks';
-import {thinkingName, type ThinkingPage} from '../domain/thinkingPages';
+import type {NewThinkingPage, ThinkingPage} from '../domain/thinkingPages';
 import {userMessage, withBackup} from '../domain/userMessage';
 import {getSettings} from '../storage/settingsFile';
 import {elementRect} from '../supernote/elementRect';
@@ -45,8 +45,8 @@ export type ThinkingRequest = {
   notePath: string;
   /** The note's pages when the outline was read. */
   pageCount: number;
-  /** An open thinking page, or the number of a new one. */
-  target: ThinkingPage | number;
+  /** An open thinking page, or a new one to make. */
+  target: ThinkingPage | NewThinkingPage;
   /** The text to move there; null makes an empty new page. */
   source: MoveSource | null;
   /** The section the page links back to, if any. */
@@ -195,13 +195,12 @@ type Written = {at: PageAt; titlesNote: string};
 /** Writes a new thinking page at the end of the note, with the text if any. */
 async function writeNewPage(
   request: ThinkingRequest,
-  number: number,
+  {number, name}: NewThinkingPage,
   moved: Moved | null,
   area: Rect,
   onProgress: (message: string) => void,
 ): Promise<Written> {
-  const {notePath, pageCount, home} = request;
-  const name = thinkingName(number, sectionTitle(home?.text ?? moved?.text ?? ''));
+  const {notePath, pageCount} = request;
   const title = await titleInsert(name, number, area);
   const top = belowLinks(title.rect.bottom);
   // A text that doesn't fit under the links starts the page's second page.
@@ -297,20 +296,21 @@ export async function moveToThinkingPage(
   await checkUnchanged(request);
   onProgress('Preparing the thinking page…');
   const homeId = home ? home.tagId ?? (await ensureBlockId(notePath, home)) : null;
-  const isNew = typeof target === 'number';
-  const area = textArea(await readPageSize(notePath, isNew ? 0 : target.page), getSettings().layout);
-  const moved = source ? await movedText(notePath, source, area, isNew) : null;
-  if (!isNew && !moved) {
+  const existing = 'block' in target ? target : null;
+  const area = textArea(await readPageSize(notePath, existing?.page ?? 0), getSettings().layout);
+  const moved = source ? await movedText(notePath, source, area, !existing) : null;
+  if (existing && !moved) {
     throw new Error('There is nothing to move.');
   }
-  const written = isNew
-    ? await writeNewPage(request, target, moved, area, onProgress)
-    : await writeOnPage(request, pageAt(target), moved as Moved, area, onProgress);
+  const written =
+    existing && moved
+      ? await writeOnPage(request, pageAt(existing), moved, area, onProgress)
+      : await writeNewPage(request, target, moved, area, onProgress);
 
   onProgress('Linking the section…');
   const {at} = written;
   const linkNote = home && homeId ? await linkBack(notePath, at, home, homeId) : '';
-  const where = isNew ? `${at.name} is on page ${at.page + 1}.` : `Moved to ${at.name}.`;
+  const where = !existing ? `${at.name} is on page ${at.page + 1}.` : `Moved to ${at.name}.`;
   const notes = `${linkNote}${written.titlesNote}`;
   if (!source) {
     return {message: `${where}${notes}`, problem: linkNote !== ''};

@@ -230,7 +230,11 @@ export const REVIEW_HELP: HelpBlock[] = [
   },
   {
     title: 'Paragraphs and contents',
-    text: 'Tap in the left margin beside a paragraph: the panel shows its status (Open, Review, Final, kept at once) and its level (¶, #, ##, ###). A new level is checked first: edits waiting on its pages come first; Apply rebuilds those pages. ☰ at the bottom left opens the contents: files and headings with their page and the edits waiting; tap one to show its page. Everything below a heading “Set aside” stays in the note and is never written to a file or exported.',
+    text: 'Tap in the left margin beside a paragraph: the panel shows its status (Open, Review, Final, kept at once) and its level (¶, #, ##, ###). A new level is checked first: edits waiting on its pages come first; Apply rebuilds those pages. ☰ at the bottom left opens the contents: files and headings with their page and the edits waiting; tap one to show its page. Everything below a heading “Set aside” or on a thinking page stays in the note and is never written to a file or exported.',
+  },
+  {
+    title: 'Thinking pages',
+    text: 'A page after your text to think something through, with links at its top to the sections it is about; it is never exported or written to a file. Start one from a comment (its panel: Move to a thinking page ›, once it is read), or tap in the left margin beside a heading or paragraph: New thinking page, Link to a thinking page…, or for a paragraph Move to a thinking page ›, which takes it out of the text. T1 in the left margin says a section has one. The Thinking tab lists them; set one to Archived when you are done, and its sign goes. Bring text back with NOTE’s lasso: copy, and paste it where it belongs.',
   },
   {
     title: 'Headings',
