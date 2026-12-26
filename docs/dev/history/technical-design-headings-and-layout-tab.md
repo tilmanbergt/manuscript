@@ -2,8 +2,8 @@
 
 Status: design, not built. Issues: #108 (headings turn back into paragraphs), #111 (NOTE titles
 missing after Clean up layout), #112 (small stray marks block a heading change), #110 (one Layout
-tab), #119 (edit a heading in the Review), #120 (contents at full height). Screen design: project file `designs/layout-settings/mockup.html`;
-#119 and #120: https://claude.ai/artifact/WHnq9Kbyc1zWQe1AGSK4NN, boards 8 to 11. How this fits with the
+tab), #119 (edit a heading in the Review), #120 (contents at full height). Screen designs:
+https://claude.ai/artifact/WHnq9Kbyc1zWQe1AGSK4NN, boards 9 to 11 (#119), 12 (#120) and 13 (#110). How this fits with the
 rest of 0.6.0: `technical-design-0.6.0-together.md`.
 
 Priority of this design (Tilman): reuse existing code and keep it maintainable. Every part below
@@ -19,13 +19,13 @@ extends a function that already exists; two new pure modules are small and teste
 - R3 **The checks stay as they are**, except: small marks standing alone somewhere on the page,
   away from the text, are not "handwriting in the way".
 - R4 **Structure and Layout become one tab "Layout"**: one row per heading level with size, NOTE
-  title and new page before (mockup).
+  title and new page before (board 13).
 - R5 **A heading's text is edited in the Review** (Tilman, 2026-12-25): under a NOTE title a textbox
   can't be edited on the page and takes no marks. The heading is chosen as usual (left margin); Edit
   works like correcting recognized text.
 - R6 **The contents list uses the panel's full height** (Tilman, 2026-12-25).
 
-## 2. Current state (`feature/page-workspace` 9aab93c)
+## 2. Current state (`main`, 0.5.0)
 
 - `domain/headingRule.ts` decides heading and level: `#`s, else the tag's mark `d`, else a linked
   record's level, else under a NOTE title. `relevel` gives a heading at the default level the
@@ -136,7 +136,7 @@ textboxes' `textRect`. Both callers use it:
 | `SettingsScreen.tsx` tabs Structure · Layout · … | Layout · Export · Calibration · Diagnostics · About; `SettingsTab` loses `'outline'`, `ManuscriptScreen` opens `'layout'` |
 
 - The table is a column of `Row`s from `SettingsParts.tsx` with the existing controls: the size
-  stepper `size(...)` (moved from `LayoutSettings` into `HeadingsSection`), `Checkbox` for title
+  field `size(...)` (moved from `LayoutSettings` into `HeadingsSection`), `Checkbox` for title
   and new page. Column widths from `theme.ts`. No new UI element.
 - Stored settings don't change: sizes stay in `import.structure`, titled levels in `outline`,
   breaks in `layout`. Reset to defaults resets layout and styles as today; the titled levels and
@@ -256,4 +256,5 @@ Device (issue sections "Device test"):
 
 - Default values of the stray thresholds (40/80/40 px): to be checked on the device.
 - #111: the exact cause still needs Tilman's steps or a Diagnostic Data file.
-- Lasso Join and Split still drop the block tag (status, link to the file): #113, separate.
+- Lasso Join and Split still drop the block tag (status, link to the file): #113, built in the same step
+  as this (`technical-design-thinking-pages.md` §5.6).

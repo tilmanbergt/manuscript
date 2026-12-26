@@ -1,8 +1,8 @@
 # Technical design: thinking pages
 
 Status: design, not built. Issue: #118. Screen designs:
-https://claude.ai/artifact/WHnq9Kbyc1zWQe1AGSK4NN (this design is smaller than the canvas in some
-places, §3 and §9 say where).
+https://claude.ai/artifact/WHnq9Kbyc1zWQe1AGSK4NN, boards 1 to 8 (the last board, putting text into the essay, is
+not part of this design, §9).
 
 Priority of this design (Tilman): reuse existing code and simplify it where possible, reuse the UX
 patterns, name what is too complicated and leave it out at first.
@@ -27,7 +27,7 @@ stored in the plugin: the note itself holds the pages and their links.
 - R6 A paragraph can be moved from the text to a thinking page, a new one or one that exists. This is
   Set aside again, as the same concept (Tilman, 2026-12-26).
 
-## 2. Current state (`feature/page-workspace` 2f01aab)
+## 2. Current state (`main`, 0.5.0)
 
 - **Aside area** (`domain/noteRegions.ts`): from the first textbox tagged `k: 'a'` to the note's end.
   `fileSegments`, `exportClassification.textPartOf`, `cleanupLayout.blocksInScope`,
@@ -58,8 +58,7 @@ stored in the plugin: the note itself holds the pages and their links.
    waits until the comment is read. A tap asks in place, as Drop does:
    *"New page at the end of the note: T1 · The first steps. This text becomes a textbox there; the
    handwriting and its sign go from page 4."* **Make the page** · Cancel. The text shown is the
-   one of "Read as", so checking and correcting it is the step that exists already. The canvas'
-   separate "OpenPage" screen (board 2) is not needed.
+   one of "Read as", so checking and correcting it is the step that exists already (boards 1 and 2).
 2. **From a section.** A tap in the left margin opens the paragraph panel as today. Below Status and
    Level it lists "Thinking pages": each open one with "Go to the page ›", then "New thinking page"
    and "Link to a thinking page…" (a list of the note's open ones; a tap writes the link). A paragraph
@@ -78,8 +77,7 @@ stored in the plugin: the note itself holds the pages and their links.
    linked sections (a tap shows that page in the Review), "Go to the page ›", and Open/Archived as
    the status choice. Archived ones are listed last, in grey.
 6. **Toolbar on a thinking page**: Manuscript opens on the Review of that page as on every page, so
-   marks can be applied there too; the Thinking tab has its row framed. (The canvas opened the tab
-   at once; one rule for all pages is simpler.)
+   marks can be applied there too; the Thinking tab has its row framed (board 8).
 7. **Into the essay**: the user copies textboxes with NOTE's lasso, pastes them where they belong, and
    archives the page. Pasted text belongs to the file of the section it lands in, as all text does.
 

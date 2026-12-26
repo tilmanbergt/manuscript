@@ -5,6 +5,7 @@ collide and in which order to build. The scope itself is the milestone 0.6.0 on 
 
 Designs: `technical-design-headings-and-layout-tab.md` (#108, #110, #111, #112, #119, #120),
 `technical-design-thinking-pages.md` (#118, with #113).
+Screens of all parts: https://claude.ai/artifact/WHnq9Kbyc1zWQe1AGSK4NN.
 
 ## 1. The thread of the release
 
@@ -37,7 +38,8 @@ that comes first.
 
 ## 4. Suggested order
 
-1. **Identity and headings hold**: shared code of §2, #113, #108, #111, #112.
+1. **Identity and headings hold**: shared code of §2, #113, #108, #111, #112. Steps 1 and 2 of the thinking
+   pages design are part of this, except `erasePenEdits`.
 2. **Headings in the hand**: #119, #120, #110. First beta: useful by itself.
 3. **Thinking pages**: #118, with "Move to a thinking page" last. Second beta, then release.
 
