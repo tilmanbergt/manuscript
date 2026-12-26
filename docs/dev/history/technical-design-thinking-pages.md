@@ -26,6 +26,9 @@ stored in the plugin: the note itself holds the pages and their links.
 - R5 Simple first: R4's "in the text" may be the user's own copy and paste at first.
 - R6 A paragraph can be moved from the text to a thinking page, a new one or one that exists. This is
   Set aside again, as the same concept (Tilman, 2026-12-26).
+- R7 A comment can be moved to an existing thinking page too, as a paragraph there. For comments and
+  paragraphs: a page with only textboxes takes the text below them, a page with handwriting gets a new page
+  after it (Tilman, 2026-12-26).
 
 ## 2. Current state (`main`, 0.5.0)
 
@@ -54,19 +57,24 @@ stored in the plugin: the note itself holds the pages and their links.
 
 ## 3. How it works for the user (first version)
 
-1. **From a comment.** The comment panel gets "Open a thinking page ›" beside "Use as text ›". It
-   waits until the comment is read. A tap asks in place, as Drop does:
-   *"New page at the end of the note: T1 · The first steps. This text becomes a textbox there; the
-   handwriting and its sign go from page 4."* **Make the page** · Cancel. The text shown is the
-   one of "Read as", so checking and correcting it is the step that exists already (boards 1 and 2).
+1. **From a comment.** The comment panel gets "Move to a thinking page ›" beside "Use as text ›". It
+   waits until the comment is read. A tap shows, in place of the buttons, the choice of "New page: T1 · The
+   first steps" and the note's open thinking pages, and what will happen, as Drop does:
+   - new: *"New page at the end of the note. This text becomes a textbox there; the handwriting and its
+     sign go from page 4."*
+   - existing: *"This text becomes a textbox on T1 · The first steps, below the text there. …"*, or
+     *"…, on a new page after page 24, because that page has handwriting. …"*, or *"because that page is full"*.
+
+   **Move** · Cancel. The text shown is the one of "Read as", so checking and correcting it is the step
+   that exists already (boards 1, 2 and 2b).
 2. **From a section.** A tap in the left margin opens the paragraph panel as today. Below Status and
    Level it lists "Thinking pages": each open one with "Go to the page ›", then "New thinking page"
    and "Link to a thinking page…" (a list of the note's open ones; a tap writes the link). A paragraph
    links itself, a heading its section.
    **Move a paragraph out of the text.** For a paragraph the panel also has "Move to a thinking page ›":
-   a choice of "New page" and the note's open ones, then asked in place: *"This paragraph goes from
-   page 4 to T2 · Scraps. The gap stays until Clean up layout."* **Move** · Cancel. The page links back to
-   the section the paragraph came from. Who wants a place for scraps names a thinking page "Set aside"; there
+   the same choice and question: *"This paragraph goes from page 4 to T2 · Scraps, below the text there. The
+   gap stays until Clean up layout."* **Move** · Cancel. The page links back to the section the paragraph
+   came from. Who wants a place for scraps names a thinking page "Set aside"; there
    is no second button for it. The way back is NOTE's lasso, cut and paste.
 3. **On the page.** Title on top ("T1 · The first steps", the section's title, changed in the
    Review like any heading, #119: under its NOTE title it can't be edited on the page), under it the links, then the comment's text, then free space. A link is removed by
@@ -104,32 +112,38 @@ stored in the plugin: the note itself holds the pages and their links.
 
 ## 5. Building blocks
 
-### 5.1 Making a page: `actions/thinkingPages.ts` (new)
+### 5.1 Making a page and moving text there: `actions/thinkingPages.ts` (new)
 
-`makeThinkingPage(notePath, pageCount, {target, comment?})`:
+Three actions: `makeThinkingPage(notePath, target)` for an empty page from a section,
+`moveToThinkingPage(notePath, source, target)` and `linkToThinkingPage(notePath, pageBlock, target)`.
 
-1. `ensureBlockId(target)`.
-2. `rewritePages` with `append: 1`, no blocks to change, and as inserts the title (the divider's
-   style from `asideArea.ts`) and the comment's text (`fitText`, paragraph style, tag `c: 1`). Backup,
-   progress, title in NOTE and the Review's knowledge of the new page come with it.
-3. `insertLinks` for the first link.
-4. With a comment: only now the handwriting and its sign go (§5.4). If a step before fails, the comment
-   is untouched. If this step fails, the text exists twice and the message says so; nothing is lost.
+**Move**: the source is a comment or a paragraph, one at a time; the target a new page or an open
+thinking page. One path for all four cases, and an empty page is its first two steps without a text:
 
-`linkToThinkingPage(notePath, pageBlock, target)`: `ensureBlockId`, then `insertLinks` into the first
-free slot (§5.2). `moveToThinkingPage(notePath, block, target page or new)`, paragraphs only, one at a time:
+1. `ensureBlockId` on the section the page links back to: the heading of the comment's paragraph or of the
+   moved paragraph, else the paragraph above it; neither: no link.
+2. The text is written first (`rewritePages`, no blocks to change; `fitText`, paragraph style). Backup,
+   progress, titles and the Review's knowledge of new pages come with it.
+   - **New thinking page**: `append: 1`, with the title (the divider's style from `asideArea.ts`) and the text.
+   - **Existing one**: `placeOnPage` (`domain/thinkingLinks.ts`, pure) looks at its last page. Only textboxes,
+     our links and NOTE titles there, and room for the text: below the lowest of them, with the usual gap.
+     Anything else on it (handwriting, picture, shape, something of another plugin) or no room: a page is
+     inserted after it (`insert`) and the text starts at the top margin. No search for gaps between
+     handwriting. The next text finds a page with only textboxes and goes below this one.
+3. `insertLinks` for the section, on the page with the title. A link that exists already isn't written
+   twice. No free slot (§5.2): the text is moved all the same, and the message says the link is missing.
+4. Only now the source goes: a comment's handwriting and sign (§5.4), or the paragraph, with a second
+   `rewritePages` that only removes, as it removes before it inserts. If a step before fails, the source is
+   untouched. If this one fails, the text exists twice and the message says so; nothing is lost.
 
-1. The text is written on the thinking page first, with its block tag (id and status stay): on a new page
-   as the comment's text is, on an existing one below the lowest content of its last page (handwriting
-   counts). No room there: a page is inserted after the last page of that thinking page (`insert`).
-2. The link to the section it came from: its heading, else the paragraph above it; neither: no link.
-   A link that exists already isn't written twice.
-3. Only then the paragraph is removed from its page. `rewritePages` removes before it inserts, so this is a
-   second call that only removes. If it fails, the text exists twice and the message says so.
+Tags: a paragraph keeps its block tag (id and status stay). A comment that starts a page gets `c: 1`; one
+added to an existing page is an ordinary paragraph there.
 
-It waits while the paragraph has edits, as a level change does. Its comments and images stay where they
-are, and the question says so. A linked file loses the paragraph with its next update, as with any text
-removed from the note.
+A paragraph waits while it has edits, as a level change does; a comment waits until it is read. A moved
+paragraph's own comments and images stay where they are, and the question says so. A linked file loses the
+paragraph with its next update, as with any text removed from the note.
+
+**Link**: `ensureBlockId`, then `insertLinks` into the first free slot (§5.2).
 
 All three run through the Review's `writeNote`, as the comment actions do, and end like a
 Clean up (`recheck`, outline read again, page count refreshed).
@@ -166,9 +180,11 @@ for 30 days as after any such Drop.
 
 ### 5.5 Screens
 
+- `MoveToThinkingPage.tsx` (new, in `review/panel/`): the choice and its question, one component for the
+  comment panel and the paragraph panel.
 - `NoteSide.tsx`: one button; the question uses the layout of `NoteDropConfirm`, made a small shared
   `AskInPlace` in `ui/`, since it is the second use.
-- `ParagraphPanel.tsx`: the list and the move with its question (`AskInPlace`), with `TextLink`s and `partStyles`. Kind label "Thinking page".
+- `ParagraphPanel.tsx`: the list and the move, with `TextLink`s and `partStyles`. Kind label "Thinking page".
 - `PageBody.tsx`: signs with the existing `MarkSign` (`{type: 'number', label: 'T1'}`) at the
   paragraph's first line, left of the paragraph bar; two or more as "T1" and "+n" (`lineSigns`).
   The file has 648 lines and gets one small component, `review/ThinkingSigns.tsx`.
@@ -233,7 +249,7 @@ a page is inserted before its target.
 | T1 as a sign and link on the essay page itself | it would have to move with its paragraph at every apply and Clean up, counts as handwriting in the way, and the margin is narrow | T1 in the Review's margin; ☰ | after #109, which moves things with their paragraph |
 | Move a whole section to a thinking page | many textboxes over several pages, with subheadings | paragraph by paragraph | with #77 |
 | Move a paragraph back by the plugin | same engine as putting text into the essay | lasso cut and paste | with #77 |
-| Add a comment to an existing thinking page | needs free space among handwriting | link the section to it; copy the comment with the lasso | not needed (Tilman) |
+| Find a free place among handwriting | gaps between strokes are hard to judge | a new page after the last one (R7) | if missed |
 | Rename, remove link, add a page, delete in the Thinking tab | NOTE does all of it on the page itself | the title: Edit in the Review (#119); the rest: erase, insert or delete a page in NOTE | not planned |
 | Opening the Thinking tab from the toolbar | second rule for where Manuscript opens | row framed in the tab | if missed |
 
@@ -243,7 +259,7 @@ a page is inserted before its target.
 |---|---|
 | `domain/blockTag.ts` | kind `l`, fields `t`, `to`, `c` |
 | `domain/noteRegions.ts` | pasted titles (§4); callers pass items |
-| `domain/thinkingLinks.ts` (new) | slots, `planLinks`, pages with their links from the scan, next number |
+| `domain/thinkingLinks.ts` (new) | slots, `placeOnPage`, `planLinks`, pages with their links from the scan, next number |
 | `domain/outlineModel.ts` | `thinking: number \| null` on a block |
 | `domain/exportClassification.ts`, `actions/textboxScan.ts`, `actions/manuscriptCache.ts` | links in the scan and the cache |
 | `supernote/pageElementInsert.ts` (new), `noteTitles.ts`, `noteTextInsertion.ts` | S1 |
@@ -260,10 +276,10 @@ a page is inserted before its target.
 
 1. S1, S2, S3.
 2. Lasso Join and Split keep the block id (§5.6, #113).
-3. Pages, links and their sync; comment panel and paragraph panel. Usable from here on: ☰ lists the
+3. Pages, links and their sync; a comment or a section to a new page. Usable from here on: ☰ lists the
    pages.
 4. Margin signs and Thinking tab.
-5. Move a paragraph to a thinking page.
+5. Move to an existing thinking page, and paragraphs.
 6. Help. Then use it for a while before deciding on §9.
 
 ## 12. Test plan
@@ -281,7 +297,11 @@ Jest:
   moved by the user.
 - `thinkingPages` flow with the SDK mocks: page first, then the comment; a failed insert leaves the
   comment; a failed erase reports it.
-- Moving a paragraph: written before removed; new page, room on an existing one, no room; id and status
+- `placeOnPage`: only textboxes, links and titles: below the lowest; one stroke, a picture or a shape: new page;
+  full: new page; the text after that goes on the new page.
+- Moving a comment to an existing page: an ordinary paragraph, link not twice, all slots taken: text moved and
+  the missing link reported.
+- Moving a paragraph: written before removed; new page and existing one; id and status
   kept; link to its heading, to the paragraph above, none, not twice; refused with edits waiting; a
   failed removal reports it; the next file update leaves the paragraph out.
 - `titleSync`: links only touched when wrong; other plugins' links never.
@@ -290,12 +310,12 @@ Jest:
 
 Device (in the issue with the build): make a page from a comment and from a section; follow the
 links; Clean up and add a page before, follow again; copy a textbox into the essay and export; move
-a paragraph to a new and to a full thinking page; insert
+a paragraph and a comment to a new thinking page, to one with only textboxes and to one with handwriting; insert
 handwriting as a textbox on the thinking page and edit it with marks; archive and open again; delete the page in NOTE.
 
 ## 13. Quality (`QUALITY-STANDARDS.md` §9)
 
-- Agreed: R1 to R5 with Tilman on 2026-12-25, R6 on 2026-12-26; building waits for his go on this design.
+- Agreed: R1 to R5 with Tilman on 2026-12-25, R6 and R7 on 2026-12-26; building waits for his go on this design.
 - Reuse: §5 to §7. New modules: links (nothing writes links today), the actions of thinking pages, the tab.
 - UI: `src/ui/` and `theme.ts`; one new shared element, `AskInPlace`, taken from existing code.
 - State: in the note (§4); status in the existing file by block id. Lost with a reinstall: only
@@ -309,5 +329,6 @@ handwriting as a textbox on the thinking page and edit it with marks; archive an
 ## 14. Decisions
 
 Tilman, 2026-12-25: a new page's title is "T1 · " and the title of its section; the feature goes into
-0.6.0; start without T1 on the essay page itself; #113 is part of this; no link probe beforehand; adding
-comments to existing thinking pages is not needed. 2026-12-26: "Move to a thinking page" is part of it. Order within 0.6.0: `technical-design-0.6.0-together.md`.
+0.6.0; start without T1 on the essay page itself; #113 is part of this; no link probe beforehand.
+2026-12-26: "Move to a thinking page" is part of it, for paragraphs and comments, to new and existing pages
+(R7). Order within 0.6.0: `technical-design-0.6.0-together.md`.
