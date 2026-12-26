@@ -4,6 +4,8 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-26
+
 The Review becomes one page you work on: the page as it will read after Apply, each change opened in a panel beside it, and the paragraphs' status and level set right there instead of in the Outline. Handwriting in brackets becomes text without a lasso. Moving paragraphs and Set aside are gone for now; they come back in the page view in a later version.
 
 ### Added
