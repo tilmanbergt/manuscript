@@ -46,13 +46,73 @@ export function dropItemOfChange(
     : null;
 }
 
+/** What dropping took off the page. */
+type Dropped = {backupPath: string | null; markerNums: number[]; count: number};
+
+/**
+ * Takes tagged texts (their badges, numbers and marks; with `eraseHandwriting` their handwriting too)
+ * and the strokes `markerNumsOf` names off the page: backup if Settings asks and handwriting goes,
+ * save, delete, entries marked dropped. Reads the page fresh and deletes only elements still there
+ * under a unique number.
+ */
+async function dropFromPage(
+  notePath: string,
+  page: number,
+  penIds: string[],
+  eraseHandwriting: boolean,
+  markerNumsOf: (elements: Element[]) => number[] = () => [],
+): Promise<Dropped> {
+  let pageElements: Element[] = [];
+  try {
+    pageElements = await readPageElements(notePath, page);
+    const markerNums = markerNumsOf(pageElements);
+    const penEntries = await penEditEntries(penIds);
+    const penNums = penEditElementNums(penIds, penEntries, pageElements, {handwriting: eraseHandwriting, replaceMark: true});
+
+    let backupPath: string | null = null;
+    if (eraseHandwriting && penEntries.length > 0) {
+      ({backupPath} = await backupBeforeChange(async () => ({
+        action: 'edit-markers',
+        createdAt: new Date().toISOString(),
+        notePath,
+        pages: [page],
+        recognizedOperationCount: 0,
+        texts: [],
+        penEdits: await penEditBackupData(penEntries),
+      })));
+    }
+
+    const nums = [...new Set([...markerNums, ...penNums])];
+    logEditMarker('drop', {penIds, markerNums, penNums, eraseHandwriting});
+    // As in apply: save first, so the file the delete works on holds the latest strokes.
+    await saveNote('dropping changes');
+    await deletePageElements(notePath, page, nums);
+    try {
+      await markPenEditsDropped(penIds);
+    } catch (error) {
+      console.warn('[EditMarkerActions] pen edits not marked dropped', String(error));
+    }
+    return {backupPath, markerNums, count: nums.length};
+  } finally {
+    await recycleElements(pageElements);
+  }
+}
+
+/** Takes tagged texts with their handwriting off the page, because their text stands elsewhere now. */
+export async function erasePenEdits(notePath: string, page: number, ids: string[]): Promise<{backupPath: string | null}> {
+  const {backupPath, count} = await dropFromPage(notePath, page, ids, true);
+  if (count === 0) {
+    throw new Error('The handwriting is no longer where it was.');
+  }
+  return {backupPath};
+}
+
 /**
  * Drops changes from the page without applying them. Always: a pen edit's badges and numbers and
  * its mark (a strike left behind would read as a delete next time), and a plain mark's strokes.
  * With `eraseHandwriting`, also the tagged handwriting; when Settings asks for backups, a backup
- * holding it is written first (its stored strokes and picture stay in the plugin folder anyway). Reads the page fresh and deletes
- * only strokes still there under a unique number; never textboxes. The dropped pen edits are
- * marked so; the text of the textboxes is not touched.
+ * holding it is written first (its stored strokes and picture stay in the plugin folder anyway).
+ * Never deletes textboxes; the text of the textboxes is not touched.
  */
 export async function dropItems(
   preview: EditMarkerPreview,
@@ -63,89 +123,28 @@ export async function dropItems(
   if (!base || items.length === 0) {
     throw new Error('Nothing here can be dropped.');
   }
-  let pageElements: Element[] = [];
-  try {
-    pageElements = await readPageElements(base.notePath, base.page);
+  const penIds = [...new Set(items.map(item => item.penEditId).filter((id): id is string => !!id))];
+  const {backupPath, markerNums, count} = await dropFromPage(base.notePath, base.page, penIds, eraseHandwriting, elements => {
     const counts = new Map<number, number>();
-    pageElements.forEach(element =>
-      counts.set(element.numInPage, (counts.get(element.numInPage) ?? 0) + 1),
-    );
-    const byNum = new Map(
-      pageElements.map(element => [element.numInPage, element]),
-    );
-    const markerNums = items
+    elements.forEach(element => counts.set(element.numInPage, (counts.get(element.numInPage) ?? 0) + 1));
+    const byNum = new Map(elements.map(element => [element.numInPage, element]));
+    return items
       .flatMap(item => (item.penEditId ? [] : item.markerNums ?? []))
       .filter(num => {
         const element = byNum.get(num);
-        return (
-          !!element &&
-          counts.get(num) === 1 &&
-          isSupportedEditMarkerElement(element) &&
-          !isPenEditElement(element)
-        );
+        return !!element && counts.get(num) === 1 && isSupportedEditMarkerElement(element) && !isPenEditElement(element);
       });
-
-    const penIds = [
-      ...new Set(
-        items
-          .map(item => item.penEditId)
-          .filter((id): id is string => !!id),
-      ),
-    ];
-    const penEntries = await penEditEntries(penIds);
-    const penNums = penEditElementNums(
-      penIds,
-      penEntries,
-      pageElements,
-      {handwriting: eraseHandwriting, replaceMark: true},
-    );
-
-    let backupPath: string | null = null;
-    if (eraseHandwriting && penEntries.length > 0) {
-      ({backupPath} = await backupBeforeChange(async () => ({
-        action: 'edit-markers',
-        createdAt: new Date().toISOString(),
-        notePath: base.notePath,
-        pages: [base.page],
-        recognizedOperationCount: 0,
-        texts: [],
-        penEdits: await penEditBackupData(penEntries),
-      })));
-    }
-
-    const nums = [...new Set([...markerNums, ...penNums])];
-    logEditMarker('drop', {
-      penIds,
-      markerNums,
-      penNums,
-      eraseHandwriting,
-    });
-    // As in apply: save first, so the file the delete works on holds the latest strokes.
-    await saveNote('dropping changes');
-    await deletePageElements(base.notePath, base.page, nums);
-    try {
-      await markPenEditsDropped(penIds);
-    } catch (error) {
-      console.warn(
-        '[EditMarkerActions] pen edits not marked dropped',
-        String(error),
-      );
-    }
-
-    const markCount = items.filter(item => !item.penEditId).length;
-    const parts = [
-      penIds.length > 0 ? plural(penIds.length, 'tagged text') : null,
-      markerNums.length > 0 ? plural(markCount, 'mark') : null,
-    ].filter(Boolean);
-    const kept =
-      penIds.length > 0 && !eraseHandwriting ? ' Your handwriting stays.' : '';
-    return {
-      message:
-        nums.length > 0
-          ? withBackup(`Dropped ${parts.join(' and ')}.${kept}`, backupPath)
-          : 'Nothing was dropped: the strokes are no longer on the page.',
-    };
-  } finally {
-    await recycleElements(pageElements);
-  }
+  });
+  const markCount = items.filter(item => !item.penEditId).length;
+  const parts = [
+    penIds.length > 0 ? plural(penIds.length, 'tagged text') : null,
+    markerNums.length > 0 ? plural(markCount, 'mark') : null,
+  ].filter(Boolean);
+  const kept = penIds.length > 0 && !eraseHandwriting ? ' Your handwriting stays.' : '';
+  return {
+    message:
+      count > 0
+        ? withBackup(`Dropped ${parts.join(' and ')}.${kept}`, backupPath)
+        : 'Nothing was dropped: the strokes are no longer on the page.',
+  };
 }
