@@ -2,7 +2,7 @@
 // a fake outline: a paragraph's status and level, the question for a heading with subheadings,
 // what a planned level waits for, and the contents with their pages.
 import React from 'react';
-import {Text} from 'react-native';
+import {Pressable, Text, View} from 'react-native';
 import renderer, {act, type ReactTestInstance} from 'react-test-renderer';
 import {buildOutline} from '../../src/domain/outlineModel';
 import {plannedOrder, type PlannedChange} from '../../src/domain/outlinePlan';
@@ -13,6 +13,7 @@ import ParagraphPanel from '../../src/screens/manuscript/review/panel/ParagraphP
 
 jest.mock('sn-plugin-lib', () => ({}));
 jest.mock('react-native-fs', () => ({}));
+jest.mock('../../src/utils/screenRefresh', () => ({requestEinkRefresh: jest.fn()}));
 jest.mock('../../src/actions/penEditReview', () => ({loadPenEditStrokePoints: async () => null}));
 
 const item = (numInPage: number, text: string, page = 0): ScannedTextBox => ({
@@ -219,18 +220,38 @@ describe('Paragraph panel: a planned level never waits unseen', () => {
 });
 
 describe('Contents panel', () => {
-  it('lists the headings with their pages and goes to a page', () => {
-    const outline = fakeOutline(ESSAY);
-    const onPage = jest.fn();
+  const show = (lines: string[], page: number, height: number, onPage = jest.fn()) => {
     let tree!: renderer.ReactTestRenderer;
     act(() => {
-      tree = renderer.create(<ContentsPanel outline={outline} page={1} disabled={false} onPage={onPage} />);
+      tree = renderer.create(<ContentsPanel outline={fakeOutline(lines)} page={page} disabled={false} onPage={onPage} />);
     });
+    const box = tree.root.findAll(node => node.type === View && typeof node.props.onLayout === 'function')[0];
+    act(() => box.props.onLayout({nativeEvent: {layout: {x: 0, y: 0, width: 280, height}}}));
+    return tree;
+  };
+  const rows = (tree: renderer.ReactTestRenderer) =>
+    tree.root.findAll(node => node.type === Pressable && / page \d+$/.test(String(node.props.accessibilityLabel))).length;
+
+  it('lists the headings with their pages and goes to a page', () => {
+    const onPage = jest.fn();
+    const tree = show(ESSAY, 1, 800, onPage);
     const shown = texts(tree.root);
     expect(shown).toContain('Paper');
     expect(shown).toContain('Fluency');
     expect(shown).toContain('Pen');
     press(tree, 'Pen, page 2');
     expect(onPage).toHaveBeenCalledWith(1);
+  });
+
+  it('shows as many lines as the panel holds, opens on the page shown and turns with ‹ ›', () => {
+    const long = Array.from({length: 30}, (_, index) => `# Part ${index + 1}`);
+    expect(rows(show(long, 0, 800))).toBe(20);
+    const low = show(long, 0, 400);
+    expect(rows(low)).toBe(10);
+    expect(texts(low.root)).toContain('Part 1|');
+    press(low, 'Next page');
+    expect(texts(low.root)).toContain('Part 11|');
+    // Page 2 of the note holds Part 5 to 30: its last line is on the list's last part.
+    expect(texts(show(long, 1, 400).root)).toContain('Part 30|');
   });
 });
