@@ -154,6 +154,15 @@ export function planTakeover(elements: PageElementData[], now: Date): TakeoverPl
   return {titles, textboxes: marked};
 }
 
+/** The sentence for pages (0-based) whose titles could not be written, "" for none: every action says it alike. */
+export function failedTitlesNote(pages: number[]): string {
+  if (pages.length === 0) {
+    return '';
+  }
+  const numbers = pages.map(page => page + 1).join(', ');
+  return ` The titles on ${pages.length === 1 ? 'page' : 'pages'} ${numbers} could not be set: Restore titles in Settings tries again.`;
+}
+
 /** The line for NOTE titles of others taken over, or null for none: the check and the result say it alike. */
 export function takeoverNote(count: number): string | null {
   return count > 0 ? `${plural(count, 'NOTE title')} taken over as headings` : null;

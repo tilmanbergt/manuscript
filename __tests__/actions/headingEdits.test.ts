@@ -25,7 +25,7 @@ let mockRewrite: PageRewrite | null = null;
 jest.mock('../../src/actions/pageRewrite', () => ({
   rewritePages: async (_note: string, _count: number, rewrite: PageRewrite) => {
     mockRewrite = rewrite;
-    return {backupPath: null, takenOver: 0};
+    return {backupPath: null, takenOver: 0, titlesNote: ''};
   },
 }));
 

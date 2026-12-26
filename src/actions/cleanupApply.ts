@@ -230,7 +230,7 @@ export async function applyCleanup(
   const at = (block: OutlineBlock) => original.get(block.key) ?? block;
   const extra = Math.max(0, check.pageCount - (check.range.last - check.range.first + 1));
 
-  const {backupPath} = await rewritePages(
+  const {backupPath, titlesNote} = await rewritePages(
     notePath,
     pageCount,
     {
@@ -284,9 +284,12 @@ export async function applyCleanup(
         return {modify, remove, inserts};
       },
       remove: check.removable,
-      // Our titles follow the dividers and headings on every page from the first one laid out.
-      titles: ({pageCount: count}) =>
-        Array.from({length: Math.max(0, count - check.range.first)}, (_, index) => check.range.first + index),
+      // Our titles follow the dividers and headings: on every page of the note (Settings), or on those
+      // from the first one laid out.
+      titles: ({pageCount: count}) => {
+        const from = getSettings().outline.cleanupTitles ? 0 : check.range.first;
+        return Array.from({length: Math.max(0, count - from)}, (_, index) => from + index);
+      },
     },
     onProgress,
   );
@@ -295,7 +298,7 @@ export async function applyCleanup(
   return {
     message: `Laid out ${plural(textboxes, 'textbox', 'textboxes')} on ${plural(check.pageCount, 'page')}${
       check.removable.length > 0 ? `, ${plural(check.removable.length, 'empty page')} removed` : ''
-    }.`,
+    }.${titlesNote}`,
     backupPath,
   };
 }

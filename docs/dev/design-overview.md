@@ -345,7 +345,8 @@ linked files gets more only linked and after its last page ("Add a file to this 
 `actions/titleSync.ts` `syncTitles` puts our NOTE titles right on given pages — over every
 divider and every heading of the levels set in Settings → Structure (`domain/noteTitlesPlan.ts` plans
 it, tag `k:'t'` with the file or the level; `supernote/noteTitles.ts` writes them) — after an
-import, an Outline apply and on Restore titles; titles the user made are left alone there (an
+import, an Outline apply, Clean up (every page, unless switched off) and on Restore titles; a page that
+fails doesn't stop the others and is named in the message; titles the user made are left alone there (an
 Outline apply and Clean up take them over first, see "One heading rule" below). Manuscript reads the note's files with their states
 (`actions/linkedFiles.ts`, `domain/fileState.ts`: in sync, changed here, changed in Obsidian, …,
 through the outline's scan and cache) in the background (`screens/manuscript/useLinkedFiles.ts`)

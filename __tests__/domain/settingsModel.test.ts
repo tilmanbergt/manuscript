@@ -70,8 +70,9 @@ describe('parseSettings', () => {
     const settings = parseSettings(
       JSON.stringify({outline: {defaultHeadingLevel: 2, titleLevels: [3, 1, 7], titleStyles: {1: 4, 2: 9}}}),
     );
-    expect(settings.outline).toEqual({defaultHeadingLevel: 2, titleLevels: [1, 3], titleStyles: {1: 4, 2: 3, 3: 2}});
-    expect(parseSettings(null).outline).toEqual({defaultHeadingLevel: 1, titleLevels: [1, 2], titleStyles: {1: 1, 2: 3, 3: 2}});
+    expect(settings.outline).toEqual({defaultHeadingLevel: 2, titleLevels: [1, 3], titleStyles: {1: 4, 2: 3, 3: 2}, cleanupTitles: true});
+    expect(parseSettings(null).outline).toEqual({defaultHeadingLevel: 1, titleLevels: [1, 2], titleStyles: {1: 1, 2: 3, 3: 2}, cleanupTitles: true});
+    expect(parseSettings(JSON.stringify({outline: {cleanupTitles: false}})).outline.cleanupTitles).toBe(false);
   });
 
   it('rules stored with a heading rule: paragraphs and comments reach as far as it did', () => {

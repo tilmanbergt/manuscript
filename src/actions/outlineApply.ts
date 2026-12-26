@@ -240,7 +240,7 @@ export async function applyOutlinePlan(
     0,
   );
 
-  const {backupPath, takenOver} = await rewritePages(
+  const {backupPath, takenOver, titlesNote} = await rewritePages(
     notePath,
     pageCount,
     {
@@ -295,7 +295,7 @@ export async function applyOutlinePlan(
     takeoverNote(takenOver),
     strayNote(check.stray),
   ].filter(Boolean);
-  return {message: `${counts.join(', ')} on ${plural(check.pages.length, 'page')}.`, backupPath};
+  return {message: `${counts.join(', ')} on ${plural(check.pages.length, 'page')}.${titlesNote}`, backupPath};
 }
 
 /**

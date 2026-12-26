@@ -8,6 +8,8 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {StyleSheet, Text} from 'react-native';
 import {fileStartsPage} from '../../../domain/cleanupLayout';
+import {getSettings, updateSettings} from '../../../storage/settingsFile';
+import Checkbox from '../../../ui/Checkbox';
 import {GLYPH} from '../../../ui/glyphs';
 import PillButton from '../../../ui/PillButton';
 import TextChoices from '../../../ui/TextChoices';
@@ -34,6 +36,7 @@ export default function CleanupSection({outline}: Props): React.JSX.Element {
     [blocks],
   );
   const [scope, setScope] = useState<'note' | 'file'>('note');
+  const [allTitles, setAllTitles] = useState(getSettings().outline.cleanupTitles);
   const [fileIndex, setFileIndex] = useState(0);
   const file = files[Math.min(fileIndex, files.length - 1)];
   const planned = outline.plan.some(change => change.kind === 'cleanup');
@@ -75,6 +78,14 @@ export default function CleanupSection({outline}: Props): React.JSX.Element {
       {scope === 'file' && sharing > 0 ? (
         <Hint>Files that share their first page with the file before are cleaned up with the whole note.</Hint>
       ) : null}
+      <Checkbox
+        label="Put the NOTE titles right on every page"
+        checked={allTitles}
+        onChange={on => {
+          updateSettings(current => ({...current, outline: {...current.outline, cleanupTitles: on}}));
+          setAllTitles(on);
+        }}
+      />
       {planned ? (
         <>
           <Text style={styles.state}>

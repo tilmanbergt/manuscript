@@ -47,6 +47,8 @@ export type OutlineSettings = {
   titleLevels: HeadingLevel[];
   /** NOTE title style per heading level: 1 black, 2 light grey, 3 dark grey, 4 shadow. */
   titleStyles: Record<HeadingLevel, number>;
+  /** Clean up layout puts the titles right on every page of the note, not only on those it lays out. */
+  cleanupTitles: boolean;
 };
 
 /** Import from URL (technical-design-import-from-url.md §1): the last addresses and folder. */
@@ -102,6 +104,7 @@ export const DEFAULT_OUTLINE_SETTINGS: OutlineSettings = {
   defaultHeadingLevel: 1,
   titleLevels: [1, 2],
   titleStyles: {1: 1, 2: 3, 3: 2},
+  cleanupTitles: true,
 };
 
 export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = {
@@ -297,6 +300,7 @@ function parseOutline(value: unknown): OutlineSettings {
       2: num(styles[2], d.titleStyles[2], 1, 4),
       3: num(styles[3], d.titleStyles[3], 1, 4),
     },
+    cleanupTitles: raw.cleanupTitles !== false,
   };
 }
 

@@ -10,6 +10,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Fixed
 
+- NOTE titles after Clean up layout: it now puts them right on every page of the note, also on pages it didn't lay out (switch it off in Settings → Layout → Clean up layout). A page whose titles can't be written no longer stops the pages after it, and Manuscript names the page; before, both went unnoticed.
 - A small stray mark away from the text (a dot, a slip of the pen) no longer blocks a level change as "handwriting outside textboxes": it stays where it is, and Manuscript says so. Written words, shapes and pictures still do.
 - Join and Split (lasso panel) keep what Manuscript knows about a textbox: its status, its place in a linked file and its heading. The joined textbox stays the first one, and after a split the first part stays the old one. Before, all of it was lost.
 

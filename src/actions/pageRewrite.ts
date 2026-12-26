@@ -1,6 +1,7 @@
 import type {Element, TextBox} from 'sn-plugin-lib';
 import {createOutlineBackupPayload} from '../domain/backupPayload';
 import {shiftedPage} from '../domain/outlineLayout';
+import {failedTitlesNote} from '../domain/noteTitlesPlan';
 import {plural} from '../domain/plural';
 import {isNormalTextElement} from '../domain/textboxEditPlan';
 import type {StyledTextboxInsert} from '../domain/textboxInsert';
@@ -54,6 +55,14 @@ export type PageRewrite = {
   titles: (context: {pageCount: number; written: number[]; at: (page: number) => number}) => number[];
 };
 
+export type RewriteResult = {
+  backupPath: string | null;
+  /** NOTE titles of others taken over. */
+  takenOver: number;
+  /** What to add to the action's message: pages whose titles could not be set; "" for none. */
+  titlesNote: string;
+};
+
 export function changedSinceRead(page: number): Error {
   return new Error(`A textbox on page ${page + 1} changed since the outline was read. Read it again.`);
 }
@@ -81,7 +90,7 @@ export async function rewritePages(
   pageCount: number,
   rewrite: PageRewrite,
   onProgress: (message: string) => void,
-): Promise<{backupPath: string | null; takenOver: number}> {
+): Promise<RewriteResult> {
   onProgress('Saving the note…');
   await saveNote(rewrite.reason);
 
@@ -147,15 +156,12 @@ export async function rewritePages(
     }
 
     // Titles over headings and linked files' names follow the text (technical-design-linked-files.md §4).
-    try {
-      await syncTitles(
-        notePath,
-        rewrite.titles({pageCount: count + append - removed.length, written: [...edits.inserts.keys()], at}),
-      );
-    } catch (error) {
-      console.warn('[PageRewrite] titles not synced', String(error));
-    }
-    return {backupPath, takenOver: takeover.backup.length};
+    onProgress('Setting the titles…');
+    const {failed} = await syncTitles(
+      notePath,
+      rewrite.titles({pageCount: count + append - removed.length, written: [...edits.inserts.keys()], at}),
+    );
+    return {backupPath, takenOver: takeover.backup.length, titlesNote: failedTitlesNote(failed)};
   } finally {
     for (const elements of read.values()) {
       await recycleElements(elements);
