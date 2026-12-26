@@ -14,6 +14,7 @@ import {
 } from './sidemarkWrite';
 import type {PenEditTagOutcome} from './penEditTag';
 import {startTagLog} from './tagStepLog';
+import {logError, logInfo, logWarn} from '../utils/log';
 
 /**
  * The "Comment or Image" lasso button (technical-design-comments-images.md §3.1): the lassoed
@@ -59,7 +60,7 @@ export async function startNoteTag(): Promise<PenEditTagOutcome> {
  */
 async function startNoteTagHeld(): Promise<PenEditTagOutcome> {
   if (running) {
-    console.warn('[NoteTag] tag already running - press ignored');
+    logWarn('NoteTag', 'tag already running - press ignored');
     return {kind: 'busy'};
   }
   running = true;
@@ -70,7 +71,7 @@ async function startNoteTagHeld(): Promise<PenEditTagOutcome> {
   const log = await startTagLog('note', id);
   try {
     await log('lasso.read');
-    const read = await readSidemarkLasso(id, '[NoteTag]');
+    const read = await readSidemarkLasso(id, 'NoteTag');
     snap = read.snap;
     if (!read.lasso.ok) {
       await log('end', {outcome: read.lasso.empty ? 'empty' : 'failed'});
@@ -81,11 +82,11 @@ async function startNoteTagHeld(): Promise<PenEditTagOutcome> {
     }
     pending = {id, lasso: read.lasso, storing: storeSidemarkData(id, read.lasso.snap)};
     await log('end', {outcome: 'chooseNote', page: read.lasso.page, strokes: read.lasso.snap.strokes.length});
-    console.log('[NoteTag] waiting for the choice', JSON.stringify({id, page: read.lasso.page, strokes: read.lasso.snap.strokes.length}));
+    logInfo('NoteTag', 'waiting for the choice', {id, page: read.lasso.page, strokes: read.lasso.snap.strokes.length});
     return {kind: 'chooseNote'};
   } catch (error) {
     recycleLasso(snap);
-    console.error('[NoteTag] lasso not read', JSON.stringify({id, error: String(error)}));
+    logError('NoteTag', 'lasso not read', {id, error: String(error)});
     return {kind: 'failed', detail: error instanceof Error ? error.message : 'The handwriting could not be read.'};
   } finally {
     running = false;
@@ -135,22 +136,19 @@ async function chooseNoteKindHeld(kind: NoteKind): Promise<PenEditTagOutcome | n
     }
     await log('end', {outcome: 'written'});
     written = true;
-    console.log(
-      '[NoteTag] tag',
-      JSON.stringify({
-        id: current.id,
-        kind,
-        page: current.lasso.page,
-        strokes: current.lasso.snap.strokes.length,
-        strokesTagged: result.tagged.tagged,
-        hasPicture: result.picture.kept,
-        saved: result.placed.saved,
-        totalMs: Date.now() - start,
-      }),
-    );
+    logInfo('NoteTag', 'tag', {
+      id: current.id,
+      kind,
+      page: current.lasso.page,
+      strokes: current.lasso.snap.strokes.length,
+      strokesTagged: result.tagged.tagged,
+      hasPicture: result.picture.kept,
+      saved: result.placed.saved,
+      totalMs: Date.now() - start,
+    });
     return null;
   } catch (error) {
-    console.error('[NoteTag] tag failed', JSON.stringify({id: current.id, error: String(error)}));
+    logError('NoteTag', 'tag failed', {id: current.id, error: String(error)});
     return {kind: 'failed', detail: error instanceof Error ? error.message : 'The tag could not be saved.'};
   } finally {
     if (!written) {

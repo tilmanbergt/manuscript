@@ -25,6 +25,7 @@ import {buildResizedTextboxRect, estimateTextboxHeight} from '../supernote/textb
 import {logEditMarker} from '../utils/editMarkerLog';
 import {getEditMarkerCalibration} from './markerCalibration';
 import {markPenEditsApplied, penEditBackupData, penEditElementNums, penEditEntries} from './penEditReview';
+import {logWarn} from '../utils/log';
 
 /**
  * Applying the ready edit marks of one or more pages (technical-design-manuscript.md §4.5): per
@@ -109,7 +110,7 @@ export async function applyMarkerPlans(
     try {
       await markPenEditsApplied(penEditIds);
     } catch (error) {
-      console.warn('[EditMarkerActions] pen edits not marked applied', String(error));
+      logWarn('EditMarkerActions', 'pen edits not marked applied', error);
     }
 
     const operationCount = plans.reduce((sum, plan) => sum + plan.changes.length, 0);

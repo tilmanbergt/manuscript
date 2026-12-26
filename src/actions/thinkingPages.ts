@@ -30,6 +30,7 @@ import {rememberLink} from './manuscriptCache';
 import {eraseNote} from './noteEdit';
 import {changedSinceRead, findBlocksAgain, rewritePages} from './pageRewrite';
 import {linksOf} from './textboxScan';
+import {logWarn} from '../utils/log';
 
 /**
  * Making a thinking page, moving a comment or a paragraph there, and linking to it
@@ -184,7 +185,7 @@ async function linkBack(notePath: string, page: PageAt, home: OutlineBlock, home
     await saveNote('linking the thinking page');
     return '';
   } catch (error) {
-    console.warn('[ThinkingPages] link not written', String(error));
+    logWarn('ThinkingPages', 'link not written', error);
     return ` The link to “${sectionTitle(home.text)}” could not be written.`;
   }
 }
@@ -319,7 +320,7 @@ export async function moveToThinkingPage(
     const removed = await removeSource({notePath, pageCount: await readNotePageCount(notePath)}, source, onProgress);
     return {message: withBackup(`${where}${notes}${removed.note}`, removed.backupPath), problem: linkNote !== ''};
   } catch (error) {
-    console.warn('[ThinkingPages] source not removed', String(error));
+    logWarn('ThinkingPages', 'source not removed', error);
     const what = source.kind === 'comment' ? 'The comment' : 'The paragraph';
     return {
       message: `${where}${notes} ${what} is still on its page too, so the text exists twice: ${userMessage(error, 'it could not be removed.')}`,

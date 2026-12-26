@@ -19,6 +19,7 @@ import {NO_TAG_LOG, type TagLog} from './tagStepLog';
 import {markSign} from '../domain/marks/markSign';
 import type {Reading} from '../domain/marks/reading';
 import {BADGE_SIZE_PX, badgeNumberRect, circlePolygon, penEditNumberText} from '../domain/penEditTags';
+import {logInfo, logWarn} from '../utils/log';
 
 /**
  * Writing a sidemark - tagged handwriting beside the text - onto the page, shared by "Insertion or
@@ -62,7 +63,7 @@ export type SidemarkLasso =
  */
 export async function readSidemarkLasso(
   id: string,
-  log: string,
+  logModule: string,
 ): Promise<{lasso: SidemarkLasso; snap: LassoSnapshot | null}> {
   const snap = await readLasso({
     picturePath: await temporaryPicturePath(id),
@@ -77,7 +78,7 @@ export async function readSidemarkLasso(
     return {snap, lasso: {ok: false, empty: true, detail: ''}};
   }
   const hideStart = Date.now();
-  await hideLassoBox(log);
+  await hideLassoBox(logModule);
   const hiddenAt = Date.now();
   snap.timingsMs.hide = hiddenAt - hideStart;
   const lassoRect = snap.rect ?? boundsOfFlatLists(snap.strokes.map(stroke => stroke.points));
@@ -104,7 +105,7 @@ export function storeSidemarkData(id: string, snap: LassoSnapshot): SidemarkStor
 /** Removes stored data that belongs to no entry (the tag didn't make it onto the page). */
 export async function discardSidemarkData(id: string, storing: SidemarkStoring): Promise<void> {
   await storing;
-  await deletePenEditData(id).catch(error => console.warn('[Sidemark] stored data not removed', String(error)));
+  await deletePenEditData(id).catch(error => logWarn('Sidemark', 'stored data not removed', error));
 }
 
 /** Gives the lasso snapshot's cached elements back to the host. */
@@ -235,7 +236,7 @@ async function writeSidemarkHeld(
     return upsertPenEdit(current, stored);
   });
   if (stored !== entry) {
-    console.log('[Sidemark] earlier text taken over', JSON.stringify({id, strokes: earlierTags.length}));
+    logInfo('Sidemark', 'earlier text taken over', {id, strokes: earlierTags.length});
   }
   step('stored');
   const sign = snippetSignElements(kind, badge, number, write.here);

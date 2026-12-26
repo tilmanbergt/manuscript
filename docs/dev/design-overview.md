@@ -35,7 +35,7 @@ import which (`DEVELOPMENT-POLICY.md` §3).
 | Layer | Holds | Imports |
 |---|---|---|
 | `domain/` | Pure logic and its types: text splitting, edit plans, marker recognition math, pagination, import planning, export classification, backup payloads. No React Native, no SDK, no I/O. | `domain/` only |
-| `utils/` | Cross-cutting helpers: the edit-marker diagnostics trace (`editMarkerLog.ts`), the session's errors and warnings (`errorLog.ts`, installed in `index.js`). | `domain/` |
+| `utils/` | Cross-cutting helpers: the logger every layer above `domain/` writes through (`log.ts`), the edit-marker diagnostics trace (`editMarkerLog.ts`), the session's errors and warnings (`errorLog.ts`, installed in `index.js`). | `domain/` |
 | `supernote/` | Everything that talks to the device: `sn-plugin-lib` calls (`noteElements.ts`, `pageElementInsert.ts`, `noteTextInsertion.ts`, `noteTitles.ts`, `markerStrokeRead.ts`), the native measurement (`textboxMetrics.ts`), routing and permissions, and the plugin's only network call (`httpFetch.ts`, Import from URL). | `domain/`, `utils/` |
 | `storage/` | File I/O: paths in the plugin folder (`pluginFiles.ts`), backups (`backupFile.ts`), files into EXPORT (`exportFile.ts`), the import text file (`importFile.ts`), DOCX (`docxExport.ts`), pen edits (`penEditStore.ts`). The plugin's own JSON files (settings, backups, records) are written through a temporary file (`jsonFile.ts`). | the three above |
 | `actions/` | The flows behind the buttons: preview, backup, change. They call the SDK only through `supernote/` and import only its types. | everything above |
@@ -287,7 +287,7 @@ crash). On unless switched off in Settings → Diagnostics. **Calm tagging**
 and `actions/hostWork.ts` (the plugin's own NOTE requests outside a tag, one at a time, held while
 a tag runs); Settings → Diagnostics → Calm tagging shows the loss line and the fallback switches,
 and Write Diagnostic Data has a `calmTagging` section with their counts. Every stage of a marker preview is also recorded in memory (`utils/editMarkerLog.ts`), and every
-`console.error` and `console.warn` goes into a ring of the session's newest 50 (`utils/errorLog.ts`).
+warning and error (`logWarn`, `logError`, and React Native's own) goes into a ring of the session's newest 50 (`utils/errorLog.ts`).
 **Write Diagnostic Data** (Manuscript → Settings → Diagnostics, technical-design-release-readiness.md
 §4) writes one JSON file to EXPORT - only when the user taps it: build label, device, the open
 note's name and size, settings, that trace (with the stroke's raw sample points next to the

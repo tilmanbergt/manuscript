@@ -28,6 +28,7 @@ import type {NoteInfo} from '../../supernote/noteElements';
 import type {FrameStatus} from '../../ui/ScreenFrame';
 import {useBusyAction} from '../../ui/useBusyAction';
 import {restoreTitles as restoreNoteTitles} from '../../actions/ownElements';
+import {logWarn} from '../../utils/log';
 
 export interface LinkedFiles {
   note: LinkedNote | null;
@@ -107,7 +108,7 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
           return found;
         })
         .catch(error => {
-          console.warn('[SourceLink] not found', String(error));
+          logWarn('SourceLink', 'not found', error);
           setStatus({kind: 'error', text: userMessage(error, 'Could not read the note to compare it with its text files.')});
           return null;
         })
@@ -137,7 +138,7 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
       }
       runBusy(label, work, {
         fallback: failure,
-        log: '[SourceLink] step failed',
+        log: ['SourceLink', 'step failed'],
         onDone: async text => {
           if (text !== null) {
             setStatus({text});

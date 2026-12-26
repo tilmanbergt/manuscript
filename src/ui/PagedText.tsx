@@ -35,6 +35,7 @@ import PageHeader from './PageHeader';
 import {useMeasuredHeight} from './useMeasuredHeight';
 import {COLORS, FONT, LINE_HEIGHT} from './theme';
 import {requestEinkRefresh} from '../utils/screenRefresh';
+import {logWarn} from '../utils/log';
 
 interface Props {
   segments: TextSegment[];
@@ -88,7 +89,7 @@ export default function PagedText({
     const reported = event.nativeEvent.lines ?? [];
     if (reported.length === 0 && text.length > 0 && !reportedMissingLines) {
       reportedMissingLines = true;
-      console.warn('[PagedText] onTextLayout reported no lines; showing clipped text');
+      logWarn('PagedText', 'onTextLayout reported no lines; showing clipped text');
     }
     setMeasured({
       text,

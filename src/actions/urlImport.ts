@@ -21,6 +21,7 @@ import {getSettings, updateSettings} from '../storage/settingsFile';
 import {writeTextFile, writeTextToExport} from '../storage/sourceFile';
 import {fetchText} from '../supernote/httpFetch';
 import {ensureInternetPermission} from '../supernote/permissions';
+import {logError, logInfo, logWarn} from '../utils/log';
 
 export type Downloaded = {
   /** Absolute path of the saved file. */
@@ -54,10 +55,10 @@ async function save(folder: string, name: string, text: string, now: Date): Prom
   try {
     const path = await freePath(folder, name, now);
     await writeTextFile(path, text);
-    console.log('[UrlImport] saved');
+    logInfo('UrlImport', 'saved');
     return {path, savedIn: 'target'};
   } catch (error) {
-    console.warn(`[UrlImport] ${folder} not writable, saving to EXPORT:`, String(error));
+    logWarn('UrlImport', `${folder} not writable, saving to EXPORT`, error);
   }
   const exportName = fileName(await freePath(await exportFolderPath(), name, now));
   return {path: await writeTextToExport(exportName, text), savedIn: 'export'};
@@ -93,7 +94,7 @@ export async function downloadToFile(rawUrl: string, folder: string, signal?: Ab
   try {
     saved = await save(folder || IMPORT_FOLDER, name, text, now);
   } catch (error) {
-    console.error('[UrlImport] could not save the download:', String(error));
+    logError('UrlImport', 'could not save the download', error);
     return {ok: false, message: `The file could not be saved, not even to EXPORT. ${NOTHING_SAVED}`};
   }
   updateSettings(settings => ({

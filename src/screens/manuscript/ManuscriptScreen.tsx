@@ -47,6 +47,7 @@ import {useThinking} from './thinking/useThinking';
 import {useLinkedFiles, type LinkedFiles} from './useLinkedFiles';
 import ReviewNavBar from './review/ReviewNavBar';
 import {useReviewNav} from './review/useReviewNav';
+import {logWarn} from '../../utils/log';
 
 type Tab = 'review' | 'thinking' | 'files' | 'settings';
 
@@ -113,7 +114,7 @@ function ManuscriptCard({
     putCheatSheetOnPage(CHEAT_SHEET.uri.replace(/^data:image\/png;base64,/, ''))
       .then(result => setCheatSheetStatus({kind: result.placed ? 'info' : 'error', text: result.message}))
       .catch(error => {
-        console.warn('[CheatSheet] failed', String(error));
+        logWarn('CheatSheet', 'failed', error);
         setCheatSheetStatus({kind: 'error', text: 'The cheat sheet could not be put on the page or saved to EXPORT.'});
       });
   }, []);
@@ -139,7 +140,7 @@ function ManuscriptCard({
           setTabState('files');
         }
       })
-      .catch(error => console.warn('[Manuscript] note content not read', String(error)));
+      .catch(error => logWarn('Manuscript', 'note content not read', error));
   }, [notePath, pageCount]);
   // Housekeeping (technical-design-housekeeping.md) waits until the first list is shown, so it
   // never competes with the first page read; it runs once per JS context.
@@ -149,7 +150,7 @@ function ManuscriptCard({
       return;
     }
     const timer = setTimeout(() => {
-      runHousekeepingOnce().catch(error => console.warn('[Housekeeping] not run', String(error)));
+      runHousekeepingOnce().catch(error => logWarn('Housekeeping', 'not run', error));
     }, HOUSEKEEPING_DELAY_MS);
     return () => clearTimeout(timer);
   }, [firstListShown]);

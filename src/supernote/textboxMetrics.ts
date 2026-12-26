@@ -18,6 +18,7 @@ import {
   type NativeTextMeasurement,
   type TextboxMeasurementCalibration,
 } from '../domain/textboxLayout';
+import {logWarn} from '../utils/log';
 
 /**
  * Native text measurement through the plugin's Android module (`TextboxMetricsModule.kt`): the
@@ -159,7 +160,7 @@ export async function probeFontFile(
       fontFallbackPaths: fallbackPaths,
     });
   } catch (error) {
-    console.warn('[TextboxMetrics] font probe failed', fontPath, String(error));
+    logWarn('TextboxMetrics', 'font probe failed', fontPath, error);
     return null;
   }
 }

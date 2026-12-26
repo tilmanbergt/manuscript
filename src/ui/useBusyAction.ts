@@ -1,5 +1,6 @@
 import {useCallback, useState} from 'react';
 import {userMessage} from '../domain/userMessage';
+import {logWarn} from '../utils/log';
 import type {FrameStatus} from './ScreenFrame';
 
 /**
@@ -14,8 +15,8 @@ export type BusyRun = <T>(
   options: {
     /** Shown when the error has no message of its own. */
     fallback: string;
-    /** The log line's prefix, e.g. "[Export] export failed". */
-    log: string;
+    /** The log line of a failure: module and text, e.g. ['Export', 'export failed']. */
+    log: [module: string, text: string];
     onDone?: (result: T) => void | Promise<void>;
     /** Turns the message into the status text, e.g. to add a hint. */
     errorText?: (message: string) => string;
@@ -38,7 +39,7 @@ export function useBusyAction(initialStatus: FrameStatus | null = null): {
         await onDone?.(result);
       })
       .catch(error => {
-        console.warn(log, String(error));
+        logWarn(...log, error);
         const message = userMessage(error, fallback);
         setStatus({kind: 'error', text: errorText ? errorText(message) : message});
       })

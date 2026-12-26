@@ -45,6 +45,7 @@ import {elementRect} from '../supernote/elementRect';
 import {parseTagStepLines, TAG_LOG_REPORT_LINES} from '../domain/tagStepLog';
 import {readTagStepLines} from '../storage/tagStepLogFile';
 import {flushTagStepLog} from './tagStepLog';
+import {logWarn} from '../utils/log';
 
 export function reportBuild(): ReportBuild {
   return {
@@ -191,7 +192,7 @@ export async function writeProblemReport(includeText: boolean, onProgress?: (tex
   const pages =
     notePath && note?.pageCount
       ? await readReportPages(notePath, note.pageCount, includeText, onProgress).catch(error => {
-          console.warn('[Report] pages not read', String(error));
+          logWarn('Report', 'pages not read', error);
           return null;
         })
       : null;

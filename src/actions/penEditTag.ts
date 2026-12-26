@@ -40,6 +40,7 @@ import {
   writeSidemark,
   type SidemarkStoring,
 } from './sidemarkWrite';
+import {logError, logInfo, logWarn} from '../utils/log';
 
 /**
  * The "Insertion or Replacement" lasso button (technical-design-pen-edits.md §3.4,
@@ -131,7 +132,7 @@ async function tagPenEditHeld(
   options: {onNoMark?: (notice: {id: string}) => void} = {},
 ): Promise<PenEditTagOutcome> {
   if (running) {
-    console.warn('[PenEdit] tag already running - press ignored');
+    logWarn('PenEdit', 'tag already running - press ignored');
     return {kind: 'busy'};
   }
   running = true;
@@ -154,12 +155,12 @@ async function tagPenEditHeld(
   let storing: SidemarkStoring | null = null;
   let stored = false;
   const indexRead = readPenEditIndex().catch(error => {
-    console.warn('[PenEdit] early index read failed', String(error));
+    logWarn('PenEdit', 'early index read failed', error);
     return null;
   });
   try {
     await log('lasso.read');
-    const read = await readSidemarkLasso(id, '[PenEdit]');
+    const read = await readSidemarkLasso(id, 'PenEdit');
     snap = read.snap;
     step('lasso');
     if (!read.lasso.ok) {
@@ -243,7 +244,7 @@ async function tagPenEditHeld(
       try {
         options.onNoMark({id});
       } catch (error) {
-        console.warn('[PenEdit] early no-mark notice failed', String(error));
+        logWarn('PenEdit', 'early no-mark notice failed', error);
       }
       step('noMarkShown');
     }
@@ -281,34 +282,31 @@ async function tagPenEditHeld(
     }
     stored = true;
 
-    console.log(
-      '[PenEdit] tag',
-      JSON.stringify({
-        id,
-        kind: tagKind,
-        page,
-        number,
-        strokes: lassoSnap.strokes.length,
-        strokeNums: [Math.min(...lassoSnap.strokeNums), Math.max(...lassoSnap.strokeNums)],
-        paired: !!mark,
-        markKind: reading ? markKindOf(reading) : null,
-        ownCircle: !!reading?.numberPlace,
-        lookBack,
-        strokesTagged: written.tagged.tagged,
-        tagError: written.tagged.error,
-        tagMs: written.tagged.ms,
-        hasPicture: written.picture.kept,
-        pictureError: written.picture.error,
-        saved: written.placed.saved,
-        createMs: written.placed.createMs,
-        insertMs: written.placed.insertMs,
-        saveMs: written.placed.saveMs,
-        retried: written.placed.retried,
-        lassoTimings: lassoSnap.timingsMs,
-        steps,
-        totalMs: Date.now() - start,
-      }),
-    );
+    logInfo('PenEdit', 'tag', {
+      id,
+      kind: tagKind,
+      page,
+      number,
+      strokes: lassoSnap.strokes.length,
+      strokeNums: [Math.min(...lassoSnap.strokeNums), Math.max(...lassoSnap.strokeNums)],
+      paired: !!mark,
+      markKind: reading ? markKindOf(reading) : null,
+      ownCircle: !!reading?.numberPlace,
+      lookBack,
+      strokesTagged: written.tagged.tagged,
+      tagError: written.tagged.error,
+      tagMs: written.tagged.ms,
+      hasPicture: written.picture.kept,
+      pictureError: written.picture.error,
+      saved: written.placed.saved,
+      createMs: written.placed.createMs,
+      insertMs: written.placed.insertMs,
+      saveMs: written.placed.saveMs,
+      retried: written.placed.retried,
+      lassoTimings: lassoSnap.timingsMs,
+      steps,
+      totalMs: Date.now() - start,
+    });
     await log('end', {outcome: !mark || number === null ? 'noMark' : 'tagged', totalMs: Date.now() - start});
     // Starts once this tag has ended and released the host queue (technical-design-pen-up-record.md §5).
     recognizeInBackground(id, page);
@@ -317,7 +315,7 @@ async function tagPenEditHeld(
     }
     return {kind: 'tagged', tagKind, number};
   } catch (error) {
-    console.error('[PenEdit] tag failed', JSON.stringify({id, steps, error: String(error)}));
+    logError('PenEdit', 'tag failed', {id, steps, error: String(error)});
     await log('end', {outcome: 'error', error: String(error)});
     return {kind: 'failed', detail: error instanceof Error ? error.message : 'The tag could not be saved.'};
   } finally {
@@ -338,7 +336,7 @@ async function lassoHoldsMark(notePath: string, page: number, snap: LassoSnapsho
   try {
     return await holdsItsMark(notePath, page, declaredStrokes(snap));
   } catch (error) {
-    console.warn('[PenEdit] lasso not checked for its mark', String(error));
+    logWarn('PenEdit', 'lasso not checked for its mark', error);
     return false;
   }
 }

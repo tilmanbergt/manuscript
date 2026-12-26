@@ -34,6 +34,7 @@ import {
 } from '../../../../ui/HandwritingZoom';
 import TextLink from '../../../../ui/TextLink';
 import {COLORS, FONT} from '../../../../ui/theme';
+import {logInfo, logWarn} from '../../../../utils/log';
 
 export function Handwriting({
   view,
@@ -130,7 +131,7 @@ function useHandwritingSource(
     loadPenEditStrokePoints(view.id)
       .then(points => alive && setStrokes(points))
       .catch(error => {
-        console.warn('[ChangeDetail] strokes not read', String(error));
+        logWarn('ChangeDetail', 'strokes not read', error);
         if (alive) {
           setStrokes(null);
         }
@@ -165,16 +166,13 @@ function useNaturalSize(
       uri,
       (width, height) => {
         // Checks on the device that the lasso picture is at page resolution (open point, §2).
-        console.log(
-          '[Handwriting] picture',
-          JSON.stringify({id, width, height, pixelRatio: PixelRatio.get()}),
-        );
+        logInfo('Handwriting', 'picture', {id, width, height, pixelRatio: PixelRatio.get()});
         if (alive) {
           setPictureSize(pixelsToDp({width, height}, PixelRatio.get()));
         }
       },
       error =>
-        console.warn('[Handwriting] picture size not read', String(error)),
+        logWarn('Handwriting', 'picture size not read', error),
     );
     return () => {
       alive = false;

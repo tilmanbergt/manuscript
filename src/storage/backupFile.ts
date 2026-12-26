@@ -5,6 +5,7 @@ import {loadSettings} from './settingsFile';
 import {buildBackupDir, buildBackupPath} from '../domain/backupPaths';
 import type {BackupPayload} from '../domain/backupPayload';
 import {pruneBackups} from './housekeepingStore';
+import {logWarn} from '../utils/log';
 
 /**
  * The backup before a change to a note: written only when Settings → Diagnostics → Create a
@@ -41,7 +42,7 @@ async function writeBackupFile(payload: BackupPayload): Promise<{backupPath: str
   const backupPath = buildBackupPath(pluginDir, payload.action, payload.createdAt);
   await writeTextAtomic(backupPath, JSON.stringify(payload, null, 2));
 
-  await pruneBackups().catch(error => console.warn('[Housekeeping] backups not pruned', String(error)));
+  await pruneBackups().catch(error => logWarn('Housekeeping', 'backups not pruned', error));
 
   return {backupPath};
 }

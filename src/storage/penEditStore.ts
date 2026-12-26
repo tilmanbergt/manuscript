@@ -16,6 +16,7 @@ import {
   type PenEditIndex,
   type PenEditStrokeData,
 } from '../domain/penEditModel';
+import {logInfo, logWarn} from '../utils/log';
 
 /**
  * The pen-edit files in the plugin folder (technical-design-pen-edits.md §3.3):
@@ -78,11 +79,11 @@ async function readIndexFile(dir: string): Promise<{index: PenEditIndex; stamp: 
   if (parsed.broken) {
     const aside = buildBrokenPenEditIndexPath(dir, new Date().toISOString());
     await RNFS.moveFile(path, aside);
-    console.warn('[PenEditStore] unreadable index moved aside', aside);
+    logWarn('PenEditStore', 'unreadable index moved aside', aside);
     return {index: parsed.index, stamp: null, warning: 'The list of pen edits could not be read and was set aside.'};
   }
   if (parsed.dropped > 0) {
-    console.warn('[PenEditStore] unreadable entries dropped', parsed.dropped);
+    logWarn('PenEditStore', 'unreadable entries dropped', parsed.dropped);
   }
   return {index: parsed.index, stamp, warning: null};
 }
@@ -103,7 +104,7 @@ async function loadUnqueued(dir: string): Promise<{index: PenEditIndex; warning:
   }
   const read = await readIndexFile(dir);
   const left = await readPendingFile(dir).catch(error => {
-    console.warn('[PenEditStore] pending entries not read', String(error));
+    logWarn('PenEditStore', 'pending entries not read', error);
     return [] as PenEditEntry[];
   });
   const merged = mergePendingEntries(read.index, left);
@@ -113,7 +114,7 @@ async function loadUnqueued(dir: string): Promise<{index: PenEditIndex; warning:
     pending = left;
     counts.pendingRecovered += merged.added;
     unflushed.push(current => mergePendingEntries(current, left).index);
-    console.log('[PenEditStore] pending entries recovered', JSON.stringify({pending: left.length, added: merged.added}));
+    logInfo('PenEditStore', 'pending entries recovered', {pending: left.length, added: merged.added});
     scheduleFlush();
   }
   return {index: memory.index, warning: read.warning};
@@ -136,7 +137,7 @@ async function flushUnqueued(dir: string): Promise<void> {
     const fresh = await readIndexFile(dir);
     memory.index = replayChanges(fresh.index, unflushed);
     counts.rereads += 1;
-    console.warn('[PenEditStore] index changed outside the plugin: read again', JSON.stringify({changes: unflushed.length}));
+    logWarn('PenEditStore', 'index changed outside the plugin: read again', {changes: unflushed.length});
   }
   const written = unflushed;
   const json = serializePenEditIndex({...memory.index, version: PEN_EDIT_INDEX_VERSION});
@@ -178,7 +179,7 @@ function scheduleFlush(delay = FLUSH_DELAY_MS): void {
     }
     flushPenEditIndex().catch(error => {
       counts.flushFailures += 1;
-      console.warn('[PenEditStore] index not written, trying again', String(error));
+      logWarn('PenEditStore', 'index not written, trying again', error);
       scheduleFlush(FLUSH_RETRY_MS);
     });
   }, delay);
@@ -243,7 +244,7 @@ export function writePendingEntry(entry: PenEditEntry): Promise<void> {
       await RNFS.writeFile(buildPenEditPendingPath(dir), serializePenEditIndex({version: PEN_EDIT_INDEX_VERSION, entries: pending}), 'utf8');
       counts.pendingWrites += 1;
     } catch (error) {
-      console.warn('[PenEditStore] pending entry not written', String(error));
+      logWarn('PenEditStore', 'pending entry not written', error);
     }
   });
 }
@@ -296,7 +297,7 @@ export async function savePenEditData(
     await RNFS.unlink(source).catch(() => undefined);
     return {kept: true, error: null};
   } catch (error) {
-    console.warn('[PenEditStore] picture not kept', JSON.stringify({id: data.id, source, error: String(error)}));
+    logWarn('PenEditStore', 'picture not kept', {id: data.id, source, error: String(error)});
     return {kept: false, error: String(error)};
   }
 }
@@ -319,7 +320,7 @@ export async function readPenEditStrokes(id: string): Promise<PenEditStrokeData 
     const data = JSON.parse(await RNFS.readFile(path, 'utf8')) as PenEditStrokeData;
     return data && Array.isArray(data.strokes) ? data : null;
   } catch (error) {
-    console.warn('[PenEditStore] strokes not read', JSON.stringify({id, error: String(error)}));
+    logWarn('PenEditStore', 'strokes not read', {id, error: String(error)});
     return null;
   }
 }
@@ -358,7 +359,7 @@ export async function temporaryPicturePath(id: string): Promise<string | undefin
     await RNFS.mkdir(dir);
     return `${dir}/${id}.png`;
   } catch (error) {
-    console.warn('[PenEditStore] no folder for the picture', String(error));
+    logWarn('PenEditStore', 'no folder for the picture', error);
     return undefined;
   }
 }

@@ -129,8 +129,6 @@ describe('new textboxes', () => {
 
   describe('collisions', () => {
     const selected = [textbox('a', 'text', rect(0, 0, 500, 100))];
-    beforeEach(() => jest.spyOn(console, 'log').mockImplementation(() => undefined));
-    afterEach(() => jest.restoreAllMocks());
 
     it('may overlap an element only inside the area the selection already covered', () => {
       const overlapping = picture('p', rect(400, 50, 600, 300));

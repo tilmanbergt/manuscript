@@ -18,6 +18,7 @@ import {
   penEditElementNums,
   penEditEntries,
 } from './penEditReview';
+import {logWarn} from '../utils/log';
 
 /**
  * Something the review can drop from the page (technical-design-pen-edits-2.md §7): a pen edit,
@@ -90,7 +91,7 @@ async function dropFromPage(
     try {
       await markPenEditsDropped(penIds);
     } catch (error) {
-      console.warn('[EditMarkerActions] pen edits not marked dropped', String(error));
+      logWarn('EditMarkerActions', 'pen edits not marked dropped', error);
     }
     return {backupPath, markerNums, count: nums.length};
   } finally {

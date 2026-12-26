@@ -47,6 +47,7 @@ import {perfEvent, timed} from '../../../utils/perf';
 import {readNoteEntries} from '../../../actions/notesRead';
 import {noteCounts} from '../../../domain/notes/outlineNotes';
 import type {PenEditEntry} from '../../../domain/penEditModel';
+import {logWarn} from '../../../utils/log';
 
 export interface Outline {
   blocks: OutlineBlock[] | null;
@@ -139,7 +140,7 @@ export function useOutline(
       ),
       readBlockStatuses(),
       readNoteEntries(notePath).catch(error => {
-        console.warn('[Outline] comments and images not read', String(error));
+        logWarn('Outline', 'comments and images not read', error);
         return [];
       }),
     ])
@@ -159,7 +160,7 @@ export function useOutline(
         setFrameStatus(changed && cached ? {text: 'The note changed: the outline is updated.'} : null);
       })
       .catch(error => {
-        console.warn('[Outline] not read', String(error));
+        logWarn('Outline', 'not read', error);
         setFrameStatus({
           kind: 'error',
           text: userMessage(error, 'Could not read the outline.'),
@@ -236,7 +237,7 @@ export function useOutline(
     )
       .then(result => alive && setCheck(result))
       .catch(error => {
-        console.warn('[Outline] check failed', String(error));
+        logWarn('Outline', 'check failed', error);
         if (alive) {
           setCheck(null);
           setFrameStatus({
@@ -299,7 +300,7 @@ export function useOutline(
         });
       })
       .catch(error => {
-        console.warn('[Outline] apply failed', String(error));
+        logWarn('Outline', 'apply failed', error);
         setFrameStatus({
           kind: 'error',
           text: userMessage(error, 'The changes could not be applied.'),
@@ -336,7 +337,7 @@ export function useOutline(
           }
         })
         .catch(error => {
-          console.warn('[Outline] status not set', String(error));
+          logWarn('Outline', 'status not set', error);
           setFrameStatus({
             kind: 'error',
             text: userMessage(error, 'Could not set the status.'),

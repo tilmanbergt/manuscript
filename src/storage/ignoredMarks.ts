@@ -7,6 +7,7 @@ import {
   type IgnoreKey,
 } from '../domain/marks/toDecide';
 import {writeTextAtomic} from './jsonFile';
+import {logWarn} from '../utils/log';
 
 /**
  * The unclear marks the user ignored (technical-design-mark-dialogue.md §5.4):
@@ -32,7 +33,7 @@ export async function readIgnoredMarks(notePath: string): Promise<IgnoreKey[]> {
   try {
     return ignoredInNote(await readFile(), notePath);
   } catch (error) {
-    console.warn('[IgnoredMarks] not read', String(error));
+    logWarn('IgnoredMarks', 'not read', error);
     return [];
   }
 }

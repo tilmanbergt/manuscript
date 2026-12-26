@@ -11,6 +11,7 @@ import {
 import {changePenEditIndex, readPenEditIndex} from '../storage/penEditStore';
 import {replaceSnippetSign, setSnippetNumber} from '../supernote/penEditElements';
 import {getSettings} from '../storage/settingsFile';
+import {logInfo, logWarn} from '../utils/log';
 
 /**
  * What tagged text is changes, and its sign on the page with it: it becomes "?" (text waiting for
@@ -29,10 +30,10 @@ async function changeWithSign(
 ): Promise<void> {
   await changePenEditIndex(current => updatePenEdit(current, before.id, change));
   const result = await sign();
-  console.log('[Sidemark] sign', JSON.stringify({id: before.id, page: before.page, changed: result.changed, error: result.error}));
+  logInfo('Sidemark', 'sign', {id: before.id, page: before.page, changed: result.changed, error: result.error});
   if (!result.changed) {
     await changePenEditIndex(current => updatePenEdit(current, before.id, () => before)).catch(error =>
-      console.warn('[Sidemark] entry not set back', String(error)),
+      logWarn('Sidemark', 'entry not set back', error),
     );
     throw new Error(failed(result.error ?? 'unknown error'));
   }

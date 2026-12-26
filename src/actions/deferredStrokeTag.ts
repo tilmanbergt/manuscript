@@ -14,6 +14,7 @@ import {queueHostWork} from './hostWork';
 import {beginPageWrite} from './pageWrites';
 import {lastPenUp, recordStrokesSince} from './penUpRecord';
 import {startTagLog} from './tagStepLog';
+import {logWarn} from '../utils/log';
 
 /** The pen counts as resting after this long without a pen-up. */
 const PEN_REST_MS = 1500;
@@ -104,7 +105,7 @@ export function tagStrokesLater(later: LaterTag): void {
 function tagStrokesAgain(later: LaterTag): void {
   penRests()
     .then(() => queueHostWork('tagLater', () => tagLater(later)))
-    .catch(error => console.warn('[DeferredStrokeTag] not queued', String(error)));
+    .catch(error => logWarn('DeferredStrokeTag', 'not queued', error));
 }
 
 export function deferredStrokeTagSnapshot(): Record<string, number> {

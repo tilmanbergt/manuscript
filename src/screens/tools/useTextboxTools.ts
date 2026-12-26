@@ -10,6 +10,7 @@ import type {TextboxActionPreview} from '../../domain/textboxEditPlan';
 import {userMessage, withBackup} from '../../domain/userMessage';
 import type {FrameStatus} from '../../ui/ScreenFrame';
 import {useBusyAction} from '../../ui/useBusyAction';
+import {logWarn} from '../../utils/log';
 
 export type ScreenAction = (typeof ACTION_ORDER)[number];
 
@@ -51,7 +52,7 @@ export function useTextboxTools(): TextboxTools {
         setStatus(null);
       })
       .catch(error => {
-        console.warn('[TextboxTools] preview failed', String(error));
+        logWarn('TextboxTools', 'preview failed', error);
         if (active) {
           setStatus({kind: 'error', text: userMessage(error, 'Could not read the lasso selection.')});
         }
@@ -75,7 +76,7 @@ export function useTextboxTools(): TextboxTools {
     (kind: TextboxActionKind, onDone: (message: string, backupPath: string | null) => void) =>
       runBusy(ACTION_PROGRESS_LABELS[kind], report => performTextboxAction(kind, {onProgress: update => report(update.message)}), {
         fallback: 'The action could not be applied.',
-        log: `[TextboxTools] action failed ${kind}`,
+        log: ['TextboxTools', `action failed ${kind}`],
         onDone: result => onDone(result.message, result.backupPath),
       }),
     [runBusy],

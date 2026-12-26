@@ -21,6 +21,7 @@ import {chooseImportFile} from '../../supernote/fileSelector';
 import {readNoteInfo} from '../../supernote/noteElements';
 import type {FrameStatus} from '../../ui/ScreenFrame';
 import {useBusyAction} from '../../ui/useBusyAction';
+import {logWarn} from '../../utils/log';
 
 const PREVIEW_DELAY_MS = 500;
 
@@ -81,7 +82,7 @@ export function useTextImport(initialWholeFolder = false): TextImport {
         }
       })
       .catch(error => {
-        console.warn('[TextImport] folder not read', String(error));
+        logWarn('TextImport', 'folder not read', error);
         if (current) {
           setStatus({kind: 'error', text: userMessage(error, "Can't read the file's folder.")});
         }
@@ -133,7 +134,7 @@ export function useTextImport(initialWholeFolder = false): TextImport {
         })
         .catch(error => {
           if (run === runRef.current) {
-            console.warn('[TextImport] preview failed', String(error));
+            logWarn('TextImport', 'preview failed', error);
             setPreview(null);
             setPreviewError(userMessage(error, 'Could not read the file.'));
           }
@@ -165,7 +166,7 @@ export function useTextImport(initialWholeFolder = false): TextImport {
         change({...settings, filePath: chosen});
       })
       .catch(error => {
-        console.warn('[TextImport] file selector failed', String(error));
+        logWarn('TextImport', 'file selector failed', error);
         setStatus({kind: 'error', text: userMessage(error, 'The file selector could not be opened.')});
       });
   }, [busy, change, setStatus, settings]);
@@ -176,7 +177,7 @@ export function useTextImport(initialWholeFolder = false): TextImport {
     }
     runBusy('Importing…', report => performTextboxImport(settings, {onProgress: update => report(update.message)}, folderImport ?? undefined), {
       fallback: 'The import failed.',
-      log: '[TextImport] import failed',
+      log: ['TextImport', 'import failed'],
       onDone: result => {
         setImported(true);
         setStatus({text: result.message});

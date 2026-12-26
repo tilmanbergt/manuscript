@@ -8,6 +8,7 @@ import {StyleSheet, Text, View} from 'react-native';
 import PillButton from './PillButton';
 import {COLORS, FONT, SPACING} from './theme';
 import {recordCrash} from '../utils/errorLog';
+import {logError} from '../utils/log';
 
 interface Props {
   /** Writes the report; resolves to the line shown under the buttons. */
@@ -30,7 +31,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
 
   componentDidCatch(error: unknown, info: React.ErrorInfo): void {
     recordCrash(error, info.componentStack);
-    console.error('[Screen] crashed', String(error));
+    logError('Screen', 'crashed', error);
   }
 
   private report = (): void => {

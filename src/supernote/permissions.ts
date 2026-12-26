@@ -12,6 +12,7 @@
 import {PluginManager} from 'sn-plugin-lib';
 import {isPermissionGranted} from '../domain/permissionResult';
 import {withTimeout} from './sdkResult';
+import {logWarn} from '../utils/log';
 
 const REQUIRED_PERMISSIONS: string[] = [
   'plugin.permission.FILE:READ',
@@ -36,7 +37,7 @@ async function askPermission(permission: string, reason: string): Promise<boolea
     }
   } catch (error) {
     // A check that hangs or fails still lets the dialog decide.
-    console.warn(`[Permissions] ${permission} check failed:`, String(error));
+    logWarn('Permissions', `${permission} check failed`, error);
   }
   try {
     const answer = await withTimeout(
@@ -45,12 +46,12 @@ async function askPermission(permission: string, reason: string): Promise<boolea
       'The permission dialog did not answer.',
     );
     if (!isPermissionGranted(answer)) {
-      console.warn(`[Permissions] ${permission} was not granted (answer ${answer})`);
+      logWarn('Permissions', `${permission} was not granted (answer ${answer})`);
       return false;
     }
     return true;
   } catch (error) {
-    console.warn(`[Permissions] ${permission} request failed:`, String(error));
+    logWarn('Permissions', `${permission} request failed`, error);
     return false;
   }
 }

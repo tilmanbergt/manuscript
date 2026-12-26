@@ -15,6 +15,7 @@ import {sourceFolder} from '../domain/sourceRecord';
 import {listTextFiles} from '../storage/folderFiles';
 import {readTextFileIfExists, writeTextFile} from '../storage/sourceFile';
 import {writeNoteLinks} from '../storage/sourceStore';
+import {logInfo, logWarn} from '../utils/log';
 
 /**
  * Folder mode (technical-design-linked-files.md §2–§3): reading a folder for its setup, the
@@ -77,7 +78,7 @@ export async function readFolderState(folder: LinkedFolder, linkedNames: string[
   try {
     listing = (await listTextFiles(folder.path)).map(file => file.name);
   } catch (error) {
-    console.warn('[FolderLink] folder not listed', String(error));
+    logWarn('FolderLink', 'folder not listed', error);
     problem = `Can't read the folder ${folderName(folder.path)}.`;
   }
   let index: IndexState = null;
@@ -113,7 +114,7 @@ export async function writeIndexFile(links: NoteLinks, text: string): Promise<No
   await writeTextFile(`${links.folder.path}/${INDEX_FILE}`, text);
   const next = withFolder(links, {indexText: text, indexFingerprint: fingerprint(text)});
   await writeNoteLinks(next);
-  console.log('[FolderLink] index written', JSON.stringify({files: text.split('\n').length - 1}));
+  logInfo('FolderLink', 'index written', {files: text.split('\n').length - 1});
   return next;
 }
 

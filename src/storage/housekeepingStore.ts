@@ -9,6 +9,7 @@ import {
   type HousekeepingResult,
   type StoredFile,
 } from '../domain/housekeeping';
+import {logWarn} from '../utils/log';
 
 /**
  * File I/O for housekeeping (technical-design-housekeeping.md): folder listings, removing paths,
@@ -60,7 +61,7 @@ export async function removeFromFolder(folder: string, names: string[]): Promise
       files += stats.files;
       bytes += stats.bytes;
     } catch (error) {
-      console.warn('[Housekeeping] not removed', JSON.stringify({path, error: String(error)}));
+      logWarn('Housekeeping', 'not removed', {path, error: String(error)});
     }
   }
   return {files, bytes};

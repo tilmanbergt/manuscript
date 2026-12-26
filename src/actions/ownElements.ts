@@ -9,6 +9,7 @@ import {timed} from '../utils/perf';
 import {forgetOutline, mayHaveLinks, rememberLink, rememberOutline} from './manuscriptCache';
 import {scanTextBoxes} from './textboxScan';
 import {syncTitles} from './titleSync';
+import {logInfo, logWarn} from '../utils/log';
 
 /**
  * The elements of ours that follow the text: NOTE titles over headings and files, and the links on
@@ -54,7 +55,7 @@ export async function syncLinks(notePath: string): Promise<number> {
   forgetOutline(notePath);
   rememberLink(notePath);
   await saveNote('putting the links right');
-  console.log('[OwnElements] links put right', JSON.stringify({links: scan.links.length, fixed: fixes.length}));
+  logInfo('OwnElements', 'links put right', {links: scan.links.length, fixed: fixes.length});
   return fixes.length;
 }
 
@@ -69,7 +70,7 @@ export async function syncOwnElements(notePath: string, pages: number[]): Promis
   try {
     links = await syncLinks(notePath);
   } catch (error) {
-    console.warn('[OwnElements] links not put right', String(error));
+    logWarn('OwnElements', 'links not put right', error);
     linksNote = ' The links on the thinking pages could not be put right: Restore titles in Settings tries again.';
   }
   const changed = [

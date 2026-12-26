@@ -4,6 +4,7 @@ import {ELEMENT_TYPE_TITLE} from '../domain/textboxModel';
 import {titleRect} from '../domain/noteTitlesPlan';
 import {createElementOn, insertBuiltElements, type ElementBuilder} from './pageElementInsert';
 import {tryApiResult} from './sdkResult';
+import {logInfo} from '../utils/log';
 
 /**
  * NOTE title elements (headings) written by the plugin (technical-design-linked-files.md §1.5),
@@ -53,7 +54,7 @@ type RawTitle = {X?: number; Y?: number; width?: number; height?: number};
 export async function readTitleRects(notePath: string, page: number): Promise<Rect[]> {
   const titles = tryApiResult<RawTitle[]>(await PluginFileAPI.getTitles(notePath, [page]));
   if (titles === null) {
-    console.log('[NoteTitles] titleAreas:unavailable', JSON.stringify({page: page + 1}));
+    logInfo('NoteTitles', 'titleAreas:unavailable', {page: page + 1});
     return [];
   }
   return titles

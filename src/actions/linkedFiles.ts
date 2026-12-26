@@ -34,6 +34,7 @@ import {linkedFileNames, readFolderState, writeIndexFile, type FolderState} from
 import {cachedOutline, rememberOutline} from './manuscriptCache';
 import {scanTextBoxes} from './textboxScan';
 import {timed} from '../utils/perf';
+import {logInfo, logWarn} from '../utils/log';
 
 /**
  * The text files a note is linked to (technical-design-linked-files.md §3): found by the dividers
@@ -228,7 +229,7 @@ export async function unlinkFile(record: SourceRecord): Promise<void> {
   if (links) {
     await writeNoteLinks(withoutSource(links, record.sourceId));
   }
-  console.log('[SourceLink] unlinked', record.sourceId);
+  logInfo('SourceLink', 'unlinked', record.sourceId);
 }
 
 export type SourceWriteMode = 'file' | 'copy' | 'export';
@@ -349,7 +350,7 @@ export async function writeLinkedFiles(params: {
       (result.unchanged ? unchanged : written).push(name);
       warnings.push(...regeneration.warnings.map(warning => (note.files.length > 1 ? `${name}: ${warning}` : warning)));
     } catch (error) {
-      console.warn('[SourceLink] file not written', String(error));
+      logWarn('SourceLink', 'file not written', error);
       skipped.push({name, reason: error instanceof Error ? error.message : String(error)});
     }
   }
@@ -364,7 +365,7 @@ export async function writeLinkedFiles(params: {
       await writeIndexFile(note.links, state.wantedIndex);
       index = true;
     } catch (error) {
-      console.warn('[SourceLink] index not written', String(error));
+      logWarn('SourceLink', 'index not written', error);
       skipped.push({name: INDEX_FILE, reason: error instanceof Error ? error.message : String(error)});
     }
   } else if (state?.index === 'changedOutside') {
@@ -459,10 +460,7 @@ export async function saveFileCopy(params: {
 }
 
 function logWrite(record: SourceRecord, mode: SourceWriteMode, result: SourceRegeneration): void {
-  console.log(
-    '[SourceLink] written',
-    JSON.stringify({sourceId: record.sourceId, mode, counts: result.counts, warnings: result.warnings.length}),
-  );
+  logInfo('SourceLink', 'written', {sourceId: record.sourceId, mode, counts: result.counts, warnings: result.warnings.length});
 }
 
 /** "Essay.txt updated", "3 files updated · 1 skipped (Notes.txt: changed in obsidian)" and the like. */

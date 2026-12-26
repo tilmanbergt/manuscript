@@ -10,6 +10,7 @@ import type {Rect} from '../domain/textboxModel';
 import {readAccessorRange} from './markerStrokeRead';
 import type {SdkResponse} from './sdkResult';
 import {recycleByUuid} from './sdkElements';
+import {logWarn} from '../utils/log';
 
 /**
  * The look-back reads of a tag (technical-design-pen-edits.md §3.5): the elements numbered just
@@ -85,10 +86,7 @@ export async function readLookBackWindow(
         }
       }
     } catch (error) {
-      console.warn(
-        '[PenEditPageRead] element not read',
-        JSON.stringify({page, num, error: String(error)}),
-      );
+      logWarn('PenEditPageRead', 'element not read', {page, num, error: String(error)});
     } finally {
       if (element) {
         recycleByUuid([element]);
@@ -126,7 +124,7 @@ export async function withLookBackPoints(
         );
         return {...stroke, points};
       } catch (error) {
-        console.warn('[PenEditPageRead] mark points not read', String(error));
+        logWarn('PenEditPageRead', 'mark points not read', error);
         return stroke;
       }
     }),
@@ -141,7 +139,7 @@ export async function readElementNumbers(notePath: string, page: number): Promis
     const response = (await PluginFileAPI.getElementNumList(notePath, page)) as SdkResponse<number[]>;
     return response?.success && Array.isArray(response.result) ? response.result : null;
   } catch (error) {
-    console.warn('[PenEditPageRead] number list not read', String(error));
+    logWarn('PenEditPageRead', 'number list not read', error);
     return null;
   }
 }
@@ -168,7 +166,7 @@ export async function noMarkCandidates(notePath: string, page: number, numbers: 
         return false;
       }
     } catch (error) {
-      console.warn('[PenEditPageRead] gap not read', JSON.stringify({page, num, error: String(error)}));
+      logWarn('PenEditPageRead', 'gap not read', {page, num, error: String(error)});
       return false;
     } finally {
       if (element) {
@@ -202,7 +200,7 @@ export async function confirmMarkElements(
       elements.set(stroke.id, element);
       element = null;
     } catch (error) {
-      console.warn('[PenEditPageRead] mark not confirmed', JSON.stringify({page, num: stroke.num, error: String(error)}));
+      logWarn('PenEditPageRead', 'mark not confirmed', {page, num: stroke.num, error: String(error)});
       recycleWindow(elements);
       return null;
     } finally {

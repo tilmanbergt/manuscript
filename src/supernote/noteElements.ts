@@ -8,6 +8,7 @@ import {
 import type {Size} from '../domain/importPlan';
 import type {StyledTextboxInsert} from '../domain/textboxInsert';
 import {assertApiSuccess, assertBooleanSuccess, saveSucceeded, type SdkResponse} from './sdkResult';
+import {logInfo, logWarn} from '../utils/log';
 
 /**
  * Reading and changing the current page through the SDK: note path, page, page size, page and
@@ -72,7 +73,7 @@ export async function refreshExportNoteContext(): Promise<ExportNoteContext> {
   try {
     totalPages = await readNotePageCount(filePath);
   } catch (error) {
-    console.log('[DocxExport] noteContext:totalPagesUnavailable', JSON.stringify({error: String(error)}));
+    logInfo('DocxExport', 'noteContext:totalPagesUnavailable', {error: String(error)});
   }
   return {
     filePath,
@@ -188,7 +189,7 @@ export async function trySaveNote(): Promise<boolean> {
   try {
     return saveSucceeded((await PluginNoteAPI.saveCurrentNote()) as SdkResponse<boolean>);
   } catch (error) {
-    console.warn('[NoteElements] saveCurrentNote threw', String(error));
+    logWarn('NoteElements', 'saveCurrentNote threw', error);
     return false;
   }
 }
@@ -213,11 +214,11 @@ export async function deleteLassoElements(): Promise<void> {
   );
 }
 
-/** Hides the lasso box after a change; a failure is only logged, under the caller's tag. */
-export async function hideLassoBox(logTag = '[TextboxActions]'): Promise<void> {
+/** Hides the lasso box after a change; a failure is only logged, under the caller's module. */
+export async function hideLassoBox(logModule = 'TextboxActions'): Promise<void> {
   const hideResponse = await PluginCommAPI.setLassoBoxState(2);
   if (!hideResponse?.success) {
-    console.log(`${logTag} setLassoBoxState failed`, JSON.stringify(hideResponse));
+    logInfo(logModule, 'setLassoBoxState failed', hideResponse);
   }
 }
 

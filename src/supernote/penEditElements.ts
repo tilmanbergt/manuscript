@@ -21,6 +21,7 @@ import {buildRecognizeRect} from '../domain/markerStrokes';
 import {matchByPlace, missingStrokes, type RecordEntry} from '../domain/penUpRecord';
 import {sdkErrorText, type SdkResponse} from './sdkResult';
 import {recycleByUuid} from './sdkElements';
+import {logInfo, logWarn} from '../utils/log';
 
 /**
  * The page elements a pen-edit tag adds (technical-design-pen-edits.md §3.2): the badges (geometry
@@ -202,9 +203,9 @@ export async function insertTagElements(asked: TagElementsRequest): Promise<TagE
   const saved = placed ? await trySaveNote() : false;
   const saveMs = Date.now() - saveStart;
   if (placed) {
-    console.log('[PenEditElements] placed', JSON.stringify({id: request.id, page: request.page, numbers: request.numbers.length, retried, saved}));
+    logInfo('PenEditElements', 'placed', {id: request.id, page: request.page, numbers: request.numbers.length, retried, saved});
   } else {
-    console.warn('[PenEditElements] not placed', JSON.stringify({id: request.id, error}));
+    logWarn('PenEditElements', 'not placed', {id: request.id, error});
   }
   return {placed, retried, saved, error, createMs: lastCreateMs, insertMs, saveMs};
 }
@@ -374,7 +375,7 @@ export async function replaceSnippetSign(
     if (!placed.placed) {
       const back = own.length > 0 ? await insertTagElements(request(change.from, change.fromHere)) : null;
       if (back && !back.placed) {
-        console.warn('[PenEditElements] old sign not put back', JSON.stringify({id, error: back.error}));
+        logWarn('PenEditElements', 'old sign not put back', {id, error: back.error});
       }
       return {changed: false, error: placed.error};
     }
@@ -422,7 +423,7 @@ export async function removeSidemarkTags(
       }
     }
     const saved = await trySaveNote();
-    console.log('[PenEditElements] sidemark untagged', JSON.stringify({id, page, strokes: strokes.length, signs: signs.length, saved}));
+    logInfo('PenEditElements', 'sidemark untagged', {id, page, strokes: strokes.length, signs: signs.length, saved});
     return {done: true, error: null};
   } catch (caught) {
     return {done: false, error: caught instanceof Error ? caught.message : String(caught)};

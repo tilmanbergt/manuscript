@@ -24,7 +24,7 @@ describe('useBusyAction', () => {
       hook.current().run('Working…', report => {
         report('Half way');
         return new Promise<string>(resolve => (finish = resolve));
-      }, {fallback: 'Failed.', log: '[Test] failed', onDone: text => hook.current().setStatus({text})});
+      }, {fallback: 'Failed.', log: ['Test', 'failed'], onDone: text => hook.current().setStatus({text})});
     });
     expect(hook.current().busy).toBe(true);
     expect(hook.current().status).toEqual({text: 'Half way'});
@@ -39,13 +39,13 @@ describe('useBusyAction', () => {
     await act(async () => {
       hook.current().run('Working…', () => Promise.reject(new Error("Can't write the file.")), {
         fallback: 'Failed.',
-        log: '[Test] failed',
+        log: ['Test', 'failed'],
         errorText: message => `${message} Try again.`,
       });
     });
     expect(hook.current().status).toEqual({kind: 'error', text: "Can't write the file. Try again."});
     await act(async () => {
-      hook.current().run('Working…', () => Promise.reject(new Error('')), {fallback: 'Failed.', log: '[Test] failed'});
+      hook.current().run('Working…', () => Promise.reject(new Error('')), {fallback: 'Failed.', log: ['Test', 'failed']});
     });
     expect(hook.current().status).toEqual({kind: 'error', text: 'Failed.'});
     expect(hook.current().busy).toBe(false);

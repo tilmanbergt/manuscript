@@ -20,6 +20,7 @@ import PillButton from '../../ui/PillButton';
 import StrokeDrawing from '../../ui/StrokeDrawing';
 import {COLORS, FONT, RADII, SPACING} from '../../ui/theme';
 import {requestEinkRefresh} from '../../utils/screenRefresh';
+import {logWarn} from '../../utils/log';
 
 function texts(outcome: PenEditTagOutcome): {title: string; body: string} {
   switch (outcome.kind) {
@@ -68,7 +69,7 @@ export default function PenEditOutcomeScreen({outcome, onClose}: Props): React.J
     let active = true;
     loadPenEditStrokePoints(waitingId)
       .then(points => active && setWaiting(points))
-      .catch(caught => console.warn('[PenEdit] waiting text not read', String(caught)));
+      .catch(caught => logWarn('PenEdit', 'waiting text not read', caught));
     return () => {
       active = false;
     };
@@ -88,7 +89,7 @@ export default function PenEditOutcomeScreen({outcome, onClose}: Props): React.J
     startSelectMark(outcome.id, 'tag')
       .then(onClose)
       .catch(caught => {
-        console.warn('[PenEdit] select mark not stored', String(caught));
+        logWarn('PenEdit', 'select mark not stored', caught);
         setError('Could not remember the text for Select mark. Please try again.');
       });
   };
@@ -103,7 +104,7 @@ export default function PenEditOutcomeScreen({outcome, onClose}: Props): React.J
     placePenEditHere(outcome.id)
       .then(onClose)
       .catch(caught => {
-        console.warn('[PenEdit] insert right here not stored', String(caught));
+        logWarn('PenEdit', 'insert right here not stored', caught);
         setError('Could not store "Insert right here". Please try again.');
         setConverting(false);
       });
@@ -118,7 +119,7 @@ export default function PenEditOutcomeScreen({outcome, onClose}: Props): React.J
     convertSidemark(outcome.id, kind)
       .then(onClose)
       .catch(caught => {
-        console.warn('[PenEdit] not kept as a note', String(caught));
+        logWarn('PenEdit', 'not kept as a note', caught);
         setError(caught instanceof Error ? caught.message : String(caught));
         setConverting(false);
       });
@@ -136,7 +137,7 @@ export default function PenEditOutcomeScreen({outcome, onClose}: Props): React.J
       return;
     }
     stopSelectMark(outcome.id)
-      .catch(caught => console.warn('[PenEdit] select mark not stopped', String(caught)))
+      .catch(caught => logWarn('PenEdit', 'select mark not stopped', caught))
       .finally(onClose);
   };
 

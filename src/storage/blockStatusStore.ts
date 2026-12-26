@@ -7,6 +7,7 @@ import {
   serializeBlockStatuses,
   type BlockStatus,
 } from '../domain/outlineModel';
+import {logWarn} from '../utils/log';
 
 /**
  * The Outline's block statuses in `<plugin folder>/block-status.json` (technical-design-manuscript.md
@@ -23,7 +24,7 @@ export async function readBlockStatuses(): Promise<Record<string, BlockStatus>> 
     const path = await statusPath();
     return (await RNFS.exists(path)) ? parseBlockStatuses(await RNFS.readFile(path, 'utf8')) : {};
   } catch (error) {
-    console.warn('[BlockStatus] statuses not read', String(error));
+    logWarn('BlockStatus', 'statuses not read', error);
     return {};
   }
 }

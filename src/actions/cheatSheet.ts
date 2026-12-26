@@ -9,6 +9,7 @@ import {exportCheatSheetFile, writeCheatSheetFile} from '../storage/cheatSheetFi
 import {fileNameOf} from '../domain/userMessage';
 import {insertImageOnPage} from '../supernote/noteImage';
 import {readNoteInfo, saveNote} from '../supernote/noteElements';
+import {logWarn} from '../utils/log';
 
 export type CheatSheetResult = {placed: boolean; message: string};
 
@@ -25,7 +26,7 @@ export async function putCheatSheetOnPage(base64: string): Promise<CheatSheetRes
       message: `Cheat sheet put on ${page ? `page ${page}` : 'this page'}. Close Manuscript to see it; move it with the lasso, erase it like any picture.`,
     };
   } catch (error) {
-    console.warn('[CheatSheet] not inserted', String(error));
+    logWarn('CheatSheet', 'not inserted', error);
     const exported = await exportCheatSheetFile(base64);
     return {
       placed: false,

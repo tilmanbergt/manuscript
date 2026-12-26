@@ -8,6 +8,7 @@ import {getSettings} from '../storage/settingsFile';
 import {deletePageElements, readPageElements} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
 import {insertTitles} from '../supernote/noteTitles';
+import {logInfo, logWarn} from '../utils/log';
 
 /**
  * Puts our NOTE titles right on the given pages (technical-design-outline-sections.md §4): over
@@ -58,12 +59,12 @@ export async function syncTitles(
         added += plan.insert.length;
       }
     } catch (error) {
-      console.warn('[TitleSync] page failed', JSON.stringify({page, error: String(error)}));
+      logWarn('TitleSync', 'page failed', {page, error: String(error)});
       failed.push(page);
     }
   }
   if (added + removed > 0) {
-    console.log('[TitleSync] synced', JSON.stringify({pages: pages.length, added, removed}));
+    logInfo('TitleSync', 'synced', {pages: pages.length, added, removed});
   }
   return {added, removed, failed};
 }

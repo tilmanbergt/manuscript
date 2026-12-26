@@ -1,13 +1,14 @@
 import {HostQueue} from '../domain/hostQueue';
 import {flushPenEditIndex, setIndexFlushGate} from '../storage/penEditStore';
 import {addLifeHandler} from '../supernote/penUpListener';
+import {logWarn} from '../utils/log';
 
 /**
  * The plugin's own requests to NOTE outside a tag – the pen-up record's point reads, background
  * recognition, the later stroke tagging – one at a time, paused while a tag runs
  * (technical-design-pen-up-record.md §2).
  */
-const queue = new HostQueue((label, error) => console.warn('[HostWork] job failed', label, String(error)));
+const queue = new HostQueue((label, error) => logWarn('HostWork', 'job failed', label, error));
 
 /** Queues `run`; it starts once the jobs before it are done and no tag holds the queue. */
 export function queueHostWork(label: string, run: () => Promise<unknown>): void {
@@ -33,7 +34,7 @@ setIndexFlushGate(hostWorkHeld);
 export function startIndexFlushOnLife(): void {
   addLifeHandler('indexFlush', () => {
     if (!queue.held) {
-      flushPenEditIndex().catch(error => console.warn('[HostWork] index not written on life event', String(error)));
+      flushPenEditIndex().catch(error => logWarn('HostWork', 'index not written on life event', error));
     }
   });
 }

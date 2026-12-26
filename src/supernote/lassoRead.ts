@@ -7,6 +7,7 @@ import {ELEMENT_TYPE_STROKE, MAIN_LAYER, TEXT_TYPE_NORMAL, type Rect} from '../d
 import {readAccessorRange} from './markerStrokeRead';
 import {sdkErrorText, type SdkResponse} from './sdkResult';
 import {recycleByUuid} from './sdkElements';
+import {logInfo, logWarn} from '../utils/log';
 
 /**
  * One read of the current lasso for a pen-edit tag (ported from Kept GTD's
@@ -78,12 +79,12 @@ export async function saveLassoPicture(target: string): Promise<string | null> {
   try {
     const response = (await PluginCommAPI.generateLassoPreview(target)) as SdkResponse<{imagePath?: string}>;
     if (!response?.success) {
-      console.warn('[LassoRead] picture failed', sdkErrorText(response, 'failed'));
+      logWarn('LassoRead', 'picture failed', sdkErrorText(response, 'failed'));
       return null;
     }
     return response.result?.imagePath || target;
   } catch (error) {
-    console.warn('[LassoRead] picture threw', String(error));
+    logWarn('LassoRead', 'picture threw', error);
     return null;
   }
 }
@@ -190,17 +191,14 @@ export async function readLasso(
     const kept = new Set(snap.strokeElements);
     recycleByUuid(elements.filter(element => !kept.has(element)));
   }
-  console.log(
-    '[LassoRead] done',
-    JSON.stringify({
-      elements: snap.elementCount,
-      strokes: snap.strokes.length,
-      page: snap.page,
-      pageSize: snap.pageSize,
-      picture: !!snap.picture,
-      timings,
-      errors,
-    }),
-  );
+  logInfo('LassoRead', 'done', {
+    elements: snap.elementCount,
+    strokes: snap.strokes.length,
+    page: snap.page,
+    pageSize: snap.pageSize,
+    picture: !!snap.picture,
+    timings,
+    errors,
+  });
   return snap;
 }

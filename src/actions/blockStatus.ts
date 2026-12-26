@@ -4,6 +4,7 @@ import {isNormalTextElement} from '../domain/textboxEditPlan';
 import {writeBlockStatus} from '../storage/blockStatusStore';
 import {modifyPageElements, readPageElements, saveNote} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
+import {logInfo} from '../utils/log';
 
 /**
  * Setting a block's status in the Outline (technical-design-manuscript.md §5.2). A block without a
@@ -46,7 +47,7 @@ export async function ensureBlockId(notePath: string, block: {page: number; numI
     const id = newBlockId(new Date());
     textbox.userData = formatBlockTag({v: 1, id});
     await modifyPageElements(notePath, block.page, [textbox]);
-    console.log('[BlockStatus] tagged', JSON.stringify({page: block.page, num: block.numInPage, id}));
+    logInfo('BlockStatus', 'tagged', {page: block.page, num: block.numInPage, id});
     return id;
   } finally {
     await recycleElements(elements);

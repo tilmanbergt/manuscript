@@ -51,6 +51,7 @@ import {
 import {folderName} from './folderLink';
 import {textEndPage} from './asideArea';
 import {getFontWarning, measureTextboxHeight, resetFontWarnings} from '../supernote/textboxMetrics';
+import {logWarn} from '../utils/log';
 
 /**
  * The text import behind "Import Text File": read the file, plan the textboxes and pages for the
@@ -478,7 +479,7 @@ async function rememberCreatedPages(notePath: string, pages: number[]): Promise<
   try {
     rememberWrittenPages(notePath, await readNotePageCount(notePath), pages);
   } catch (error) {
-    console.warn('[TextImport] created pages not remembered', String(error));
+    logWarn('TextImport', 'created pages not remembered', error);
   }
 }
 

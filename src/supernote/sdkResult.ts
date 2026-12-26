@@ -1,3 +1,4 @@
+import {logInfo} from '../utils/log';
 /**
  * Turning sn-plugin-lib's `{success, result, error}` answers into results or errors, and a
  * timeout for host calls that can hang. The SDK calls themselves stay with their callers.
@@ -72,7 +73,7 @@ export function saveSucceeded(response: SdkResponse<boolean>): boolean {
   }
   if (response.result === undefined && !missingSaveResultLogged) {
     missingSaveResultLogged = true;
-    console.log('[SdkResult] save: no result');
+    logInfo('SdkResult', 'save: no result');
   }
   return true;
 }

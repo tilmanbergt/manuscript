@@ -17,6 +17,7 @@ import {holdHostWork, queueHostWork} from './hostWork';
 import {cutNotePictures} from '../supernote/notePicture';
 import {discardSidemarkData, markBadges, writeSidemark, type SidemarkStoring} from './sidemarkWrite';
 import {startTagLog} from './tagStepLog';
+import {logInfo, logWarn} from '../utils/log';
 
 /**
  * Handwriting in brackets `[ ]`, found when the Review reads a page (technical-design-bracket-text.md
@@ -100,7 +101,7 @@ async function settleHeld(first: PageContext, options: SettleOptions): Promise<b
     return changed;
   } catch (error) {
     summary.error = String(error);
-    console.warn('[Bracket] page not settled', JSON.stringify({page: first.page, error: String(error)}));
+    logWarn('Bracket', 'page not settled', {page: first.page, error: String(error)});
     return changed;
   } finally {
     if (context !== first) {
@@ -138,7 +139,7 @@ function queuePictures(notePath: string, page: number, cuts: Array<{id: string; 
         entries: current.entries.map(entry => (done.has(entry.id) ? {...entry, hasPicture: true} : entry)),
       }));
     }
-    console.log('[Bracket] pictures', JSON.stringify({page, cuts: cuts.length, written: done.size, error: result.error}));
+    logInfo('Bracket', 'pictures', {page, cuts: cuts.length, written: done.size, error: result.error});
   });
 }
 
@@ -278,7 +279,7 @@ async function writeFind(context: PageContext, find: BracketFind, elements: Map<
       ...(plan.bracket ? {bracket: plan.bracket} : {}),
     });
     await log('end', {outcome: written.ok ? find.outcome : 'failed', ...(written.ok ? {} : {detail: written.detail})});
-    console.log('[Bracket] written', JSON.stringify({id, page, outcome: find.outcome, sign: find.sign, number, ok: written.ok}));
+    logInfo('Bracket', 'written', {id, page, outcome: find.outcome, sign: find.sign, number, ok: written.ok});
     if (!written.ok) {
       return null;
     }

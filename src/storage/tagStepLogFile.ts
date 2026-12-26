@@ -1,6 +1,7 @@
 import RNFS from 'react-native-fs';
 import {pluginPath} from './pluginFiles';
 import {lastLines, TAG_LOG_KEEP_LINES, TAG_LOG_MAX_BYTES} from '../domain/tagStepLog';
+import {logWarn} from '../utils/log';
 
 /**
  * The tagging step log's file in the plugin folder (technical-design-mark-number-circles.md §10).
@@ -16,7 +17,7 @@ export async function appendTagStepLines(lines: string[]): Promise<void> {
   try {
     await RNFS.appendFile(await pluginPath(FILE_NAME), lines.map(line => `${line}\n`).join(''), 'utf8');
   } catch (error) {
-    console.warn('[TagStepLog] lines not written', String(error));
+    logWarn('TagStepLog', 'lines not written', error);
   }
 }
 
@@ -30,7 +31,7 @@ export async function trimTagStepLog(): Promise<void> {
     const kept = lastLines(await RNFS.readFile(path, 'utf8'), TAG_LOG_KEEP_LINES);
     await RNFS.writeFile(path, `${kept.join('\n')}\n`, 'utf8');
   } catch (error) {
-    console.warn('[TagStepLog] not trimmed', String(error));
+    logWarn('TagStepLog', 'not trimmed', error);
   }
 }
 
@@ -40,7 +41,7 @@ export async function readTagStepLines(count: number): Promise<string[]> {
     const path = await pluginPath(FILE_NAME);
     return (await RNFS.exists(path)) ? lastLines(await RNFS.readFile(path, 'utf8'), count) : [];
   } catch (error) {
-    console.warn('[TagStepLog] not read', String(error));
+    logWarn('TagStepLog', 'not read', error);
     return [];
   }
 }

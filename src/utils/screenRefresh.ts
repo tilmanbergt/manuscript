@@ -9,6 +9,7 @@
  * before the refresh captures them.
  */
 import {NativePluginManager} from 'sn-plugin-lib';
+import {logWarn} from './log';
 
 const DEBOUNCE_MS = 150;
 let pending: ReturnType<typeof setTimeout> | null = null;
@@ -24,7 +25,7 @@ export function requestEinkRefresh(): void {
         try {
           NativePluginManager.invalidatePluginView();
         } catch (error) {
-          console.warn('[ScreenRefresh] invalidatePluginView failed', String(error));
+          logWarn('ScreenRefresh', 'invalidatePluginView failed', error);
         }
       });
     });

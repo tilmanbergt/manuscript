@@ -3,6 +3,7 @@ import type {StyledTextboxInsert} from '../domain/textboxInsert';
 import {MAIN_LAYER, TEXT_TYPE_NORMAL} from '../domain/textboxModel';
 import {recycleByUuid} from './sdkElements';
 import {assertApiSuccess, assertBooleanSuccess, type SdkResponse} from './sdkResult';
+import {logInfo} from '../utils/log';
 
 /**
  * The one way the plugin puts new elements on a page: the host creates each element
@@ -55,7 +56,7 @@ async function insertBuilt(
       elements.push(await build(page));
     }
     const result = (await insert(elements)) as SdkResponse<boolean>;
-    console.log('[PageElementInsert] inserted', JSON.stringify({page, types: elements.map(element => element.type), result}));
+    logInfo('PageElementInsert', 'inserted', {page, types: elements.map(element => element.type), result});
     check(result);
   } finally {
     recycleByUuid(elements);

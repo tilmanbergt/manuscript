@@ -11,6 +11,7 @@ import {DEFAULT_FONT_SIZE, type Rect} from '../domain/textboxModel';
 import {changePenEditIndex, penEditPictureUri, readPenEditIndex} from '../storage/penEditStore';
 import {readNotePageCount, readPageElements} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
+import {logInfo, logWarn} from '../utils/log';
 
 /**
  * A page's comments and images in the Review (technical-design-comments-images.md §5.1): their
@@ -123,7 +124,7 @@ export async function readNotesOfPage(
     let known = paragraphs;
     if (stored && 'gone' in result) {
       const elsewhere = await findBlockElsewhere(notePath, page, stored).catch(error => {
-        console.warn('[NotesRead] other pages not read', JSON.stringify({id: entry.id, error: String(error)}));
+        logWarn('NotesRead', 'other pages not read', {id: entry.id, error: String(error)});
         return null;
       });
       if (elsewhere) {
@@ -149,9 +150,9 @@ export async function readNotesOfPage(
   if (moved.length > 0) {
     await changePenEditIndex(current =>
       moved.reduce((next, entry) => updatePenEdit(next, entry.id, item => ({...item, rect: entry.rect, strokeRects: entry.strokeRects})), current),
-    ).catch(error => console.warn('[NotesRead] moved notes not stored', String(error)));
+    ).catch(error => logWarn('NotesRead', 'moved notes not stored', error));
   }
-  console.log('[NotesRead] page', JSON.stringify({page, notes: rows.length, stored: rows.filter(row => 'by' in row.paragraph && row.paragraph.by === 'stored').length, moved: moved.length}));
+  logInfo('NotesRead', 'page', {page, notes: rows.length, stored: rows.filter(row => 'by' in row.paragraph && row.paragraph.by === 'stored').length, moved: moved.length});
   return {notes: rows, paragraphs};
 }
 

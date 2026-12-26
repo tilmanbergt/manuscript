@@ -15,6 +15,7 @@ import PageHeader from './PageHeader';
 import {useMeasuredHeight} from './useMeasuredHeight';
 import {COLORS, FONT} from './theme';
 import {requestEinkRefresh} from '../utils/screenRefresh';
+import {logWarn} from '../utils/log';
 
 /** A self-measured box this small means a sibling above it takes the room meant for the list. */
 const SUSPICIOUSLY_SMALL_VIEWPORT = 50;
@@ -55,7 +56,7 @@ export default function PagedSection<T>({
 
   useEffect(() => {
     if (selfMeasuring && measuredHeight != null && measuredHeight < SUSPICIOUSLY_SMALL_VIEWPORT) {
-      console.warn('[PagedSection] suspiciously small viewport - check for a flex-greedy sibling', {
+      logWarn('PagedSection', 'suspiciously small viewport - check for a flex-greedy sibling', {
         header: typeof header === 'string' ? header : '(node)',
         measuredHeight,
       });

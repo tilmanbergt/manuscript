@@ -11,6 +11,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {probeMarkerPage, readMarkerPage, type MarkerPageRead} from '../../actions/markerPageAnalysis';
 import type {CheckItem} from '../../domain/manuscriptPages';
+import {logWarn} from '../../utils/log';
 
 export type CheckMode = CheckItem['mode'];
 
@@ -72,7 +73,7 @@ export function usePageChecks(
             handlers.current.onChecked(item.page, read, item.mode);
           }
         } catch (error) {
-          console.warn('[Manuscript] page not checked', item.page, item.mode, String(error));
+          logWarn('Manuscript', 'page not checked', item.page, item.mode, error);
           if (alive.current) {
             handlers.current.onFailed(item.page, error);
           }

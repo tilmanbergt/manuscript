@@ -10,6 +10,7 @@ import {
 import {noteKey, parseNoteLinks, serializeNoteLinks, type NoteLinks} from '../domain/noteLinks';
 import {parseSourceRecord, serializeSourceRecord, type SourceRecord} from '../domain/sourceRecord';
 import {writeTextAtomic} from './jsonFile';
+import {logWarn} from '../utils/log';
 
 /**
  * The records of linked text files in `<plugin folder>/sources/` (technical-design-source-link.md
@@ -38,11 +39,11 @@ export async function readSourceRecord(sourceId: string): Promise<SourceRecord |
     }
     const record = parseSourceRecord(await RNFS.readFile(path, 'utf8'));
     if (!record) {
-      console.warn('[SourceLink] record unreadable', sourceId);
+      logWarn('SourceLink', 'record unreadable', sourceId);
     }
     return record;
   } catch (error) {
-    console.warn('[SourceLink] record not read', sourceId, String(error));
+    logWarn('SourceLink', 'record not read', sourceId, error);
     return null;
   }
 }
@@ -87,11 +88,11 @@ export async function readNoteLinks(notePath: string): Promise<NoteLinks | null>
     }
     const links = parseNoteLinks(await RNFS.readFile(path, 'utf8'));
     if (!links) {
-      console.warn('[SourceLink] note links unreadable');
+      logWarn('SourceLink', 'note links unreadable');
     }
     return links;
   } catch (error) {
-    console.warn('[SourceLink] note links not read', String(error));
+    logWarn('SourceLink', 'note links not read', error);
     return null;
   }
 }

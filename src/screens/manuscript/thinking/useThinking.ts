@@ -20,6 +20,7 @@ import {
 } from '../../../domain/thinkingPages';
 import type {Outline} from '../outline/useOutline';
 import type {ManuscriptReview} from '../useManuscriptReview';
+import {logWarn} from '../../../utils/log';
 
 export interface Thinking {
   /** Open ones first; empty while the outline is read. */
@@ -110,7 +111,7 @@ export function useThinking({
     }
     // Pages moved in NOTE since: the links lead to their sections again before they are seen.
     syncLinks(notePath)
-      .catch(error => console.warn('[Thinking] links not put right', String(error)))
+      .catch(error => logWarn('Thinking', 'links not put right', error))
       .finally(() => onGoToPage(page.page));
   };
 

@@ -28,6 +28,7 @@ import {loadSettings} from './src/storage/settingsFile';
 import {presentEarlyNoMark, presentTagOutcome, tagPenEdit} from './src/actions/penEditTag';
 import {initPluginRouting} from './src/supernote/pluginRouting';
 import {installErrorCapture} from './src/utils/errorLog';
+import {logError, logWarn} from './src/utils/log';
 
 // Keeps this session's errors and warnings for Report a problem (in memory only).
 installErrorCapture();
@@ -43,7 +44,7 @@ loadSettings()
     applyPenUpRecordSetting();
     startIndexFlushOnLife();
   })
-  .catch(error => console.warn('[PenUpRecord] not started', String(error)));
+  .catch(error => logWarn('PenUpRecord', 'not started', error));
 
 // "Insertion or Replacement" (docs/dev/history/technical-design-pen-edits-2.md §3, §4): one tap, no
 // plugin screen. A failure or a snippet without its mark opens App's small result card; a mark
@@ -59,7 +60,7 @@ function runPenEditTag() {
     try {
       await PluginManager.showPluginView();
     } catch (error) {
-      console.error('[PenEdit] showPluginView failed', String(error));
+      logError('PenEdit', 'showPluginView failed', error);
     }
   };
   tagPenEdit({
@@ -73,7 +74,7 @@ function runPenEditTag() {
         await show();
       }
     })
-    .catch(error => console.error('[PenEdit] tag threw', String(error)));
+    .catch(error => logError('PenEdit', 'tag threw', error));
 }
 
 // "Comment or Image" (docs/dev/history/technical-design-comments-images.md §3.1): the lasso is
@@ -85,7 +86,7 @@ function runNoteTag() {
         await PluginManager.showPluginView();
       }
     })
-    .catch(error => console.error('[NoteTag] tag threw', String(error)));
+    .catch(error => logError('NoteTag', 'tag threw', error));
 }
 
 initPluginRouting({

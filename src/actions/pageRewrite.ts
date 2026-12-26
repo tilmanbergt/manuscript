@@ -13,6 +13,7 @@ import {recycleElements} from '../supernote/sdkElements';
 import {rememberWrittenPages} from './manuscriptCache';
 import {syncOwnElements} from './ownElements';
 import {takeOverTitles, unwrittenMarked} from './titleSync';
+import {logWarn} from '../utils/log';
 
 /**
  * Rewriting pages of the note (technical-design-consolidation-package-3.md §3.1): the one sequence
@@ -207,6 +208,6 @@ async function rememberNewPages(notePath: string, pages: number[]): Promise<void
   try {
     rememberWrittenPages(notePath, await readNotePageCount(notePath), pages);
   } catch (error) {
-    console.warn('[PageRewrite] new pages not remembered', String(error));
+    logWarn('PageRewrite', 'new pages not remembered', error);
   }
 }

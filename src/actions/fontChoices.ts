@@ -13,6 +13,7 @@ import {readNoteInfo, readPageElements} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
 import {probeFontFile} from '../supernote/textboxMetrics';
 import {cachedOutline} from './manuscriptCache';
+import {logInfo, logWarn} from '../utils/log';
 
 // Metro bundles these as assets: the build puts them into raw/ next to the bundle, where the
 // plugin can read them (host facts §1). OFL.txt is the font's license, which travels with it.
@@ -28,7 +29,7 @@ export type FontLists = {
 async function folder(dir: string): Promise<FontFileEntry[]> {
   const listing = await listFontFiles(dir);
   if (!listing.ok) {
-    console.warn('[FontChoices] folder not listed', dir, listing.error);
+    logWarn('FontChoices', 'folder not listed', dir, listing.error);
     return [];
   }
   return listing.files;
@@ -59,7 +60,7 @@ async function noteFonts(): Promise<string[]> {
       await recycleElements(elements);
     }
   } catch (error) {
-    console.warn('[FontChoices] note fonts not read', String(error));
+    logWarn('FontChoices', 'note fonts not read', error);
     return [];
   }
 }
@@ -91,7 +92,7 @@ export async function isFontMeasurable(path: string, lists: FontLists): Promise<
   const probe = await probeFontFile(path, buildFontFallbackPaths(path));
   const loads = typeof probe?.typefaceStatus === 'string' && !isDefaultTypefaceStatus(probe.typefaceStatus);
   if (!loads) {
-    console.log('[FontChoices] font not measurable', path, probe?.typefaceStatus ?? 'no answer');
+    logInfo('FontChoices', 'font not measurable', path, probe?.typefaceStatus ?? 'no answer');
   }
   checked.set(key, loads);
   return loads;
@@ -106,10 +107,10 @@ export type InstallOutcome = 'copied' | 'same' | 'different' | 'failed';
 export async function installAndika(): Promise<InstallOutcome> {
   const {path: source} = resolveBundledAsset(ANDIKA_ASSET);
   if (!source) {
-    console.warn('[FontChoices] bundled Andika has no file path');
+    logWarn('FontChoices', 'bundled Andika has no file path');
     return 'failed';
   }
   const result = await copyFontFile(source, USER_FONT_DIR, ANDIKA_FILE);
-  console.log('[FontChoices] install Andika', result.outcome, result.attempts.join(' | '));
+  logInfo('FontChoices', 'install Andika', result.outcome, result.attempts.join(' | '));
   return result.outcome;
 }

@@ -23,6 +23,7 @@ import {
   getFontWarning,
   resetFontWarnings,
 } from '../supernote/textboxMetrics';
+import {logWarn} from '../utils/log';
 
 /**
  * The direct textbox actions of the lasso panel: split, split paragraphs, join, clean
@@ -124,7 +125,7 @@ async function insertTextBoxes(page: number, inserts: StyledTextboxInsert[], opt
     await insertBuiltElementsInOpenNote(page, inserts.map(textboxBuilder), 'Could not put the new textboxes on the page.');
     return true;
   } catch (error) {
-    console.warn('[TextboxActions] inserted without tags', String(error));
+    logWarn('TextboxActions', 'inserted without tags', error);
   }
   for (const [index, insert] of inserts.entries()) {
     await typeTextbox(insert);

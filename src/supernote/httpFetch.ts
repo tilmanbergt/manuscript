@@ -14,6 +14,7 @@ import {
   URL_IMPORT_TIMEOUT_MS,
   type DownloadFailure,
 } from '../domain/urlImport';
+import {logInfo, logWarn} from '../utils/log';
 
 export type FetchedText = {
   status: number;
@@ -63,13 +64,13 @@ export async function fetchText(url: string, options: FetchOptions): Promise<Fet
       if (controller.signal.aborted) {
         return stopped();
       }
-      console.warn(`[HttpFetch] ${options.host} unreachable:`, String(error));
+      logWarn('HttpFetch', `${options.host} unreachable`, error);
       return {ok: false, failure: {kind: 'unreachable', host: options.host}};
     }
     const length = Number(response.headers.get('content-length'));
     if (Number.isFinite(length) && length > maxBytes) {
       controller.abort();
-      console.warn(`[HttpFetch] ${options.host} ${response.status}: ${length} bytes is over the limit`);
+      logWarn('HttpFetch', `${options.host} ${response.status}: ${length} bytes is over the limit`);
       return {ok: false, failure: {kind: 'tooLarge'}};
     }
     let bytes: Uint8Array;
@@ -79,10 +80,10 @@ export async function fetchText(url: string, options: FetchOptions): Promise<Fet
       if (controller.signal.aborted) {
         return stopped();
       }
-      console.warn(`[HttpFetch] ${options.host} body failed:`, String(error));
+      logWarn('HttpFetch', `${options.host} body failed`, error);
       return {ok: false, failure: {kind: 'unreachable', host: options.host}};
     }
-    console.log(`[HttpFetch] ${options.host} ${response.status}, ${bytes.length} bytes, ${Date.now() - started} ms`);
+    logInfo('HttpFetch', `${options.host} ${response.status}, ${bytes.length} bytes, ${Date.now() - started} ms`);
     if (bytes.length > maxBytes) {
       return {ok: false, failure: {kind: 'tooLarge'}};
     }

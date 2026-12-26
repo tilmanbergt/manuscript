@@ -29,6 +29,7 @@ import {
 } from '../supernote/penEditPageRead';
 import {startTiming} from '../utils/perf';
 import {penUpRecordOn, recordBelow} from './penUpRecord';
+import {logWarn} from '../utils/log';
 
 export type FoundMark = {
   window: MarkStroke[];
@@ -128,7 +129,7 @@ export async function findMark(ask: Ask): Promise<FoundMark> {
       }
       fallback = found;
     } catch (error) {
-      console.warn('[MarkFromRecord] failed, reading the page', String(error));
+      logWarn('MarkFromRecord', 'failed, reading the page', error);
       fallback = 'unexplained';
     }
     counts[`fallback.${fallback}`] = (counts[`fallback.${fallback}`] ?? 0) + 1;

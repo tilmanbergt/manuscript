@@ -16,6 +16,7 @@ import {
   serializeSettings,
   type PluginSettings,
 } from '../domain/settingsModel';
+import {logWarn} from '../utils/log';
 
 const WRITE_DELAY_MS = 1000;
 
@@ -35,7 +36,7 @@ export function loadSettings(): Promise<PluginSettings> {
         const json = path && (await RNFS.exists(path)) ? await RNFS.readFile(path, 'utf8') : null;
         current = parseSettings(json);
       } catch (error) {
-        console.warn('[Settings] could not read the settings file; using defaults', String(error));
+        logWarn('Settings', 'could not read the settings file; using defaults', error);
         current = parseSettings(null);
       }
       return current;
@@ -69,6 +70,6 @@ async function writeSettings(settings: PluginSettings): Promise<void> {
     }
     await writeTextAtomic(path, serializeSettings(settings));
   } catch (error) {
-    console.warn('[Settings] could not save the settings file', String(error));
+    logWarn('Settings', 'could not save the settings file', error);
   }
 }

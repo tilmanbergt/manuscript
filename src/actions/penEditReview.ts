@@ -66,6 +66,7 @@ import type {MeasuredTextbox, TextboxMeasurer} from './markerMeasure';
 import type {CaretDirection} from '../domain/marks/shapes/caret';
 import type {CaretInsertMode, CaretTarget} from '../domain/marks/place/point';
 import {fallbackLineHeight, hereInsertion, type HereSource} from '../domain/marks/place/hereInsertion';
+import {logInfo, logWarn} from '../utils/log';
 
 /**
  * The pen edits' side of the Manuscript review (technical-design-pen-edits.md §3.6–§3.9):
@@ -233,7 +234,7 @@ export async function syncPenEditsWithPage(
   }
   const entry = pageSyncLogEntry(plan, page, new Date().toISOString());
   recordPageSync(entry);
-  console.log('[PenEditReview] synced with page', JSON.stringify({...entry, moved: plan.moved.length}));
+  logInfo('PenEditReview', 'synced with page', {...entry, moved: plan.moved.length});
   return next;
 }
 
@@ -267,7 +268,7 @@ async function answerSyncQuestions(
       ? 'copy'
       : 'moved';
   }
-  console.log('[PenEditReview] moved or copied', JSON.stringify(answers));
+  logInfo('PenEditReview', 'moved or copied', answers);
   return answers;
 }
 
@@ -278,7 +279,7 @@ async function badgesOfPage(notePath: string, page: number): Promise<PageBadge[]
     elements = await readPageElements(notePath, page);
     return pageBadges(elements);
   } catch (error) {
-    console.warn('[PenEditReview] page not read for moved or copied', JSON.stringify({page, error: String(error)}));
+    logWarn('PenEditReview', 'page not read for moved or copied', {page, error: String(error)});
     return [];
   } finally {
     await recycleElements(elements);
@@ -315,7 +316,7 @@ export async function loadPenEditContext(
       (await syncPenEditsWithPage(notePath, page, badges, readAt)) ??
       (await readPenEditIndex()).index;
   } catch (error) {
-    console.warn('[PenEditReview] index not read', String(error));
+    logWarn('PenEditReview', 'index not read', error);
     return idsOnPage.size === 0
       ? EMPTY_PEN_EDIT_CONTEXT
       : {
@@ -692,14 +693,11 @@ async function storeRecognition(
     });
     const entry = index.entries.find(item => item.id === id);
     if (keptEarlier) {
-      console.log('[PenEditReview] reading again kept the earlier text', JSON.stringify({id, status: recognition.status}));
+      logInfo('PenEditReview', 'reading again kept the earlier text', {id, status: recognition.status});
     }
     return entry ? {entry, keptEarlier} : null;
   } catch (error) {
-    console.warn(
-      '[PenEditReview] recognition not stored',
-      JSON.stringify({id, error: String(error)}),
-    );
+    logWarn('PenEditReview', 'recognition not stored', {id, error: String(error)});
     return null;
   }
 }

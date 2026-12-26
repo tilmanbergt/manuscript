@@ -1,4 +1,5 @@
 import {PluginManager} from 'sn-plugin-lib';
+import {logWarn} from '../utils/log';
 
 /**
  * NOTE's pen-up event and the plugin's life events, shared by the pen-up record
@@ -26,7 +27,7 @@ function dispatch(channel: Channel, payload: unknown): void {
     try {
       handler(payload, at);
     } catch (error) {
-      console.warn('[PenUpListener] handler failed', key, String(error));
+      logWarn('PenUpListener', 'handler failed', key, error);
     }
   }
 }
@@ -40,7 +41,7 @@ function add(channel: Channel, key: string, handler: Handler, register: () => {r
     channel.subscription = register();
     return true;
   } catch (error) {
-    console.warn('[PenUpListener] not registered', String(error));
+    logWarn('PenUpListener', 'not registered', error);
     channel.subscription = null;
     channel.handlers.delete(key);
     return false;
@@ -55,7 +56,7 @@ function remove(channel: Channel, key: string): void {
   try {
     channel.subscription.remove();
   } catch (error) {
-    console.warn('[PenUpListener] not removed', String(error));
+    logWarn('PenUpListener', 'not removed', error);
   }
   channel.subscription = null;
 }

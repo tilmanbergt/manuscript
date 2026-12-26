@@ -9,6 +9,7 @@ import {recognizePenEdit} from '../../actions/penEditReview';
 import type {PenTextState} from '../../domain/markerTypes';
 import {cancelRecognition} from '../../supernote/strokeRecognition';
 import {timed} from '../../utils/perf';
+import {logWarn} from '../../utils/log';
 
 export function usePenRecognitionQueue(
   order: string[],
@@ -56,7 +57,7 @@ export function usePenRecognitionQueue(
       })
       .catch(error => {
         running.current = null;
-        console.warn('[PenRecognitionQueue] failed', String(error));
+        logWarn('PenRecognitionQueue', 'failed', error);
         if (mounted.current) {
           onStateRef.current(next, {...before, status: 'failed', text: ''});
         }

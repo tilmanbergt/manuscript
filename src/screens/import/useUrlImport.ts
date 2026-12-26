@@ -13,6 +13,7 @@ import {
 import {normalizeUrl} from '../../domain/urlImport';
 import {chooseTargetFolder} from '../../supernote/fileSelector';
 import type {FrameStatus} from '../../ui/ScreenFrame';
+import {logError, logWarn} from '../../utils/log';
 
 export interface UrlImport {
   url: string;
@@ -64,7 +65,7 @@ export function useUrlImport(onDownloaded: (file: Downloaded) => void): UrlImpor
         }
       })
       .catch(error => {
-        console.warn('[UrlImport] folder not chosen', String(error));
+        logWarn('UrlImport', 'folder not chosen', error);
         if (mounted.current) {
           setStatus({kind: 'error', text: 'The file selector could not be opened.'});
         }
@@ -100,7 +101,7 @@ export function useUrlImport(onDownloaded: (file: Downloaded) => void): UrlImpor
         }
       })
       .catch(error => {
-        console.error('[UrlImport] download failed', String(error));
+        logError('UrlImport', 'download failed', error);
         if (mounted.current) {
           setFailed(true);
           setStatus({kind: 'error', text: 'The download failed. Nothing was saved.'});

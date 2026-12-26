@@ -7,6 +7,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {installAndika, isFontMeasurable, loadFontLists, type FontLists} from '../../../actions/fontChoices';
 import {ANDIKA_PATH, fontChoices, installMessage, isUsable, type FontChoice} from '../../../domain/fontChoices';
 import {userMessage} from '../../../domain/userMessage';
+import {logWarn} from '../../../utils/log';
 
 export type FontChoicesState = {
   choices: FontChoice[];
@@ -30,7 +31,7 @@ export function useFontChoices(chosen: string, onChoose: (path: string) => void)
       loadFontLists()
         .then(setLists)
         .catch(error => {
-          console.warn('[FontChoices] lists not read', String(error));
+          logWarn('FontChoices', 'lists not read', error);
           setStatus(userMessage(error, 'The font folders could not be read.'));
           setLists({userFiles: [], copyFiles: [], noteFonts: []});
         }),
@@ -69,7 +70,7 @@ export function useFontChoices(chosen: string, onChoose: (path: string) => void)
         }
         started.current.add(choice.path);
         const loads = await isFontMeasurable(choice.path, lists).catch(error => {
-          console.warn('[FontChoices] check failed', choice.path, String(error));
+          logWarn('FontChoices', 'check failed', choice.path, error);
           return false;
         });
         setMeasurable(current => ({...current, [choice.path]: loads}));
@@ -113,7 +114,7 @@ export function useFontChoices(chosen: string, onChoose: (path: string) => void)
         setStatus(installMessage(outcome));
       })
       .catch(error => {
-        console.warn('[FontChoices] install failed', String(error));
+        logWarn('FontChoices', 'install failed', error);
         setStatus(userMessage(error, 'Andika could not be installed. Nothing was changed.'));
       })
       .finally(() => setInstalling(false));

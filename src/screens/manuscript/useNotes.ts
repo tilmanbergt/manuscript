@@ -8,6 +8,7 @@ import {chooseNoteParagraph, dropNote, readPageParagraphs, setCommentDone, setIm
 import {convertSidemark} from '../../actions/sidemarkConvert';
 import {stepParagraph, type NoteRow, type PageParagraph} from '../../domain/notes/noteRows';
 import type {ManuscriptReview} from './useManuscriptReview';
+import {logWarn} from '../../utils/log';
 
 /** A note as the flows need it: its id, page and paragraph. */
 export type NoteRef = Pick<NoteRow, 'id' | 'page' | 'at'>;
@@ -72,7 +73,7 @@ export function useNotes(review: ManuscriptReview): Notes {
               setLoaded(before => new Map(before).set(next.load, list));
               run(more);
             })
-            .catch(caught => console.warn('[Notes] page not read', JSON.stringify({page: next.load, error: String(caught)})));
+            .catch(caught => logWarn('Notes', 'page not read', {page: next.load, error: String(caught)}));
         }
       };
       run(known);

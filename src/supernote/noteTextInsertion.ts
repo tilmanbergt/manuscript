@@ -3,6 +3,7 @@ import {assertBooleanSuccess, withTimeout, type SdkResponse} from './sdkResult';
 import {saveNote} from './noteElements';
 import {insertBuiltElements, textboxBuilder} from './pageElementInsert';
 import type {StyledTextboxInsert} from '../domain/textboxInsert';
+import {logInfo} from '../utils/log';
 
 export type TextboxInsertInstruction = {
   pageNumber: number;
@@ -130,7 +131,7 @@ async function insertNotePage(notePath: string, page: number, template: string):
     INSERT_PAGE_TIMEOUT_MS,
     `Timeout creating page ${page + 1}`,
   );
-  console.log('[NoteTextInsertion] insertNotePage', JSON.stringify({page, result}));
+  logInfo('NoteTextInsertion', 'insertNotePage', {page, result});
   assertBooleanSuccess(result as SdkResponse<boolean>, `Could not create page ${page + 1}.`);
 }
 
@@ -154,7 +155,7 @@ export async function removeNotePages(notePath: string, pages: number[]): Promis
       INSERT_PAGE_TIMEOUT_MS,
       `Timeout removing page ${page + 1}`,
     );
-    console.log('[NoteTextInsertion] removeNotePage', JSON.stringify({page, result}));
+    logInfo('NoteTextInsertion', 'removeNotePage', {page, result});
     assertBooleanSuccess(result as SdkResponse<boolean>, `Could not remove page ${page + 1}.`);
   }
 }

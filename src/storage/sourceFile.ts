@@ -1,5 +1,6 @@
 import RNFS from 'react-native-fs';
 import {FileUtils} from 'sn-plugin-lib';
+import {logWarn} from '../utils/log';
 
 /**
  * Reading and writing a linked text file where it lives (technical-design-source-link.md §5).
@@ -31,7 +32,7 @@ export async function writeTextFile(path: string, text: string): Promise<void> {
     try {
       copied = await FileUtils.copyFile(temporary, path);
     } catch (error) {
-      console.warn('[SourceFile] host copy failed', String(error));
+      logWarn('SourceFile', 'host copy failed', error);
     }
     if (!copied || !(await readsBack(path, text))) {
       throw new Error("Can't write to this folder.");

@@ -22,6 +22,7 @@ import {getSettings, updateSettings} from '../../storage/settingsFile';
 import {refreshExportNoteContext, type ExportNoteContext} from '../../supernote/noteElements';
 import type {FrameStatus} from '../../ui/ScreenFrame';
 import {useBusyAction} from '../../ui/useBusyAction';
+import {logWarn} from '../../utils/log';
 
 const SCAN_DELAY_MS = 500;
 
@@ -69,7 +70,7 @@ export function useExportScan(): ExportScan {
         setRangeState({start: page, end: page});
       })
       .catch(error => {
-        console.warn('[Export] note context failed', String(error));
+        logWarn('Export', 'note context failed', error);
         setScanning(false);
         setScanError(userMessage(error, 'Could not read the current note.'));
       });
@@ -99,7 +100,7 @@ export function useExportScan(): ExportScan {
         })
         .catch(error => {
           if (run === runRef.current) {
-            console.warn('[Export] scan failed', String(error));
+            logWarn('Export', 'scan failed', error);
             setScan(null);
             setScanError(userMessage(error, 'Could not read the textboxes.'));
           }
@@ -160,7 +161,7 @@ export function useExportScan(): ExportScan {
     }
     runBusy('Exporting…', report => exportScannedDocx({scan, includeComments, onProgress: report}), {
       fallback: 'The export failed.',
-      log: '[Export] export failed',
+      log: ['Export', 'export failed'],
       onDone: result =>
         setStatus({text: `Exported ${plural(result.exportedItemCount, 'textbox', 'textboxes')} to EXPORT: ${fileNameOf(result.exportPath)}`}),
     });

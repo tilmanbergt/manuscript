@@ -2,24 +2,12 @@ import {Document, HeadingLevel, Packer, Paragraph, TextRun} from 'docx';
 import {writeExportFile} from './exportFile';
 import {getIncludedScanItems, type ScanSummary} from '../domain/exportClassification';
 import {headingTitleOf} from '../domain/headingText';
+import {logInfo} from '../utils/log';
 
 export const MAX_EXPORT_ITEM_COUNT = 999;
 
 function buildTimestamp(): string {
   return new Date().toISOString().replace(/[:.]/g, '-');
-}
-
-function logExport(message: string, payload?: unknown): void {
-  if (payload === undefined) {
-    console.log(`[DocxExport] ${message}`);
-    return;
-  }
-
-  try {
-    console.log(`[DocxExport] ${message}`, JSON.stringify(payload));
-  } catch {
-    console.log(`[DocxExport] ${message}`, String(payload));
-  }
 }
 
 export async function exportScannedDocx(params: {
@@ -34,7 +22,7 @@ export async function exportScannedDocx(params: {
   const {scan, includeComments, onProgress} = params;
   const includedItems = getIncludedScanItems(scan, includeComments);
 
-  logExport('prepare:start', {
+  logInfo('DocxExport', 'prepare:start', {
     scope: scan.scope,
     scannedPages: scan.scannedPages.length,
     totalItems: scan.items.length,
@@ -43,12 +31,12 @@ export async function exportScannedDocx(params: {
   });
 
   if (includedItems.length === 0) {
-    logExport('prepare:empty');
+    logInfo('DocxExport', 'prepare:empty');
     throw new Error('There is no exportable content in the current scan.');
   }
 
   if (includedItems.length > MAX_EXPORT_ITEM_COUNT) {
-    logExport('prepare:tooManyItems', {
+    logInfo('DocxExport', 'prepare:tooManyItems', {
       includedItems: includedItems.length,
       limit: MAX_EXPORT_ITEM_COUNT,
     });
@@ -86,7 +74,7 @@ export async function exportScannedDocx(params: {
     });
   });
 
-  logExport('document:childrenBuilt', {
+  logInfo('DocxExport', 'document:childrenBuilt', {
     paragraphCount: children.length,
   });
 
@@ -99,18 +87,18 @@ export async function exportScannedDocx(params: {
   });
 
   onProgress?.('Packing DOCX into memory...');
-  logExport('packer:start');
+  logInfo('DocxExport', 'packer:start');
   const base64 = await Packer.toBase64String(document);
   const base64Length = base64.length;
-  logExport('packer:done', {base64Length});
+  logInfo('DocxExport', 'packer:done', {base64Length});
 
   onProgress?.('Writing DOCX into EXPORT...');
-  logExport('filesystem:write:start', {fileName});
+  logInfo('DocxExport', 'filesystem:write:start', {fileName});
   const exportPath = await writeExportFile(fileName, base64, 'base64', 'the DOCX file').catch(error => {
-    logExport('filesystem:write:failed', {fileName, error: String(error)});
+    logInfo('DocxExport', 'filesystem:write:failed', {fileName, error: String(error)});
     throw error;
   });
-  logExport('filesystem:write:done', {exportPath});
+  logInfo('DocxExport', 'filesystem:write:done', {exportPath});
 
   return {
     exportPath,

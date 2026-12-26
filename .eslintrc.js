@@ -38,6 +38,8 @@ module.exports = {
     'no-void': ['warn', {allowAsStatement: true}],
     'no-restricted-imports': ['error', {paths: [NO_SCROLL]}],
     'no-restricted-globals': ['error', ...NO_NETWORK],
+    // One logger: utils/log.ts puts the module in front of every line.
+    'no-console': 'error',
     'no-restricted-syntax': ['error', ...NO_CLIPBOARD],
   },
   overrides: [
@@ -84,6 +86,10 @@ module.exports = {
     {
       files: ['src/ui/**'],
       rules: layer(['**/screens/**'], 'ui/ holds shared building blocks; screens import them, not the other way round.'),
+    },
+    {
+      files: ['src/utils/log.ts', 'src/utils/errorLog.ts', 'scripts/**', '__tests__/**'],
+      rules: {'no-console': 'off'},
     },
     {
       files: ['src/supernote/httpFetch.ts'],

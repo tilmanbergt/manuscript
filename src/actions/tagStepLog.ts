@@ -8,6 +8,7 @@ import {tagStepLine, type TagAction} from '../domain/tagStepLog';
 import {appendTagStepLines, trimTagStepLog} from '../storage/tagStepLogFile';
 import {getSettings} from '../storage/settingsFile';
 import {hostWorkHeld} from './hostWork';
+import {logWarn} from '../utils/log';
 
 export type TagLog = (step: string, data?: Record<string, unknown>) => Promise<void>;
 
@@ -32,7 +33,7 @@ function scheduleWrite(delay = WRITE_DELAY_MS): void {
       scheduleWrite(WRITE_RETRY_MS);
       return;
     }
-    flushTagStepLog().catch(error => console.warn('[TagStepLog] not written', String(error)));
+    flushTagStepLog().catch(error => logWarn('TagStepLog', 'not written', error));
   }, delay);
 }
 

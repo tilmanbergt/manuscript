@@ -196,19 +196,6 @@ export function ensureNoCollision(
         continue;
       }
 
-      console.log(
-        '[TextboxActions] collision',
-        JSON.stringify({
-          obstacleUuid: pageElement.uuid,
-          obstacleType: pageElement.type,
-          obstacleRect,
-          originalSelectionRect,
-          newRect,
-          overlapWithNewRect,
-          overlapInsideOriginal,
-        }),
-      );
-
       if (rectsOverlap(newRect, obstacleRect)) {
         throw new Error(
           'Not enough free space around the selection. Please create more room and try again.',

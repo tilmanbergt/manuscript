@@ -14,6 +14,7 @@ import {readPenUpStroke} from '../supernote/penUpStrokeRead';
 import {readCurrentNotePath} from '../supernote/noteElements';
 import {queueHostWork} from './hostWork';
 import {watchBrackets} from './bracketWatch';
+import {logInfo} from '../utils/log';
 
 const KEY = 'penUpRecord';
 
@@ -37,13 +38,13 @@ export function applyPenUpRecordSetting(): void {
         // Another note may be open now: the next read asks again.
         notePath = null;
       });
-      console.log('[PenUpRecord] recording');
+      logInfo('PenUpRecord', 'recording');
     }
   } else if (hasPenUpHandler(KEY)) {
     removePenUpHandler(KEY);
     removeLifeHandler(KEY);
     since = null;
-    console.log('[PenUpRecord] stopped');
+    logInfo('PenUpRecord', 'stopped');
   }
 }
 

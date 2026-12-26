@@ -5,6 +5,7 @@
  */
 import {PageWriteGate} from '../domain/pageWriteGate';
 import {perfEvent} from '../utils/perf';
+import {logWarn} from '../utils/log';
 
 /** A read waits at most this long; a tag that takes longer has failed or crashed NOTE. */
 export const PAGE_WRITE_WAIT_MS = 20_000;
@@ -29,6 +30,6 @@ export async function waitForPageWrites(page: number): Promise<void> {
     perfEvent('page.waitedForWrite', {page, ms: Date.now() - started, timedOut: wait.timedOut});
   }
   if (wait.timedOut) {
-    console.warn('[PageWrites] read goes on while a write still holds the page', JSON.stringify({page}));
+    logWarn('PageWrites', 'read goes on while a write still holds the page', {page});
   }
 }

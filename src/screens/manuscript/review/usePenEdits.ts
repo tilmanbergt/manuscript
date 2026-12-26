@@ -17,6 +17,7 @@ import {readPages as readPageList, type PageReview} from '../../../domain/manusc
 import type {PenTextState} from '../../../domain/markerTypes';
 import type {FrameStatus} from '../../../ui/ScreenFrame';
 import {usePenRecognitionQueue} from '../usePenRecognitionQueue';
+import {logWarn} from '../../../utils/log';
 
 export interface PenEdits {
   penStates: Record<string, PenTextState>;
@@ -106,7 +107,7 @@ export function usePenEdits({analyses, loading, busy, setStatus, stop}: Options)
     (id: string, write: () => Promise<void>, state: PenTextState) => {
       updatePenState(id, state);
       write().catch(error => {
-        console.warn('[Manuscript] pen edit not stored', String(error));
+        logWarn('Manuscript', 'pen edit not stored', error);
         setStatus({kind: 'error', text: 'The change to this pen edit could not be stored; it applies only now.'});
       });
     },
@@ -144,7 +145,7 @@ export function usePenEdits({analyses, loading, busy, setStatus, stop}: Options)
   const storeEdges = useCallback(
     (id: string, edges: EdgeShift) => {
       setPenEditEdges(id, edges).catch(error => {
-        console.warn('[Manuscript] edges not stored', String(error));
+        logWarn('Manuscript', 'edges not stored', error);
         setStatus({kind: 'error', text: 'The moved edge could not be stored; it applies only now.'});
       });
     },
@@ -198,7 +199,7 @@ export function usePenEdits({analyses, loading, busy, setStatus, stop}: Options)
         .then(() => startSelectMark(id, 'review'))
         .then(onDone)
         .catch(error => {
-          console.warn('[Manuscript] select mark not stored', String(error));
+          logWarn('Manuscript', 'select mark not stored', error);
           setStatus({kind: 'error', text: 'Could not remember the text for Select mark. Please try again.'});
         });
     },

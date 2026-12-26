@@ -49,6 +49,7 @@ import {usePenEdits} from './review/usePenEdits';
 import {useReviewOptions} from './review/useReviewOptions';
 import {useReviewWrites, type NoteWrite} from './review/useReviewWrites';
 import {useTimingsExport} from './useTimingsExport';
+import {logWarn} from '../../utils/log';
 
 export interface ManuscriptReview {
   note: NoteInfo | null;
@@ -189,7 +190,7 @@ export function useManuscriptReview(): ManuscriptReview {
           takeStates(preview.base?.penStates ?? {});
         } catch (error) {
           failed += 1;
-          console.warn('[Manuscript] page not read', page, String(error));
+          logWarn('Manuscript', 'page not read', page, error);
           const message = userMessage(error, `Could not read page ${page + 1}.`);
           setAnalyses(current => ({...current, [page]: {state: 'failed', message}}));
           setStatus({kind: 'error', text: message});
@@ -274,7 +275,7 @@ export function useManuscriptReview(): ManuscriptReview {
         enqueue([...queue.filter(item => fresh.added.has(item.page)), ...queue.filter(item => !fresh.added.has(item.page))]);
       })
       .catch(error => {
-        console.warn('[Manuscript] note not read', String(error));
+        logWarn('Manuscript', 'note not read', error);
         setLoading(false);
         setStatus({kind: 'error', text: userMessage(error, 'Could not read this note.')});
       })
@@ -508,7 +509,7 @@ export function useManuscriptReview(): ManuscriptReview {
       // The note was written already: if its info can't be read, the written pages are still read
       // again (a page that fails shows as failed), so no plan from before the write stays to apply.
       const info = await readNoteInfo().catch(error => {
-        console.warn('[Manuscript] note info not read after a write', String(error));
+        logWarn('Manuscript', 'note info not read after a write', error);
         return null;
       });
       if (info && (info.pageCount !== noteRef.current?.pageCount || info.notePath !== noteRef.current?.notePath)) {
@@ -541,7 +542,7 @@ export function useManuscriptReview(): ManuscriptReview {
         return;
       }
       afterWriteOf([shown], shown, false).catch(error => {
-        console.warn('[Manuscript] recheck failed', String(error));
+        logWarn('Manuscript', 'recheck failed', error);
         setStatus({kind: 'error', text: userMessage(error, 'Could not read this note.')});
       });
     },

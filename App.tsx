@@ -30,6 +30,7 @@ import ManuscriptScreen from './src/screens/manuscript/ManuscriptScreen';
 import NoteKindCard from './src/screens/penEdit/NoteKindCard';
 import PenEditOutcomeScreen from './src/screens/penEdit/PenEditOutcomeScreen';
 import TextboxToolsScreen from './src/screens/tools/TextboxToolsScreen';
+import {logWarn} from './src/utils/log';
 
 type Screen = 'routing' | 'permission' | 'tools' | 'manuscript';
 
@@ -143,7 +144,7 @@ function App(): React.JSX.Element | null {
         onChoose={chooseNoteKind}
         onCancel={() => {
           cancelNoteTag()
-            .catch(error => console.warn('[NoteTag] cancel failed', String(error)))
+            .catch(error => logWarn('NoteTag', 'cancel failed', error))
             .finally(closePenEditOutcome);
         }}
         onDone={closePenEditOutcome}

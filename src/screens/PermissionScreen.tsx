@@ -23,7 +23,7 @@ export default function PermissionScreen({onAsk, onGranted, onClose}: Props): Re
   const askAgain = () =>
     run('Waiting for your answer…', onAsk, {
       fallback: STILL_MISSING,
-      log: '[Permissions] ask again failed',
+      log: ['Permissions', 'ask again failed'],
       onDone: granted => (granted ? onGranted() : setStatus({kind: 'error', text: STILL_MISSING})),
     });
   return (

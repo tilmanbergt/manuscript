@@ -12,6 +12,7 @@ import {ensureBlockId} from './blockStatus';
 import {erasePenEdits} from './editMarkerDrop';
 import {pageParagraphs} from './notesRead';
 import {resolvePenEdit} from './penEditReview';
+import {logInfo} from '../utils/log';
 
 /**
  * What the Review changes on a comment or an image (technical-design-comments-images.md §5.2):
@@ -40,7 +41,7 @@ export async function chooseNoteParagraph(
   }
   const blockId = target.blockId ?? (await ensureBlockId(entry.notePath, target));
   await changeNote(id, note => ({...note, paragraph: blockId}));
-  console.log('[NoteEdit] paragraph', JSON.stringify({id, page: target.page, tagged: target.blockId === null}));
+  logInfo('NoteEdit', 'paragraph', {id, page: target.page, tagged: target.blockId === null});
 }
 
 /** Done ✓ on a comment: checked off, or open again. It stays in the list, greyed. */
@@ -85,7 +86,7 @@ export async function findBadgePage(entry: PenEditEntry): Promise<number> {
       if (found) {
         if (page !== entry.page) {
           await changePenEditIndex(current => updatePenEdit(current, entry.id, item => ({...item, page})));
-          console.log('[NoteEdit] badge found on another page', JSON.stringify({id: entry.id, from: entry.page, page}));
+          logInfo('NoteEdit', 'badge found on another page', {id: entry.id, from: entry.page, page});
         }
         return page;
       }
@@ -139,7 +140,7 @@ export async function updateNoteImage(id: string): Promise<void> {
       ...current,
       entries: current.entries.map(item => (storageId(item) === stored ? {...item, hasPicture: false} : item)),
     }));
-    console.log('[NoteEdit] image updated', JSON.stringify({id, strokes: read.length}));
+    logInfo('NoteEdit', 'image updated', {id, strokes: read.length});
   } finally {
     await recycleElements(elements);
   }

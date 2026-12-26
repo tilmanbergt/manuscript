@@ -16,6 +16,7 @@ import {readSourceRecord, writeNoteLinks, writeSourceRecord} from '../storage/so
 import {saveNote} from '../supernote/noteElements';
 import {syncOwnElements} from './ownElements';
 import {folderName, linkedFileNames, writeIndexFile} from './folderLink';
+import {logInfo, logWarn} from '../utils/log';
 
 export type ImportFile = {
   path: string;
@@ -61,7 +62,7 @@ export async function writeFirstIndex(links: NoteLinks, filePaths: string[]): Pr
     await writeIndexFile(links, indexText(linkedFileNames(filePaths)));
     return ' index.txt written.';
   } catch (error) {
-    console.warn('[TextImport] index not written', String(error));
+    logWarn('TextImport', 'index not written', error);
     return ' index.txt could not be written: Manuscript → Update writes it.';
   }
 }
@@ -78,7 +79,7 @@ export async function addTitles(notePath: string, pages: {pageNumber: number}[])
     await saveNote('adding the titles');
     return failed;
   } catch (error) {
-    console.warn('[TextImport] titles not added', String(error));
+    logWarn('TextImport', 'titles not added', error);
     return ' The note could not be saved after adding the titles: Restore titles in Settings tries again.';
   }
 }
@@ -147,10 +148,7 @@ export async function linkImport(params: {
     records.map(record => record.sourceId),
   );
   await writeNoteLinks(links);
-  console.log(
-    '[TextImport] linked',
-    JSON.stringify({files: records.length, blocks: records.reduce((sum, record) => sum + record.blocks.length, 0)}),
-  );
+  logInfo('TextImport', 'linked', {files: records.length, blocks: records.reduce((sum, record) => sum + record.blocks.length, 0)});
   return {records, links};
 }
 

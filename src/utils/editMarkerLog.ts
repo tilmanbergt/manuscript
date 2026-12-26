@@ -1,4 +1,5 @@
 import {createDiagnosticLog} from '../domain/diagnosticLog';
+import {logInfo} from './log';
 
 /**
  * Every stage of the last edit-marker preview, for Write Diagnostic Data (Settings → Diagnostics). Each
@@ -8,14 +9,5 @@ export const markerDiagnostics = createDiagnosticLog(4000);
 
 export function logEditMarker(stage: string, payload?: unknown): void {
   markerDiagnostics.add(stage, payload);
-  if (payload === undefined) {
-    console.log(`[EditMarkerActions] ${stage}`);
-    return;
-  }
-
-  try {
-    console.log(`[EditMarkerActions] ${stage}`, JSON.stringify(payload));
-  } catch {
-    console.log(`[EditMarkerActions] ${stage}`, String(payload));
-  }
+  logInfo('EditMarkerActions', stage, ...(payload === undefined ? [] : [payload]));
 }

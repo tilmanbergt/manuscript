@@ -25,6 +25,7 @@ import {beginPageWrite} from './pageWrites';
 import type {PenEditTagOutcome} from './penEditTag';
 import {markBadges} from './sidemarkWrite';
 import {startTagLog} from './tagStepLog';
+import {logInfo, logWarn} from '../utils/log';
 
 /**
  * Linking tagged text to a mark that is on the page (technical-design-mark-dialogue.md §4.2,
@@ -63,10 +64,7 @@ export async function attachMark(waiting: PenEditEntry, input: MarkInput): Promi
   const mark = reading ? storedMarkOf(reading) : null;
   if (!reading || !mark) {
     await log('end', {outcome: 'notClear', readings: declared.readings.length});
-    console.log(
-      '[PenEdit] select mark',
-      JSON.stringify({id: waiting.id, result: 'notClear', strokes: input.strokes.length, readings: declared.readings.length}),
-    );
+    logInfo('PenEdit', 'select mark', {id: waiting.id, result: 'notClear', strokes: input.strokes.length, readings: declared.readings.length});
     endTotal({result: 'notClear'});
     return {
       kind: 'markNotClear',
@@ -83,7 +81,7 @@ export async function attachMark(waiting: PenEditEntry, input: MarkInput): Promi
   const setBack = async (detail: string): Promise<PenEditTagOutcome> => {
     await log('end', {outcome: 'failed', detail});
     await changePenEditIndex(current => updatePenEdit(current, waiting.id, () => before)).catch(error =>
-      console.warn('[PenEdit] select mark not set back', String(error)),
+      logWarn('PenEdit', 'select mark not set back', error),
     );
     endTotal({result: 'failed'});
     return {kind: 'failed', detail};
@@ -110,7 +108,7 @@ export async function attachMark(waiting: PenEditEntry, input: MarkInput): Promi
     await log('number.set', {tagged: tagged.tagged});
     const renumbered = await setSnippetNumber(waiting.notePath, page, tag, number, anchor);
     if (!renumbered.changed) {
-      console.warn('[PenEdit] select mark: "?" not changed', JSON.stringify({id: waiting.id, error: renumbered.error}));
+      logWarn('PenEdit', 'select mark: "?" not changed', {id: waiting.id, error: renumbered.error});
     }
     const markTags = markBadges(reading, number, input.pageWidth);
     const placed = await insertTagElements({
@@ -133,21 +131,18 @@ export async function attachMark(waiting: PenEditEntry, input: MarkInput): Promi
     }
     const tagKind = kindOfMark(mark);
     const fromReview = waiting.awaitingMark?.from === 'review';
-    console.log(
-      '[PenEdit] select mark',
-      JSON.stringify({
-        id: waiting.id,
-        result: 'attached',
-        markKind: markKindOf(reading),
-        number,
-        questionMarkChanged: renumbered.changed,
-        strokes: input.strokes.length,
-        markStrokes: reading.strokes.length,
-        numberCircle: idsWithRole(reading, 'number').length > 0,
-        strokesTagged: tagged.tagged,
-        fromReview,
-      }),
-    );
+    logInfo('PenEdit', 'select mark', {
+      id: waiting.id,
+      result: 'attached',
+      markKind: markKindOf(reading),
+      number,
+      questionMarkChanged: renumbered.changed,
+      strokes: input.strokes.length,
+      markStrokes: reading.strokes.length,
+      numberCircle: idsWithRole(reading, 'number').length > 0,
+      strokesTagged: tagged.tagged,
+      fromReview,
+    });
     endTotal({result: 'attached'});
     await log('end', {outcome: 'attached'});
     return {

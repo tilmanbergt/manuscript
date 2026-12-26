@@ -23,6 +23,7 @@ import {
   removeFromFolder,
 } from '../storage/housekeepingStore';
 import {changePenEditIndex, readPenEditIndex} from '../storage/penEditStore';
+import {logInfo, logWarn} from '../utils/log';
 
 /**
  * Housekeeping (technical-design-housekeeping.md): removes done pen edits, left-over pictures,
@@ -70,7 +71,7 @@ async function safely(part: string, job: () => Promise<HousekeepingResult>): Pro
   try {
     return await job();
   } catch (error) {
-    console.warn('[Housekeeping] part failed', JSON.stringify({part, error: String(error)}));
+    logWarn('Housekeeping', 'part failed', {part, error: String(error)});
     return NOTHING_REMOVED;
   }
 }
@@ -79,7 +80,7 @@ export async function runHousekeeping(nowMs: number = Date.now()): Promise<House
   const penEdits = await safely('pen edits', () => prunePenEdits(nowMs));
   const backups = await safely('backups', () => pruneBackups(nowMs));
   const result = addResults(penEdits, backups);
-  console.log('[Housekeeping] done', JSON.stringify(result));
+  logInfo('Housekeeping', 'done', result);
   return result;
 }
 
@@ -108,7 +109,7 @@ async function orphanRecordCount(root: string): Promise<number> {
         count += 1;
       }
     } catch (error) {
-      console.warn('[Housekeeping] record not read', JSON.stringify({file: file.name, error: String(error)}));
+      logWarn('Housekeeping', 'record not read', {file: file.name, error: String(error)});
     }
   }
   return count;

@@ -13,6 +13,7 @@ import PillButton from '../../../ui/PillButton';
 import type {ManuscriptReview} from '../useManuscriptReview';
 import CalmTaggingSection from './CalmTaggingSection';
 import {Hint, Row, Section} from './SettingsParts';
+import {logWarn} from '../../../utils/log';
 
 export default function DiagnosticsSettings({review}: {review: ManuscriptReview}): React.JSX.Element {
   const {busy, timings} = review;
@@ -66,7 +67,7 @@ function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
     writeProblemReport(includeText, setResult)
       .then(path => setResult(`Saved to EXPORT: ${fileNameOf(path)}. Attach it to your bug report.`))
       .catch(error => {
-        console.warn('[Report] not written', String(error));
+        logWarn('Report', 'not written', error);
         setResult(userMessage(error, 'The diagnostic data could not be written.'));
       })
       .finally(() => setWriting(false));
@@ -108,7 +109,7 @@ function StorageSection({busy}: {busy: boolean}): React.JSX.Element {
     pluginStorage()
       .then(storage => setSummary(storageSummaryText(storage)))
       .catch(error => {
-        console.warn('[Housekeeping] storage not counted', String(error));
+        logWarn('Housekeeping', 'storage not counted', error);
         setSummary('The plugin files could not be counted.');
       });
   }, []);

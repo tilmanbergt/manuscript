@@ -4,6 +4,7 @@ import type {RecognizerAnswer} from '../domain/recognitionReading';
 import {ELEMENT_TYPE_STROKE} from '../domain/textboxModel';
 import {sdkErrorText, type SdkResponse} from './sdkResult';
 import {recycleByUuid} from './sdkElements';
+import {logInfo, logWarn} from '../utils/log';
 
 /**
  * Handwriting recognition from stored strokes (ported from Kept GTD's
@@ -150,11 +151,11 @@ export function recognizeStrokes(strokes: StoredStroke[], size: PageSize | null,
     const ms = Date.now() - start;
     const cancelled = error !== null && cancels !== cancelsAtStart;
     if (cancelled) {
-      console.log('[StrokeRecognition] cancelled', JSON.stringify({strokes: strokes.length, ms, error}));
+      logInfo('StrokeRecognition', 'cancelled', {strokes: strokes.length, ms, error});
     } else if (error) {
-      console.warn('[StrokeRecognition] failed', JSON.stringify({strokes: strokes.length, ms, buildMs, error}));
+      logWarn('StrokeRecognition', 'failed', {strokes: strokes.length, ms, buildMs, error});
     } else {
-      console.log('[StrokeRecognition] done', JSON.stringify({strokes: strokes.length, chars: text.length, ms, buildMs}));
+      logInfo('StrokeRecognition', 'done', {strokes: strokes.length, chars: text.length, ms, buildMs});
     }
     return {text, error, ms, cancelled};
   });
@@ -166,6 +167,6 @@ export async function cancelRecognition(): Promise<void> {
   try {
     await PluginCommAPI.cancelRecognize();
   } catch (error) {
-    console.warn('[StrokeRecognition] cancel failed', String(error));
+    logWarn('StrokeRecognition', 'cancel failed', error);
   }
 }

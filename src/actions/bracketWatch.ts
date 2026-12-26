@@ -17,6 +17,7 @@ import {readPageContext, readPageSizeForDiagnostics} from '../supernote/noteElem
 import {recycleElements} from '../supernote/sdkElements';
 import {lastSettleSummary, settleBrackets} from './bracketSettle';
 import {startTiming} from '../utils/perf';
+import {logWarn} from '../utils/log';
 
 /** The newest strokes looked at: two brackets and a `+` before or after them. */
 const NEWEST = 4;
@@ -180,7 +181,7 @@ export async function watchBrackets(notePath: string, page: number, newestFirst:
   } catch (error) {
     counts.failed += 1;
     check.error = String(error);
-    console.warn('[Bracket] not written at the pen-up', String(error));
+    logWarn('Bracket', 'not written at the pen-up', error);
     end({written: false});
   } finally {
     check.ms = Date.now() - start;

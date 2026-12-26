@@ -21,6 +21,7 @@ import {rememberIgnored} from '../../../storage/ignoredMarks';
 import type {FrameStatus} from '../../../ui/ScreenFrame';
 import {timed} from '../../../utils/perf';
 import type {ReviewOptions} from './useReviewOptions';
+import {logWarn} from '../../../utils/log';
 
 /** What a write says when it is done; `problem`: the change is there, but not everything went well. */
 export type NoteWriteResult = {message: string; problem: boolean};
@@ -115,7 +116,7 @@ export function useReviewWrites({
           await afterApply(appliedPages);
         })
         .catch(error => {
-          console.warn('[Manuscript] apply failed', String(error));
+          logWarn('Manuscript', 'apply failed', error);
           setStatus({kind: 'error', text: userMessage(error, 'The changes could not be applied.')});
         })
         .finally(() => setBusy(false));
@@ -157,7 +158,7 @@ export function useReviewWrites({
           await reread([page]);
         })
         .catch(error => {
-          console.warn('[Manuscript] drop failed', String(error));
+          logWarn('Manuscript', 'drop failed', error);
           setStatus({kind: 'error', text: userMessage(error, 'Could not drop them from the page.')});
         })
         .finally(() => setBusy(false));
@@ -179,7 +180,7 @@ export function useReviewWrites({
           await reread([page]);
         })
         .catch(error => {
-          console.warn('[Manuscript] not stored', String(error));
+          logWarn('Manuscript', 'not stored', error);
           setStatus({kind: 'error', text: typeof failure === 'string' ? failure : failure(error)});
         })
         .finally(() => setBusy(false));
@@ -198,7 +199,7 @@ export function useReviewWrites({
         .then(
           (result): FrameStatus => ({kind: result.problem ? 'error' : 'info', text: result.message}),
           (error): FrameStatus => {
-            console.warn('[Manuscript] note not changed', String(error));
+            logWarn('Manuscript', 'note not changed', error);
             return {kind: 'error', text: userMessage(error, failure)};
           },
         )
@@ -209,7 +210,7 @@ export function useReviewWrites({
           setStatus(status);
         })
         .catch(error => {
-          console.warn('[Manuscript] not read after a change', String(error));
+          logWarn('Manuscript', 'not read after a change', error);
           setStatus({kind: 'error', text: userMessage(error, 'Could not read this note.')});
         })
         .finally(() => setBusy(false));
