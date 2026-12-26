@@ -2,7 +2,7 @@
  * Asks for the plugin's file permissions (read and write) before any button is wired: every screen
  * reads or writes note elements. Returns false as soon as one is not granted: declined, or the
  * dialog closed without a choice (`domain/permissionResult.ts`); App then shows the permission
- * screen, which names the missing permission.
+ * screen, which can ask again.
  *
  * The host's permission bridge can hang without answering (Kept GTD host facts §4), so every check
  * is bounded: a check that doesn't answer lets the dialog decide, a dialog that doesn't answer

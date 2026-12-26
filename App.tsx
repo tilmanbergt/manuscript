@@ -6,7 +6,6 @@
  * The plugin's shell: asks for the file permissions, listens for the Supernote buttons and opens
  * one screen per press. Each screen is keyed by the press (`launchKey`), so a screen opened again
  * starts fresh; the screens own their state (technical-design-calmer-screens.md §3.3).
-
  */
 
 import React, {useCallback, useEffect, useRef, useState} from 'react';
@@ -26,11 +25,11 @@ import {loadSettings} from './src/storage/settingsFile';
 import {ensurePermissions} from './src/supernote/permissions';
 import {PLUGIN_BUTTON_EVENT, checkPendingButton} from './src/supernote/pluginRouting';
 import {BUTTON_ID_NOTE_MANUSCRIPT, BUTTON_ID_TEXTBOX_TOOLS} from './src/domain/buttonIds';
+import PermissionScreen from './src/screens/PermissionScreen';
 import ManuscriptScreen from './src/screens/manuscript/ManuscriptScreen';
 import NoteKindCard from './src/screens/penEdit/NoteKindCard';
 import PenEditOutcomeScreen from './src/screens/penEdit/PenEditOutcomeScreen';
 import TextboxToolsScreen from './src/screens/tools/TextboxToolsScreen';
-import ScreenFrame from './src/ui/ScreenFrame';
 
 type Screen = 'routing' | 'permission' | 'tools' | 'manuscript';
 
@@ -90,18 +89,33 @@ function App(): React.JSX.Element | null {
 
   // FILE:READ/FILE:WRITE are asked for before the buttons are wired: every screen reads or writes
   // note elements, and without the permission the first host call would fail with an error code.
+  const [permitted, setPermitted] = useState(false);
   useEffect(() => {
-    let subscription: {remove: () => void} | undefined;
     let active = true;
-    (async () => {
-      const granted = await ensurePermissions();
+    ensurePermissions().then(granted => {
       if (!active) {
         return;
       }
-      if (!granted) {
+      if (granted) {
+        setPermitted(true);
+      } else {
         setScreen('permission');
-        return;
       }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Wires the buttons once the permissions are there, also when Ask again brought them; the press
+  // that opened the plugin has waited for it.
+  useEffect(() => {
+    if (!permitted) {
+      return;
+    }
+    let subscription: {remove: () => void} | undefined;
+    let active = true;
+    (async () => {
       // Remembered settings before the first screen: the import settings and the calibration.
       const settings = await loadSettings();
       setEditMarkerCalibration(settings.markers.calibration);
@@ -121,8 +135,7 @@ function App(): React.JSX.Element | null {
       active = false;
       subscription?.remove();
     };
-  }, []);
-
+  }, [permitted]);
 
   if (penEditOutcome?.kind === 'chooseNote') {
     return (
@@ -148,12 +161,14 @@ function App(): React.JSX.Element | null {
       return null;
     case 'permission':
       return (
-        <ScreenFrame
-          title="Manuscript"
+        <PermissionScreen
+          onAsk={() => ensurePermissions()}
+          onGranted={() => {
+            setScreen('routing');
+            setPermitted(true);
+          }}
           onClose={closePluginView}
-          status={{kind: 'error', text: 'Missing permission: allow file read and write access for this plugin.'}}>
-          {null}
-        </ScreenFrame>
+        />
       );
     case 'tools':
       return <TextboxToolsScreen key={launchKey} onClose={closePluginView} />;

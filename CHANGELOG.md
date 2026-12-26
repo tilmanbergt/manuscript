@@ -8,6 +8,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 - Thinking pages: a page after your text to think something through, titled "T1 · " and its section's name, with links at its top to the sections it is about. In the Review, a comment you have read can move there ("Move to a thinking page ›"), and so can a paragraph (tap in the left margin beside it), to a new page or one that exists; Manuscript says first where it will go. A heading or paragraph can also start an empty one or be linked to one that exists. The Review shows T1 in the left margin beside linked sections, and the new Thinking tab lists the pages with their sections, open or archived. Links follow when text or pages move. Thinking pages are never exported or written to a linked file.
 - Edit a heading in the Review: tap in the left margin beside it, then its text or Edit. Done shows the new text with what Apply will change; text and level can be changed together. The NOTE title over the heading and the note's table of contents follow. Before, a heading under a NOTE title had to be freed from its title in NOTE first.
+- When file access was not allowed, Manuscript says why it needs it and offers Ask again, which brings the Supernote's question back; before, the screen could only be closed.
 
 ### Changed
 

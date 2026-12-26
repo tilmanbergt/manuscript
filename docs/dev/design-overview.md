@@ -15,7 +15,8 @@ confirmed change to the open note - rather than around a generic editor architec
    button ids are in `src/domain/buttonIds.ts`.
 2. `src/supernote/pluginRouting.ts` receives the press and forwards it into React Native as an
    event; a press that arrives before the app listens is kept as pending and picked up at start.
-3. `App.tsx` makes sure the file permissions are granted, then routes the button to a screen: the
+3. `App.tsx` makes sure the file permissions are granted (`screens/PermissionScreen.tsx` asks again
+   when they are not), then routes the button to a screen: the
    Textbox Tools panel, the Manuscript card, the import view or the
    export screen.
 4. The action flow in `src/actions/` builds a **preview**: it reads the lassoed or page elements
