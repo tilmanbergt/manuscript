@@ -41,7 +41,7 @@ import {sessionErrorSnapshot} from '../utils/errorLog';
 import {perfLog, timed} from '../utils/perf';
 import {pageSyncLogSnapshot} from '../utils/penEditSyncLog';
 import {diagnosticsPagesRead} from './markerCalibration';
-import {elementRect} from './penEditReview';
+import {elementRect} from '../supernote/elementRect';
 import {parseTagStepLines, TAG_LOG_REPORT_LINES} from '../domain/tagStepLog';
 import {readTagStepLines} from '../storage/tagStepLogFile';
 import {flushTagStepLog} from './tagStepLog';

@@ -1,9 +1,6 @@
 import type {Element} from 'sn-plugin-lib';
 import {recognitionInFlight} from './recognitionInFlight';
-import {
-  buildRecognizeRect,
-  isSupportedEditMarkerElement,
-} from '../domain/markerStrokes';
+import {isSupportedEditMarkerElement} from '../domain/markerStrokes';
 import {
   matchByRects,
   rectShift,
@@ -28,7 +25,7 @@ import {
   type PenEditStrokeData,
 } from '../domain/penEditModel';
 import {occurrenceItems, type TaggedItem} from '../domain/penEditOccurrence';
-import {boundsOfPoints, unionRects} from '../domain/geometry';
+import {unionRects} from '../domain/geometry';
 import {
   isPenEditDecoration,
   parsePenEditUserData,
@@ -49,6 +46,7 @@ import {
 } from '../domain/penEditSync';
 import {fileExists} from '../storage/housekeepingStore';
 import {readNotePageCount, readPageElements} from '../supernote/noteElements';
+import {elementRect} from '../supernote/elementRect';
 import {recycleElements} from '../supernote/sdkElements';
 import {recordPageSync} from '../utils/penEditSyncLog';
 import type {Rect, TextElementData} from '../domain/textboxModel';
@@ -112,14 +110,6 @@ export function stateOf(entry: PenEditEntry): PenTextState {
     correctedText: entry.correctedText,
     edges: entry.edges,
   };
-}
-
-/** An element's rect: the host's recognize rect, or a straight line's or polygon's points. */
-export function elementRect(element: Element): Rect | null {
-  return (
-    buildRecognizeRect(element.recognizeResult) ??
-    boundsOfPoints(element.geometry?.points ?? [])
-  );
 }
 
 /** A pen edit as found on the page now. */

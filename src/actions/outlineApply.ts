@@ -9,6 +9,7 @@ import type {PlannedOrder} from '../domain/outlinePlan';
 import {startsPage, textArea} from '../domain/pageLayout';
 import {plural} from '../domain/plural';
 import {takeoverNote} from '../domain/noteTitlesPlan';
+import {strayNote} from '../domain/strayMarks';
 import type {Rect, TextboxData} from '../domain/textboxModel';
 import {getSettings} from '../storage/settingsFile';
 import {readPageSizeForDiagnostics} from '../supernote/noteElements';
@@ -16,7 +17,7 @@ import {textboxStyle, type StyledTextboxInsert} from '../domain/textboxInsert';
 import {estimateTextboxHeight} from '../supernote/textboxMetrics';
 import {ASIDE_DIVIDER_KEY, asideDividerBlock, asideDividerInsert} from './asideArea';
 import {rewritePages, type TextElement} from './pageRewrite';
-import {HANDWRITING_IN_THE_WAY, hasLooseHandwriting, readTouchedPages, type RebuildBlocker, type ReviewPages} from './rewriteCheck';
+import {HANDWRITING_IN_THE_WAY, looseHandwriting, readTouchedPages, type RebuildBlocker, type ReviewPages} from './rewriteCheck';
 
 /**
  * Applying the Outline's planned changes (technical-design-manuscript.md §5.4–§5.5,
@@ -45,6 +46,8 @@ export type RebuildCheck = {
   blockers: RebuildBlocker[];
   /** NOTE titles of others the apply takes over (technical-design-note-title-takeover.md §4). */
   takeover: number;
+  /** Small stray marks on the pages laid out again: they stay where they are (`strayMarks.ts`). */
+  stray: number;
 };
 
 /** A heading (or a former one) as it will be: its text, its level's style, its new rect. */
@@ -180,13 +183,19 @@ export async function checkRebuild(
       reason: 'set-aside text shares this page with the text: move it to a page of its own with the lasso first',
     });
   }
-  const read = await readTouchedPages(notePath, pages, review, (page, elements) =>
+  let stray = 0;
+  const read = await readTouchedPages(notePath, pages, review, (page, elements) => {
     // A page whose headings only change in place keeps everything where it is.
-    rebuilt.has(page) && hasLooseHandwriting(elements) ? {page, kind: 'handwriting', reason: HANDWRITING_IN_THE_WAY} : null,
-  );
+    if (!rebuilt.has(page)) {
+      return null;
+    }
+    const loose = looseHandwriting(elements);
+    stray += loose.stray;
+    return loose.inTheWay ? {page, kind: 'handwriting', reason: HANDWRITING_IN_THE_WAY} : null;
+  });
   blockers.push(...read.blockers);
   const takeover = read.takeover;
-  return {layout, headings, aside, divider, pages, frame, blockers, takeover};
+  return {layout, headings, aside, divider, pages, frame, blockers, takeover, stray};
 }
 
 /**
@@ -284,6 +293,7 @@ export async function applyOutlinePlan(
     planned.deleted.length > 0 ? `${planned.deleted.length} deleted` : null,
     check.divider ? '“Set aside” started' : null,
     takeoverNote(takenOver),
+    strayNote(check.stray),
   ].filter(Boolean);
   return {message: `${counts.join(', ')} on ${plural(check.pages.length, 'page')}.`, backupPath};
 }

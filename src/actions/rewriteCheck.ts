@@ -1,9 +1,11 @@
 import type {Element} from 'sn-plugin-lib';
 import {planTakeover} from '../domain/noteTitlesPlan';
-import {isPenEditDecoration} from '../domain/penEditTags';
+import {isPenEditDecoration, isPenEditElement} from '../domain/penEditTags';
 import {plural} from '../domain/plural';
+import {strayStrokes} from '../domain/strayMarks';
 import {isNormalTextElement} from '../domain/textboxEditPlan';
-import {ELEMENT_TYPE_TITLE, type PageElementData} from '../domain/textboxModel';
+import {ELEMENT_TYPE_STROKE, ELEMENT_TYPE_TITLE, type PageElementData, type Rect} from '../domain/textboxModel';
+import {elementRect} from '../supernote/elementRect';
 import {readPageElements} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
 
@@ -27,11 +29,24 @@ export type RebuildBlocker = {
   kind: 'edits' | 'unread' | 'handwriting' | 'plan';
 };
 
-/** Strokes, shapes or pictures outside textboxes: they would stay where they are while text moves. */
-export function hasLooseHandwriting(elements: Element[]): boolean {
-  return elements.some(
+/**
+ * What would stay where it is while the text moves: strokes, shapes and pictures outside textboxes
+ * are in the way (`inTheWay`), except small stray marks (`stray`, their number; `strayMarks.ts`). Only
+ * an untagged stroke whose place is known can be stray.
+ */
+export function looseHandwriting(elements: Element[]): {inTheWay: boolean; stray: number} {
+  const loose = elements.filter(
     element => !isNormalTextElement(element) && !isPenEditDecoration(element) && element.type !== ELEMENT_TYPE_TITLE,
   );
+  const strokes = loose.flatMap(element => {
+    const rect = element.type === ELEMENT_TYPE_STROKE && !isPenEditElement(element) ? elementRect(element) : null;
+    return rect ? [rect] : [];
+  });
+  const stray = strayStrokes(
+    strokes,
+    elements.filter(isNormalTextElement).map(element => element.textBox.textRect as Rect),
+  ).size;
+  return {inTheWay: stray < loose.length, stray};
 }
 
 export const HANDWRITING_IN_THE_WAY =

@@ -11,6 +11,7 @@ import {HEADING_LEVELS, type HeadingLevel} from '../../../../domain/headingText'
 import {BLOCK_STATUSES, STATUS_GLYPH, STATUS_LABEL, type OutlineBlock} from '../../../../domain/outlineModel';
 import {sectionOf} from '../../../../domain/outlinePlan';
 import {plural} from '../../../../domain/plural';
+import {strayNote} from '../../../../domain/strayMarks';
 import TextChoices from '../../../../ui/TextChoices';
 import TextLink from '../../../../ui/TextLink';
 import {COLORS, FONT, SPACING} from '../../../../ui/theme';
@@ -87,6 +88,8 @@ export default function ParagraphPanel({outline, page, numInPage, disabled, onRe
   };
   const blockers = planned && outline.check ? outline.check.blockers : [];
 
+  const note = outline.check && 'stray' in outline.check ? strayNote(outline.check.stray) : null;
+
   return (
     <View style={styles.panel}>
       <Text style={partStyles.hint}>
@@ -143,7 +146,7 @@ export default function ParagraphPanel({outline, page, numInPage, disabled, onRe
               ? 'Checking the pages…'
               : blockers.length > 0
               ? `Not yet: page ${blockers[0].page + 1} ${blockers[0].reason}. Choose the level again after that.`
-              : `Apply rebuilds ${plural(outline.check.pages.length, 'page')}.`}
+              : `Apply rebuilds ${plural(outline.check.pages.length, 'page')}.${note ? ` ${note}.` : ''}`}
           </Text>
           <View style={partStyles.links}>
             <TextLink

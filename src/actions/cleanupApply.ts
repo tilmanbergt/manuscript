@@ -20,13 +20,14 @@ import {startsPage, textArea} from '../domain/pageLayout';
 import {plural} from '../domain/plural';
 import {isNormalTextElement} from '../domain/textboxEditPlan';
 import {takeoverNote} from '../domain/noteTitlesPlan';
+import {strayNote} from '../domain/strayMarks';
 import type {Rect, TextboxData} from '../domain/textboxModel';
 import {getSettings} from '../storage/settingsFile';
 import {readPageSizeForDiagnostics} from '../supernote/noteElements';
 import {textboxStyle, type StyledTextboxInsert} from '../domain/textboxInsert';
 import {measureTextboxHeight} from '../supernote/textboxMetrics';
 import {rewritePages, type TextElement} from './pageRewrite';
-import {hasLooseHandwriting, readTouchedPages, type RebuildBlocker, type ReviewPages} from './rewriteCheck';
+import {looseHandwriting, readTouchedPages, type RebuildBlocker, type ReviewPages} from './rewriteCheck';
 
 /**
  * Clean up layout (technical-design-settings-layout-files.md §2): the whole note or one linked
@@ -79,9 +80,9 @@ function styleOf(block: OutlineBlock): LevelStyle | null {
 
 /** What is on a page besides the scope's textboxes: handwriting, other textboxes. */
 function pageContents(elements: Element[], scoped: Set<number>) {
-  const loose = hasLooseHandwriting(elements);
+  const {inTheWay, stray} = looseHandwriting(elements);
   const otherText = elements.some(element => isNormalTextElement(element) && !scoped.has(element.numInPage));
-  return {loose, otherText};
+  return {loose: inTheWay, stray, otherText};
 }
 
 export async function checkCleanup(
@@ -129,12 +130,15 @@ export async function checkCleanup(
   }
   const handwriting: number[] = [];
   const keep = new Set<number>();
+  let stray = 0;
   const read = await readTouchedPages(notePath, pages, review, (page, elements) => {
     const contents = pageContents(elements, scopedByPage.get(page) ?? new Set());
+    stray += contents.stray;
     if (contents.loose) {
       handwriting.push(page);
     }
-    if (contents.loose || contents.otherText) {
+    // A page with only a stray mark stays too: nothing of the user's pen is removed.
+    if (contents.loose || contents.stray > 0 || contents.otherText) {
       keep.add(page);
     }
     return null;
@@ -187,6 +191,7 @@ export async function checkCleanup(
     handwriting.length > 0
       ? `handwriting on ${handwriting.length === 1 ? 'page' : 'pages'} ${handwriting.map(page => page + 1).join(', ')} stays in place`
       : null,
+    strayNote(stray),
     takeoverNote(takeover),
   ]
     .filter(Boolean)
