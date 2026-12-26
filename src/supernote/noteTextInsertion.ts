@@ -1,14 +1,8 @@
-import {
-  Element,
-  PluginCommAPI,
-  PluginFileAPI,
-  TextBox,
-  type Rect,
-} from 'sn-plugin-lib';
-import {assertApiSuccess, assertBooleanSuccess, withTimeout, type SdkResponse} from './sdkResult';
+import {PluginFileAPI, type Rect} from 'sn-plugin-lib';
+import {assertBooleanSuccess, withTimeout, type SdkResponse} from './sdkResult';
 import {saveNote} from './noteElements';
-import {recycleElements} from './sdkElements';
-import {DEFAULT_FONT_SIZE, MAIN_LAYER, TEXT_TYPE_NORMAL, type TextboxData} from '../domain/textboxModel';
+import {insertBuiltElements, textboxBuilder} from './pageElementInsert';
+import type {StyledTextboxInsert} from '../domain/textboxInsert';
 
 export type TextboxInsertInstruction = {
   pageNumber: number;
@@ -39,41 +33,23 @@ const INSERT_PAGE_TIMEOUT_MS = 8000;
 /** A thin frame around a textbox (NOTE's first frame style). */
 const FRAME_STYLE_LINE = 1;
 
-/* -----------------------------
-   element creation
------------------------------ */
-
-async function createTextboxElement(instruction: TextboxInsertInstruction): Promise<Element> {
-  const created = await PluginCommAPI.createElement(TEXT_TYPE_NORMAL);
-
-  const element = assertApiSuccess(
-    created as SdkResponse<Element>,
-    'Failed to create textbox element.',
-  );
-
-  const textBox = element.textBox ?? new TextBox();
-
-  element.pageNum = instruction.pageNumber;
-  element.layerNum = MAIN_LAYER;
-
-  textBox.fontSize = instruction.fontSize;
-  textBox.fontPath = instruction.fontPath || null;
-  textBox.textContentFull = instruction.text;
-  textBox.textRect = instruction.rect;
-  textBox.textAlign = 0;
-  textBox.textBold = instruction.bold ? 1 : 0;
-  textBox.textItalics = instruction.italic ? 1 : 0;
-  textBox.textFrameWidthType = 0;
-  textBox.textFrameStyle = instruction.framed ? FRAME_STYLE_LINE : 0;
-  textBox.textEditable = 0;
-  textBox.textDigestData = null;
-
-  element.textBox = textBox;
-  if (instruction.userData) {
-    element.userData = instruction.userData;
-  }
-
-  return element;
+/** The textbox of an import instruction: left-aligned, framed for a protected block. */
+function importedTextbox(instruction: TextboxInsertInstruction): StyledTextboxInsert {
+  return {
+    text: instruction.text,
+    rect: instruction.rect,
+    userData: instruction.userData,
+    style: {
+      fontSize: instruction.fontSize,
+      fontPath: instruction.fontPath || null,
+      textAlign: 0,
+      textBold: instruction.bold ? 1 : 0,
+      textItalics: instruction.italic ? 1 : 0,
+      textFrameWidthType: 0,
+      textFrameStyle: instruction.framed ? FRAME_STYLE_LINE : 0,
+      textEditable: 0,
+    },
+  };
 }
 
 /* -----------------------------
@@ -102,18 +78,7 @@ export async function insertTextboxPages(params: {
       message: `Creating page ${index + 1} of ${pagesToCreate.length}…`,
     });
 
-    const result = await withTimeout(
-      PluginFileAPI.insertNotePage({
-        notePath: params.notePath,
-        page: page.pageNumber,
-        template: templateName,
-      }),
-      INSERT_PAGE_TIMEOUT_MS,
-      `Timeout creating page ${page.pageNumber + 1}`,
-    );
-
-    console.log('[NoteTextInsertion] insertNotePage', JSON.stringify({page: page.pageNumber, result}));
-    assertBooleanSuccess(result as SdkResponse<boolean>, `Could not create page ${page.pageNumber + 1}.`);
+    await insertNotePage(params.notePath, page.pageNumber, templateName);
   }
 
   /* -----------------------------
@@ -126,31 +91,13 @@ export async function insertTextboxPages(params: {
       message: `Inserting textbox ${index + 1} of ${params.pages.length} (page ${instruction.pageNumber + 1})…`,
     });
 
-    let elements: Element[] = [];
-
-    try {
-      const element = await createTextboxElement(instruction);
-      elements = [element];
-
-      const result = await PluginFileAPI.insertElements(
-        params.notePath,
-        instruction.pageNumber,
-        elements,
-      );
-
-      console.log(
-        '[NoteTextInsertion] insertElements',
-        JSON.stringify({index, page: instruction.pageNumber, chars: instruction.text.length, result}),
-      );
-      assertBooleanSuccess(
-        result as SdkResponse<boolean>,
-        `Could not insert textbox ${index + 1} of ${params.pages.length} on page ${instruction.pageNumber + 1}.`,
-      );
-
-      insertedCount += 1;
-    } finally {
-      await recycleElements(elements);
-    }
+    await insertBuiltElements(
+      params.notePath,
+      instruction.pageNumber,
+      [textboxBuilder(importedTextbox(instruction))],
+      `Could not insert textbox ${index + 1} of ${params.pages.length} on page ${instruction.pageNumber + 1}.`,
+    );
+    insertedCount += 1;
   }
 
   /* -----------------------------
@@ -165,24 +112,6 @@ export async function insertTextboxPages(params: {
   };
 }
 
-/** A new textbox for `insertTextboxesIntoFile`: its text, place and the style it copies. */
-export type StyledTextboxInsert = {
-  text: string;
-  rect: Rect;
-  /** Carried over when a tagged textbox moves to another page (block tag, status). */
-  userData?: string | null;
-  style: {
-    fontSize: number;
-    fontPath: string | null;
-    textAlign: number;
-    textBold: number;
-    textItalics: number;
-    textFrameWidthType: number;
-    textFrameStyle: number;
-    textEditable: number;
-  };
-};
-
 /**
  * Writes new textboxes into the note file (`PluginFileAPI.insertElements`), like the other edit
  * steps that write the file. Inserting through the open note instead (`insertText`) was lost when
@@ -190,36 +119,19 @@ export type StyledTextboxInsert = {
  */
 export async function insertTextboxesIntoFile(notePath: string, page: number, inserts: StyledTextboxInsert[]): Promise<void> {
   for (const insert of inserts) {
-    let elements: Element[] = [];
-    try {
-      const created = await PluginCommAPI.createElement(TEXT_TYPE_NORMAL);
-      const element = assertApiSuccess(created as SdkResponse<Element>, 'Failed to create textbox element.');
-      elements = [element];
-      const textBox = element.textBox ?? new TextBox();
-      element.pageNum = page;
-      element.layerNum = MAIN_LAYER;
-      textBox.fontSize = insert.style.fontSize;
-      textBox.fontPath = insert.style.fontPath;
-      textBox.textContentFull = insert.text;
-      textBox.textRect = insert.rect;
-      textBox.textAlign = insert.style.textAlign;
-      textBox.textBold = insert.style.textBold;
-      textBox.textItalics = insert.style.textItalics;
-      textBox.textFrameWidthType = insert.style.textFrameWidthType;
-      textBox.textFrameStyle = insert.style.textFrameStyle;
-      textBox.textEditable = insert.style.textEditable;
-      textBox.textDigestData = null;
-      element.textBox = textBox;
-      if (insert.userData) {
-        element.userData = insert.userData;
-      }
-      const result = await PluginFileAPI.insertElements(notePath, page, elements);
-      console.log('[NoteTextInsertion] new paragraph', JSON.stringify({page, chars: insert.text.length, result}));
-      assertBooleanSuccess(result as SdkResponse<boolean>, 'Could not put the new paragraph into the note.');
-    } finally {
-      await recycleElements(elements);
-    }
+    await insertBuiltElements(notePath, page, [textboxBuilder(insert)], 'Could not put the new paragraph into the note.');
   }
+}
+
+/** Inserts one empty page as page `page`. */
+async function insertNotePage(notePath: string, page: number, template: string): Promise<void> {
+  const result = await withTimeout(
+    PluginFileAPI.insertNotePage({notePath, page, template}),
+    INSERT_PAGE_TIMEOUT_MS,
+    `Timeout creating page ${page + 1}`,
+  );
+  console.log('[NoteTextInsertion] insertNotePage', JSON.stringify({page, result}));
+  assertBooleanSuccess(result as SdkResponse<boolean>, `Could not create page ${page + 1}.`);
 }
 
 /** Adds `count` empty pages at the end of the note (after `pageCount` pages), with the default template. */
@@ -230,14 +142,7 @@ export async function appendNotePages(notePath: string, pageCount: number, count
 /** Inserts `count` empty pages before page `at` (at the note's end: after its last page). */
 export async function insertNotePages(notePath: string, at: number, count: number): Promise<void> {
   for (let index = 0; index < count; index++) {
-    const page = at + index;
-    const result = await withTimeout(
-      PluginFileAPI.insertNotePage({notePath, page, template: DEFAULT_TEMPLATE_NAME}),
-      INSERT_PAGE_TIMEOUT_MS,
-      `Timeout creating page ${page + 1}`,
-    );
-    console.log('[NoteTextInsertion] insertNotePage', JSON.stringify({page, result}));
-    assertBooleanSuccess(result as SdkResponse<boolean>, `Could not create page ${page + 1}.`);
+    await insertNotePage(notePath, at + index, DEFAULT_TEMPLATE_NAME);
   }
 }
 
@@ -252,18 +157,4 @@ export async function removeNotePages(notePath: string, pages: number[]): Promis
     console.log('[NoteTextInsertion] removeNotePage', JSON.stringify({page, result}));
     assertBooleanSuccess(result as SdkResponse<boolean>, `Could not remove page ${page + 1}.`);
   }
-}
-
-/** The style a new textbox copies from another, with NOTE's defaults for what that one doesn't set. */
-export function textboxStyle(style: Omit<TextboxData, 'textRect' | 'textContentFull'>): StyledTextboxInsert['style'] {
-  return {
-    fontSize: style.fontSize || DEFAULT_FONT_SIZE,
-    fontPath: style.fontPath,
-    textAlign: style.textAlign ?? 0,
-    textBold: style.textBold ?? 0,
-    textItalics: style.textItalics ?? 0,
-    textFrameWidthType: style.textFrameWidthType ?? 0,
-    textFrameStyle: style.textFrameStyle ?? 0,
-    textEditable: style.textEditable ?? 0,
-  };
 }

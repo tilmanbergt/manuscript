@@ -6,7 +6,7 @@ import {
   TextBox,
 } from 'sn-plugin-lib';
 import type {Size} from '../domain/importPlan';
-import type {PreparedTextInsert} from '../domain/textboxEditPlan';
+import type {StyledTextboxInsert} from '../domain/textboxInsert';
 import {assertApiSuccess, assertBooleanSuccess, saveSucceeded, type SdkResponse} from './sdkResult';
 
 /**
@@ -197,8 +197,13 @@ export async function modifySelectedTextbox(textBox: TextBox): Promise<void> {
   assertApiSuccess((await PluginNoteAPI.modifyLassoText(textBox)) as SdkResponse<unknown>, 'modifyLassoText failed');
 }
 
-export async function insertTextboxElement(insert: PreparedTextInsert): Promise<void> {
-  assertApiSuccess((await PluginNoteAPI.insertText(insert)) as SdkResponse<unknown>, 'insertText failed');
+/** Types a new textbox into the open page. NOTE's own call: it can't carry the textbox's tag. */
+export async function typeTextbox({text, rect, style}: StyledTextboxInsert): Promise<void> {
+  const {fontPath, ...rest} = style;
+  assertApiSuccess(
+    (await PluginNoteAPI.insertText({textContentFull: text, textRect: rect, ...rest, ...(fontPath ? {fontPath} : {})})) as SdkResponse<unknown>,
+    'Could not put the new textbox on the page.',
+  );
 }
 
 export async function deleteLassoElements(): Promise<void> {

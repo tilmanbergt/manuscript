@@ -7,16 +7,16 @@ import {DEFAULT_FONT_SIZE} from '../domain/textboxModel';
 import {actionRefusal, type TextboxActionKind} from '../domain/textboxActionKinds';
 import {
   buildActionPreview,
-  buildTextInsert,
   ensureLayoutFitsPage,
   ensureNoCollision,
   isNormalTextElement,
   sortTextElements,
-  type PreparedTextInsert,
   type TextboxActionPreview,
 } from '../domain/textboxEditPlan';
+import {joinedTag, textboxStyle, type StyledTextboxInsert} from '../domain/textboxInsert';
 import {backupBeforeChange} from '../storage/backupFile';
-import {deleteLassoElements, getLassoElements, getPageContext, hideLassoBox, insertTextboxElement, modifySelectedTextbox} from '../supernote/noteElements';
+import {deleteLassoElements, getLassoElements, getPageContext, hideLassoBox, modifySelectedTextbox, trySaveNote, typeTextbox} from '../supernote/noteElements';
+import {insertBuiltElementsInOpenNote, textboxBuilder} from '../supernote/pageElementInsert';
 import {recycleElements} from '../supernote/sdkElements';
 import {
   estimateTextboxHeight as estimateSharedTextboxHeight,
@@ -77,7 +77,7 @@ async function estimateTextBoxHeightForInsert(
 }
 
 /** The joined textbox: the topmost one's place and width, as high as the joined text needs. */
-async function buildJoinInsert(sorted: TextElement[], joinedText: string): Promise<PreparedTextInsert> {
+async function buildJoinInsert(sorted: TextElement[], joinedText: string): Promise<StyledTextboxInsert> {
   const topmost = sorted[0].textBox;
   const baseRect = cloneRect(topmost.textRect);
   const height = await estimateTextBoxHeightForInsert(
@@ -86,35 +86,51 @@ async function buildJoinInsert(sorted: TextElement[], joinedText: string): Promi
     topmost.fontSize || DEFAULT_FONT_SIZE,
     topmost.fontPath || undefined,
   );
-  return buildTextInsert(topmost, joinedText, {...baseRect, bottom: baseRect.top + height});
+  return {
+    text: joinedText,
+    rect: {...baseRect, bottom: baseRect.top + height},
+    userData: joinedTag(sorted[0].userData),
+    style: textboxStyle(topmost),
+  };
 }
 
-/** One textbox per part, stacked where the source textbox was, each as high as its text needs. */
-async function buildStackedInserts(element: TextElement, parts: string[]): Promise<PreparedTextInsert[]> {
+/**
+ * One textbox per part, stacked where the source textbox was, each as high as its text needs. The
+ * first one stays the block it was (its tag: status, linked block); the others are new text.
+ */
+async function buildStackedInserts(element: TextElement, parts: string[]): Promise<StyledTextboxInsert[]> {
   const sourceTextBox = element.textBox;
   const sourceRect = cloneRect(sourceTextBox.textRect);
   const width = rectWidth(sourceRect);
   const fontSize = sourceTextBox.fontSize || DEFAULT_FONT_SIZE;
-  const inserts: PreparedTextInsert[] = [];
+  const inserts: StyledTextboxInsert[] = [];
   let top = sourceRect.top;
   for (const part of parts) {
     const height = await estimateTextBoxHeightForInsert(part, width, fontSize, sourceTextBox.fontPath || undefined);
     const rect: Rect = {left: sourceRect.left, top, right: sourceRect.right, bottom: top + height};
-    inserts.push(buildTextInsert(sourceTextBox, part, rect));
+    inserts.push({text: part, rect, userData: inserts.length === 0 ? element.userData : null, style: textboxStyle(sourceTextBox)});
     top = rect.bottom + TEXTBOX_GAP;
   }
   return inserts;
 }
 
-async function insertTextBoxes(
-  inserts: PreparedTextInsert[],
-  options?: TextboxActionExecutionOptions,
-): Promise<void> {
-  for (let index = 0; index < inserts.length; index += 1) {
-    const insert = inserts[index];
-    await insertTextboxElement(insert);
+/**
+ * Puts the new textboxes on the page with their tags. The old ones are off the page by now: should
+ * NOTE refuse, their text goes back in without the tags rather than not at all. Returns whether
+ * the tags are on the page.
+ */
+async function insertTextBoxes(page: number, inserts: StyledTextboxInsert[], options?: TextboxActionExecutionOptions): Promise<boolean> {
+  try {
+    await insertBuiltElementsInOpenNote(page, inserts.map(textboxBuilder), 'Could not put the new textboxes on the page.');
+    return true;
+  } catch (error) {
+    console.warn('[TextboxActions] inserted without tags', String(error));
+  }
+  for (const [index, insert] of inserts.entries()) {
+    await typeTextbox(insert);
     reportTextboxActionProgress(options, `Created ${index + 1} out of ${inserts.length} textboxes.`);
   }
+  return !inserts.some(insert => insert.userData);
 }
 
 /** Reads the lasso selection once and builds every action's preview for it. */
@@ -188,20 +204,23 @@ async function runTextboxAction(
     const inserts =
       action === 'join' ? [await buildJoinInsert(textElements, after[0])] : await buildStackedInserts(textElements[0], after);
 
-    const newRects = inserts.map(insert => cloneRect(insert.textRect));
+    const newRects = inserts.map(insert => cloneRect(insert.rect));
     ensureLayoutFitsPage(newRects, context.pageWidth, context.pageHeight);
     ensureNoCollision(newRects, pageElements, textElements);
 
     reportTextboxActionProgress(options, 'Applying change...');
     await deleteLassoElements();
-    await insertTextBoxes(inserts, action === 'join' ? undefined : options);
+    const tagged = await insertTextBoxes(context.page, inserts, options);
     await hideLassoBox();
+    const saved = await trySaveNote();
 
     return {
       message:
-        action === 'join'
+        (action === 'join'
           ? `Joined ${textElements.length} textboxes into one.`
-          : `Split one textbox into ${inserts.length} textboxes.`,
+          : `Split one textbox into ${inserts.length} textboxes.`) +
+        (tagged ? '' : ' Its status and its link to a file could not be kept.') +
+        (saved ? '' : ' NOTE did not confirm that it saved the note.'),
       backupPath,
       insertedCount: inserts.length,
       selectedCount: textElements.length,

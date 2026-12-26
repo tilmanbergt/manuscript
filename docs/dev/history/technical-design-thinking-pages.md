@@ -196,8 +196,9 @@ for 30 days as after any such Drop.
 
 Part of this feature (Tilman), as links would lose their section otherwise. `textboxEdits.ts` writes
 the new textboxes with `insertText`, which carries no `userData`. It uses the shared insert (S1)
-instead: Join keeps the tag of its first textbox, Split gives it to the first piece (`pieceTag`, as
-Clean up does). A link to a later textbox of a Join finds no section any more, and the tab says so.
+instead, into the open note (`insertPageElements`, as the numbers of tagged text), since the lasso's textboxes
+are deleted there too: Join keeps the tag of its first textbox, Split gives it to the first part. If NOTE
+refuses, the text goes in with `insertText` and the message says that the tag is lost. A link to a later textbox of a Join finds no section any more, and the tab says so.
 
 ### 5.7 Text and edits on thinking pages
 

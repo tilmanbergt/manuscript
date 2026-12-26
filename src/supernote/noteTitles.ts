@@ -1,9 +1,9 @@
-import {PluginCommAPI, PluginFileAPI, type Element} from 'sn-plugin-lib';
+import {PluginFileAPI} from 'sn-plugin-lib';
 import type {Rect} from '../domain/textboxModel';
 import {ELEMENT_TYPE_TITLE} from '../domain/textboxModel';
 import {titleRect} from '../domain/noteTitlesPlan';
-import {assertApiSuccess, assertBooleanSuccess, tryApiResult, type SdkResponse} from './sdkResult';
-import {recycleByUuid} from './sdkElements';
+import {createElementOn, insertBuiltElements, type ElementBuilder} from './pageElementInsert';
+import {tryApiResult} from './sdkResult';
 
 /**
  * NOTE title elements (headings) written by the plugin (technical-design-linked-files.md §1.5),
@@ -22,40 +22,26 @@ export type TitleInsert = {
   userData: string;
 };
 
-async function buildTitleElement(page: number, insert: TitleInsert): Promise<Element> {
-  const created = (await PluginCommAPI.createElement(ELEMENT_TYPE_TITLE)) as SdkResponse<Element>;
-  const element = assertApiSuccess(created, 'Could not create a title element.');
-  element.pageNum = page;
-  element.layerNum = 0;
-  element.userData = insert.userData;
-  element.title = {
-    X: insert.rect.left,
-    Y: insert.rect.top,
-    width: insert.rect.right - insert.rect.left,
-    height: insert.rect.bottom - insert.rect.top,
-    page,
-    style: insert.style,
-    controlTrailNums: [insert.textBoxNum],
+function titleBuilder(insert: TitleInsert): ElementBuilder {
+  return async page => {
+    const element = await createElementOn(page, ELEMENT_TYPE_TITLE);
+    element.userData = insert.userData;
+    element.title = {
+      X: insert.rect.left,
+      Y: insert.rect.top,
+      width: insert.rect.right - insert.rect.left,
+      height: insert.rect.bottom - insert.rect.top,
+      page,
+      style: insert.style,
+      controlTrailNums: [insert.textBoxNum],
+    };
+    return element;
   };
-  return element;
 }
 
 /** Inserts titles on one page of the note file in one call. */
-export async function insertTitles(notePath: string, page: number, inserts: TitleInsert[]): Promise<void> {
-  if (inserts.length === 0) {
-    return;
-  }
-  const elements: Element[] = [];
-  try {
-    for (const insert of inserts) {
-      elements.push(await buildTitleElement(page, insert));
-    }
-    const result = await PluginFileAPI.insertElements(notePath, page, elements);
-    console.log('[NoteTitles] insertElements', JSON.stringify({page, count: elements.length, result}));
-    assertBooleanSuccess(result as SdkResponse<boolean>, `Could not add the file titles on page ${page + 1}.`);
-  } finally {
-    recycleByUuid(elements);
-  }
+export function insertTitles(notePath: string, page: number, inserts: TitleInsert[]): Promise<void> {
+  return insertBuiltElements(notePath, page, inserts.map(titleBuilder), `Could not add the titles on page ${page + 1}.`);
 }
 
 type RawTitle = {X?: number; Y?: number; width?: number; height?: number};

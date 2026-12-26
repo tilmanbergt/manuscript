@@ -4,6 +4,12 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ## [Unreleased]
 
+### Fixed
+
+- Join and Split (lasso panel) keep what Manuscript knows about a textbox: its status, its place in a linked file and its heading. The joined textbox stays the first one, and after a split the first part stays the old one. Before, all of it was lost.
+
+## [0.5.0] - 2026-12-26
+
 The Review becomes one page you work on: the page as it will read after Apply, each change opened in a panel beside it, and the paragraphs' status and level set right there instead of in the Outline. Handwriting in brackets becomes text without a lasso. Moving paragraphs and Set aside are gone for now; they come back in the page view in a later version.
 
 ### Added

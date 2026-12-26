@@ -2,7 +2,6 @@ import {actionRefusal} from '../../src/domain/textboxActionKinds';
 import {createBackupPayload} from '../../src/domain/backupPayload';
 import {
   buildActionPreview,
-  buildTextInsert,
   ensureLayoutFitsPage,
   ensureNoCollision,
 } from '../../src/domain/textboxEditPlan';
@@ -122,22 +121,6 @@ describe('action preview', () => {
 });
 
 describe('new textboxes', () => {
-  it('copy the style of the source textbox, with defaults for a missing font', () => {
-    const source = textbox('a', 'x', rect(0, 0, 10, 10), {fontSize: 0, fontPath: '/fonts/a.ttf', textBold: 1}).textBox;
-    expect(buildTextInsert(source, 'new', rect(1, 2, 3, 4))).toEqual({
-      textContentFull: 'new',
-      textRect: rect(1, 2, 3, 4),
-      fontSize: 32,
-      fontPath: '/fonts/a.ttf',
-      textAlign: 0,
-      textBold: 1,
-      textItalics: 0,
-      textFrameWidthType: 0,
-      textFrameStyle: 0,
-      textEditable: 0,
-    });
-  });
-
   it('must fit on the page and be at least 80 px wide', () => {
     expect(() => ensureLayoutFitsPage([rect(0, 0, 500, 1900)], 1404, 1872)).toThrow('Result would not fit on the current page.');
     expect(() => ensureLayoutFitsPage([rect(0, 0, 79, 100)], 1404, 1872)).toThrow('Textbox width is too small');

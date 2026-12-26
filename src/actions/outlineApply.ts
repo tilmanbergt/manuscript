@@ -12,7 +12,7 @@ import {takeoverNote} from '../domain/noteTitlesPlan';
 import type {Rect, TextboxData} from '../domain/textboxModel';
 import {getSettings} from '../storage/settingsFile';
 import {readPageSizeForDiagnostics} from '../supernote/noteElements';
-import {textboxStyle, type StyledTextboxInsert} from '../supernote/noteTextInsertion';
+import {textboxStyle, type StyledTextboxInsert} from '../domain/textboxInsert';
 import {estimateTextboxHeight} from '../supernote/textboxMetrics';
 import {ASIDE_DIVIDER_KEY, asideDividerBlock, asideDividerInsert} from './asideArea';
 import {rewritePages, type TextElement} from './pageRewrite';

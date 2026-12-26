@@ -21,13 +21,11 @@ import {
   type TextboxActionKind,
 } from './textboxActionKinds';
 import {
-  DEFAULT_FONT_SIZE,
   MAIN_LAYER,
   TEXT_TYPE_NORMAL,
   type PageElementData,
   type Rect,
   type TextElementData,
-  type TextboxData,
 } from './textboxModel';
 
 /**
@@ -49,37 +47,9 @@ export type TextboxActionPreview = {
   hasOnlyTextboxes: boolean;
 };
 
-export type PreparedTextInsert = {
-  textContentFull: string;
-  textRect: Rect;
-  fontSize: number;
-  fontPath?: string;
-  textAlign: number;
-  textBold: number;
-  textItalics: number;
-  textFrameWidthType: number;
-  textFrameStyle: number;
-  textEditable: number;
-};
-
 const ORDER_GAP_RATIO = 0.25;
 
 const MIN_TEXTBOX_WIDTH = 80;
-
-export function buildTextInsert(base: TextboxData, textContentFull: string, textRect: Rect): PreparedTextInsert {
-  return {
-    textContentFull,
-    textRect,
-    fontSize: base.fontSize || DEFAULT_FONT_SIZE,
-    ...(base.fontPath ? {fontPath: base.fontPath} : {}),
-    textAlign: base.textAlign ?? 0,
-    textBold: base.textBold ?? 0,
-    textItalics: base.textItalics ?? 0,
-    textFrameWidthType: base.textFrameWidthType ?? 0,
-    textFrameStyle: base.textFrameStyle ?? 0,
-    textEditable: base.textEditable ?? 0,
-  };
-}
 
 export function isNormalTextElement<T extends PageElementData>(
   element: T,

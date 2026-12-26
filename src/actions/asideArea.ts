@@ -2,7 +2,7 @@ import {asideDividerTag, formatBlockTag, parseBlockTag} from '../domain/blockTag
 import {asideStart} from '../domain/noteRegions';
 import type {LayoutBlock, Placement} from '../domain/outlineLayout';
 import {getSettings} from '../storage/settingsFile';
-import type {StyledTextboxInsert} from '../supernote/noteTextInsertion';
+import type {StyledTextboxInsert} from '../domain/textboxInsert';
 import {estimateTextboxHeight} from '../supernote/textboxMetrics';
 import {readNoteTextboxes} from './linkedFiles';
 
