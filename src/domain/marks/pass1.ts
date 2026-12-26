@@ -3,7 +3,7 @@ import {NO_MARK_REASON} from './reasons';
 import {BARE_STEP_REASON} from '../paragraphMarks';
 import type {Rect} from '../textboxModel';
 import {unionRects} from '../geometry';
-import type {MarkStroke, Point} from './markStroke';
+import {pathLength, type MarkStroke, type Point} from './markStroke';
 import type {Anchor, MarkKind, Need, Pass1Group, Reading, ReadingShape, StrokeRole} from './reading';
 import {
   analyzeCaret,
@@ -739,4 +739,34 @@ export function readLookBack(window: MarkStroke[], taken: TakenMarks): Reading |
   const caret = readLookBackCaret(window, taken.carets);
   const choice = pickNewestMark(window, replace, caret);
   return choice === 'replace' ? replace : choice === 'caret' ? caret : null;
+}
+
+/** The most strokes a mark lassoed along with its text can have: a strike, two verticals, a circle. */
+const MAX_LASSOED_MARK_STROKES = 4;
+/** A strike lassoed along is a plain line: a joined word of the same size runs up and down. */
+const LASSOED_STRIKE_MAX_DETOUR = 1.3;
+
+function isPlainLine(reading: Reading): boolean {
+  if (reading.shape.kind !== 'stroke' || !reading.shape.points) {
+    return true;
+  }
+  const width = reading.rects[0].right - reading.rects[0].left;
+  return pathLength(reading.shape.points) <= width * LASSOED_STRIKE_MAX_DETOUR;
+}
+
+/**
+ * The mark the user lassoed along with the new text: the first strokes of the lasso, when they read
+ * as a whole mark and more strokes follow. The most strokes that do are taken. A slash is left out,
+ * as many letters start with one; a V stays unsure too, so the caller also asks whether it lies on
+ * a textbox.
+ */
+export function markBeforeText(strokes: MarkStroke[]): Reading | null {
+  const ordered = [...strokes].sort((a, b) => a.numInPage - b.numInPage);
+  for (let count = Math.min(MAX_LASSOED_MARK_STROKES, ordered.length - 1); count >= 1; count -= 1) {
+    const reading = readLookBack(ordered.slice(0, count), {strikes: [], carets: []});
+    if (reading && reading.kind !== 'slash' && reading.strokes.length === count && isPlainLine(reading)) {
+      return reading;
+    }
+  }
+  return null;
 }

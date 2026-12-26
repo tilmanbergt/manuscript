@@ -6,7 +6,8 @@
  * as a new paragraph where it is written, technical-design-copies-and-insert-here.md §5) or Later
  * (it waits in the review under To decide), or kept as a Comment or an Image
  * (technical-design-comments-images.md §3.4). A selected mark that isn't clear shows its strokes and why, and offers to keep the waiting
- * text - never the strokes just selected - as a Comment or an Image.
+ * text - never the strokes just selected - as a Comment or an Image. A lasso that also holds a
+ * textbox or the mark is not tagged; the card says what to lasso.
  */
 import React, {useEffect, useState} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
@@ -31,6 +32,16 @@ function texts(outcome: PenEditTagOutcome): {title: string; body: string} {
       return {title: 'Not a clear mark', body: outcome.reason};
     case 'empty':
       return {title: 'Nothing to tag', body: 'Lasso handwriting to tag it as an insertion or replacement.'};
+    case 'lassoAgain':
+      return outcome.holds === 'textbox'
+        ? {
+            title: 'Lasso only your new handwriting',
+            body: 'The selection holds a textbox too, so nothing was tagged. Lasso again, around the new words only.',
+          }
+        : {
+            title: 'Lasso only the new words',
+            body: 'Your selection seems to hold the mark too, so nothing was tagged. Lasso again, without the mark. If all of it is new text, lasso the same strokes again and they are tagged.',
+          };
     case 'failed':
       return {title: 'Not tagged', body: outcome.detail};
     default:

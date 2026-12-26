@@ -79,6 +79,14 @@ describe('the tag cards offer Comment · Image', () => {
     expect(mockConvert).toHaveBeenCalledWith('pe-waiting', 'image');
   });
 
+  it('a lasso that holds too much: says what to lasso, with OK only', async () => {
+    const textbox = await render(<PenEditOutcomeScreen outcome={{kind: 'lassoAgain', holds: 'textbox'}} onClose={() => undefined} />);
+    expect(labels(textbox)).toEqual(expect.arrayContaining(['Lasso only your new handwriting', 'OK']));
+    expect(labels(textbox)).not.toContain('Comment');
+    const mark = await render(<PenEditOutcomeScreen outcome={{kind: 'lassoAgain', holds: 'mark'}} onClose={() => undefined} />);
+    expect(labels(mark).join(' ')).toContain('Your selection seems to hold the mark too');
+  });
+
   it('"Comment or Image": Comment · Image · Cancel; a choice writes, Cancel does not', async () => {
     const onChoose = jest.fn(async () => null);
     const onCancel = jest.fn();

@@ -2,6 +2,7 @@ import {lookBackNumbers, ownedRects, withoutOwned} from '../../src/domain/penEdi
 import type {MarkStroke} from '../../src/domain/marks/markStroke';
 import {
   lookBackPointsWanted,
+  markBeforeText,
   pickNewestMark,
   readDeclared,
   readLookBack,
@@ -325,5 +326,25 @@ describe('Select mark', () => {
     expect(group.readings[0].strokes).toEqual(['s']);
     expect(readDeclared([stroke('dot', 1, [[100, 100], [103, 101]])])).toMatchObject({readings: [], reason: NO_MARK_REASON});
     expect(readDeclared([])).toMatchObject({readings: [], reason: NO_MARK_REASON});
+  });
+});
+
+describe('markBeforeText: the mark lassoed along with the new text', () => {
+  const caret = stroke('v', 1, [[400, 470], [412, 500], [424, 470]]);
+  const word = (first: number) => [
+    stroke(`w${first}`, first, [[600, 480], [640, 510], [660, 470], [700, 505]]),
+    stroke(`w${first + 1}`, first + 1, [[720, 480], [740, 508], [780, 478], [800, 505]]),
+  ];
+
+  it('finds a strike, a strike with its loop and a caret before the words', () => {
+    expect(markBeforeText([strike('s', 1), ...word(2)])?.strokes).toEqual(['s']);
+    expect(markBeforeText([strike('s', 1), ring('r', 2, 536, 500), ...word(3)])?.kind).toBe('replaceLoop');
+    expect(markBeforeText([caret, ...word(2)])?.kind).toBe('caret');
+  });
+
+  it('finds nothing in plain words, in a mark alone, or in words that start with an upright', () => {
+    expect(markBeforeText(word(1))).toBeNull();
+    expect(markBeforeText([strike('s', 1)])).toBeNull();
+    expect(markBeforeText([stroke('l', 1, [[600, 470], [602, 520]]), ...word(2)])).toBeNull();
   });
 });

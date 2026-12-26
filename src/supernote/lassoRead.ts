@@ -2,7 +2,8 @@ import {PluginCommAPI, PluginFileAPI, type Element} from 'sn-plugin-lib';
 import type {PageSize, StoredStroke} from '../domain/penEditModel';
 import {boundsOfFlat} from '../domain/geometry';
 import {buildRecognizeRect} from '../domain/markerStrokes';
-import {ELEMENT_TYPE_STROKE, MAIN_LAYER, type Rect} from '../domain/textboxModel';
+import {isPenEditDecoration} from '../domain/penEditTags';
+import {ELEMENT_TYPE_STROKE, MAIN_LAYER, TEXT_TYPE_NORMAL, type Rect} from '../domain/textboxModel';
 import {readAccessorRange} from './markerStrokeRead';
 import {sdkErrorText, type SdkResponse} from './sdkResult';
 import {recycleByUuid} from './sdkElements';
@@ -32,6 +33,8 @@ export type LassoSnapshot = {
    */
   strokeElements: Element[];
   elementCount: number;
+  /** A textbox is in the lasso too (not one of the plugin's own numbers). */
+  holdsTextbox: boolean;
   /** Strokes whose points came from the pen-up record instead of a read. */
   fromRecord: number;
   errors: string[];
@@ -107,6 +110,7 @@ export async function readLasso(
     strokeNums: [],
     strokeElements: [],
     elementCount: 0,
+    holdsTextbox: false,
     fromRecord: 0,
     errors,
     timingsMs: timings,
@@ -142,6 +146,7 @@ export async function readLasso(
       errors.push('getLassoElements: ' + sdkErrorText(elementsResponse, 'failed'));
     }
     snap.elementCount = elements.length;
+    snap.holdsTextbox = elements.some(element => element.type === TEXT_TYPE_NORMAL && !isPenEditDecoration(element));
 
     if (snap.path && snap.page !== null) {
       const path = snap.path;

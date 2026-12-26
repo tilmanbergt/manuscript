@@ -27,8 +27,8 @@ marks and puts a cheat sheet of the marks on a page of your choice.
    and at the mark: Manuscript connects them. Keep writing meanwhile.
 5. Tap **Manuscript**, check the changes and tap **Apply**.
 
-**Insertion or Replacement is grey?** The lasso holds a textbox too: the button works on
-handwriting only. Lasso again, around your handwriting only.
+**Insertion or Replacement is grey, or nothing was tagged?** The lasso holds more than your new
+words. Lasso again, without the textbox and without the mark.
 
 Marks that need no new words (delete, close up, swap, …) are just drawn; step 5 applies them.
 

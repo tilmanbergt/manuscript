@@ -129,7 +129,9 @@ PluginManager.registerButton(2, ['NOTE'], {
   }),
   icon: Image.resolveAssetSource(require('./assets/icons/insertion-replacement.png')).uri,
   showType: 0,
-  editDataTypes: [0],
+  // Handwriting, also with a textbox in the lasso: the card then says what to lasso instead of a
+  // grey button that says nothing (actions/lassoCheck.ts).
+  editDataTypes: [0, 3],
 });
 
 PluginManager.registerButton(2, ['NOTE'], {

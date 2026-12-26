@@ -1,6 +1,7 @@
 import {createStore} from '../domain/store';
 import type {Element} from 'sn-plugin-lib';
 import {recognizeInBackground} from './backgroundRecognition';
+import {holdsItsMark} from './lassoCheck';
 import {findMark} from './markFromRecord';
 import {holdHostWork} from './hostWork';
 import {
@@ -62,6 +63,8 @@ export type PenEditTagOutcome =
   /** "Comment or Image" read the lasso: the card asks which (`noteTag.ts`). */
   | {kind: 'chooseNote'}
   | {kind: 'empty'}
+  /** The lasso holds more than the new words (`lassoCheck.ts`): nothing was tagged. */
+  | {kind: 'lassoAgain'; holds: 'textbox' | 'mark'}
   | {kind: 'busy'}
   | {kind: 'failed'; detail: string};
 
@@ -191,6 +194,11 @@ async function tagPenEditHeld(
       return await attachSelectedMark(lassoSnap, waiting, lasso.hiddenAt);
     }
 
+    if (lassoSnap.holdsTextbox) {
+      await log('end', {outcome: 'lassoAgain', holds: 'textbox'});
+      return {kind: 'lassoAgain', holds: 'textbox'};
+    }
+
     storing = storeSidemarkData(id, lassoSnap);
 
     // Both marks are looked for; the snippet belongs to the one written last before it
@@ -227,6 +235,10 @@ async function tagPenEditHeld(
       number,
       ring: extra.badges.length > 0 ? extra.numbers[0]?.rect ?? null : null,
     });
+    if (!mark && (await lassoHoldsMark(notePath, page, lassoSnap))) {
+      await log('end', {outcome: 'lassoAgain', holds: 'mark'});
+      return {kind: 'lassoAgain', holds: 'mark'};
+    }
     if (!mark && options.onNoMark) {
       try {
         options.onNoMark({id});
@@ -318,6 +330,16 @@ async function tagPenEditHeld(
     if (windowElements) {
       recycleWindow(windowElements);
     }
+  }
+}
+
+/** `holdsItsMark`; a page that can't be read never stops the tag. */
+async function lassoHoldsMark(notePath: string, page: number, snap: LassoSnapshot): Promise<boolean> {
+  try {
+    return await holdsItsMark(notePath, page, declaredStrokes(snap));
+  } catch (error) {
+    console.warn('[PenEdit] lasso not checked for its mark', String(error));
+    return false;
   }
 }
 

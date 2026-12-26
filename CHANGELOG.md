@@ -12,6 +12,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Changed
 
+- Insertion or Replacement says what went wrong when the lasso holds too much. With a textbox in the lasso the button now works and a card says "Lasso only your new handwriting"; before, it was grey without a word. When the lasso seems to hold the mark along with the new words, nothing is tagged and the card says so; before, the text was tagged with a "?" and its mark couldn't be found any more.
 - Settings has one Layout tab for headings and pages: a table with each level's text size, NOTE title and new page, then margins, font and Clean up layout. The Structure tab is gone; your settings stay as they are.
 - The contents in the Review fill the whole panel instead of 12 lines at a time; ‹ › turn to the rest.
 - Comments in the Review are corrected like other recognized text: tap the text itself; the separate Correct link is gone.

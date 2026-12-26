@@ -196,7 +196,9 @@ near the mark right after it holds the number, `marks/shapes/numberCircle.ts`; e
 small ring beside the mark, clear of the text, `marks/markSign.ts`). Numbers are given at link time and count only the page's linked
 texts; text without a mark shows "?" (`number: null`), and the index entry is in memory and in
 `pen-edits/pending.json` before anything is put on the page; `storage/penEditStore.ts` keeps the
-index in memory and writes the file a moment later, never while a tag runs. New numbers, "?" and
+index in memory and writes the file a moment later, never while a tag runs. A lasso that holds a
+textbox, or the mark along with the text, is not tagged (`actions/lassoCheck.ts`): the card says what
+to lasso. New numbers, "?" and
 "C" are drawn lines (geometry, `domain/digitGlyphs.ts`); older pages keep number textboxes. A snippet without a mark can be given one later (Select mark, pass 1's
 `readDeclared`, which turns its "?" into the next number; or Pick a mark in the Review, which hands
 the strokes of a free mark the Review found to the same steps, `actions/attachMark.ts`,

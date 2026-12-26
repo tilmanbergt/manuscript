@@ -3,7 +3,7 @@ import React from 'react';
 import {Text} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 
-jest.mock('sn-plugin-lib', () => ({NativePluginManager: {}}));
+jest.mock('../../src/utils/screenRefresh', () => ({requestEinkRefresh: () => undefined}));
 jest.mock('../../src/actions/problemReport', () => ({writeProblemReport: jest.fn()}));
 
 import PermissionScreen from '../../src/screens/PermissionScreen';

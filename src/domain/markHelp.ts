@@ -273,7 +273,7 @@ export const GETTING_STARTED: StartBlock[] = [
       '3. Right after it, write the new words beside the textbox, not on it.',
       '4. Lasso only the new words - not the textbox, not the mark - and tap Insertion or Replacement. A moment later the same number appears at the words and at the mark: that connects them.',
       '5. Open Manuscript, check the changes and tap Apply.',
-      'Insertion or Replacement grey? The lasso holds a textbox too: lasso again, around your handwriting only.',
+      'Insertion or Replacement grey, or nothing tagged? The lasso holds more than your new words: lasso again, without the textbox and without the mark.',
     ].join('\n'),
   },
   {
