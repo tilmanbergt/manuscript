@@ -4,13 +4,14 @@
  * saves (uuids and numbers don't, host facts §3). The Outline uses `id` for a block's status; the
  * source link (technical-design-source-link.md) adds `s` (source), `i` (source block) and `p`
  * (piece); linked files (technical-design-linked-files.md) add the file divider and its title; the
- * aside area (technical-design-aside-area.md) adds its divider. Pure.
+ * aside area (technical-design-aside-area.md) adds its divider, thinking pages
+ * (technical-design-thinking-pages.md §4) their title and links. Pure.
  */
 
 const PREFIX = 'tbt:b:';
 
-export type BlockKind = 'x' | 'f' | 't' | 'a';
-const KINDS: BlockKind[] = ['x', 'f', 't', 'a'];
+export type BlockKind = 'x' | 'f' | 't' | 'a' | 'l';
+const KINDS: BlockKind[] = ['x', 'f', 't', 'a', 'l'];
 
 export type BlockTag = {
   v: 1;
@@ -27,7 +28,9 @@ export type BlockTag = {
    * "t": a NOTE title element of ours, over a file divider (technical-design-linked-files.md §1),
    * a heading (technical-design-outline-sections.md §4) or the aside divider.
    * "a": the aside divider, the textbox "Set aside" that starts the aside area: everything after it
-   * in reading order is in no file (technical-design-aside-area.md §1).
+   * in reading order is in no file (technical-design-aside-area.md §1). With `t` it is the title of
+   * a thinking page.
+   * "l": a link element of ours on a thinking page, to the block `to`.
    */
   k?: BlockKind;
   /** A title of ours over a heading: the heading's level (1–3). */
@@ -44,6 +47,12 @@ export type BlockTag = {
    * starts in a note without divider (`noteRegions.ts`). Not written on textboxes any more.
    */
   a?: 1;
+  /** On an aside divider: a thinking page's number, the 1 in "T1". */
+  t?: number;
+  /** On a link of ours: the id of the block it leads to. */
+  to?: string;
+  /** On a textbox of a thinking page: the comment the page started from. */
+  c?: 1;
 };
 
 export function formatBlockTag(tag: BlockTag): string {
@@ -82,6 +91,15 @@ export function parseBlockTag(userData: unknown): BlockTag | null {
     if (value.d === 1) {
       tag.d = 1;
     }
+    if (Number.isInteger(value.t)) {
+      tag.t = value.t as number;
+    }
+    if (typeof value.to === 'string') {
+      tag.to = value.to;
+    }
+    if (value.c === 1) {
+      tag.c = 1;
+    }
     return tag;
   } catch {
     return null;
@@ -112,6 +130,21 @@ export function headingTitleTag(level: number, now: Date): BlockTag {
 /** The tag of the aside divider textbox. */
 export function asideDividerTag(now: Date): BlockTag {
   return {v: 1, id: newBlockId(now), k: 'a'};
+}
+
+/** The tag of a thinking page's title textbox: an aside divider with its number. */
+export function thinkingTitleTag(number: number, now: Date): BlockTag {
+  return {...asideDividerTag(now), t: number};
+}
+
+/** The tag of a link of ours to the block `to`. */
+export function linkTag(to: string, now: Date): BlockTag {
+  return {v: 1, id: newBlockId(now), k: 'l', to};
+}
+
+/** The tag of the textbox a thinking page started from (a comment's text). */
+export function commentTextTag(now: Date): BlockTag {
+  return {v: 1, id: newBlockId(now), c: 1};
 }
 
 /** The tag of the NOTE title element of ours over the aside divider. */

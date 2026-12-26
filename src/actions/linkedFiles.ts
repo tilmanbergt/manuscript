@@ -87,7 +87,7 @@ export async function readNoteTextboxes(
 ): Promise<ScannedTextBox[]> {
   const cached = fresh ? null : cachedOutline(notePath, pageCount);
   if (cached) {
-    return cached;
+    return cached.items;
   }
   const scan = await timed(
     'source.scan',
@@ -100,7 +100,7 @@ export async function readNoteTextboxes(
       }),
     {pages: pageCount},
   );
-  rememberOutline(notePath, pageCount, scan.items);
+  rememberOutline(notePath, pageCount, scan);
   return scan.items;
 }
 

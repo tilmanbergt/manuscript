@@ -27,7 +27,7 @@ import {userMessage} from '../../domain/userMessage';
 import type {NoteInfo} from '../../supernote/noteElements';
 import type {FrameStatus} from '../../ui/ScreenFrame';
 import {useBusyAction} from '../../ui/useBusyAction';
-import {restoreTitles as restoreNoteTitles} from '../../actions/titleSync';
+import {restoreTitles as restoreNoteTitles} from '../../actions/ownElements';
 
 export interface LinkedFiles {
   note: LinkedNote | null;

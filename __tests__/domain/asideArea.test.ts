@@ -1,6 +1,6 @@
 import {formatBlockTag, type BlockTag} from '../../src/domain/blockTag';
 import {getIncludedScanItems, textPartOf, type ScanSummary, type ScannedTextBox} from '../../src/domain/exportClassification';
-import {asideStart, hasAsideDivider, splitAtAside} from '../../src/domain/noteRegions';
+import {asideStart, splitAtAside} from '../../src/domain/noteRegions';
 import {blockActions} from '../../src/domain/outlineActions';
 import {
   ASIDE,
@@ -21,24 +21,45 @@ const divider: BlockTag = {v: 1, id: 'd', k: 'a'};
 const linked = (i: number, extra: Partial<BlockTag> = {}): BlockTag => ({v: 1, id: `b-${i}`, s: 's-1', i, ...extra});
 
 describe('where the aside area starts', () => {
+  /** The start for these tags, all on their own page unless `pages` says so. */
+  const start = (tags: (BlockTag | null)[], pages = tags.map((_, index) => index)) =>
+    asideStart(tags.map((tag, index) => ({tag, page: pages[index]})), item => item.tag);
+
   it('starts at the divider', () => {
-    expect(asideStart([null, linked(0), divider, linked(1)])).toBe(2);
-    expect(hasAsideDivider([null, divider])).toBe(true);
-    expect(asideStart([null, linked(0)])).toBeNull();
+    expect(start([null, linked(0), divider, linked(1)])).toBe(2);
+    expect(start([null, linked(0)])).toBeNull();
+  });
+
+  it('starts at the first of several, also at a thinking page', () => {
+    const thinking: BlockTag = {v: 1, id: 't1', k: 'a', t: 1};
+    expect(start([null, thinking, null, divider])).toBe(1);
+    expect(start([null, linked(0), thinking])).toBe(2);
   });
 
   it('starts, without divider, at the first older set-aside textbox after the linked text', () => {
-    expect(asideStart([linked(0), linked(1), linked(2, {a: 1}), null])).toBe(2);
+    expect(start([linked(0), linked(1), linked(2, {a: 1}), null])).toBe(2);
     // One moved back by hand into the text doesn't pull the text after it into the area.
-    expect(asideStart([linked(0), linked(1, {a: 1}), linked(2), linked(3, {a: 1})])).toBe(3);
+    expect(start([linked(0), linked(1, {a: 1}), linked(2), linked(3, {a: 1})])).toBe(3);
     // A title of ours over the divider is not a set-aside textbox.
-    expect(asideStart([linked(0), {v: 1, id: 't', k: 't', a: 1}])).toBeNull();
+    expect(start([linked(0), {v: 1, id: 't', k: 't', a: 1}])).toBeNull();
+    // A thinking page after them doesn't bring them back into the text.
+    expect(start([linked(0), linked(1, {a: 1}), {v: 1, id: 't1', k: 'a', t: 1}])).toBe(1);
+  });
+
+  it('takes a divider pasted into the text as text, and a copied page as another part', () => {
+    const thinking: BlockTag = {v: 1, id: 't1', k: 'a', t: 1};
+    // Below a paragraph on page 0, with the real one later.
+    expect(start([null, thinking, null, thinking], [0, 0, 1, 2])).toBe(3);
+    // Alone at the top of its page: a copy of the page itself.
+    expect(start([null, thinking, null, thinking], [0, 1, 1, 2])).toBe(1);
+    // The only one, moved up on purpose.
+    expect(start([null, thinking, null], [0, 0, 1])).toBe(1);
   });
 
   it('splits items at the start, the divider going with the area', () => {
-    const items = ['a', 'b', 'D', 'c'];
-    const tags: Record<string, BlockTag | null> = {a: null, b: null, D: divider, c: null};
-    expect(splitAtAside(items, item => tags[item])).toEqual({text: ['a', 'b'], aside: ['D', 'c']});
+    const items = [{id: 'a', page: 0}, {id: 'b', page: 0}, {id: 'D', page: 1}, {id: 'c', page: 1}];
+    const {text, aside} = splitAtAside(items, item => (item.id === 'D' ? divider : null));
+    expect([text, aside].map(part => part.map(item => item.id))).toEqual([['a', 'b'], ['D', 'c']]);
   });
 
   it('starts a page with the divider', () => {
@@ -246,6 +267,7 @@ describe('the DOCX export', () => {
       scope: 'wholeNote',
       scannedPages: [0, 1],
       items,
+      links: [],
       counts: {heading: 0, paragraph: 3, comment: 0, meta: 0, unknown: 0},
     };
     expect(getIncludedScanItems(scan, false).map(item => item.text)).toEqual(['Text']);

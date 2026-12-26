@@ -2,6 +2,7 @@ import type {CleanupScope} from './cleanupLayout';
 import {headingTitleOf, withHeadingLevel, withHeadingTitle, type HeadingLevel} from './headingText';
 import {firstLineOf, lastLineOf, rank, type OutlineBlock} from './outlineModel';
 import {plural} from './plural';
+import {thinkingName, thinkingTitle} from './thinkingPages';
 
 /**
  * Planned changes in the Outline (technical-design-manuscript.md §5.3,
@@ -102,9 +103,14 @@ export function canChangeLevel(block: OutlineBlock): boolean {
   return block.kind === 'heading' || block.kind === 'paragraph';
 }
 
-/** Whether a block's text can be edited: a heading's, unless it stands for something of its file. */
+/** Whether a block's text can be edited: a heading's, unless it stands for something of its file, and a thinking page's title. */
 export function canChangeText(block: OutlineBlock): boolean {
-  return block.kind === 'heading' && !block.placeholder;
+  return (block.kind === 'heading' && !block.placeholder) || block.thinking !== null;
+}
+
+/** A block's title as it is edited: without `#`s, without a thinking page's "T1 · ". */
+export function editedTitle(block: OutlineBlock): string {
+  return block.thinking !== null ? thinkingTitle(block.text) : headingTitleOf(block.text);
 }
 
 /** The order with the plan's new heading texts, and which headings get one. */
@@ -113,11 +119,14 @@ function applyTexts(blocks: OutlineBlock[], plan: PlannedChange[]): {order: Outl
   const texts = new Map<string, string>();
   const order = blocks.map(block => {
     const title = wanted.get(block.key);
-    if (!title || !canChangeText(block) || title === headingTitleOf(block.text)) {
+    if (!title || !canChangeText(block) || title === editedTitle(block)) {
       return block;
     }
     texts.set(block.key, title);
-    const text = withHeadingTitle(block.text, title, (block.level ?? 1) as HeadingLevel);
+    const text =
+      block.thinking !== null
+        ? thinkingName(block.thinking, title)
+        : withHeadingTitle(block.text, title, (block.level ?? 1) as HeadingLevel);
     return {...block, text, firstLine: firstLineOf(text), lastLine: lastLineOf(text)};
   });
   return {order, texts};

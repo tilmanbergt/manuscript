@@ -23,6 +23,7 @@ const block = (key: string, page: number, extra: Partial<OutlineBlock> = {}): Ou
   level: null,
   fileSource: null,
   aside: false,
+  thinking: null,
   sourceBlock: null,
   piece: 0,
   placeholder: false,

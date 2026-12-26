@@ -21,7 +21,7 @@ jest.mock('../../src/supernote/noteTitles', () => ({
   },
 }));
 
-import {restoreTitles, syncTitles} from '../../src/actions/titleSync';
+import {syncTitles} from '../../src/actions/titleSync';
 
 const heading = (numInPage: number, text: string) => ({
   type: TEXT_TYPE_NORMAL,
@@ -45,9 +45,6 @@ describe('syncTitles', () => {
     mockFailing = 1;
     expect(await syncTitles('/n', [0, 1, 2])).toEqual({added: 2, removed: 0, failed: [1]});
     expect(mockInserted.map(([page]) => page)).toEqual([0, 2]);
-    expect(await restoreTitles('/n', 3)).toBe(
-      '2 titles added. The titles on page 2 could not be set: Restore titles in Settings tries again.',
-    );
   });
 
   it('adds nothing where the title is there already', async () => {

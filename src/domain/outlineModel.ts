@@ -1,6 +1,6 @@
 import {parseBlockTag} from './blockTag';
 import {DEFAULT_HEADING_CONTEXT, headingLevel, type HeadingContext} from './headingRule';
-import {asideStart, isAsideDivider} from './noteRegions';
+import {asideStart, dividersOf} from './noteRegions';
 import type {Rect} from './textboxModel';
 import type {ScannedTextBox} from './exportClassification';
 import type {PageReview} from './manuscriptPages';
@@ -45,6 +45,8 @@ export type OutlineBlock = {
   fileSource: string | null;
   /** In the aside area (the divider and everything after it): in no file, never written. */
   aside: boolean;
+  /** A thinking page's title: its number (technical-design-thinking-pages.md §4); else null. */
+  thinking: number | null;
   /** A linked block: its file and block (`source:index`), so pieces of one block go together. */
   sourceBlock: string | null;
   /** Which piece of its block (0 for the first or only one). */
@@ -123,13 +125,14 @@ export function buildOutline(
 ): OutlineBlock[] {
   const pending = pendingByTextbox(pages);
   const tags = items.map(item => parseBlockTag(item.userData));
-  const asideFrom = asideStart(tags) ?? items.length;
+  const asideFrom = asideStart(items, item => parseBlockTag(item.userData)) ?? items.length;
+  const dividers = new Set(dividersOf(items, item => parseBlockTag(item.userData)));
   return items.map((item, index) => {
     const tag = tags[index];
     const tagId = tag?.id ?? null;
     const place = `${item.page}:${item.numInPage}`;
     const aside = index >= asideFrom;
-    const divider = isAsideDivider(tag);
+    const divider = dividers.has(index);
     const fileSource = tag?.k === 'f' && tag.s && !aside ? tag.s : null;
     const level = fileSource || divider ? 0 : headingLevel({text: item.text, tag, underTitle: item.underTitle}, options);
     return {
@@ -145,6 +148,7 @@ export function buildOutline(
       level: fileSource || divider ? 0 : level || null,
       fileSource,
       aside,
+      thinking: divider ? tag?.t ?? null : null,
       sourceBlock: tag?.s && tag.i !== undefined ? `${tag.s}:${tag.i}` : null,
       piece: tag?.p ?? 0,
       placeholder: tag?.k === 'x',

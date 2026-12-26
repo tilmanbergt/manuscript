@@ -38,6 +38,7 @@ function fakeOutline(lines: string[], plan: PlannedChange[] = [], check: Outline
   );
   return {
     blocks,
+    links: [],
     loading: false,
     busy: false,
     status: null,

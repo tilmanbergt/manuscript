@@ -7,10 +7,11 @@ import {
   clearCacheForTests,
   forgetPages,
   openCachedNote,
+  mayHaveLinks,
+  rememberLink,
   rememberOutline,
   rememberPage,
 } from '../../src/actions/manuscriptCache';
-import type {ScannedTextBox} from '../../src/domain/exportClassification';
 import {afterWrite, checkOrder, listChanged, openingQueue, relocatePreview} from '../../src/domain/manuscriptPages';
 import {assembleMarkerPreview} from '../../src/domain/marks/assemble';
 import type {MarkerPreviewBase} from '../../src/domain/markerTypes';
@@ -175,7 +176,7 @@ describe('manuscript cache', () => {
     openCachedNote('/n.note', 3);
     rememberPage('/n.note', 1, 'fp1', preview);
     rememberPage('/n.note', 2, 'fp2', preview);
-    rememberOutline('/n.note', 3, [] as ScannedTextBox[]);
+    rememberOutline('/n.note', 3, {items: [], links: []});
     forgetPages('/n.note', [1]);
     expect(cachedPage('/n.note', 1)).toBeNull();
     expect(cachedPage('/n.note', 2)).not.toBeNull();
@@ -183,9 +184,12 @@ describe('manuscript cache', () => {
   });
 
   it('keeps the outline only for the same page count', () => {
-    rememberOutline('/m.note', 4, [] as ScannedTextBox[]);
-    expect(cachedOutline('/m.note', 4)).toEqual([]);
+    rememberOutline('/m.note', 4, {items: [], links: []});
+    expect(cachedOutline('/m.note', 4)).toEqual({items: [], links: []});
     expect(cachedOutline('/m.note', 5)).toBeNull();
+    expect([mayHaveLinks('/m.note'), mayHaveLinks('/other.note')]).toEqual([false, true]);
+    rememberLink('/m.note');
+    expect(mayHaveLinks('/m.note')).toBe(true);
   });
 });
 

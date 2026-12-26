@@ -2,19 +2,18 @@ import {asideTitleTag, formatBlockTag, headingTitleTag, titleTag} from '../domai
 import type {HeadingLevel} from '../domain/headingText';
 import type {Element} from 'sn-plugin-lib';
 import type {BackupTitle} from '../domain/backupPayload';
-import {failedTitlesNote, planTakeover, planTitles, titleRect, type TitleWanted} from '../domain/noteTitlesPlan';
+import {planTakeover, planTitles, titleRect, type TitleWanted} from '../domain/noteTitlesPlan';
 import type {PageElementData} from '../domain/textboxModel';
 import {getSettings} from '../storage/settingsFile';
-import {plural} from '../domain/plural';
-import {deletePageElements, readPageElements, saveNote} from '../supernote/noteElements';
+import {deletePageElements, readPageElements} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
 import {insertTitles} from '../supernote/noteTitles';
 
 /**
  * Puts our NOTE titles right on the given pages (technical-design-outline-sections.md §4): over
  * every linked file's divider, the aside divider and every heading of a titled level; adds the missing ones and
- * removes ours that cover nothing they belong to any more. The same call after an import, an
- * Outline apply and on Restore titles; it is safe to run again. Titles made by the user or another
+ * removes ours that cover nothing they belong to any more. Called through `ownElements.ts`, which
+ * puts our links right too; it is safe to run again. Titles made by the user or another
  * plugin stay as they are.
  *
  * It writes the note file; the caller saves the note afterwards (as after any file-API write).
@@ -76,23 +75,6 @@ async function planPage(notePath: string, page: number, titleLevels: number[], d
   } finally {
     await recycleElements(elements);
   }
-}
-
-/**
- * Puts our titles right on every page of the note (Restore titles): over every divider and titled
- * heading, and removes ours left over anywhere (a deleted textbox may have left its title on any
- * page), then saves the note.
- */
-export async function restoreTitles(notePath: string, pageCount: number): Promise<string> {
-  const pages = Array.from({length: pageCount}, (_, page) => page);
-  const {added, removed, failed} = await syncTitles(notePath, pages);
-  if (added + removed > 0) {
-    await saveNote('restoring the titles');
-  }
-  if (added + removed === 0 && failed.length === 0) {
-    return 'Every file and heading has its title.';
-  }
-  return `${plural(added, 'title')} added${removed ? `, ${removed} removed` : ''}.${failedTitlesNote(failed)}`;
 }
 
 /** Per page: the titles of others that go, and the textboxes they covered, now marked. */

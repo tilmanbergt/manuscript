@@ -27,6 +27,7 @@ const block = (key: string, page: number, heading: boolean | number = false, fil
     level: fileSource ? 0 : level,
     fileSource,
     aside: false,
+    thinking: null,
     sourceBlock: null,
     piece: 0,
     placeholder: false,

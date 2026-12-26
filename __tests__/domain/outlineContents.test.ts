@@ -30,6 +30,7 @@ const block = (
   level,
   fileSource: null,
   aside: false,
+  thinking: null,
   sourceBlock: null,
   piece: 0,
   placeholder: false,

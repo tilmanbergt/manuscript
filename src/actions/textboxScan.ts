@@ -1,3 +1,4 @@
+import type {Element} from 'sn-plugin-lib';
 import {parseBlockTag} from '../domain/blockTag';
 import {
   buildStyleSignature,
@@ -5,6 +6,7 @@ import {
   compareByReadingOrder,
   type ExportScope,
   type ScanSummary,
+  type ScannedLink,
   type ScannedTextBox,
   type TextRole,
 } from '../domain/exportClassification';
@@ -12,7 +14,8 @@ import type {ExportClassificationConfig} from '../domain/exportConfig';
 import {isPenEditNumberElement} from '../domain/textboxEditPlan';
 import type {PageElementData, Rect} from '../domain/textboxModel';
 import {headingLevel, type HeadingContext} from '../domain/headingRule';
-import {covers} from '../domain/noteTitlesPlan';
+import {covers, titleRect} from '../domain/noteTitlesPlan';
+import {isOwnLink} from '../domain/thinkingLinks';
 import {getSettings} from '../storage/settingsFile';
 import {readNotePageCount, readPageElements} from '../supernote/noteElements';
 import {readTitleRects} from '../supernote/noteTitles';
@@ -21,7 +24,7 @@ import {timed} from '../utils/perf';
 
 /**
  * The textbox scan behind "Export DOCX" and the Manuscript Outline: which pages to read, and every
- * textbox on them with its role and style. Reads the note only; the classification is in
+ * textbox on them with its role and style, and our links. Reads the note only; the classification is in
  * `src/domain/exportClassification.ts`.
  */
 
@@ -158,9 +161,21 @@ function scanPage(
   return items;
 }
 
+/** The links of ours among a page's elements. */
+export function linksOf(page: number, elements: Element[]): ScannedLink[] {
+  return elements.flatMap(element => {
+    const link = isOwnLink(element as unknown as PageElementData) ? element.link : null;
+    const to = parseBlockTag(element.userData)?.to;
+    return link && to
+      ? [{page, numInPage: element.numInPage, to, rect: titleRect(link), destPage: link.destPage, text: link.showText ?? ''}]
+      : [];
+  });
+}
+
 export async function scanTextBoxes(params: ScanParams): Promise<ScanSummary> {
   const pages = await resolvePagesToScan(params);
   const items: ScannedTextBox[] = [];
+  const links: ScannedLink[] = [];
   const headings: HeadingContext = {defaultLevel: getSettings().outline.defaultHeadingLevel};
 
   for (const page of pages) {
@@ -168,6 +183,7 @@ export async function scanTextBoxes(params: ScanParams): Promise<ScanSummary> {
     const pageElements = await timed('scan.getElements', () => readPageElements(params.notePath, page), {page});
     try {
       items.push(...scanPage(page, pageElements as unknown as RawElement[], titles, params.config, headings));
+      links.push(...linksOf(page, pageElements));
     } finally {
       await recycleElements(pageElements);
     }
@@ -192,6 +208,7 @@ export async function scanTextBoxes(params: ScanParams): Promise<ScanSummary> {
     scope: params.scope,
     scannedPages: pages,
     items,
+    links,
     counts,
   };
 }

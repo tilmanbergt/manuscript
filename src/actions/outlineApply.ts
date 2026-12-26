@@ -75,7 +75,8 @@ async function plannedEdits(blocks: OutlineBlock[], planned: PlannedOrder): Prom
   for (const block of blocks) {
     const planning = after.get(block.key);
     if (planning && (planned.levels.has(block.key) || planned.texts.has(block.key))) {
-      edits.set(block.key, await headingEdit(block, planning.text, planning.level ?? 0));
+      // A thinking page's title looks like a `#` heading.
+      edits.set(block.key, await headingEdit(block, planning.text, block.kind === 'aside' ? 1 : planning.level ?? 0));
     }
   }
   return edits;
@@ -93,7 +94,7 @@ async function missingHashes(
 ): Promise<Map<string, HeadingEdit>> {
   const added = new Map<string, HeadingEdit>();
   for (const block of order) {
-    const plain = block.kind === 'heading' && !block.placeholder && headingLevelOf(block.text) === 0;
+    const plain = block.kind === 'heading' && !block.aside && !block.placeholder && headingLevelOf(block.text) === 0;
     if (!plain || edits.has(block.key) || !pages.has(block.page)) {
       continue;
     }
@@ -137,11 +138,12 @@ export async function checkRebuild(
       planAside >= 0 ? planAside : planned.order.length,
       frame,
       pageCount,
-      // A heading that grows lays its page out again; one that shrinks keeps its place.
+      // A heading that grows lays its page out again; one that shrinks keeps its place, and so does
+      // one in the aside area: thinking pages are the user's to arrange.
       new Map(
         blocks.flatMap(block => {
           const edit = headings.get(block.key);
-          return edit && grows(block, edit) ? [[block.key, edit.rect.bottom - edit.rect.top] as const] : [];
+          return edit && !block.aside && grows(block, edit) ? [[block.key, edit.rect.bottom - edit.rect.top] as const] : [];
         }),
       ),
       legacy,

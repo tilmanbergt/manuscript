@@ -2,6 +2,7 @@ import type {Element} from 'sn-plugin-lib';
 import {planTakeover} from '../domain/noteTitlesPlan';
 import {isPenEditDecoration, isPenEditElement} from '../domain/penEditTags';
 import {plural} from '../domain/plural';
+import {isOwnLink} from '../domain/thinkingLinks';
 import {strayStrokes} from '../domain/strayMarks';
 import {isNormalTextElement} from '../domain/textboxEditPlan';
 import {ELEMENT_TYPE_STROKE, ELEMENT_TYPE_TITLE, type PageElementData, type Rect} from '../domain/textboxModel';
@@ -36,7 +37,11 @@ export type RebuildBlocker = {
  */
 export function looseHandwriting(elements: Element[]): {inTheWay: boolean; stray: number} {
   const loose = elements.filter(
-    element => !isNormalTextElement(element) && !isPenEditDecoration(element) && element.type !== ELEMENT_TYPE_TITLE,
+    element =>
+      !isNormalTextElement(element) &&
+      !isPenEditDecoration(element) &&
+      element.type !== ELEMENT_TYPE_TITLE &&
+      !isOwnLink(element as unknown as PageElementData),
   );
   const strokes = loose.flatMap(element => {
     const rect = element.type === ELEMENT_TYPE_STROKE && !isPenEditElement(element) ? elementRect(element) : null;

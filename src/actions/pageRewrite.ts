@@ -1,7 +1,7 @@
 import type {Element, TextBox} from 'sn-plugin-lib';
 import {createOutlineBackupPayload} from '../domain/backupPayload';
 import {shiftedPage} from '../domain/outlineLayout';
-import {covers, failedTitlesNote, isOwnTitle, titleRect} from '../domain/noteTitlesPlan';
+import {covers, isOwnTitle, titleRect} from '../domain/noteTitlesPlan';
 import {plural} from '../domain/plural';
 import {isNormalTextElement} from '../domain/textboxEditPlan';
 import type {StyledTextboxInsert} from '../domain/textboxInsert';
@@ -11,14 +11,15 @@ import {deletePageElements, modifyPageElements, readNotePageCount, readPageEleme
 import {appendNotePages, insertNotePages, insertTextboxesIntoFile, removeNotePages} from '../supernote/noteTextInsertion';
 import {recycleElements} from '../supernote/sdkElements';
 import {rememberWrittenPages} from './manuscriptCache';
-import {syncTitles, takeOverTitles, unwrittenMarked} from './titleSync';
+import {syncOwnElements} from './ownElements';
+import {takeOverTitles, unwrittenMarked} from './titleSync';
 
 /**
  * Rewriting pages of the note (technical-design-consolidation-package-3.md §3.1): the one sequence
  * behind the Outline plan and Clean up layout. Save, read the pages again, find every textbox the
  * plan read (refused if it changed), take over NOTE titles of others, write one backup, add pages,
  * change each page (in place, then removals), write the new textboxes, remove empty pages, put our
- * titles right. The plan only says what changes.
+ * titles and links right. The plan only says what changes.
  */
 
 export type TextElement = Element & {textBox: TextBox};
@@ -38,7 +39,7 @@ export type RewriteEdits = {
 export type PageRewrite = {
   /** Why the note is saved (for the log). */
   reason: string;
-  /** Pages read, backed up and changed, numbered as the note is before the rewrite. */
+  /** Pages read, backed up and changed, numbered as the note is before the rewrite; none when it only adds pages. */
   pages: number[];
   blocks: RewriteBlock[];
   /** Pages added before `at` (the pages from `at` on move down). */
@@ -65,7 +66,7 @@ export type RewriteResult = {
   backupPath: string | null;
   /** NOTE titles of others taken over. */
   takenOver: number;
-  /** What to add to the action's message: pages whose titles could not be set; "" for none. */
+  /** What to add to the action's message: titles or links that could not be set; "" for none. */
   titlesNote: string;
 };
 
@@ -135,15 +136,18 @@ export async function rewritePages(
     // NOTE titles of others become ours: the covered textboxes carry the mark from here on.
     const takeover = takeOverTitles(read, now);
 
-    const {backupPath} = await backupBeforeChange(
-      () =>
-        createOutlineBackupPayload(
-          notePath,
-          rewrite.pages.map(page => ({page, textboxes: (read.get(page) ?? []).filter(isNormalTextElement)})),
-          takeover.backup,
-        ),
-      () => onProgress('Writing the backup…'),
-    );
+    const {backupPath} =
+      rewrite.pages.length === 0
+        ? {backupPath: null}
+        : await backupBeforeChange(
+            () =>
+              createOutlineBackupPayload(
+                notePath,
+                rewrite.pages.map(page => ({page, textboxes: (read.get(page) ?? []).filter(isNormalTextElement)})),
+                takeover.backup,
+              ),
+            () => onProgress('Writing the backup…'),
+          );
 
     if (shift.insertCount > 0) {
       onProgress(`Adding ${plural(shift.insertCount, 'page')}…`);
@@ -183,11 +187,11 @@ export async function rewritePages(
 
     // Titles over headings and linked files' names follow the text (technical-design-linked-files.md §4).
     onProgress('Setting the titles…');
-    const {failed} = await syncTitles(
+    const {failed} = await syncOwnElements(
       notePath,
       rewrite.titles({pageCount: count + append - removed.length, written: [...edits.inserts.keys()], at}),
     );
-    return {backupPath, takenOver: takeover.backup.length, titlesNote: failedTitlesNote(failed)};
+    return {backupPath, takenOver: takeover.backup.length, titlesNote: failed};
   } finally {
     for (const elements of read.values()) {
       await recycleElements(elements);

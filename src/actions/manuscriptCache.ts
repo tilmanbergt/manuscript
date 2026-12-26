@@ -1,4 +1,4 @@
-import type {ScannedTextBox} from '../domain/exportClassification';
+import type {NoteScan} from '../domain/exportClassification';
 import type {EditMarkerPreview} from '../domain/markerTypes';
 
 /**
@@ -19,7 +19,7 @@ type CachedNote = {
   pages: Map<number, string>;
   /** Fingerprint → what was read. */
   pool: Map<string, PoolEntry>;
-  outline: ScannedTextBox[] | null;
+  outline: NoteScan | null;
   /** Pages the plugin created, not read since (technical-design-review-speed.md §5). */
   written: Set<number>;
 };
@@ -28,6 +28,9 @@ type CachedNote = {
 const POOL_SPARE = 20;
 
 const notes = new Map<string, CachedNote>();
+
+/** Whether a note holds links of ours, as far as known: they are looked after only where there are some. */
+const linked = new Map<string, boolean>();
 
 function emptyNote(pageCount: number): CachedNote {
   return {pageCount, pages: new Map(), pool: new Map(), outline: null, written: new Set()};
@@ -154,18 +157,30 @@ export function rememberWrittenPages(notePath: string, pageCount: number, pages:
   known.outline = null;
 }
 
-export function cachedOutline(notePath: string, pageCount: number): ScannedTextBox[] | null {
+export function cachedOutline(notePath: string, pageCount: number): NoteScan | null {
   const note = notes.get(notePath);
   return note && note.pageCount === pageCount ? note.outline : null;
 }
 
-export function rememberOutline(notePath: string, pageCount: number, items: ScannedTextBox[]): void {
+export function rememberOutline(notePath: string, pageCount: number, scan: NoteScan): void {
+  const outline: NoteScan = {items: scan.items, links: scan.links};
+  linked.set(notePath, outline.links.length > 0);
   const note = notes.get(notePath);
   if (note && note.pageCount === pageCount) {
-    note.outline = items;
+    note.outline = outline;
   } else {
-    notes.set(notePath, {...emptyNote(pageCount), pool: note?.pool ?? new Map(), outline: items});
+    notes.set(notePath, {...emptyNote(pageCount), pool: note?.pool ?? new Map(), outline});
   }
+}
+
+/** A link of ours was put into the note. */
+export function rememberLink(notePath: string): void {
+  linked.set(notePath, true);
+}
+
+/** Whether the note may hold links of ours: yes until a scan found none. */
+export function mayHaveLinks(notePath: string): boolean {
+  return linked.get(notePath) ?? true;
 }
 
 export function forgetOutline(notePath: string): void {
@@ -191,4 +206,5 @@ export function cacheState(): {notes: number; pages: number; pool: number; outli
 /** Tests only. */
 export function clearCacheForTests(): void {
   notes.clear();
+  linked.clear();
 }

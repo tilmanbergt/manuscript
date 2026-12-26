@@ -18,7 +18,7 @@ import {
 import type {CleanupScope} from '../../../domain/cleanupLayout';
 import {scanTextBoxes} from '../../../actions/textboxScan';
 import {formatBlockTag} from '../../../domain/blockTag';
-import type {ScannedTextBox} from '../../../domain/exportClassification';
+import type {NoteScan, ScannedLink} from '../../../domain/exportClassification';
 import {unreadPages, type PageReview} from '../../../domain/manuscriptPages';
 import {
   buildOutline,
@@ -50,6 +50,8 @@ import type {PenEditEntry} from '../../../domain/penEditModel';
 
 export interface Outline {
   blocks: OutlineBlock[] | null;
+  /** The links of ours read with the blocks (technical-design-thinking-pages.md §4). */
+  links: ScannedLink[];
   loading: boolean;
   busy: boolean;
   status: FrameStatus | null;
@@ -81,6 +83,8 @@ export interface Outline {
   applied: boolean;
 }
 
+const NO_LINKS: ScannedLink[] = [];
+
 export function useOutline(
   note: NoteInfo | null,
   pages: Record<number, PageReview>,
@@ -88,7 +92,8 @@ export function useOutline(
   records: SourceRecord[] = [],
 ): Outline {
   const notePath = note?.notePath ?? null;
-  const [items, setItems] = useState<ScannedTextBox[] | null>(null);
+  const [scanned, setScanned] = useState<NoteScan | null>(null);
+  const items = scanned?.items ?? null;
   const [statuses, setStatuses] = useState<Record<string, BlockStatus>>({});
   // The note's comments and images from the pen-edit index: counted per block, no page read.
   const [noteEntries, setNoteEntries] = useState<PenEditEntry[]>([]);
@@ -115,8 +120,8 @@ export function useOutline(
     scanning.current = true;
     const cached = cachedOutline(notePath, pageCount);
     if (cached) {
-      setItems(cached);
-      perfEvent('outline.cacheShown', {blocks: cached.length});
+      setScanned(cached);
+      perfEvent('outline.cacheShown', {blocks: cached.items.length});
     }
     setLoading(!cached);
     setFrameStatus({text: cached ? 'Checking the outline…' : 'Reading the outline…'});
@@ -139,17 +144,18 @@ export function useOutline(
       }),
     ])
       .then(([scan, stored, entries]) => {
-        rememberOutline(notePath, pageCount, scan.items);
+        const read: NoteScan = {items: scan.items, links: scan.links};
+        rememberOutline(notePath, pageCount, read);
         setStatuses(stored);
         setNoteEntries(entries);
-        const changed = !cached || JSON.stringify(cached) !== JSON.stringify(scan.items);
+        const changed = !cached || JSON.stringify(cached) !== JSON.stringify(read);
         if (changed && cached && planRef.current.length > 0) {
           setFrameStatus({
             text: 'The note changed since the outline was read. Apply checks every page first.',
           });
           return;
         }
-        setItems(scan.items);
+        setScanned(read);
         setFrameStatus(changed && cached ? {text: 'The note changed: the outline is updated.'} : null);
       })
       .catch(error => {
@@ -287,7 +293,7 @@ export function useOutline(
         forgetOutline(notePath);
         setApplied(true);
         setPlan([]);
-        setItems(null);
+        setScanned(null);
         setFrameStatus({
           text: withBackup(result.message, result.backupPath),
         });
@@ -315,12 +321,16 @@ export function useOutline(
             // The cached scan doesn't know the new tag: the next opening scans again.
             forgetOutline(notePath);
             // The textbox carries its new tag now: the block's key becomes its id.
-            setItems(current =>
-              (current ?? []).map(item =>
-                item.page === block.page && item.numInPage === block.numInPage
-                  ? {...item, userData: formatBlockTag({v: 1, id})}
-                  : item,
-              ),
+            setScanned(
+              current =>
+                current && {
+                  ...current,
+                  items: current.items.map(item =>
+                    item.page === block.page && item.numInPage === block.numInPage
+                      ? {...item, userData: formatBlockTag({v: 1, id})}
+                      : item,
+                  ),
+                },
             );
             setSelectedKey(id);
           }
@@ -339,6 +349,7 @@ export function useOutline(
 
   return {
     blocks,
+    links: scanned?.links ?? NO_LINKS,
     loading,
     busy,
     status,
@@ -346,7 +357,7 @@ export function useOutline(
     select: setSelectedKey,
     load,
     clear: useCallback(() => {
-      setItems(null);
+      setScanned(null);
       setPlan([]);
     }, []),
     setStatus,

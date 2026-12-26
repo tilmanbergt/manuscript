@@ -43,7 +43,7 @@ async function noteFonts(): Promise<string[]> {
     const {notePath, pageCount, currentPage} = await readNoteInfo();
     const scanned = cachedOutline(notePath, pageCount);
     if (scanned) {
-      return [...new Set(scanned.map(item => item.fontPath).filter((path): path is string => !!path))];
+      return [...new Set(scanned.items.map(item => item.fontPath).filter((path): path is string => !!path))];
     }
     const elements = await readPageElements(notePath, currentPage, 'Could not read this page.');
     try {

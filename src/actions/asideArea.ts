@@ -62,6 +62,6 @@ export function asideDividerInsert(place: Placement): StyledTextboxInsert {
  */
 export async function textEndPage(notePath: string, pageCount: number): Promise<number> {
   const items = await readNoteTextboxes(notePath, pageCount);
-  const start = asideStart(items.map(item => parseBlockTag(item.userData)));
+  const start = asideStart(items, item => parseBlockTag(item.userData));
   return start === null ? pageCount - 1 : Math.max(0, items[start].page - 1);
 }

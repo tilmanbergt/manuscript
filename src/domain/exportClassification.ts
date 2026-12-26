@@ -36,11 +36,28 @@ export type ScannedTextBox = {
   fontPath?: string | null;
 };
 
+/** A link of ours on a page (technical-design-thinking-pages.md §4), as scanned. */
+export type ScannedLink = {
+  page: number;
+  /** Valid until the page changes. */
+  numInPage: number;
+  /** The id of the block it leads to. */
+  to: string;
+  rect: Rect;
+  /** The page it opens and the text it shows. */
+  destPage: number;
+  text: string;
+};
+
+/** What a scan of the whole note keeps: its textboxes and our links. */
+export type NoteScan = Pick<ScanSummary, 'items' | 'links'>;
+
 export type ScanSummary = {
   notePath: string;
   scope: ExportScope;
   scannedPages: number[];
   items: ScannedTextBox[];
+  links: ScannedLink[];
   counts: Record<TextRole, number>;
 };
 

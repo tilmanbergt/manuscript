@@ -9,6 +9,7 @@ import {readNotePageCount, readPageElements} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
 import {removeSidemarkTags} from '../supernote/penEditElements';
 import {ensureBlockId} from './blockStatus';
+import {erasePenEdits} from './editMarkerDrop';
 import {pageParagraphs} from './notesRead';
 import {resolvePenEdit} from './penEditReview';
 
@@ -108,6 +109,12 @@ export async function dropNote(id: string): Promise<void> {
   }
   const doneAt = new Date().toISOString();
   await changePenEditIndex(current => updatePenEdit(current, id, item => ({...item, state: 'dropped', doneAt, dropReason: 'user'})));
+}
+
+/** Takes a comment with its handwriting off its page, because its text stands elsewhere now. */
+export async function eraseNote(id: string): Promise<{backupPath: string | null}> {
+  const entry = await noteEntry(id);
+  return erasePenEdits(entry.notePath, await findBadgePage(entry), [id]);
 }
 
 /**

@@ -10,7 +10,7 @@ const mockPages = new Map<number, unknown[]>();
 const mockRecycled: unknown[][] = [];
 const mockTitlePages: number[][] = [];
 let mockBackupsOn = true;
-let mockFailed: number[] = [];
+let mockFailed = '';
 jest.mock('../../src/supernote/noteElements', () => ({
   saveNote: async () => mockCalls.push(['save']),
   readPageElements: async (_note: string, page: number) => {
@@ -48,9 +48,11 @@ jest.mock('../../src/actions/manuscriptCache', () => ({
 jest.mock('../../src/actions/titleSync', () => ({
   takeOverTitles: () => ({pages: new Map(), backup: []}),
   unwrittenMarked: () => [],
-  syncTitles: async (_note: string, pages: number[]) => {
+}));
+jest.mock('../../src/actions/ownElements', () => ({
+  syncOwnElements: async (_note: string, pages: number[]) => {
     mockTitlePages.push(pages);
-    return {added: 0, removed: 0, failed: mockFailed};
+    return {changed: [], failed: mockFailed};
   },
 }));
 
@@ -139,11 +141,11 @@ describe('rewritePages', () => {
     expect(mockCalls).toContainEqual(['delete', 1, [2, 3]]);
   });
 
-  it('says which pages got no titles (#111)', async () => {
-    mockFailed = [2, 6];
+  it('passes on what the titles and links could not do (#111)', async () => {
+    mockFailed = ' The titles on pages 3, 7 could not be set.';
     const result = await rewritePages('/n.note', 5, rewrite(), () => undefined);
-    mockFailed = [];
-    expect(result.titlesNote).toBe(' The titles on pages 3, 7 could not be set: Restore titles in Settings tries again.');
+    mockFailed = '';
+    expect(result.titlesNote).toBe(' The titles on pages 3, 7 could not be set.');
   });
 
   it('refuses before the backup when a textbox changed since it was read, and recycles what it read', async () => {

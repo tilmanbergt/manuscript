@@ -14,8 +14,7 @@ import type {ParsedSource} from '../domain/sourceBlocks';
 import {newSourceId, sourceFileName, type SourceRecord} from '../domain/sourceRecord';
 import {readSourceRecord, writeNoteLinks, writeSourceRecord} from '../storage/sourceStore';
 import {saveNote} from '../supernote/noteElements';
-import {failedTitlesNote} from '../domain/noteTitlesPlan';
-import {syncTitles} from './titleSync';
+import {syncOwnElements} from './ownElements';
 import {folderName, linkedFileNames, writeIndexFile} from './folderLink';
 
 export type ImportFile = {
@@ -69,14 +68,15 @@ export async function writeFirstIndex(links: NoteLinks, filePaths: string[]): Pr
 
 /**
  * Puts our NOTE titles over the imported files' dividers and the headings of the titled levels
- * (technical-design-outline-sections.md §4), and saves the note. A title that can't be written
+ * (technical-design-outline-sections.md §4), puts our links right (pages went in before their
+ * sections), and saves the note. A title that can't be written
  * doesn't undo the import: the text (and the link) are there; Restore titles in Settings tries again.
  */
 export async function addTitles(notePath: string, pages: {pageNumber: number}[]): Promise<string> {
   try {
-    const {failed} = await syncTitles(notePath, pages.map(page => page.pageNumber));
+    const {failed} = await syncOwnElements(notePath, pages.map(page => page.pageNumber));
     await saveNote('adding the titles');
-    return failedTitlesNote(failed);
+    return failed;
   } catch (error) {
     console.warn('[TextImport] titles not added', String(error));
     return ' The note could not be saved after adding the titles: Restore titles in Settings tries again.';
