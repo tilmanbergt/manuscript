@@ -26,7 +26,7 @@ import {
   snippetBadgeRect,
 } from '../../src/domain/penEditTags';
 import {matchByRects, rectShift, rectsMatch} from '../../src/domain/penEditMatching';
-import {normalizeRecognizedText} from '../../src/domain/penEditText';
+import {normalizeRecognizedText, spaceAfterPunctuation} from '../../src/domain/penEditText';
 import {isNormalTextElement} from '../../src/domain/textboxEditPlan';
 import type {PageElementData} from '../../src/domain/textboxModel';
 import {isReplaceLoopRect} from '../../src/domain/marks/shapes/strike';
@@ -234,6 +234,29 @@ describe('normalizeRecognizedText', () => {
 
   it('handles empty input', () => {
     expect(normalizeRecognizedText(' \n ')).toBe('');
+  });
+
+  it('puts a space after a comma or period at a line end, whether the recognizer gives the break or not', () => {
+    expect(normalizeRecognizedText('peter,who came')).toBe('peter, who came');
+    expect(normalizeRecognizedText('peter,\nwho came')).toBe('peter, who came');
+    expect(normalizeRecognizedText('it ended.Then we left')).toBe('it ended. Then we left');
+    expect(normalizeRecognizedText('a;b c:d e!F g?h')).toBe('a; b c: d e! F g? h');
+  });
+});
+
+describe('spaceAfterPunctuation', () => {
+  it('leaves numbers, abbreviations, names and addresses alone', () => {
+    for (const text of ['3,5 kg', '1.5', '10:30', 'U.S. Army', 'e.g. this', 'Node.js', 'example.com', 'https://x.org', 'a, b']) {
+      expect(spaceAfterPunctuation(text)).toBe(text);
+    }
+  });
+
+  it('separates e.g. from a capitalized word', () => {
+    expect(spaceAfterPunctuation('e.g.Peter')).toBe('e.g. Peter');
+  });
+
+  it('does not split a period before a lowercase word', () => {
+    expect(spaceAfterPunctuation('etc.and')).toBe('etc.and');
   });
 });
 

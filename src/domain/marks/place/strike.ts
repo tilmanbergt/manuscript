@@ -5,6 +5,7 @@ import type {Rect} from '../../textboxModel';
 import type {MarkStroke} from '../markStroke';
 import type {TextboxView} from '../textboxView';
 import {exactSpan} from './exact';
+import {STRIKE_REASONS, strikeTooLong} from '../reasons';
 
 /**
  * Where a strike acts (technical-design-mark-dialogue.md §2.5, the delete analysis of
@@ -39,13 +40,6 @@ export function isMeaningfulWord(text: string): boolean {
   return /[\p{L}\p{N}]/u.test(text);
 }
 
-export const STRIKE_REASONS = {
-  notOneTextbox: 'The marker does not land clearly inside exactly one main-layer textbox.',
-  noLayout: 'Detailed text layout data was unavailable for the target textbox.',
-  lines: 'The marker crosses multiple rendered lines or does not align with a single line.',
-  noLine: 'The marker aligned to a rendered line that could not be resolved for preview.',
-  noWord: 'No word was covered enough to classify a delete operation.',
-} as const;
 
 function center(rect: Rect): {x: number; y: number} {
   return {x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2};
@@ -137,7 +131,7 @@ export function placeStrike(
   const unique = new Map(covered.map(word => [`${word.start}-${word.end}`, word]));
   const ordered = [...unique.values()].sort((a, b) => a.start - b.start);
   if (ordered.length > MAX_DELETE_WORDS_PER_MARKER) {
-    return {ok: false, reason: `The marker would delete too many words at once (${ordered.length}).`, removable: true, trace};
+    return {ok: false, reason: strikeTooLong(ordered.length), removable: true, trace};
   }
   return {ok: true, view, lineIndex: line.index, line: {top: line.top, bottom: line.bottom}, words: ordered};
 }

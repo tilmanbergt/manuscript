@@ -1,26 +1,47 @@
 {
-  "about": "A slanted strike from one line into the next; a strike on the second line; a tall stroke over a word.",
+  "about": "A slanted strike from one line into the next; a strike on the second line; a V over a word (a caret without text).",
   "changes": [
     {
       "kind": "delete",
-      "summary": "Delete \"six\"",
-      "detail": "Textbox 1, line 2 - 1 word",
+      "label": "Delete",
+      "says": "\"five six seven\" → \"five seven\"",
       "textbox": 1,
       "line": 1,
       "textStart": 24,
-      "words": [
-        "six"
-      ],
       "strokes": [
         3
       ]
     }
   ],
+  "results": [
+    {
+      "textbox": 1,
+      "text": "one two three four five seven eight nine ten eleven twelve thirteen",
+      "changes": 1
+    }
+  ],
+  "newParagraphs": [],
+  "joins": [],
   "toDecide": [
     {
       "kind": "unclear",
+      "summary": "Insert",
+      "reason": "Caret without text: write the new words right after it, lasso them and tap Insertion, or put a small circle with the punctuation mark between its legs.",
+      "strokes": [
+        4
+      ],
+      "removable": [
+        4
+      ],
+      "words": "nine",
+      "readings": [
+        "caret"
+      ]
+    },
+    {
+      "kind": "unclear",
       "summary": "Delete",
-      "reason": "The marker crosses multiple rendered lines or does not align with a single line.",
+      "reason": "The strike runs over more than one line: draw one strike per line, or set where it starts and ends.",
       "strokes": [
         2
       ],
@@ -31,27 +52,23 @@
       "readings": [
         "strike"
       ]
-    },
-    {
-      "kind": "unclear",
-      "summary": "Unclear strokes",
-      "reason": "The marker is too tall relative to its width.",
-      "strokes": [
-        4
-      ],
-      "removable": [
-        4
-      ],
-      "words": "nine"
     }
   ],
-  "after": [
-    {
-      "textbox": 1,
-      "text": "one two three four five seven eight nine ten eleven twelve thirteen"
-    }
-  ],
-  "newParagraphs": [],
+  "applyPlan": {
+    "changes": 1,
+    "strokes": [
+      3
+    ],
+    "penEdits": 0,
+    "after": [
+      {
+        "textbox": 1,
+        "text": "one two three four five seven eight nine ten eleven twelve thirteen"
+      }
+    ],
+    "newParagraphs": []
+  },
+  "pendingCount": 0,
   "fontWarning": null,
   "canApply": true
 }

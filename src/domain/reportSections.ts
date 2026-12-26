@@ -26,12 +26,20 @@ export type ReportPenEdit = {
   lostAt: string | null;
   dropReason: string | null;
   recognizedLength: number;
+  /** The recognition's state and the host's error, so a failed reading shows its cause. */
+  recognition: string;
+  recognitionError: string | null;
   recognized?: string;
+  /** The recognizer's answer as the host gave it, when it was kept (Settings → Diagnostics). */
+  recognizedRaw?: string;
   /** A copy: the entry whose tag it carries. */
   copyOf?: string;
 };
 
-/** The note's entries in every state, newest first; the recognized text only with `includeText`. */
+/**
+ * The note's entries in every state, newest first; the recognized text, and the recognizer's raw
+ * answer where one was kept, only with `includeText`.
+ */
 export function reportPenEdits(entries: PenEditEntry[], notePath: string, includeText: boolean): ReportPenEdit[] {
   return entries
     .filter(entry => entry.notePath === notePath)
@@ -52,7 +60,10 @@ export function reportPenEdits(entries: PenEditEntry[], notePath: string, includ
         lostAt: entry.lostAt ?? null,
         dropReason: entry.dropReason ?? null,
         recognizedLength: text.length,
+        recognition: entry.recognition.status,
+        recognitionError: entry.recognition.error,
         ...(includeText ? {recognized: text} : {}),
+        ...(includeText && entry.recognition.raw !== undefined ? {recognizedRaw: entry.recognition.raw} : {}),
         ...(entry.copyOf ? {copyOf: entry.copyOf} : {}),
       };
     });

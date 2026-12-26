@@ -18,8 +18,9 @@ Short version:
   go without one. Commits and PRs name the issue (`Fixes #12`, `Refs #12`).
 - Features: clarify requirements, then a technical design in `docs/dev/history/`, then implement.
   Bugs: exact failure, then root cause, then a test that fails for it, then the fix.
-- The user's text is never lost: every action that changes a note shows a preview first and
-  writes a backup before it touches the page.
+- The user's text is never lost: every action that changes a note shows a preview first; with
+  Create a backup before changes on (Settings, off by default) it writes a backup through
+  `backupBeforeChange` before it touches the page.
 - Paths on the device are joined with `/` only (`docs/dev/supernote-host-facts.md`).
 - Code lives in layers (`domain/`, `utils/`, `supernote/`, `storage/`, `actions/`, `ui/`,
   `screens/`); ESLint enforces the imports. New pure logic goes into `src/domain/` without React

@@ -24,6 +24,16 @@ function stroke(...corners: Point[]): Point[] {
   return points;
 }
 
+describe('analyzeTwoStrokeCaret with nearly parallel legs', () => {
+  it('joins no caret from two verticals whose lower ends meet', () => {
+    expect(analyzeTwoStrokeCaret(leg({x: 270, y: 265}, {x: 277, y: 310}), leg({x: 293, y: 265}, {x: 297, y: 308}))).toBeNull();
+  });
+
+  it('still joins a narrow V', () => {
+    expect(analyzeTwoStrokeCaret(leg({x: 110, y: 100}, {x: 120, y: 140}), leg({x: 130, y: 100}, {x: 121, y: 140}))).toMatchObject({direction: 'down'});
+  });
+});
+
 describe('analyzeCaret', () => {
   it('finds a V with its tip at the bottom', () => {
     const shape = analyzeCaret(

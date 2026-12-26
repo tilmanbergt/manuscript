@@ -12,10 +12,11 @@ repeat them: it says what a code review looks for.
   action that changes page elements without showing what will change first. Instead: build the
   plan, show it, apply only after the user confirms. The lasso toolbar's direct actions are the
   one documented exception (DEVELOPMENT-POLICY §2).
-- **Backup before the page is touched.** Flag a destructive action whose backup
-  (`writeBackupFile`) is written after the first change to the page, or whose failure doesn't
-  stop the action. Instead: read, back up, then change; a failed backup stops with a message
-  that says nothing was changed.
+- **Backup before the page is touched (when switched on).** Backups are off by default (Settings
+  → Create a backup before changes). Flag a destructive action that doesn't go through
+  `backupBeforeChange`, whose backup is written after the first change to the page, or whose
+  failed backup doesn't stop the action. Instead: read, back up, then change; a failed backup
+  stops with a message that says nothing was changed.
 - **Device paths use `/` only and stay in allowed places.** Flag a path joined with `\`, and a
   write outside the plugin folder (`PluginManager.getPluginDirPath()`), the app's document
   folder (`RNFS.DocumentDirectoryPath`), the EXPORT folder (`FileUtils.getExportPath()`) or the

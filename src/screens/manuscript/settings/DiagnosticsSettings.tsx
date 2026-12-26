@@ -1,10 +1,10 @@
 /**
- * Settings → Diagnostics: the version, Write Diagnostic Data, calm tagging's fallbacks and loss line,
+ * Settings → Diagnostics: Write Diagnostic Data, calm tagging's fallbacks and loss line,
  * the timings (Speed) and the plugin's files (Storage).
  */
 import React, {useCallback, useEffect, useState} from 'react';
 import {pluginStorage, runHousekeeping} from '../../../actions/housekeeping';
-import {currentVersionLine, writeProblemReport} from '../../../actions/problemReport';
+import {writeProblemReport} from '../../../actions/problemReport';
 import {housekeepingResultText, storageSummaryText} from '../../../domain/housekeeping';
 import {fileNameOf, userMessage} from '../../../domain/userMessage';
 import {getSettings, updateSettings} from '../../../storage/settingsFile';
@@ -37,7 +37,10 @@ export default function DiagnosticsSettings({review}: {review: ManuscriptReview}
   );
 }
 
-/** Write Diagnostic Data (technical-design-release-readiness.md §4): one file in EXPORT for a bug report. */
+/**
+ * Write Diagnostic Data (technical-design-release-readiness.md §4): one file in EXPORT for a bug
+ * report, and the switches for what is kept for it (tagging steps, the recognizer's raw text).
+ */
 function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
   const [includeText, setIncludeText] = useState(false);
   const [logSteps, setLogSteps] = useState(() => getSettings().diagnostics.logTagSteps);
@@ -49,6 +52,11 @@ function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
   const changeAtOnce = useCallback((on: boolean) => {
     setAtOnce(on);
     updateSettings(current => ({...current, diagnostics: {...current.diagnostics, tagStepsAtOnce: on}}));
+  }, []);
+  const [keepRaw, setKeepRaw] = useState(() => getSettings().diagnostics.keepRawRecognition);
+  const changeKeepRaw = useCallback((on: boolean) => {
+    setKeepRaw(on);
+    updateSettings(current => ({...current, diagnostics: {...current.diagnostics, keepRawRecognition: on}}));
   }, []);
   const [writing, setWriting] = useState(false);
   const [result, setResult] = useState<string | null>(null);
@@ -65,7 +73,6 @@ function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
   }, [includeText]);
   return (
     <Section title="Diagnostic data">
-      <Hint>{currentVersionLine()}</Hint>
       <Hint>
         Writes one file to EXPORT for a bug report: versions, settings, the last marks read, the tagged texts and
         layers of every page, timings and errors. Your text only if ticked.
@@ -77,6 +84,12 @@ function ReportSection({busy}: {busy: boolean}): React.JSX.Element {
         checked={atOnce}
         onChange={changeAtOnce}
         disabled={writing || !logSteps}
+      />
+      <Checkbox
+        label="Keep the raw recognized text (in the file with the text)"
+        checked={keepRaw}
+        onChange={changeKeepRaw}
+        disabled={writing}
       />
       <Row>
         <PillButton size="small" label={writing ? 'Writing…' : 'Write Diagnostic Data'} disabled={busy || writing} onPress={report} />

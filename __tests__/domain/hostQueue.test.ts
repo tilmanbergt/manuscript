@@ -62,4 +62,25 @@ describe('HostQueue', () => {
     expect(ran).toEqual(['good']);
     expect(queue.snapshot()).toMatchObject({done: 1, failed: 2});
   });
+
+  it('names the job running and keeps how long the last jobs waited and ran', async () => {
+    let now = 0;
+    const queue = new HostQueue(() => undefined, () => now);
+    let finish: () => void = () => undefined;
+    queue.queue('recognize', () => new Promise<void>(resolve => (finish = resolve)));
+    queue.queue('bracket.picture', async () => undefined);
+    now = 400;
+    expect(queue.runningJob()).toEqual({label: 'recognize', ms: 400});
+    expect(queue.queued).toBe(1);
+    now = 6000;
+    finish();
+    for (let index = 0; index < 6; index++) {
+      await tick();
+    }
+    expect(queue.runningJob()).toBeNull();
+    expect(queue.snapshot().lastJobs).toEqual([
+      {label: 'recognize', waitedMs: 0, ranMs: 6000},
+      {label: 'bracket.picture', waitedMs: 6000, ranMs: 0},
+    ]);
+  });
 });

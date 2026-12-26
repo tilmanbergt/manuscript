@@ -38,9 +38,32 @@ describe('parseSettings', () => {
           comment: {...DEFAULT_PLUGIN_SETTINGS.export.rules.comment, bold: 'yes' as const},
         },
       },
-      markers: {calibration: {offsetX: -10, offsetY: 0, widthAdjustment: 24}},
+      markers: {calibration: {offsetX: -10, offsetY: 0, widthAdjustment: 24, subpixelText: true}},
+      backup: {beforeChanges: true},
     };
     expect(parseSettings(serializeSettings(settings))).toEqual(settings);
+  });
+
+  it('raises an old default width adjustment once and keeps a value set by hand', () => {
+    const read = (version: number | undefined, widthAdjustment: number) =>
+      parseSettings(JSON.stringify({version, markers: {calibration: {widthAdjustment}}})).markers.calibration.widthAdjustment;
+    expect(read(1, 30)).toBe(37);
+    expect(read(undefined, 30)).toBe(37);
+    expect(read(1, 35)).toBe(35);
+    expect(read(2, 30)).toBe(30);
+    expect(read(2, 38)).toBe(37);
+    expect(read(3, 38)).toBe(38);
+    expect(read(2, 36)).toBe(36);
+    expect(parseSettings(null).markers.calibration.widthAdjustment).toBe(37);
+  });
+
+  it('measures with whole-pixel letter widths unless subpixel text is switched on', () => {
+    const read = (calibration: unknown) =>
+      parseSettings(JSON.stringify({version: 3, markers: {calibration}})).markers.calibration.subpixelText;
+    expect(parseSettings(null).markers.calibration.subpixelText).toBe(false);
+    expect(read({widthAdjustment: 37})).toBe(false);
+    expect(read({subpixelText: 'yes'})).toBe(false);
+    expect(read({subpixelText: true})).toBe(true);
   });
 
   it('reads the Outline\'s heading settings field by field', () => {
@@ -82,7 +105,7 @@ describe('parseSettings', () => {
     expect(parsed.export.scope).toBe('pageRange');
     expect(parsed.export.rules.meta.minFontSize).toBe(DEFAULT_PLUGIN_SETTINGS.export.rules.meta.minFontSize);
     expect(parsed.export.rules.meta.italic).toBe('any');
-    expect(parsed.markers.calibration).toEqual({offsetX: 15, offsetY: 0, widthAdjustment: 30});
+    expect(parsed.markers.calibration).toEqual({offsetX: 15, offsetY: 0, widthAdjustment: 37, subpixelText: false});
     expect(parsed).not.toHaveProperty('future');
   });
 
@@ -105,19 +128,38 @@ describe('parseSettings', () => {
     expect(parseSettings('{}').import.structure.fontPath).toBe('/system/fonts/DroidSansFallbackFull.ttf');
   });
 
+  it('writes backups before changes only when switched on', () => {
+    expect(parseSettings(null).backup).toEqual({beforeChanges: false});
+    expect(parseSettings('{"version":2}').backup).toEqual({beforeChanges: false});
+    expect(parseSettings('{"backup":{"beforeChanges":"yes"}}').backup).toEqual({beforeChanges: false});
+    expect(parseSettings('{"backup":"on"}').backup).toEqual({beforeChanges: false});
+    expect(parseSettings('{"backup":{"beforeChanges":true}}').backup).toEqual({beforeChanges: true});
+  });
+
+  it("keeps the recognizer's raw text only when switched on", () => {
+    expect(parseSettings('{}').diagnostics.keepRawRecognition).toBe(false);
+    expect(parseSettings(JSON.stringify({diagnostics: {keepRawRecognition: 'yes'}})).diagnostics.keepRawRecognition).toBe(false);
+    expect(parseSettings(JSON.stringify({diagnostics: {keepRawRecognition: true}})).diagnostics.keepRawRecognition).toBe(true);
+  });
+
   it('logs tagging steps unless switched off', () => {
     expect(parseSettings('{}').diagnostics.logTagSteps).toBe(true);
     expect(parseSettings(JSON.stringify({diagnostics: {logTagSteps: false}})).diagnostics.logTagSteps).toBe(false);
     expect(parseSettings(JSON.stringify({diagnostics: {logTagSteps: 'no'}})).diagnostics.logTagSteps).toBe(true);
     expect(parseSettings('{}').diagnostics.tagStepsAtOnce).toBe(false);
     expect(parseSettings(JSON.stringify({diagnostics: {tagStepsAtOnce: true}})).diagnostics.tagStepsAtOnce).toBe(true);
-    expect(parseSettings(JSON.stringify({diagnostics: {penTimeline: true, timing: {busyProbe: true}}})).diagnostics).toEqual({logTagSteps: true, tagStepsAtOnce: false});
-    expect(parseSettings('{}').experimental).toEqual({penUpRecord: true, markFromRecord: true, backgroundRecognition: true, drawnNumbers: true});
+    expect(parseSettings(JSON.stringify({diagnostics: {penTimeline: true, timing: {busyProbe: true}}})).diagnostics).toEqual({
+      logTagSteps: true,
+      tagStepsAtOnce: false,
+      keepRawRecognition: false,
+    });
+    expect(parseSettings('{}').experimental).toEqual({penUpRecord: true, markFromRecord: true, backgroundRecognition: true, drawnNumbers: true, bracketText: true});
     expect(parseSettings(JSON.stringify({experimental: {penUpRecord: false, markFromRecord: 'no', insertFirst: false}})).experimental).toEqual({
       penUpRecord: false,
       markFromRecord: true,
       backgroundRecognition: true,
       drawnNumbers: true,
+      bracketText: true,
     });
   });
 

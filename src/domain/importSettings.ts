@@ -1,6 +1,8 @@
 import {folderOf} from './devicePath';
 import {NOTE_SYSTEM_FONT_PATH} from './fontPaths';
+import {headingLevelOf} from './headingText';
 import type {SourceLines} from './sourceBlocks';
+import type {TextboxData} from './textboxModel';
 
 /**
  * Settings of the text import: the chosen file, where paragraphs end, the styles of paragraphs and
@@ -151,11 +153,15 @@ export function withHeadingsBold(settings: TextboxImportSettings, bold: boolean)
 /** A block's whole style: its level's size and weight, the text font. */
 export type LevelStyle = TextboxImportRoleStyle & {fontPath: string};
 
+/** The styles of Settings → Layout a textbox can get: the paragraph's, each heading level's, the text font. */
+export type LevelStyles = Pick<TextboxImportStructureSettings, 'paragraph' | 'heading1' | 'heading2' | 'heading3' | 'fontPath'>;
+
 /**
- * The style of a level, the one place it is looked up (import, Outline, Clean up): `#` to `###`
- * their heading styles (deeper levels take `###`), 0 the paragraph style; the text font for all.
+ * The style of a level, the one place it is looked up (import, Outline, Clean up, new textboxes):
+ * `#` to `###` their heading styles (deeper levels take `###`), 0 the paragraph style; the text
+ * font for all.
  */
-export function styleForLevel(structure: TextboxImportStructureSettings, level: number): LevelStyle {
+export function styleForLevel(structure: LevelStyles, level: number): LevelStyle {
   const role =
     level === 1
       ? structure.heading1
@@ -165,6 +171,28 @@ export function styleForLevel(structure: TextboxImportStructureSettings, level: 
       ? structure.heading3
       : structure.paragraph;
   return {fontSize: role.fontSize, bold: role.bold, fontPath: structure.fontPath};
+}
+
+/** The look of a textbox the plugin makes, without its place. */
+export type NewTextboxStyle = Omit<TextboxData, 'textRect' | 'textContentFull'>;
+
+/**
+ * The style of a textbox the plugin inserts (a new paragraph, the part after a paragraph break):
+ * the style of the level its own text asks for (`#` to `###` at its start, else a paragraph),
+ * never the look of the textbox next to it; plain otherwise (no italics, no frame, left aligned).
+ */
+export function newTextboxStyle(styles: LevelStyles, text: string): NewTextboxStyle {
+  const style = styleForLevel(styles, headingLevelOf(text));
+  return {
+    fontSize: style.fontSize,
+    fontPath: style.fontPath || NOTE_SYSTEM_FONT_PATH,
+    textAlign: 0,
+    textBold: style.bold ? 1 : 0,
+    textItalics: 0,
+    textFrameWidthType: 0,
+    textFrameStyle: 0,
+    textEditable: 0,
+  };
 }
 
 export function withTextFont(settings: TextboxImportSettings, fontPath: string): TextboxImportSettings {

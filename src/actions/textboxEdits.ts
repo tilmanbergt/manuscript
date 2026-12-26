@@ -15,7 +15,7 @@ import {
   type PreparedTextInsert,
   type TextboxActionPreview,
 } from '../domain/textboxEditPlan';
-import {writeBackupFile} from '../storage/backupFile';
+import {backupBeforeChange} from '../storage/backupFile';
 import {deleteLassoElements, getLassoElements, getPageContext, hideLassoBox, insertTextboxElement, modifySelectedTextbox} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
 import {
@@ -36,7 +36,8 @@ import {
 
 export type TextboxActionResult = {
   message: string;
-  backupPath: string;
+  /** Null while backups are off (Settings). */
+  backupPath: string | null;
   insertedCount: number;
   selectedCount: number;
 };
@@ -166,8 +167,10 @@ async function runTextboxAction(
     }
     const textElements = sortTextElements(lassoElements.filter(isNormalTextElement)) as TextElement[];
 
-    reportTextboxActionProgress(options, 'Creating backup...');
-    const {backupPath} = await writeBackupFile(createBackupPayload(action, context.notePath, context.page, textElements));
+    const {backupPath} = await backupBeforeChange(
+      () => createBackupPayload(action, context.notePath, context.page, textElements),
+      () => reportTextboxActionProgress(options, 'Creating backup...'),
+    );
 
     if (action === 'clean' || action === 'unwrap') {
       reportTextboxActionProgress(options, 'Applying change...');

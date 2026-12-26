@@ -20,5 +20,16 @@ export function normalizeRecognizedText(raw: string): string {
       text = `${text} ${line}`;
     }
   }
-  return text.replace(/[ \t]+/g, ' ').trim();
+  return spaceAfterPunctuation(text.replace(/[ \t]+/g, ' ').trim());
+}
+
+/**
+ * A space after punctuation that touches the next word. Text read over several lines came back with a
+ * line ending in `,` or `.` glued to the next line ("peter,who"), while the spaces within a line
+ * were right. So `, ; : ! ?` before a letter get a space, and `.` gets one only between a
+ * lowercase letter and a capitalized word ("ended.Then"): numbers ("3,5", "1.5", "10:30"),
+ * abbreviations ("U.S.") and names ("Node.js", "example.com") have no such pair and stay as written.
+ */
+export function spaceAfterPunctuation(text: string): string {
+  return text.replace(/([,;:!?])(?=\p{L})/gu, '$1 ').replace(/(\p{Ll})\.(?=\p{Lu}\p{Ll})/gu, '$1. ');
 }

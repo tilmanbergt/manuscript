@@ -72,6 +72,12 @@ describe('Select mark state', () => {
     expect(parsePenEditEntry({...old, awaitingMark: {since, from: 'elsewhere'}})?.awaitingMark).toBeNull();
   });
 
+  it("keeps the recognizer's raw answer when one was stored", () => {
+    const stored = entry('pe-20261119-100000-004', {recognition: {status: 'done', text: 'peter, who', error: null, ms: 3, raw: 'peter,who'}});
+    expect(parsePenEditEntry(stored)?.recognition.raw).toBe('peter,who');
+    expect(parsePenEditEntry(entry('pe-20261119-100000-005'))?.recognition).not.toHaveProperty('raw');
+  });
+
   describe('numbers and "?" (technical-design-mark-dialogue.md §4.4)', () => {
     const replace = {kind: 'replace' as const, strikeRect: {left: 0, top: 0, right: 90, bottom: 4}, modifierRects: []};
 

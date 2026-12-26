@@ -255,7 +255,7 @@ export async function removeNotePages(notePath: string, pages: number[]): Promis
 }
 
 /** The style a new textbox copies from another, with NOTE's defaults for what that one doesn't set. */
-export function textboxStyle(style: TextboxData): StyledTextboxInsert['style'] {
+export function textboxStyle(style: Omit<TextboxData, 'textRect' | 'textContentFull'>): StyledTextboxInsert['style'] {
   return {
     fontSize: style.fontSize || DEFAULT_FONT_SIZE,
     fontPath: style.fontPath,

@@ -4,10 +4,10 @@ import type {CaretShape} from './caret';
 
 /**
  * The punctuation circle (technical-design-fine-marks.md §9): a ∧ or V with a small circle between
- * its legs. An empty circle is where the caret's number goes; a filled one holds a punctuation mark
- * that is put in at the caret's tip, with no tagged text. The plugin reads the circle's contents
- * itself, measured against the circle, so it doesn't matter whether it sits above or below the
- * line. Pure: stroke points and rects in page pixels.
+ * its legs or just past their ends. An empty circle is where the caret's number goes; a filled one
+ * holds a punctuation mark that is put in at the caret's tip, with no tagged text. The plugin reads
+ * the circle's contents itself, measured against the circle, so it doesn't matter whether it sits
+ * above or below the line. Pure: stroke points and rects in page pixels.
  */
 
 export type PlainStroke = {uuid: string; rect: Rect; points: Point[]};
@@ -59,6 +59,34 @@ export function inCaretOpening(caret: CaretShape, point: Point): boolean {
   return !(negative && positive);
 }
 
+/**
+ * Whether a circle sits just past a caret's open side: its centre across between the two leg
+ * ends, beyond the line through them, and its near edge at most a quarter of its size past that
+ * line. A flat caret leaves little room between its legs, so the circle is often drawn there.
+ */
+export function pastCaretOpening(caret: CaretShape, circle: Circle): boolean {
+  const {tip, ends} = caret;
+  const middle = {x: (ends[0].x + ends[1].x) / 2, y: (ends[0].y + ends[1].y) / 2};
+  const depth = Math.hypot(middle.x - tip.x, middle.y - tip.y);
+  if (depth < 1) {
+    return false;
+  }
+  // `along`: from the tip towards the open side; `across`: along the leg ends.
+  const axis = {x: (middle.x - tip.x) / depth, y: (middle.y - tip.y) / depth};
+  const along = (p: Point) => (p.x - tip.x) * axis.x + (p.y - tip.y) * axis.y;
+  const across = (p: Point) => (p.x - tip.x) * -axis.y + (p.y - tip.y) * axis.x;
+  const centreAlong = along(circle.centre);
+  const endsAlong = Math.max(...ends.map(along));
+  const [low, high] = ends.map(across).sort((a, b) => a - b);
+  const centreAcross = across(circle.centre);
+  return (
+    centreAlong > depth &&
+    centreAlong - circle.radius <= endsAlong + circle.radius * 0.5 &&
+    centreAcross >= low &&
+    centreAcross <= high
+  );
+}
+
 /** How long a caret's legs are (the longer one), for the circle's size limit. */
 function legLength(caret: CaretShape): number {
   return Math.max(...caret.ends.map(end => Math.hypot(end.x - caret.tip.x, end.y - caret.tip.y)));
@@ -68,9 +96,9 @@ export type CaretCircle = {circle: PlainStroke; shape: Circle; contents: PlainSt
 
 /**
  * The circle between a caret's legs, with the strokes inside it: the closed round stroke whose
- * centre is in the caret's opening (nearest the tip first), at most 1.2 legs across, and the
- * strokes whose middle lies in it and that are smaller than it (at most three). Null when there
- * is none.
+ * centre is in the caret's opening, or else just past its open side (`pastCaretOpening`), nearest
+ * the tip first, at most 1.2 legs across, and the strokes whose middle lies in it and that are
+ * smaller than it (at most three). Null when there is none.
  */
 export function findCaretCircle(caret: CaretShape, strokes: PlainStroke[]): CaretCircle | null {
   if (caret.direction !== 'up' && caret.direction !== 'down') {
@@ -79,14 +107,14 @@ export function findCaretCircle(caret: CaretShape, strokes: PlainStroke[]): Care
   const maxSize = legLength(caret) * 1.2;
   const circles = strokes
     .map(stroke => ({stroke, shape: analyzeCircle(stroke.points, stroke.rect)}))
-    .filter(
-      (item): item is {stroke: PlainStroke; shape: Circle} =>
-        !!item.shape && item.shape.radius * 2 <= maxSize && inCaretOpening(caret, item.shape.centre),
-    )
+    .filter((item): item is {stroke: PlainStroke; shape: Circle} => !!item.shape && item.shape.radius * 2 <= maxSize)
+    .map(item => ({...item, inside: inCaretOpening(caret, item.shape.centre)}))
+    .filter(item => item.inside || pastCaretOpening(caret, item.shape))
     .sort(
       (a, b) =>
+        Number(b.inside) - Number(a.inside) ||
         Math.hypot(a.shape.centre.x - caret.tip.x, a.shape.centre.y - caret.tip.y) -
-        Math.hypot(b.shape.centre.x - caret.tip.x, b.shape.centre.y - caret.tip.y),
+          Math.hypot(b.shape.centre.x - caret.tip.x, b.shape.centre.y - caret.tip.y),
     );
   const found = circles[0];
   if (!found) {

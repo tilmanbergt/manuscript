@@ -99,13 +99,6 @@ export function placePunctuation(
   return insert(offset);
 }
 
-/** "Yes|I": the characters around the place, for the review's row. */
-export function punctuationSnippet(text: string, start: number, end: number, around = 6): string {
-  const head = text.slice(Math.max(0, start - around), start).replace(/\s+/g, ' ');
-  const tail = text.slice(end, end + around).replace(/\s+/g, ' ');
-  return `${head}|${tail}`;
-}
-
 /**
  * When the plugin's reading couldn't tell `,` from `'`, the place decides: between letters it is
  * an apostrophe, elsewhere a comma. (A word ending in "s" is no hint: "Yes, I" is far more common
@@ -113,4 +106,17 @@ export function punctuationSnippet(text: string, start: number, end: number, aro
  */
 export function breakCommaTie(mode: CaretInsertMode): PunctuationChar {
   return mode === 'inWord' ? "'" : ',';
+}
+
+/**
+ * Whether recognized handwriting may be a misread punctuation mark, so the review offers the
+ * punctuation picks (technical-design-replace-panel.md §3): one character, or two that hold
+ * something other than a letter or digit (",," or "i."). Words such as "ne" get none.
+ */
+export function mayBePunctuation(text: string): boolean {
+  const trimmed = text.trim();
+  if (trimmed.length === 1) {
+    return true;
+  }
+  return trimmed.length === 2 && /[^0-9A-Za-zÀ-ɏ]/.test(trimmed);
 }

@@ -1,50 +1,49 @@
 {
-  "about": "Slashes through one letter at about 60°, 50° and 35°, and one through a space. A slash from 30° on is one; the 35° one is wider than two letters: check the letter.",
+  "about": "Slashes through one letter at about 60°, 50° and 35°, and one through a space. A slash from 30° on is one; the 35° one is read where it crosses the small letters and is sure.",
   "changes": [
     {
       "kind": "delete",
-      "summary": "Delete \"[b]ig\"",
-      "detail": "Textbox 1, line 1 - 1 letter",
+      "label": "Delete letter",
+      "says": "\"big\" → \"ig\"",
       "textbox": 1,
       "line": 0,
       "textStart": 4,
-      "words": [
-        "[b]ig"
-      ],
       "strokes": [
         2
       ]
     },
     {
       "kind": "delete",
-      "summary": "Delete \"r[e]d\"",
-      "detail": "Textbox 1, line 1 - 1 letter",
+      "label": "Delete letter",
+      "says": "\"red\" → \"rd\"",
       "textbox": 1,
       "line": 0,
       "textStart": 9,
-      "words": [
-        "r[e]d"
-      ],
       "strokes": [
         3
       ]
     },
     {
       "kind": "delete",
-      "summary": "Delete \"w[o]rds\"",
-      "detail": "Textbox 1, line 1 - 1 letter",
+      "label": "Delete letter",
+      "says": "\"words\" → \"wrds\"",
       "textbox": 1,
       "line": 0,
       "textStart": 26,
-      "words": [
-        "w[o]rds"
-      ],
       "strokes": [
         4
-      ],
-      "uncertain": "The slash is slanted: check the letter."
+      ]
     }
   ],
+  "results": [
+    {
+      "textbox": 1,
+      "text": "the ig rd car and more wrds here",
+      "changes": 3
+    }
+  ],
+  "newParagraphs": [],
+  "joins": [],
   "toDecide": [
     {
       "kind": "unclear",
@@ -62,13 +61,23 @@
       ]
     }
   ],
-  "after": [
-    {
-      "textbox": 1,
-      "text": "the ig rd car and more wrds here"
-    }
-  ],
-  "newParagraphs": [],
+  "applyPlan": {
+    "changes": 3,
+    "strokes": [
+      2,
+      3,
+      4
+    ],
+    "penEdits": 0,
+    "after": [
+      {
+        "textbox": 1,
+        "text": "the ig rd car and more wrds here"
+      }
+    ],
+    "newParagraphs": []
+  },
+  "pendingCount": 0,
   "fontWarning": null,
   "canApply": true
 }

@@ -20,9 +20,10 @@
 //   arc       {line, gap?, piece?: 'end'|'start', dir?: 'down'}  the close-up arc under a gap, or a
 //                                                 piece after a line's last / before its first word
 //   caret ... circle: ',' | '.'                   the punctuation circle between the caret's legs
-//   write     {text, number?, lasso?}             tagged handwriting below the textbox; lasso: the
+//   write     {text, number?, lasso?, brackets?}  tagged handwriting below the textbox; lasso: the
 //                                                 dashed lasso around it alone, labelled
-//                                                 ('plain': without the label)
+//                                                 ('plain': without the label); brackets: '+' or
+//                                                 'circle', the words in [ ] with that sign left
 // after:  the textbox lines after Apply, **bold** for new text ('' between lines = two textboxes).
 
 export const MARKS = [
@@ -118,5 +119,15 @@ export const MARKS = [
       {type: 'write', text: 'A new one.', number: 1},
     ],
     after: ['The first paragraph.', '', '**A new one.**', '', 'The last paragraph.'],
+  },
+  {
+    id: 'brackets',
+    before: ['the red car'],
+    marks: [
+      {type: 'caret', dir: 'up', at: {gap: 1}, number: 1, size: 34},
+      {type: 'write', text: 'shiny', brackets: 'circle', number: 1},
+      {type: 'write', text: 'A new one.', brackets: '+'},
+    ],
+    after: ['the **shiny** red car', '', '**A new one.**'],
   },
 ];

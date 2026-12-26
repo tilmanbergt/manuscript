@@ -1,7 +1,6 @@
 import {cloneRect} from './geometry';
 import type {
   EditMarkerHighlightRange,
-  EditMarkerOperationKind,
   EditMarkerPreview,
   TextMutationPlan,
   TextMutationRange,
@@ -25,31 +24,6 @@ export function roundRect(rect: Rect): Rect {
     right: roundNumber(rect.right),
     bottom: roundNumber(rect.bottom),
   };
-}
-
-export function shortenSnippet(text: string, limit = 44): string {
-  return text.length > limit ? `${text.slice(0, limit - 3)}...` : text;
-}
-
-export function formatOperationSnippet(
-  kind: EditMarkerOperationKind,
-  words: string[],
-  replacementText?: string,
-): string {
-  const joined = words.join(' ').trim();
-  if (!joined) {
-    return kind === 'replace' ? 'Replace text' : 'Delete text';
-  }
-
-  const shortened = shortenSnippet(joined);
-  if (kind === 'replace') {
-    const replacementLabel = replacementText?.trim()
-      ? shortenSnippet(replacementText.trim())
-      : '(missing)';
-    return `Replace "${shortened}" -> "${replacementLabel}"`;
-  }
-
-  return `Delete "${shortened}"`;
 }
 
 export function buildTextboxLogSummary(textbox: TextElementData): Record<string, unknown> {
@@ -182,9 +156,8 @@ export function applyTextMutationRanges(
 /** The preview of a page without edit marks or pen edits. */
 export function createEmptyPreview(): EditMarkerPreview {
   return {
-    hunks: [],
     fontWarning: null,
-    operations: [],
+    changes: [],
     toDecide: [],
     results: {},
     canApply: false,
@@ -243,4 +216,10 @@ export function countElementTypes(elements: PageElementData[]): Record<string, n
     counts[key] = (counts[key] || 0) + 1;
   });
   return counts;
+}
+
+/** The first `count` words of a text, with "…" when it is cut (a note's paragraph in its row). */
+export function firstWords(text: string, count: number): string {
+  const words = text.match(/\s*\S+/g) ?? [];
+  return words.length <= count ? text : `${words.slice(0, count).join('')} …`;
 }

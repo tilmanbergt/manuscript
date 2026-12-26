@@ -3,12 +3,11 @@
   "changes": [
     {
       "kind": "closeUp",
-      "summary": "Close up · a note|book h",
-      "detail": "Textbox 1 · line 1",
+      "label": "Close up",
+      "says": "\"note book\" → \"notebook\"",
       "textbox": 1,
       "line": 0,
       "textStart": 6,
-      "words": [],
       "strokes": [
         5
       ],
@@ -19,12 +18,11 @@
     },
     {
       "kind": "closeUp",
-      "summary": "Close up · t that|wraps ",
-      "detail": "Textbox 2 · lines 1–2 (line wrap)",
+      "label": "Join lines",
+      "says": "\"that wraps\" → \"thatwraps\"",
       "textbox": 2,
       "line": 0,
       "textStart": 19,
-      "words": [],
       "strokes": [
         6,
         7
@@ -36,12 +34,10 @@
     },
     {
       "kind": "join",
-      "summary": "Join · \"…r paragraph ends\" + \"the lower one st…\"",
-      "detail": "Textboxes 3 + 4",
+      "label": "Join paragraphs",
       "textbox": 3,
       "line": 0,
       "textStart": 24,
-      "words": [],
       "strokes": [
         8,
         9
@@ -51,11 +47,31 @@
       }
     }
   ],
+  "results": [
+    {
+      "textbox": 1,
+      "text": "a notebook here",
+      "changes": 1
+    },
+    {
+      "textbox": 2,
+      "text": "some long text thatwraps over here",
+      "changes": 1
+    }
+  ],
+  "newParagraphs": [],
+  "joins": [
+    {
+      "upper": 3,
+      "lower": 4,
+      "removeHyphen": false
+    }
+  ],
   "toDecide": [
     {
       "kind": "unclear",
       "summary": "Delete",
-      "reason": "The marker does not land clearly inside exactly one main-layer textbox.",
+      "reason": "The strike is not clearly on one paragraph: draw it over the words of one paragraph.",
       "strokes": [
         10
       ],
@@ -65,25 +81,37 @@
       ]
     }
   ],
-  "after": [
-    {
-      "textbox": 1,
-      "text": "a notebook here"
-    },
-    {
-      "textbox": 2,
-      "text": "some long text thatwraps over here"
-    },
-    {
-      "textbox": 3,
-      "text": "the upper paragraph ends the lower one starts"
-    },
-    {
-      "textbox": 4,
-      "text": ""
-    }
-  ],
-  "newParagraphs": [],
+  "applyPlan": {
+    "changes": 3,
+    "strokes": [
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "penEdits": 0,
+    "after": [
+      {
+        "textbox": 1,
+        "text": "a notebook here"
+      },
+      {
+        "textbox": 2,
+        "text": "some long text thatwraps over here"
+      },
+      {
+        "textbox": 3,
+        "text": "the upper paragraph ends the lower one starts"
+      },
+      {
+        "textbox": 4,
+        "text": ""
+      }
+    ],
+    "newParagraphs": []
+  },
+  "pendingCount": 0,
   "fontWarning": null,
   "canApply": true
 }

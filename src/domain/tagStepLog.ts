@@ -6,7 +6,7 @@
  * coordinates and times only. Pure: the line format and how the file is kept small.
  */
 
-export type TagAction = 'tag' | 'selectMark' | 'note' | 'tagLater';
+export type TagAction = 'tag' | 'selectMark' | 'note' | 'tagLater' | 'bracket';
 
 export type TagStepLine = {
   /** ISO time. */

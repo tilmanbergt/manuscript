@@ -1,6 +1,7 @@
 import type {Rect} from '../../textboxModel';
 import {boundsOfPoints} from '../../geometry';
 import type {Point} from '../markStroke';
+import {analyzeArc} from './closeUp';
 
 /**
  * The caret family, read from stroke points alone (technical-design-mark-dialogue.md §2.3): a V
@@ -70,10 +71,21 @@ export function analyzeCaret(points: Point[]): CaretShape | null {
   for (const direction of ['down', 'up', 'left', 'right'] as const) {
     const shape = caretInDirection(points, rect, direction);
     if (shape) {
-      return shape;
+      return (direction === 'down' || direction === 'up') && isFlatArc(points, rect) ? null : shape;
     }
   }
   return null;
+}
+
+/** A V or ∧ at most this tall for its width may be a close-up arc instead. */
+const FLAT_ARC_MAX_RATIO = 0.35;
+
+/**
+ * Whether a flat stroke is rather a close-up arc ‿ or ⁀ than a V or ∧: its bend spread out, no tip.
+ * The V test takes gentle curves, so a flat arc passes it; the arc's own test tells them apart.
+ */
+function isFlatArc(points: Point[], rect: Rect): boolean {
+  return rect.bottom - rect.top <= (rect.right - rect.left) * FLAT_ARC_MAX_RATIO && analyzeArc(points) !== null;
 }
 
 function caretInDirection(
@@ -154,7 +166,28 @@ export function analyzeTwoStrokeCaret(
       }
     }
   }
-  return best ? analyzeCaret([...best.a, ...best.b]) : null;
+  if (!best || legAngleDeg(best.a, best.b) < TWO_STROKE_MIN_LEG_ANGLE_DEG) {
+    return null;
+  }
+  return analyzeCaret([...best.a, ...best.b]);
+}
+
+/** Two legs closer to parallel than this make no caret (two verticals of an exact mark |-|). */
+const TWO_STROKE_MIN_LEG_ANGLE_DEG = 15;
+
+/** The angle (degrees) between two legs seen from the tip: `a` runs towards the tip, `b` away from it. */
+function legAngleDeg(a: Point[], b: Point[]): number {
+  const tipA = a[a.length - 1];
+  const endA = a[0];
+  const tipB = b[0];
+  const endB = b[b.length - 1];
+  const first = Math.atan2(endA.y - tipA.y, endA.x - tipA.x);
+  const second = Math.atan2(endB.y - tipB.y, endB.x - tipB.x);
+  let delta = Math.abs(first - second);
+  if (delta > Math.PI) {
+    delta = 2 * Math.PI - delta;
+  }
+  return (delta * 180) / Math.PI;
 }
 
 /**

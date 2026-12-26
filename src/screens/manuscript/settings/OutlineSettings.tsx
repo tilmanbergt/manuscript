@@ -1,5 +1,5 @@
 /**
- * Settings → Outline (technical-design-outline-sections.md §8): the level of a textbox under a
+ * Settings → Structure (technical-design-outline-sections.md §8): the level of a textbox under a
  * title without #s, which levels get a NOTE title, Restore titles, Read the outline again. Changes
  * are kept and the outline is read again with them.
  */

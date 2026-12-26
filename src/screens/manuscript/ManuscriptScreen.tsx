@@ -1,12 +1,12 @@
 /**
  * The Manuscript card (technical-design-manuscript.md §6; canvas row "Manuscript"): one card for
- * the whole note, with three tabs. Review: the pen marks, shaping the text. Outline: the order of
- * the textboxes, shaping the document. Files (technical-design-settings-layout-files.md §4): the
- * linked files, Import and Export DOCX as sub-screens; an empty note opens here. Edits first, then
- * structure: a page with edits waiting can't be rebuilt, and the Outline's button leads to the
- * Review of that page. Settings (Outline, layout, export rules, calibration, diagnostics) is a
- * sub-screen with the card's state. After an import the card starts over, so everything is read
- * from the changed note.
+ * the whole note, with three tabs (technical-design-page-workspace.md §1). Review: the page as it
+ * will read, with its changes, To decide, a paragraph's status and level, and the contents.
+ * Files (technical-design-settings-layout-files.md §4): the linked files, Import and Export DOCX as
+ * sub-screens; an empty note opens here. Settings: structure, layout with Clean up layout, export
+ * rules, calibration, diagnostics. Edits first, then structure: a page with edits waiting can't be
+ * rebuilt, and Settings' button leads to the Review of that page. After an import the card starts
+ * over, so everything is read from the changed note.
  *
  * A note with linked text files (technical-design-linked-files.md §3) names them in the header.
  * Apply also updates the files that changed ("Also update …", on every time the card opens); with
@@ -38,15 +38,14 @@ import UrlImportScreen from '../import/UrlImportScreen';
 import type {Downloaded} from '../../actions/urlImport';
 import FilesTab from './files/FilesTab';
 import SettingsScreen, {type SettingsTab} from './settings/SettingsScreen';
-import OutlineTab from './outline/OutlineTab';
-import ReviewTab, {reviewContext} from './ReviewTab';
+import ReviewTab, {reviewContext} from './review/ReviewTab';
 import {useManuscriptReview} from './useManuscriptReview';
 import {useOutline, type Outline} from './outline/useOutline';
 import {useLinkedFiles, type LinkedFiles} from './useLinkedFiles';
 import ReviewNavBar from './review/ReviewNavBar';
 import {useReviewNav} from './review/useReviewNav';
 
-type Tab = 'review' | 'outline' | 'files';
+type Tab = 'review' | 'files' | 'settings';
 
 interface Props {
   onClose: () => void;
@@ -97,7 +96,7 @@ function ManuscriptCard({
     [source.note],
   );
   const outline = useOutline(review.note, review.pages, records);
-  const [view, setView] = useState<'card' | 'settings' | 'import' | 'url' | 'export'>('card');
+  const [view, setView] = useState<'card' | 'import' | 'url' | 'export'>('card');
   // The file Import from URL just saved; the Import screen names where it came from.
   const [downloaded, setDownloaded] = useState<Downloaded | null>(null);
   const firstStart = useRef(!getSettings().onboarding.seen);
@@ -151,13 +150,20 @@ function ManuscriptCard({
     }, HOUSEKEEPING_DELAY_MS);
     return () => clearTimeout(timer);
   }, [firstListShown]);
-  const openSettings = useCallback((at: SettingsTab) => {
-    setSettingsTab(at);
-    setView('settings');
-  }, []);
+  const openSettings = useCallback(
+    (at: SettingsTab) => {
+      setSettingsTab(at);
+      setTab('settings');
+      setView('card');
+    },
+    [setTab],
+  );
   const [reviewBlocked, setReviewBlocked] = useState(false);
-  // A paragraph the Review's "Outline ›" asks the Outline to show.
-  const [outlineFocus, setOutlineFocus] = useState<{page: number; numInPage: number; seq: number} | null>(null);
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const shownText = useRef<string | null>(null);
+  useEffect(() => {
+    setDismissed(shownText.current);
+  }, [nav.page]);
   const [jumpError, setJumpError] = useState<string | null>(null);
   // Go to a page: NOTE shows it, and the card closes so it can be seen.
   const goToPage = useCallback(
@@ -177,13 +183,13 @@ function ManuscriptCard({
     (blocked: boolean) => setReviewBlocked(blocked),
     [],
   );
-  // An apply changes the textboxes: the Outline reads them again when it opens, and the linked
+  // An apply changes the textboxes: the outline is read again when needed, and the linked
   // file is written (or compared again when "Also update" is off).
   const {clear: clearOutline} = outline;
   const sourceAfterApply = useRef(source);
   sourceAfterApply.current = source;
   useEffect(() => {
-    if (review.applied) {
+    if (review.appliedRound > 0) {
       clearOutline();
       const link = sourceAfterApply.current;
       if (link.note && link.alsoUpdate) {
@@ -192,14 +198,16 @@ function ManuscriptCard({
         link.refind();
       }
     }
-  }, [clearOutline, review.applied]);
-  // And the Outline's changes move textboxes: the Review checks its pages again (pages the
-  // Outline didn't touch keep their analysis).
+  }, [clearOutline, review.appliedRound]);
+  // And a level change or a clean up moves textboxes: the Review checks its pages again (pages
+  // they didn't touch keep their analysis).
   const refreshReview = useRef(review.recheck);
+  const shownPageRef = useRef(nav.page);
+  shownPageRef.current = nav.page;
   refreshReview.current = review.recheck;
   useEffect(() => {
     if (outline.applied) {
-      refreshReview.current();
+      refreshReview.current(shownPageRef.current);
       sourceAfterApply.current.refind();
     }
   }, [outline.applied]);
@@ -237,35 +245,10 @@ function ManuscriptCard({
     return <ExportScreen onClose={onClose} onBack={() => setView('card')} onOpenRules={() => openSettings('export')} />;
   }
 
-  if (view === 'settings') {
-    return (
-      <SettingsScreen
-        initialTab={settingsTab}
-        review={review}
-        source={source}
-        outline={outline}
-        onCleanUpPlanned={() => {
-          setTab('outline');
-          setView('card');
-        }}
-        onBack={() => setView('card')}
-        onClose={onClose}
-      />
-    );
-  }
-
-  const {view: changes, loading, busy, applied} = review;
+  const {view: changes, loading, busy} = review;
   const reviewPage = (page: number) => {
     nav.showPage(page);
     setTab('review');
-  };
-  const showOnPage = (page: number, numInPage: number) => {
-    nav.showParagraph(page, numInPage);
-    setTab('review');
-  };
-  const showInOutline = (page: number, numInPage: number) => {
-    setOutlineFocus(previous => ({page, numInPage, seq: (previous?.seq ?? 0) + 1}));
-    setTab('outline');
   };
   // The page the Review shows: Apply applies its edits (technical-design-mark-dialogue.md §5.6).
   const shownPage = nav.page;
@@ -279,13 +262,13 @@ function ManuscriptCard({
     pagePlan === null && changes.plans.length > 0
       ? (changes.plans.find(plan => plan.page > shownPage) ?? changes.plans[0]).page
       : null;
-  const primary: FramePrimary =
+  const primary: FramePrimary | undefined =
     tab === 'files'
-      ? filesPrimary(source, onClose)
-      : tab === 'outline'
-      ? outlinePrimary(outline, onClose, reviewPage)
-      : applied || source.added
-      ? {label: 'Close', onPress: onClose, busy: source.busy, busyLabel: 'Writing the files…'}
+      ? filesPrimary(source)
+      : tab === 'settings'
+      ? outlinePrimary(outline, reviewPage)
+      : source.added
+      ? undefined
       : changes.readyCount === 0 && (toWrite.length > 0 || source.indexStale)
       ? {
           label: updateLabel(toWrite),
@@ -308,18 +291,17 @@ function ManuscriptCard({
           onPress: () => nav.turnTo(nextPlanPage),
           disabled: loading || reviewBlocked,
         }
-      : {
-          label:
-            changes.readyCount > 0
-              ? `Apply ${plural(changes.readyCount, 'edit')}`
-              : 'Nothing to apply',
+      : changes.readyCount > 0
+      ? {
+          label: `Apply ${plural(changes.readyCount, 'edit')}`,
           onPress: review.apply,
           disabled: changes.plans.length === 0 || loading || reviewBlocked || source.busy,
           busy,
           busyLabel: 'Applying…',
-        };
+        }
+      : undefined;
   const allPages =
-    tab === 'review' && !applied && otherPages ? (
+    tab === 'review' && otherPages ? (
       <TextLink
         label="Apply All Edits"
         accessibilityLabel={`Apply all ${plural(changes.readyCount, 'edit')}`}
@@ -328,7 +310,7 @@ function ManuscriptCard({
       />
     ) : null;
   const alsoUpdate =
-    tab === 'review' && !applied && source.note && changes.readyCount > 0 ? (
+    tab === 'review' && source.note && changes.readyCount > 0 ? (
       <Checkbox
         label={source.note.files.length === 1 ? `Also update ${files}` : 'Also update changed files'}
         checked={source.alsoUpdate}
@@ -347,27 +329,30 @@ function ManuscriptCard({
     !focusPenEditId || loading
       ? null
       : changes.entries.some(
-          entry => entry.operation.penEditId === focusPenEditId,
+          entry => entry.change.owner?.penEditId === focusPenEditId,
         )
-      ? 'Mark found: the change is in the list now.'
+      ? 'Mark found: its change is open.'
       : changes.toDecide.some(item => item.item.penEditId === focusPenEditId)
       ? 'Mark selected, but its place is still open: see To decide.'
       : null;
-  const status = cheatSheetStatus
+  const raw = cheatSheetStatus
     ? cheatSheetStatus
     : jumpError
     ? {kind: 'error' as const, text: jumpError}
-    : tab === 'outline'
-    ? outline.status ?? review.status
+    : tab === 'settings'
+    ? outline.status ?? source.status ?? review.status
     : tab === 'files'
     ? source.status ?? (notice ? {text: notice} : null) ?? upToDate(source, loading)
     : reviewStatus(review.status, source, focusNote, changes.readyCount, loading);
+  // A message can be put away with its ×; a page turn puts it away too. A new message shows.
+  shownText.current = raw?.text ?? null;
+  const status: FrameStatus | null =
+    raw && raw.text !== dismissed ? {...raw, onDismiss: () => setDismissed(raw.text)} : null;
 
   return (
     <ScreenFrame
       title="Manuscript"
       context={[reviewContext(review), files].filter(Boolean).join(' · ')}
-      actions={[{label: 'Settings', onPress: () => openSettings('outline')}]}
       help={{
         title: 'Help',
         marks: true,
@@ -377,21 +362,29 @@ function ManuscriptCard({
         onCheatSheet: putCheatSheet,
       }}
       onClose={onClose}
+      // While a text is corrected, Adjust… is open or Drop asks, Close waits like the tabs.
+      closeDisabled={tab === 'review' && reviewBlocked}
       status={status}
       primary={primary}
       accessory={accessory}
-      footerStart={tab === 'review' && !applied ? <ReviewNavBar nav={nav} disabled={loading || busy || reviewBlocked} /> : undefined}
+      footerStart={tab === 'review' ? <ReviewNavBar nav={nav} disabled={loading || busy || reviewBlocked} /> : undefined}
       screenKey={`manuscript-${tab}`}>
       <WriteQuestion source={source} />
       <View style={styles.tabs}>
         <CountTabs<Tab>
           tabs={[
             {key: 'review', label: 'Review'},
-            {key: 'outline', label: 'Outline', count: outline.blocks?.length},
             {key: 'files', label: 'Files', count: source.note?.files.length || undefined},
+            {key: 'settings', label: 'Settings'},
           ]}
           activeKey={tab}
-          onChange={setTab}
+          // While a text is corrected, Adjust… is open or Drop asks, the tabs wait: leaving would
+          // unmount the panel that can still cancel or finish it.
+          onChange={next => {
+            if (!reviewBlocked) {
+              setTab(next);
+            }
+          }}
         />
       </View>
       {tab === 'files' ? (
@@ -413,17 +406,10 @@ function ManuscriptCard({
           onBlockedChange={onBlockedChange}
           nav={nav}
           onGoToPage={goToPage}
-          onShowInOutline={showInOutline}
+          outline={outline}
         />
       ) : (
-        <OutlineTab
-          outline={outline}
-          disabled={busy || loading}
-          onReviewPage={reviewPage}
-          onShowOnPage={showOnPage}
-          focus={outlineFocus}
-          onGoToPage={goToPage}
-        />
+        <SettingsScreen review={review} source={source} outline={outline} tab={settingsTab} onTab={setSettingsTab} />
       )}
     </ScreenFrame>
   );
@@ -554,8 +540,8 @@ function WriteQuestion({source}: {source: LinkedFiles}): React.JSX.Element | nul
   );
 }
 
-/** The Files tab's button: write the files that changed here, else Close. */
-function filesPrimary(source: LinkedFiles, onClose: () => void): FramePrimary {
+/** The Files tab's button: write the files that changed here; none when there is nothing to write. */
+function filesPrimary(source: LinkedFiles): FramePrimary | undefined {
   if (source.toWrite.length > 0 || source.indexStale) {
     return {
       label: updateLabel(source.toWrite),
@@ -565,21 +551,20 @@ function filesPrimary(source: LinkedFiles, onClose: () => void): FramePrimary {
       busyLabel: 'Writing the files…',
     };
   }
-  return {label: 'Close', onPress: onClose, busy: source.busy, busyLabel: 'Writing the files…'};
+  return source.busy ? {label: 'Writing the files…', onPress: () => undefined, busy: true} : undefined;
 }
 
 /**
- * The Outline's button: Apply the planned changes; when edits wait on a page they touch, go to the
- * Review first; Close when nothing is planned (or after the apply).
+ * Settings' button: Apply a planned clean up (or level change); when edits wait on a page it
+ * touches, go to the Review first; none when nothing is planned (Close is in the header).
  */
 function outlinePrimary(
   outline: Outline,
-  onClose: () => void,
   reviewPage: (page: number) => void,
-): FramePrimary {
+): FramePrimary | undefined {
   const count = outline.plan.length;
   if (outline.applied || count === 0) {
-    return {label: 'Close', onPress: onClose};
+    return undefined;
   }
   const blockers = outline.check?.blockers ?? [];
   const edits = blockers.find(

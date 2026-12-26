@@ -153,3 +153,21 @@ export function buildStrokeStatsFromRect(rect: Rect): StrokeStats | null {
     {x: fallbackRect.right, y: centerY},
   ]);
 }
+
+/** Strokes at most this big (pixels) keep their points in the diagnostics: marks, not handwriting. */
+export const DIAGNOSTIC_POINTS_MAX_SIZE = 250;
+/** At most this many points are kept for one stroke. */
+export const DIAGNOSTIC_POINTS_MAX_COUNT = 400;
+
+/**
+ * A small stroke's points for Write Diagnostic Data, as [x, y] pairs to one decimal, so that a
+ * mark read wrongly can be replayed as a test case. Null for a large stroke (handwriting) or one
+ * with too many points.
+ */
+export function diagnosticPoints(points: Array<{x: number; y: number}>): Array<[number, number]> | null {
+  const stats = buildStrokeStats(points);
+  if (!stats || points.length > DIAGNOSTIC_POINTS_MAX_COUNT || Math.max(stats.width, stats.height) > DIAGNOSTIC_POINTS_MAX_SIZE) {
+    return null;
+  }
+  return points.map(point => [Math.round(point.x * 10) / 10, Math.round(point.y * 10) / 10]);
+}

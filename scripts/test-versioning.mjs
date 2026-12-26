@@ -9,6 +9,8 @@ import {
   parseChangelog,
   releaseNotes,
   renderBuildInfoTs,
+  renderChangelogTs,
+  selectChangelogForApp,
   setJsonStringField,
   setLockfileVersion,
   stampChangelog,
@@ -146,6 +148,22 @@ t('setLockfileVersion sets the root version twice, never a dependency', () => {
   assert.equal((out.match(/"version": "0.18.0"/g) ?? []).length, 2);
   assert.ok(out.includes('"name": "x",\n      "version": "0.15.0"'));
   assert.throws(() => setLockfileVersion('{"name": "other", "version": "1.0.0"}', 'textboxhelper', '0.18.0'));
+});
+
+t('selectChangelogForApp: Unreleased first unless a release, three in all', () => {
+  const rel = v => ({version: v, date: '2026-01-01', markdown: `notes ${v}`});
+  const all = [{version: 'Unreleased', date: null, markdown: 'new'}, rel('0.3.0'), rel('0.2.2'), rel('0.2.1')];
+  assert.deepEqual(selectChangelogForApp(all, {includeUnreleased: true}).map(r => r.version), ['Unreleased', '0.3.0', '0.2.2']);
+  assert.deepEqual(selectChangelogForApp(all, {includeUnreleased: false}).map(r => r.version), ['0.3.0', '0.2.2', '0.2.1']);
+  const emptyUnreleased = [{version: 'Unreleased', date: null, markdown: ''}, rel('0.3.0')];
+  assert.deepEqual(selectChangelogForApp(emptyUnreleased, {includeUnreleased: true}).map(r => r.version), ['0.3.0']);
+  assert.deepEqual(selectChangelogForApp([], {includeUnreleased: true}), []);
+});
+
+t('renderChangelogTs escapes the notes and names the total', () => {
+  const ts = renderChangelogTs([{version: '0.3.0', date: null, markdown: 'a "quoted"\nline'}], 7);
+  assert.ok(ts.includes('{version: "0.3.0", date: null, markdown: "a \\"quoted\\"\\nline"},'));
+  assert.ok(ts.includes('export const CHANGELOG_TOTAL = 7;'));
 });
 
 console.log(`versioning: ${n} groups passed`);

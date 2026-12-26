@@ -7,9 +7,10 @@ import {StyleSheet, Text, View} from 'react-native';
 import PillButton from '../../../ui/PillButton';
 import {COLORS, FONT, SPACING} from '../../../ui/theme';
 
-export function Section({title, children}: {title: string; children: React.ReactNode}): React.JSX.Element {
+/** `fill`: the section takes the room left in its column, for paged content (About's What's new). */
+export function Section({title, fill = false, children}: {title: string; fill?: boolean; children: React.ReactNode}): React.JSX.Element {
   return (
-    <View style={styles.section}>
+    <View style={[styles.section, fill && styles.fill]}>
       <Text style={styles.sectionTitle}>{title}</Text>
       {children}
     </View>
@@ -52,6 +53,9 @@ export function Stepper({
 const styles = StyleSheet.create({
   section: {
     gap: SPACING.sm,
+  },
+  fill: {
+    flex: 1,
   },
   sectionTitle: {
     fontSize: FONT.medium,

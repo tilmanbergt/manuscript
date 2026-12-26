@@ -39,11 +39,30 @@ describe('sentence splitting', () => {
     expect(splitIntoSentenceCandidates('  \n ')).toEqual([]);
   });
 
-  it('known issue: a closing quote or bracket after the sentence end starts the next sentence', () => {
+  it('keeps a closing quote or bracket right after the sentence end with its sentence (#30)', () => {
     expect(splitIntoSentenceCandidates('He said "Stop." Then he left. (It was late.) We stayed... until dawn.')).toEqual([
-      'He said "Stop.',
-      '" Then he left. (It was late.',
-      ') We stayed... until dawn.',
+      'He said "Stop."',
+      'Then he left. (It was late.)',
+      'We stayed... until dawn.',
+    ]);
+    expect(splitIntoSentenceCandidates('Sie rief »Halt!« Dann ging sie. Er sagte „Gut.“ Wir blieben lange.')).toEqual([
+      'Sie rief »Halt!«',
+      'Dann ging sie.',
+      'Er sagte „Gut.“',
+      'Wir blieben lange.',
+    ]);
+    // A quote after a space opens the next sentence.
+    expect(splitIntoSentenceCandidates('That was the end. "Next one starts here," she said.')).toEqual([
+      'That was the end.',
+      '"Next one starts here," she said.',
+    ]);
+  });
+
+  it('treats "Â" after a sentence end as a letter, not as a closing mark (#29)', () => {
+    // A stray "Â" in the closing marks hid this capital and kept the two sentences together.
+    expect(splitIntoSentenceCandidates('The day ended there.Âme and body rested well.')).toEqual([
+      'The day ended there.',
+      'Âme and body rested well.',
     ]);
   });
 });

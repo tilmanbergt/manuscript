@@ -102,6 +102,9 @@ function pushSentenceCandidate(
   candidates.push(normalized);
 }
 
+/** Marks that close a quote or a bracket: right after a sentence end they belong to that sentence. */
+const CLOSING_MARKS = /["'`)\]}»«“”‘’›‹]/;
+
 function isSentenceBoundary(text: string, index: number): boolean {
   const char = text[index];
 
@@ -129,7 +132,7 @@ function isSentenceBoundary(text: string, index: number): boolean {
   let lookaheadIndex = index + 1;
   while (
     lookaheadIndex < text.length &&
-    /[\s"'`)\]}Â»]/.test(text[lookaheadIndex] || '')
+    /\s/.test(text[lookaheadIndex] || '') || CLOSING_MARKS.test(text[lookaheadIndex] || '')
   ) {
     if (text[lookaheadIndex] === '\n') {
       return true;
@@ -210,8 +213,13 @@ export function splitIntoSentenceCandidates(text: string): string[] {
         continue;
       }
 
-      pushSentenceCandidate(candidates, trimmedParagraph.slice(cursor, index + 1));
-      cursor = index + 1;
+      let end = index + 1;
+      while (end < trimmedParagraph.length && CLOSING_MARKS.test(trimmedParagraph[end])) {
+        end += 1;
+      }
+      pushSentenceCandidate(candidates, trimmedParagraph.slice(cursor, end));
+      cursor = end;
+      index = end - 1;
     }
 
     if (cursor < trimmedParagraph.length) {

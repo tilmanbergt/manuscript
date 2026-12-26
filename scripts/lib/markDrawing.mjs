@@ -344,7 +344,8 @@ const MARKS = {
   /**
    * Tagged handwriting: the words in a handwriting face, with the circled number left of them.
    * `lasso`: the dashed lasso around the words alone (not the textbox, not the mark), with
-   * "lasso only this" beside it unless `lasso` is 'plain'.
+   * "lasso only this" beside it unless `lasso` is 'plain'. `brackets` ('+' | 'circle'): the
+   * words in [ ] with the sign left of them instead of a lasso.
    */
   write(m, c) {
     const x = m.x ?? (c.anchor ? c.anchor.x + 40 : c.textX), y = m.y;
@@ -352,6 +353,26 @@ const MARKS = {
     const w = advance(hand, m.text, HAND_SIZE);
     const path = glyphPath(hand, m.text, x, y, HAND_SIZE);
     let svg = `<path d="${path}" fill="#000"/>`;
+    if (m.brackets) {
+      // Text in brackets: [ and ] around the words, the sign left of [ (+ or a circle), and the
+      // plugin's answer: the pin beside +, the number in the circle.
+      const top = y - HAND_SIZE * 0.85, bottom = y + HAND_SIZE * 0.3, hook = 12;
+      const ox = x - 14, cx = x + w + 14;
+      svg += pen([[ox + hook, top], [ox, top + 1], [ox + 1, bottom], [ox + hook, bottom - 1]], c);
+      svg += pen([[cx - hook, top + 1], [cx, top], [cx - 1, bottom - 1], [cx - hook, bottom]], c);
+      const sx = ox - 34, sy = (top + bottom) / 2;
+      if (m.brackets === '+') {
+        svg += pen([[sx - 11, sy], [sx + 11, sy + 1]], c) + pen([[sx, sy - 11], [sx + 1, sy + 11]], c);
+        if (!c.icon) svg += `<circle cx="${fmt(sx - 30)}" cy="${fmt(sy)}" r="7" fill="${TOOL}"/>`;
+      } else {
+        const ring = [];
+        for (let k = 0; k <= 16; k++) ring.push([sx + 16 * Math.cos((k / 16) * 2 * Math.PI), sy + 16 * Math.sin((k / 16) * 2 * Math.PI)]);
+        svg += pen(ring, c);
+        if (m.number) svg += numberIn(c, m.number, sx, sy);
+      }
+      c.handRight = Math.max(c.handRight ?? 0, cx);
+      return svg;
+    }
     if (m.number) {
       const r = 15;
       svg += `<circle cx="${fmt(x - r - 10)}" cy="${fmt(y - 12)}" r="${r}" fill="none" stroke="${TOOL}" stroke-width="2"/>`;

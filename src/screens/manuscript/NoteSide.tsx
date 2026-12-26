@@ -18,7 +18,7 @@ import type {Rect} from '../../domain/textboxModel';
 import PageMap from '../../ui/PageMap';
 import PillButton from '../../ui/PillButton';
 import {COLORS, FONT, RADII, SPACING} from '../../ui/theme';
-import {Handwriting} from './ChangeSide';
+import {Handwriting} from './review/panel/Handwriting';
 
 interface Props {
   entry: NoteEntry;
@@ -67,7 +67,7 @@ export default function NoteSide({
         <Text style={styles.title}>{noteRowTitle(row)}</Text>
         <Text style={styles.meta}>{`Page ${entry.page + 1}${comment && row.note.done ? ' · done' : ''}`}</Text>
       </View>
-      <Handwriting key={`${row.id}:${row.pictureUri ?? 'strokes'}`} view={{id: row.id, kind: row.kind, number: null, pictureUri: row.pictureUri}} />
+      <Handwriting key={`${row.id}:${row.pictureUri ?? 'strokes'}`} view={{id: row.id, kind: row.kind, number: null, pictureUri: row.pictureUri}} editing={comment && editing} />
       {comment ? (
         <ReadAs penState={penState} busy={busy} editing={editing} onEditing={onEditing} onRead={onRead} onSaveText={onSaveText} />
       ) : null}

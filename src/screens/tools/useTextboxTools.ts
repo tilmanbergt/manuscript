@@ -7,7 +7,7 @@ import {useCallback, useEffect, useState} from 'react';
 import {getTextboxActionPreview, performTextboxAction} from '../../actions/textboxEdits';
 import {ACTION_ORDER, ACTION_PROGRESS_LABELS, type TextboxActionKind} from '../../domain/textboxActionKinds';
 import type {TextboxActionPreview} from '../../domain/textboxEditPlan';
-import {fileNameOf, userMessage} from '../../domain/userMessage';
+import {userMessage, withBackup} from '../../domain/userMessage';
 import type {FrameStatus} from '../../ui/ScreenFrame';
 import {useBusyAction} from '../../ui/useBusyAction';
 
@@ -72,7 +72,7 @@ export function useTextboxTools(): TextboxTools {
   );
 
   const run = useCallback(
-    (kind: TextboxActionKind, onDone: (message: string, backupPath: string) => void) =>
+    (kind: TextboxActionKind, onDone: (message: string, backupPath: string | null) => void) =>
       runBusy(ACTION_PROGRESS_LABELS[kind], report => performTextboxAction(kind, {onProgress: update => report(update.message)}), {
         fallback: 'The action could not be applied.',
         log: `[TextboxTools] action failed ${kind}`,
@@ -87,7 +87,7 @@ export function useTextboxTools(): TextboxTools {
     }
     run(action, (message, backupPath) => {
       setApplied(true);
-      setStatus({text: backupPath ? `${message} Backup: ${fileNameOf(backupPath)}` : message});
+      setStatus({text: withBackup(message, backupPath)});
     });
   }, [action, applied, busy, run, setStatus]);
 

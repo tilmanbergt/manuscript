@@ -46,6 +46,7 @@ class TextboxMetricsModule(
         putInt("requestedWidth", measurement.width)
         putDouble("requestedFontSize", measurement.fontSize.toDouble())
         putBoolean("includePad", measurement.includePad)
+        putBoolean("subpixelText", measurement.subpixelText)
         putString("fontPath", measurement.fontPath)
         putString("typefaceStatus", measurement.typefaceStatus)
         putInt("layoutHeight", layout.height)
@@ -139,6 +140,7 @@ class TextboxMetricsModule(
         putInt("requestedWidth", measurement.width)
         putDouble("requestedFontSize", measurement.fontSize.toDouble())
         putBoolean("includePad", measurement.includePad)
+        putBoolean("subpixelText", measurement.subpixelText)
         putString("fontPath", measurement.fontPath)
         putString("typefaceStatus", measurement.typefaceStatus)
         putInt("layoutHeight", layout.height)
@@ -161,6 +163,7 @@ class TextboxMetricsModule(
     val width: Int,
     val fontSize: Float,
     val includePad: Boolean,
+    val subpixelText: Boolean,
     val fontPath: String?,
     val typefaceStatus: String,
     val layout: StaticLayout,
@@ -183,6 +186,9 @@ class TextboxMetricsModule(
     } else {
       true
     }
+    // Fractional letter widths instead of whole pixels; which one wraps like NOTE is a setting
+    // (Settings → Calibration, issue #107).
+    val subpixelText = options.hasKey("subpixelText") && options.getBoolean("subpixelText")
     val fontPath = if (options.hasKey("fontPath") && !options.isNull("fontPath")) {
       options.getString("fontPath")
     } else {
@@ -205,6 +211,7 @@ class TextboxMetricsModule(
     val typefaceResult = loadTypeface(fontPath, fontFallbackPaths)
     val paint = TextPaint().apply {
       isAntiAlias = true
+      isSubpixelText = subpixelText
       textSize = fontSize
       typeface = typefaceResult.typeface
     }
@@ -242,6 +249,7 @@ class TextboxMetricsModule(
       width = width,
       fontSize = fontSize,
       includePad = includePad,
+      subpixelText = subpixelText,
       fontPath = fontPath,
       typefaceStatus = typefaceResult.status,
       layout = layout,
@@ -301,6 +309,46 @@ class TextboxMetricsModule(
       TypefaceResult(Typeface.createFromFile(file), "ok")
     } catch (error: Throwable) {
       TypefaceResult(null, "${error.javaClass.simpleName}: ${error.message}")
+    }
+  }
+
+  /**
+   * Cuts a rectangle out of a PNG into a new PNG (technical-design-bracket-text.md §8): the page
+   * picture NOTE made, cut to one text in brackets. The rectangle is clamped to the picture.
+   * Resolves the written size, or rejects when the picture can't be read or the cut is empty.
+   */
+  @ReactMethod
+  fun cropPng(source: String, target: String, left: Double, top: Double, width: Double, height: Double, promise: Promise) {
+    try {
+      val bitmap = android.graphics.BitmapFactory.decodeFile(source)
+      if (bitmap == null) {
+        promise.reject("CROP_READ", "picture not readable: $source")
+        return
+      }
+      val x = left.toInt().coerceIn(0, bitmap.width - 1)
+      val y = top.toInt().coerceIn(0, bitmap.height - 1)
+      val w = min(width.toInt(), bitmap.width - x)
+      val h = min(height.toInt(), bitmap.height - y)
+      if (w <= 0 || h <= 0) {
+        bitmap.recycle()
+        promise.reject("CROP_EMPTY", "nothing to cut")
+        return
+      }
+      val cut = android.graphics.Bitmap.createBitmap(bitmap, x, y, w, h)
+      File(target).parentFile?.mkdirs()
+      java.io.FileOutputStream(target).use { out ->
+        cut.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+      }
+      if (cut !== bitmap) {
+        cut.recycle()
+      }
+      bitmap.recycle()
+      promise.resolve(Arguments.createMap().apply {
+        putInt("width", w)
+        putInt("height", h)
+      })
+    } catch (error: Throwable) {
+      promise.reject("CROP_FAILED", error.message ?: error.toString(), error)
     }
   }
 }

@@ -1,5 +1,4 @@
-import type {Element, TextBox} from 'sn-plugin-lib';
-import {createOutlineBackupPayload} from '../domain/backupPayload';
+import type {Element} from 'sn-plugin-lib';
 import {pieceTag} from '../domain/blockTag';
 import {
   blocksInScope,
@@ -12,45 +11,31 @@ import {
   type CleanupBox,
 } from '../domain/cleanupLayout';
 import {styleForLevel, type LevelStyle} from '../domain/importSettings';
-import {layoutAside, type Placement} from '../domain/outlineLayout';
+import type {Placement} from '../domain/outlineLayout';
 import type {OutlineBlock} from '../domain/outlineModel';
 import type {PlannedOrder} from '../domain/outlinePlan';
 import {startsPage, textArea} from '../domain/pageLayout';
-import {isPenEditDecoration} from '../domain/penEditTags';
 import {plural} from '../domain/plural';
 import {isNormalTextElement} from '../domain/textboxEditPlan';
-import {planTakeover, takeoverNote} from '../domain/noteTitlesPlan';
-import {ELEMENT_TYPE_TITLE, type PageElementData, type Rect, type TextboxData} from '../domain/textboxModel';
-import {writeBackupFile} from '../storage/backupFile';
+import {takeoverNote} from '../domain/noteTitlesPlan';
+import type {Rect, TextboxData} from '../domain/textboxModel';
 import {getSettings} from '../storage/settingsFile';
-import {deletePageElements, modifyPageElements, readPageElements, readNotePageCount, readPageSizeForDiagnostics, saveNote} from '../supernote/noteElements';
-import {recycleElements} from '../supernote/sdkElements';
-import {rememberWrittenPages} from './manuscriptCache';
-import {
-  appendNotePages,
-  insertNotePages,
-  insertTextboxesIntoFile,
-  removeNotePages,
-  textboxStyle,
-  type StyledTextboxInsert,
-} from '../supernote/noteTextInsertion';
+import {readPageSizeForDiagnostics} from '../supernote/noteElements';
+import {textboxStyle, type StyledTextboxInsert} from '../supernote/noteTextInsertion';
 import {measureTextboxHeight} from '../supernote/textboxMetrics';
-import type {RebuildBlocker, ReviewPages} from './outlineApply';
-import {syncTitles, takeOverTitles, unwrittenMarked} from './titleSync';
-import {ASIDE_DIVIDER_KEY, asideDividerBlock, asideDividerInsert} from './asideArea';
+import {rewritePages, type TextElement} from './pageRewrite';
+import {hasLooseHandwriting, readTouchedPages, type RebuildBlocker, type ReviewPages} from './rewriteCheck';
 
 /**
  * Clean up layout (technical-design-settings-layout-files.md §2): the whole note or one linked
  * file laid out again — every block in the page layout's text area, in the style of its kind and
  * level, a new page before each file and before headings set to break; blocks too tall for the
- * text area cut into pieces, pieces cut before joined first. It takes the Outline's other planned
- * changes along (order, levels, set aside, delete). For a file, pages are inserted or removed
+ * text area cut into pieces, pieces cut before joined first. A clean up is planned on its own
+ * (`useOutline` makes it replace any other change). For a file, pages are inserted or removed
  * before the next file, so the files after it don't move; pages left without text are removed
- * unless they hold handwriting, which stays where it is. One backup, one save before, our titles
+ * unless they hold handwriting, which stays where it is. One backup (when Settings asks for backups), one save before, our titles
  * put right afterwards.
  */
-
-type TextElement = Element & {textBox: TextBox};
 
 /** One block of its file (with the pieces cut from it) and the textboxes it becomes. */
 type CleanupGroup = {
@@ -62,7 +47,7 @@ type CleanupGroup = {
 
 export type CleanupCheck = {
   kind: 'cleanup';
-  /** The pages it lays out (and those losing a set-aside or deleted block). */
+  /** The pages it lays out. */
   pages: number[];
   blockers: RebuildBlocker[];
   groups: CleanupGroup[];
@@ -92,9 +77,7 @@ function styleOf(block: OutlineBlock): LevelStyle | null {
 
 /** What is on a page besides the scope's textboxes: handwriting, other textboxes. */
 function pageContents(elements: Element[], scoped: Set<number>) {
-  const loose = elements.some(
-    element => !isNormalTextElement(element) && !isPenEditDecoration(element) && element.type !== ELEMENT_TYPE_TITLE,
-  );
+  const loose = hasLooseHandwriting(elements);
   const otherText = elements.some(element => isNormalTextElement(element) && !scoped.has(element.numInPage));
   return {loose, otherText};
 }
@@ -135,21 +118,8 @@ export async function checkCleanup(
     });
   }
 
-  // Changes planned outside a file's clean up would be lost: they go first.
-  const inScope = new Set([...scoped, ...planned.aside, ...planned.deleted].map(block => block.key));
-  const outside = [...planned.marks.keys()].find(key => !inScope.has(key));
-  if (outside) {
-    blockers.push({
-      page: original.get(outside)?.page ?? range.first,
-      kind: 'plan',
-      reason: 'a change is planned outside this file: apply it first, then clean up',
-    });
-  }
-
   // Each page once: what else is on it.
-  const rangePages = Array.from({length: range.last - range.first + 1}, (_, index) => range.first + index);
-  const removedPages = [...planned.aside, ...planned.deleted].map(block => block.page);
-  const pages = [...new Set([...rangePages, ...removedPages])].sort((a, b) => a - b);
+  const pages = Array.from({length: range.last - range.first + 1}, (_, index) => range.first + index);
   const scopedByPage = new Map<number, Set<number>>();
   for (const block of scoped) {
     const at = original.get(block.key) ?? block;
@@ -157,33 +127,18 @@ export async function checkCleanup(
   }
   const handwriting: number[] = [];
   const keep = new Set<number>();
-  let takeover = 0;
-  for (const page of pages) {
-    if (review.unread.includes(page)) {
-      blockers.push({page, kind: 'unread', reason: 'not read in the Review yet: read it first, so no edits are lost'});
-      continue;
+  const read = await readTouchedPages(notePath, pages, review, (page, elements) => {
+    const contents = pageContents(elements, scopedByPage.get(page) ?? new Set());
+    if (contents.loose) {
+      handwriting.push(page);
     }
-    const pending = review.pendingByPage.get(page) ?? 0;
-    if (pending > 0) {
-      blockers.push({page, kind: 'edits', reason: `${plural(pending, 'edit')} waiting: apply or drop them first`});
+    if (contents.loose || contents.otherText) {
+      keep.add(page);
     }
-    const elements = await readPageElements(notePath, page);
-    try {
-      takeover += planTakeover(elements as unknown as PageElementData[], new Date()).titles.length;
-      if (!rangePages.includes(page)) {
-        continue;
-      }
-      const contents = pageContents(elements, scopedByPage.get(page) ?? new Set());
-      if (contents.loose) {
-        handwriting.push(page);
-      }
-      if (contents.loose || contents.otherText) {
-        keep.add(page);
-      }
-    } finally {
-      await recycleElements(elements);
-    }
-  }
+    return null;
+  });
+  blockers.push(...read.blockers);
+  const takeover = read.takeover;
 
   // The new textboxes: pieces joined, styled, measured, cut to fit.
   const groups: CleanupGroup[] = [];
@@ -222,7 +177,7 @@ export async function checkCleanup(
     );
   }
   const {placements, pageCount: filled} = layoutCleanup(boxes, area, range.first);
-  const removable = rangePages.filter(page => page >= range.first + filled && !keep.has(page));
+  const removable = pages.filter(page => page >= range.first + filled && !keep.has(page));
   const note = [
     split > 0 ? `${plural(split, 'long paragraph')} cut to fit` : null,
     joined > 0 ? `${plural(joined, 'cut paragraph')} joined again` : null,
@@ -257,193 +212,79 @@ export async function applyCleanup(
   notePath: string,
   pageCount: number,
   blocks: OutlineBlock[],
-  planned: PlannedOrder,
   check: CleanupCheck,
   onProgress: (message: string) => void,
-): Promise<{message: string; backupPath: string}> {
+): Promise<{message: string; backupPath: string | null}> {
   if (check.blockers.length > 0) {
     throw new Error('Something on these pages is in the way of the clean up.');
   }
   const original = new Map(blocks.map(block => [block.key, block]));
-  const touched = [...check.groups.flatMap(group => group.blocks), ...planned.aside, ...planned.deleted].map(
-    block => original.get(block.key) ?? block,
+  const at = (block: OutlineBlock) => original.get(block.key) ?? block;
+  const extra = Math.max(0, check.pageCount - (check.range.last - check.range.first + 1));
+
+  const {backupPath} = await rewritePages(
+    notePath,
+    pageCount,
+    {
+      reason: 'cleaning up the layout',
+      pages: check.pages,
+      blocks: check.groups.flatMap(group => group.blocks).map(at),
+      // Pages added after the range, so the files after it don't move.
+      insert: {at: check.range.last + 1, count: extra},
+      edits: (found, {now}) => {
+        const modify = new Map<number, Element[]>();
+        const remove = new Map<number, number[]>();
+        const inserts = new Map<number, StyledTextboxInsert[]>();
+        const add = <T>(map: Map<number, T[]>, page: number, item: T) => map.set(page, [...(map.get(page) ?? []), item]);
+        for (const group of check.groups) {
+          const head = at(group.blocks[0]);
+          const element = found.get(head.key) as TextElement;
+          const place = check.placements.get(group.pieces[0].id) as Placement;
+          // One block that stays one textbox on its page is changed in place.
+          if (group.blocks.length === 1 && group.pieces.length === 1 && place.page === head.page) {
+            const style = styled(element, group.style);
+            add(modify, head.page, {
+              ...element,
+              textBox: {
+                ...element.textBox,
+                textContentFull: group.pieces[0].text,
+                fontSize: style.fontSize,
+                textBold: style.textBold,
+                fontPath: style.fontPath,
+                textRect: place.rect,
+              },
+            } as Element);
+            continue;
+          }
+          for (const block of group.blocks) {
+            add(remove, at(block).page, (found.get(block.key) as TextElement).numInPage);
+          }
+          const userData = typeof element.userData === 'string' ? element.userData : null;
+          group.pieces.forEach((piece, index) => {
+            const target = check.placements.get(piece.id) as Placement;
+            add(inserts, target.page, {
+              text: piece.text,
+              rect: target.rect,
+              userData: pieceTag(userData, index, now),
+              style: styled(element, group.style),
+            });
+          });
+        }
+        return {modify, remove, inserts};
+      },
+      remove: check.removable,
+      // Our titles follow the dividers and headings on every page from the first one laid out.
+      titles: ({pageCount: count}) =>
+        Array.from({length: Math.max(0, count - check.range.first)}, (_, index) => check.range.first + index),
+    },
+    onProgress,
   );
 
-  onProgress('Saving the note…');
-  await saveNote('cleaning up the layout');
-
-  const read = new Map<number, Element[]>();
-  try {
-    onProgress('Reading the pages again…');
-    for (const page of check.pages) {
-      read.set(page, await readPageElements(notePath, page));
-    }
-    const elementOf = new Map<string, TextElement>();
-    for (const block of touched) {
-      const element = (read.get(block.page) ?? []).find(
-        item =>
-          isNormalTextElement(item) &&
-          item.numInPage === block.numInPage &&
-          (item.textBox.textContentFull ?? '').trim() === block.text,
-      ) as TextElement | undefined;
-      if (!element) {
-        throw new Error(`A textbox on page ${block.page + 1} changed since the outline was read. Read it again.`);
-      }
-      elementOf.set(block.key, element);
-    }
-
-    // NOTE titles of others become ours: the covered textboxes carry the mark from here on.
-    const now = new Date();
-    const takeover = takeOverTitles(read, now);
-
-    onProgress('Writing the backup…');
-    const {backupPath} = await writeBackupFile(
-      createOutlineBackupPayload(
-        notePath,
-        check.pages.map(page => ({page, textboxes: (read.get(page) ?? []).filter(isNormalTextElement)})),
-        takeover.backup,
-      ),
-    );
-
-    const oldCount = check.range.last - check.range.first + 1;
-    const extra = Math.max(0, check.pageCount - oldCount);
-    if (extra > 0) {
-      onProgress(`Adding ${plural(extra, 'page')}…`);
-      await insertNotePages(notePath, check.range.last + 1, extra);
-    }
-
-    // Per page: new places and styles first, then removals; new textboxes last.
-    const modified = new Map<number, Element[]>();
-    const gone = new Map<number, number[]>();
-    const inserts = new Map<number, StyledTextboxInsert[]>();
-    const add = <T>(map: Map<number, T[]>, page: number, item: T) => map.set(page, [...(map.get(page) ?? []), item]);
-    for (const group of check.groups) {
-      const head = original.get(group.blocks[0].key) ?? group.blocks[0];
-      const element = elementOf.get(head.key) as TextElement;
-      const place = check.placements.get(group.pieces[0].id) as Placement;
-      if (group.blocks.length === 1 && group.pieces.length === 1 && place.page === head.page) {
-        const style = styled(element, group.style);
-        add(modified, head.page, {
-          ...element,
-          textBox: {
-            ...element.textBox,
-            textContentFull: group.pieces[0].text,
-            fontSize: style.fontSize,
-            textBold: style.textBold,
-            fontPath: style.fontPath,
-            textRect: place.rect,
-          },
-        } as Element);
-        continue;
-      }
-      for (const block of group.blocks) {
-        const at = original.get(block.key) ?? block;
-        add(gone, at.page, (elementOf.get(block.key) as TextElement).numInPage);
-      }
-      const userData = typeof element.userData === 'string' ? element.userData : null;
-      group.pieces.forEach((piece, index) => {
-        const target = check.placements.get(piece.id) as Placement;
-        add(inserts, target.page, {
-          text: piece.text,
-          rect: target.rect,
-          userData: pieceTag(userData, index, now),
-          style: styled(element, group.style),
-        });
-      });
-    }
-    for (const block of planned.deleted) {
-      const at = original.get(block.key) ?? block;
-      add(gone, at.page, (elementOf.get(block.key) as TextElement).numInPage);
-    }
-    // Set-aside blocks go onto new pages at the end of the note, under a new divider when the
-    // note has no aside area yet (technical-design-aside-area.md §3.4).
-    const lastPage = pageCount + extra - 1;
-    const divider =
-      planned.aside.length > 0 && !blocks.some(block => block.aside) ? await asideDividerBlock(check.area) : null;
-    const aside = layoutAside(
-      [...(divider ? [divider] : []), ...planned.aside.map(block => original.get(block.key) ?? block)],
-      {top: check.area.top, bottom: check.area.bottom},
-      lastPage,
-    );
-    const dividerPlace = aside.get(ASIDE_DIVIDER_KEY);
-    if (dividerPlace) {
-      add(inserts, dividerPlace.page, asideDividerInsert(dividerPlace));
-    }
-    for (const block of planned.aside) {
-      const at = original.get(block.key) ?? block;
-      const element = elementOf.get(block.key) as TextElement;
-      add(gone, at.page, element.numInPage);
-      const place = aside.get(block.key) as Placement;
-      add(inserts, place.page, {
-        text: element.textBox.textContentFull ?? '',
-        rect: place.rect,
-        userData: typeof element.userData === 'string' ? element.userData : null,
-        style: textboxStyle(element.textBox as TextboxData),
-      });
-    }
-    const asidePages = Math.max(0, ...[...aside.values()].map(place => place.page - lastPage));
-    if (asidePages > 0) {
-      await appendNotePages(notePath, lastPage + 1, asidePages);
-    }
-    // The new pages get only textboxes written here: shown as done in the Review, checked first
-    // (technical-design-review-speed.md §5).
-    await rememberNewPages(notePath, [
-      ...Array.from({length: extra}, (_, n) => check.range.last + 1 + n),
-      ...Array.from({length: asidePages}, (_, n) => lastPage + 1 + n),
-    ]);
-
-    for (const page of check.pages) {
-      onProgress(`Changing page ${page + 1}…`);
-      const changes = modified.get(page) ?? [];
-      const removals = gone.get(page) ?? [];
-      const written = new Set([...changes.map(element => element.numInPage), ...removals]);
-      await modifyPageElements(notePath, page, [...changes, ...unwrittenMarked(takeover, page, written)]);
-      await deletePageElements(notePath, page, [...removals, ...(takeover.pages.get(page)?.titles ?? [])]);
-    }
-    for (const [page, items] of [...inserts].sort((a, b) => a[0] - b[0])) {
-      onProgress(`Writing page ${page + 1}…`);
-      await insertTextboxesIntoFile(notePath, page, items);
-    }
-    if (check.removable.length > 0) {
-      onProgress(`Removing ${plural(check.removable.length, 'empty page')}…`);
-      await removeNotePages(notePath, check.removable);
-    }
-
-    // Our titles follow the dividers and headings on every page from the first one laid out.
-    const finalCount = pageCount + extra + asidePages - check.removable.length;
-    try {
-      await syncTitles(
-        notePath,
-        Array.from({length: Math.max(0, finalCount - check.range.first)}, (_, index) => check.range.first + index),
-      );
-    } catch (error) {
-      console.warn('[CleanupApply] titles not synced', String(error));
-    }
-
-    const textboxes = check.groups.reduce((sum, group) => sum + group.pieces.length, 0);
-    return {
-      message: `Laid out ${plural(textboxes, 'textbox', 'textboxes')} on ${plural(check.pageCount, 'page')}${
-        check.removable.length > 0 ? `, ${plural(check.removable.length, 'empty page')} removed` : ''
-      }${planned.aside.length > 0 ? `, ${planned.aside.length} set aside` : ''}${
-        planned.deleted.length > 0 ? `, ${planned.deleted.length} deleted` : ''
-      }.`,
-      backupPath,
-    };
-  } finally {
-    for (const elements of read.values()) {
-      await recycleElements(elements);
-    }
-  }
-}
-
-/** Remembers the pages this apply added for the Review; a failure here only costs that. */
-async function rememberNewPages(notePath: string, pages: number[]): Promise<void> {
-  if (pages.length === 0) {
-    return;
-  }
-  try {
-    rememberWrittenPages(notePath, await readNotePageCount(notePath), pages);
-  } catch (error) {
-    console.warn('[Manuscript] new pages not remembered', String(error));
-  }
+  const textboxes = check.groups.reduce((sum, group) => sum + group.pieces.length, 0);
+  return {
+    message: `Laid out ${plural(textboxes, 'textbox', 'textboxes')} on ${plural(check.pageCount, 'page')}${
+      check.removable.length > 0 ? `, ${plural(check.removable.length, 'empty page')} removed` : ''
+    }.`,
+    backupPath,
+  };
 }

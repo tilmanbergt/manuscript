@@ -97,6 +97,14 @@ export function createTextboxMeasurer(
     if (!measurement) {
       return null;
     }
+    // Where the plugin wrapped the text, so a mark that hit a word in another line than NOTE's can
+    // be traced in Write Diagnostic Data (issue #107): per line its start, end and width.
+    logEditMarker('measuredLines', {
+      textboxNumInPage: textbox.numInPage,
+      requestedWidth: measurement.requestedWidth,
+      subpixelText: measurement.subpixelText ?? null,
+      lines: measurement.lines.map(line => [line.start, line.end, Math.round(line.width * 10) / 10]),
+    });
     const fontReadable = !isDefaultTypefaceStatus(measurement.typefaceStatus);
     const fontName = fontFileName(fontPath || NOTE_SYSTEM_FONT_PATH);
     if (!fontReadable) {

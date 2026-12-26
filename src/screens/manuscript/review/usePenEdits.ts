@@ -11,7 +11,8 @@ import {
   setPenEditEdges,
   startSelectMark,
 } from '../../../actions/penEditReview';
-import {nudgeShift} from '../../../domain/edgeShift';
+import {nudgeShift, type EdgeShift} from '../../../domain/edgeShift';
+import {isBeingRead, mergeCheckedStates, reportedState} from '../../../domain/penTextStates';
 import {readPages as readPageList, type PageReview} from '../../../domain/manuscriptPages';
 import type {PenTextState} from '../../../domain/markerTypes';
 import type {FrameStatus} from '../../../ui/ScreenFrame';
@@ -28,6 +29,8 @@ export interface PenEdits {
   correct: (id: string, text: string | null) => void;
   /** Moves one of a pen edit's edges by `delta` characters. */
   nudge: (id: string, edge: number, delta: number) => void;
+  /** Stores the nudges still waiting to be stored, now. */
+  flushEdges: () => void;
   selectMark: (id: string, onDone: () => void) => void;
   readNote: (id: string, page: number) => void;
 }
@@ -36,13 +39,12 @@ type Options = {
   analyses: Record<number, PageReview>;
   loading: boolean;
   busy: boolean;
-  applied: boolean;
   setStatus: (status: FrameStatus | null) => void;
   /** Stops the background checks (before Select mark closes the card). */
   stop: () => Promise<void>;
 };
 
-export function usePenEdits({analyses, loading, busy, applied, setStatus, stop}: Options): PenEdits {
+export function usePenEdits({analyses, loading, busy, setStatus, stop}: Options): PenEdits {
   const [penStates, setPenStates] = useState<Record<string, PenTextState>>({});
   const [selectedPenId, setSelectedPenId] = useState<string | null>(null);
 
@@ -51,15 +53,7 @@ export function usePenEdits({analyses, loading, busy, applied, setStatus, stop}:
   }, []);
 
   const mergeChecked = useCallback((states: Record<string, PenTextState>) => {
-    setPenStates(current => {
-      const next = {...current};
-      Object.entries(states).forEach(([id, state]) => {
-        if (next[id]?.status !== 'recognizing') {
-          next[id] = state;
-        }
-      });
-      return next;
-    });
+    setPenStates(current => mergeCheckedStates(current, states));
   }, []);
 
   const updatePenState = useCallback(
@@ -87,7 +81,22 @@ export function usePenEdits({analyses, loading, busy, applied, setStatus, stop}:
   const [notesToRead, setNotesToRead] = useState<Map<string, number>>(new Map());
   const recognizable = useMemo(() => new Map([...notesToRead, ...penPages]), [notesToRead, penPages]);
   const penOrder = useMemo(() => [...recognizable.keys()], [recognizable]);
-  usePenRecognitionQueue(penOrder, selectedPenId, penStates, recognizable, busy || loading, updatePenState);
+  // Corrections typed while their text was still being read: they win over the recognition's report.
+  const correctedMeanwhile = useRef(new Set<string>());
+  const reportRecognition = useCallback(
+    (id: string, state: PenTextState) => {
+      if (state.keptEarlier) {
+        setStatus({text: 'Could not read it again: the earlier text stays.'});
+      }
+      const meanwhile = correctedMeanwhile.current.has(id);
+      if (!isBeingRead(state)) {
+        correctedMeanwhile.current.delete(id);
+      }
+      setPenStates(current => ({...current, [id]: reportedState(current[id], state, meanwhile)}));
+    },
+    [setStatus],
+  );
+  usePenRecognitionQueue(penOrder, selectedPenId, penStates, recognizable, busy || loading, reportRecognition);
   const readNote = useCallback((id: string, page: number) => {
     setNotesToRead(current => new Map([...current, [id, page]]));
     setPenStates(current => (current[id] ? {...current, [id]: {...current[id], status: 'waiting', text: '', correctedText: current[id].correctedText}} : current));
@@ -120,43 +129,64 @@ export function usePenEdits({analyses, loading, busy, applied, setStatus, stop}:
       const current = penStates[id];
       if (current) {
         const correctedText = text === null ? null : text.trim();
+        if (isBeingRead(current)) {
+          correctedMeanwhile.current.add(id);
+        }
         store(id, () => setPenEditCorrection(id, correctedText), {...current, correctedText});
       }
     },
     [penStates, store],
   );
 
-  // A pen edit's nudges are stored once the taps stop (they come in runs).
-  const edgeWrites = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  useEffect(() => {
+  // A pen edit's nudges are stored once the taps stop (they come in runs), and at once when Adjust…
+  // ends or the card closes, so no nudge is lost.
+  const edgeWrites = useRef(new Map<string, {timer: ReturnType<typeof setTimeout>; edges: EdgeShift}>());
+  const storeEdges = useCallback(
+    (id: string, edges: EdgeShift) => {
+      setPenEditEdges(id, edges).catch(error => {
+        console.warn('[Manuscript] edges not stored', String(error));
+        setStatus({kind: 'error', text: 'The moved edge could not be stored; it applies only now.'});
+      });
+    },
+    [setStatus],
+  );
+  const flushEdges = useCallback(() => {
     const writes = edgeWrites.current;
-    return () => writes.forEach(timer => clearTimeout(timer));
-  }, []);
+    writes.forEach(({timer, edges}, id) => {
+      clearTimeout(timer);
+      storeEdges(id, edges);
+    });
+    writes.clear();
+  }, [storeEdges]);
+  const flushRef = useRef(flushEdges);
+  flushRef.current = flushEdges;
+  useEffect(() => () => flushRef.current(), []);
 
+  // Several nudges in one go (Adjust…'s Cancel takes them all back) each build on the last.
+  const latest = useRef(penStates);
+  latest.current = penStates;
   const nudge = useCallback(
     (id: string, edge: number, delta: number) => {
-      const current = penStates[id];
-      if (busy || applied || !current) {
+      const current = latest.current[id];
+      if (busy || !current) {
         return;
       }
       const edges = nudgeShift(current.edges, edge, delta);
+      latest.current = {...latest.current, [id]: {...current, edges}};
       updatePenState(id, {...current, edges});
       const pending = edgeWrites.current.get(id);
       if (pending) {
-        clearTimeout(pending);
+        clearTimeout(pending.timer);
       }
-      edgeWrites.current.set(
-        id,
-        setTimeout(() => {
+      edgeWrites.current.set(id, {
+        edges,
+        timer: setTimeout(() => {
           edgeWrites.current.delete(id);
-          setPenEditEdges(id, edges).catch(error => {
-            console.warn('[Manuscript] edges not stored', String(error));
-            setStatus({kind: 'error', text: 'The moved edge could not be stored; it applies only now.'});
-          });
+          storeEdges(id, edges);
         }, 500),
-      );
+      });
     },
-    [applied, busy, penStates, setStatus, updatePenState],
+    [busy, storeEdges, updatePenState],
   );
 
   const selectMark = useCallback(
@@ -183,6 +213,7 @@ export function usePenEdits({analyses, loading, busy, applied, setStatus, stop}:
     recognizeAgain,
     correct,
     nudge,
+    flushEdges,
     selectMark,
     readNote,
   };

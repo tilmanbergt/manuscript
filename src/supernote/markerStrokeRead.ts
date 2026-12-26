@@ -3,6 +3,7 @@ import {
   buildRecognizeRect,
   buildStrokeStats,
   buildStrokeStatsFromRect,
+  diagnosticPoints,
   inflateStrokeStatsBounds,
   isStraightLineGeometryElement,
 } from '../domain/markerStrokes';
@@ -79,6 +80,8 @@ async function logRawStrokePoints(element: Element): Promise<void> {
     markerUuid: element.uuid,
     markerNumInPage: element.numInPage,
     pointCount: rawPoints.length,
+    // Small strokes (marks) keep their points, so a misread mark can be replayed in a test.
+    points: diagnosticPoints(rawPoints),
     stats: rawStats
       ? {
           rect: roundRect(rawStats.rect),

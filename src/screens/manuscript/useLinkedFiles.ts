@@ -241,7 +241,7 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
           setAdded(true);
           return `${result.message} ${
             ordered
-              ? 'Open Manuscript again to move them to their place (Outline: the file, ↑ Up or Move before…); Update then writes index.txt.'
+              ? 'Move them to their place with the lasso, then open Manuscript again; Update then writes index.txt.'
               : 'Open Manuscript again to see them.'
           }`;
         },

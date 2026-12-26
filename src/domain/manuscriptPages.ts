@@ -1,11 +1,11 @@
 import type {
-  ChangeHunk,
   EditMarkerApplyPlan,
   EditMarkerPreview,
-  RecognizedEditOperation,
+  ReviewChange,
 } from './markerTypes';
 import type {ToDecideItem} from './marks/toDecide';
-import {assembleMarkerPreview} from './markerAssembly';
+import {assembleMarkerPreview} from './marks/assemble';
+import {changeLabel} from './marks/kinds';
 import type {NoteRow} from './notes/noteRows';
 
 /**
@@ -24,8 +24,7 @@ export type PageReview =
 export type ManuscriptEntry = {
   key: string;
   page: number;
-  hunk: ChangeHunk;
-  operation: RecognizedEditOperation;
+  change: ReviewChange;
 };
 
 /** One item of To decide in the card's list, with the page it is on. */
@@ -65,12 +64,8 @@ export function combinePages(pages: Record<number, PageReview>): ManuscriptView 
       continue;
     }
     const {preview} = review;
-    const operations = new Map(preview.operations.map(operation => [operation.id, operation]));
-    preview.hunks.forEach(hunk => {
-      const operation = operations.get(hunk.operationId);
-      if (operation) {
-        view.entries.push({key: entryKey(page, hunk.operationId), page, hunk, operation});
-      }
+    preview.changes.forEach(change => {
+      view.entries.push({key: entryKey(page, change.id), page, change});
     });
     preview.toDecide.forEach(item => {
       view.toDecide.push({key: `${page}:${item.key}`, page, item});
@@ -80,7 +75,7 @@ export function combinePages(pages: Record<number, PageReview>): ManuscriptView 
     });
     if (preview.applyPlan && preview.canApply) {
       view.plans.push(preview.applyPlan);
-      view.readyCount += preview.applyPlan.operations.length;
+      view.readyCount += preview.applyPlan.changes.length;
     }
     view.pendingCount += preview.pendingCount;
     view.fontWarning = view.fontWarning ?? preview.fontWarning;
@@ -137,6 +132,18 @@ export function relocatePreview(preview: EditMarkerPreview, page: number): EditM
 export type CheckItem = {page: number; mode: 'check' | 'probe'};
 
 /**
+ * After an apply (technical-design-page-workspace-fixes.md F5): the pages it wrote are read again
+ * at once, fresh; every other page read before is only checked in the background by its
+ * fingerprint, nearest to `current` first, and keeps its analysis when unchanged.
+ */
+export function afterWrite(read: number[], written: number[], current: number): {foreground: number[]; checks: CheckItem[]} {
+  const wrote = new Set(written);
+  const foreground = [...wrote].sort((a, b) => a - b);
+  const others = read.filter(page => !wrote.has(page));
+  return {foreground, checks: checkOrder(current, others).map(page => ({page, mode: 'check' as const}))};
+}
+
+/**
  * The background queue when the card opens (technical-design-review-speed.md §3.2, §5): every page
  * but the one read in the foreground, nearest to the current page first; pages shown from the cache
  * are checked, the others probed. Pages the plugin created (`written`, shown as done) are probed
@@ -166,7 +173,9 @@ export function listChanged(before: PageReview | undefined, after: EditMarkerPre
   }
   const keys = (preview: EditMarkerPreview) =>
     JSON.stringify([
-      preview.hunks.map(hunk => [hunk.label, hunk.before, hunk.after, hunk.segments]),
+      preview.changes.map(change => [change.kind, changeLabel(change)]),
+      Object.entries(preview.results).map(([uuid, result]) => [uuid, result.segments]),
+      (preview.newParagraphs ?? []).map(draft => [draft.opId, draft.segments]),
       preview.toDecide.map(item => [item.kind, item.reason]),
       (preview.base?.notes ?? []).map(row => [row.id, row.kind, row.at?.uuid ?? null]),
     ]);

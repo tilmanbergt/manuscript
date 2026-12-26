@@ -14,7 +14,6 @@ import {countEvents, summarizePerf} from '../domain/perfLog';
 import {
   buildProblemReport,
   reportFileName,
-  versionLine,
   type ReportBuild,
   type ReportDevice,
   type ReportNote,
@@ -77,10 +76,6 @@ export function reportDevice(): ReportDevice {
   };
 }
 
-/** "Manuscript 0.3.0-alpha+a1b2c3d · build 473462 · Ratta Supernote A5 X · Android 8.1 · …". */
-export function currentVersionLine(): string {
-  return versionLine(reportBuild(), reportDevice());
-}
 
 type NoteRead = {
   note: ReportNote | null;

@@ -123,7 +123,7 @@ export function createEditMarkerBackupPayload(plans: EditMarkerApplyPlan[]): Edi
     createdAt: new Date().toISOString(),
     notePath: plans[0]?.notePath ?? '',
     pages: plans.map(plan => plan.page),
-    recognizedOperationCount: plans.reduce((sum, plan) => sum + plan.operations.length, 0),
+    recognizedOperationCount: plans.reduce((sum, plan) => sum + plan.changes.length, 0),
     texts: plans.flatMap(plan =>
       plan.textMutations.map(text => ({
         page: plan.page,

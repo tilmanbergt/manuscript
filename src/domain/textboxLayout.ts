@@ -12,6 +12,12 @@ export type TextboxMeasurementCalibration = {
   offsetX: number;
   offsetY: number;
   widthAdjustment: number;
+  /**
+   * Measure letters with fractional widths (Android's subpixel text) instead of whole pixels.
+   * Which one matches NOTE's wrapping is still being found out on the device (issue #107);
+   * switching it on usually needs a larger width adjustment. Missing means off.
+   */
+  subpixelText?: boolean;
 };
 
 /**
@@ -21,14 +27,26 @@ export type TextboxMeasurementCalibration = {
 export const DEFAULT_TEXTBOX_MEASUREMENT_CALIBRATION: TextboxMeasurementCalibration = {
   offsetX: 0,
   offsetY: 0,
-  widthAdjustment: 30,
+  widthAdjustment: 37,
+  subpixelText: false,
 };
+
+/**
+ * Earlier defaults, each with the settings version that replaced it: a stored value equal to one
+ * of them in an older file is raised to the current default once (`settingsModel.ts`).
+ */
+export const PREVIOUS_DEFAULT_WIDTH_ADJUSTMENTS: ReadonlyArray<{value: number; replacedInVersion: number}> = [
+  {value: 30, replacedInVersion: 2},
+  {value: 38, replacedInVersion: 3},
+];
 
 export type NativeTextMeasurement = {
   text: string;
   requestedWidth: number;
   requestedFontSize: number;
   includePad: boolean;
+  /** Whether letters were measured with fractional widths. Missing from older native builds. */
+  subpixelText?: boolean;
   /** The font file the measurement was asked to use, if any. */
   fontPath?: string | null;
   /** Which typeface was used: "loaded", "loaded from <path> …", or "default: <reason>". */
@@ -77,6 +95,8 @@ export type NativeDetailedMeasurement = {
   requestedWidth: number;
   requestedFontSize: number;
   includePad: boolean;
+  /** Whether letters were measured with fractional widths. Missing from older native builds. */
+  subpixelText?: boolean;
   /** The font file the measurement was asked to use, if any. */
   fontPath?: string | null;
   /** Which typeface was used: "loaded", "loaded from <path> …", or "default: <reason>". */

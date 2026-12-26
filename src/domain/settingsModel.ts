@@ -27,7 +27,11 @@ import {
 import {HEADING_LEVELS, type HeadingLevel} from './headingText';
 import {DEFAULT_PAGE_LAYOUT, type PageLayout} from './pageLayout';
 import {parseRecentUrls} from './recentUrls';
-import {DEFAULT_TEXTBOX_MEASUREMENT_CALIBRATION, type TextboxMeasurementCalibration} from './textboxLayout';
+import {
+  DEFAULT_TEXTBOX_MEASUREMENT_CALIBRATION,
+  PREVIOUS_DEFAULT_WIDTH_ADJUSTMENTS,
+  type TextboxMeasurementCalibration,
+} from './textboxLayout';
 
 export type ExportSettings = {
   scope: ExportScope;
@@ -54,7 +58,7 @@ export type UrlImportSettings = {
 };
 
 export type PluginSettings = {
-  version: 1;
+  version: 3;
   import: TextboxImportSettings;
   layout: PageLayout;
   export: ExportSettings;
@@ -63,22 +67,25 @@ export type PluginSettings = {
   urlImport: UrlImportSettings;
   /** Getting started has been shown once on the first start (technical-design-release-readiness.md §5.2). */
   onboarding: {seen: boolean};
-  /** The Review's mode last used: the lists, or the page as it will read (technical-design-page-review.md §6). */
-  review: {mode: ReviewMode};
   /**
    * Settings → Diagnostics: the tagging step log (technical-design-mark-number-circles.md §10), on
    * unless switched off; kept in memory during a tag and written after it, or written before each
    * step when `tagStepsAtOnce` is on (for a crash: slower, off unless switched on).
+   * `keepRawRecognition` stores the recognizer's answer as the host gave it with each reading, so
+   * Write Diagnostic Data can show it with the text (off unless switched on).
    */
-  diagnostics: {logTagSteps: boolean; tagStepsAtOnce: boolean};
+  diagnostics: {logTagSteps: boolean; tagStepsAtOnce: boolean; keepRawRecognition: boolean};
+  /**
+   * Settings → Export → Backups (technical-design-optional-backups.md): a backup of the
+   * affected text before every change to a note, off unless switched on.
+   */
+  backup: {beforeChanges: boolean};
   /**
    * Settings → Diagnostics → Calm tagging (technical-design-pen-up-record.md,
    * technical-design-drawn-numbers-and-index.md): fallbacks, on unless switched off.
    */
   experimental: ExperimentalSettings;
 };
-
-export type ReviewMode = 'list' | 'page';
 
 export type ExperimentalSettings = {
   /** The pen-up record: fast lasso read, Number first, the loss counter. */
@@ -87,6 +94,8 @@ export type ExperimentalSettings = {
   backgroundRecognition: boolean;
   /** Numbers as drawn lines, not text boxes (technical-design-drawn-numbers-and-index.md §3). */
   drawnNumbers: boolean;
+  /** Handwriting in brackets `[ ]` becomes text (technical-design-bracket-text.md). */
+  bracketText: boolean;
 };
 
 export const DEFAULT_OUTLINE_SETTINGS: OutlineSettings = {
@@ -96,7 +105,7 @@ export const DEFAULT_OUTLINE_SETTINGS: OutlineSettings = {
 };
 
 export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = {
-  version: 1,
+  version: 3,
   import: DEFAULT_TEXTBOX_IMPORT_SETTINGS,
   layout: DEFAULT_PAGE_LAYOUT,
   export: {
@@ -108,9 +117,9 @@ export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = {
   outline: DEFAULT_OUTLINE_SETTINGS,
   urlImport: {recentUrls: [], targetFolder: IMPORT_FOLDER},
   onboarding: {seen: false},
-  review: {mode: 'list'},
-  diagnostics: {logTagSteps: true, tagStepsAtOnce: false},
-  experimental: {penUpRecord: true, markFromRecord: true, backgroundRecognition: true, drawnNumbers: true},
+  diagnostics: {logTagSteps: true, tagStepsAtOnce: false, keepRawRecognition: false},
+  backup: {beforeChanges: false},
+  experimental: {penUpRecord: true, markFromRecord: true, backgroundRecognition: true, drawnNumbers: true, bracketText: true},
 };
 
 /** Calibration values beyond this are a mistake, not a correction. */
@@ -252,13 +261,24 @@ function withoutHeadingRule(rules: ExportClassificationConfig, oldHeading: unkno
   return {...rules, paragraph: reach(rules.paragraph), comment: reach(rules.comment)};
 }
 
-function parseCalibration(value: unknown): TextboxMeasurementCalibration {
+/**
+ * A file from before a default changed that still holds that old default width adjustment gets the
+ * current one: the old values made the plugin wrap lines elsewhere than NOTE, so marks in wrapped
+ * paragraphs hit a word in another line. A value someone set themselves is kept.
+ */
+function parseCalibration(value: unknown, fileVersion: unknown): TextboxMeasurementCalibration {
   const raw = asObject(asObject(value).calibration);
   const d = DEFAULT_TEXTBOX_MEASUREMENT_CALIBRATION;
+  const width = num(raw.widthAdjustment, d.widthAdjustment, -MAX_CALIBRATION_PX, MAX_CALIBRATION_PX);
+  const version = typeof fileVersion === 'number' ? fileVersion : 0;
+  const oldDefault = PREVIOUS_DEFAULT_WIDTH_ADJUSTMENTS.some(
+    previous => width === previous.value && version < previous.replacedInVersion,
+  );
   return {
     offsetX: num(raw.offsetX, d.offsetX, -MAX_CALIBRATION_PX, MAX_CALIBRATION_PX),
     offsetY: num(raw.offsetY, d.offsetY, -MAX_CALIBRATION_PX, MAX_CALIBRATION_PX),
-    widthAdjustment: num(raw.widthAdjustment, d.widthAdjustment, -MAX_CALIBRATION_PX, MAX_CALIBRATION_PX),
+    widthAdjustment: oldDefault ? d.widthAdjustment : width,
+    subpixelText: raw.subpixelText === true,
   };
 }
 
@@ -300,24 +320,26 @@ export function parseSettings(json: string | null): PluginSettings {
     }
   }
   return {
-    version: 1,
+    version: 3,
     import: parseImport(raw.import),
     layout: parseLayout(raw.layout),
     export: parseExport(raw.export),
-    markers: {calibration: parseCalibration(raw.markers)},
+    markers: {calibration: parseCalibration(raw.markers, raw.version)},
     outline: parseOutline(raw.outline),
     urlImport: parseUrlImport(raw.urlImport),
     onboarding: {seen: asObject(raw.onboarding).seen === true},
-    review: {mode: asObject(raw.review).mode === 'page' ? 'page' : 'list'},
     diagnostics: {
       logTagSteps: asObject(raw.diagnostics).logTagSteps !== false,
       tagStepsAtOnce: asObject(raw.diagnostics).tagStepsAtOnce === true,
+      keepRawRecognition: asObject(raw.diagnostics).keepRawRecognition === true,
     },
+    backup: {beforeChanges: asObject(raw.backup).beforeChanges === true},
     experimental: {
       penUpRecord: asObject(raw.experimental).penUpRecord !== false,
       markFromRecord: asObject(raw.experimental).markFromRecord !== false,
       backgroundRecognition: asObject(raw.experimental).backgroundRecognition !== false,
       drawnNumbers: asObject(raw.experimental).drawnNumbers !== false,
+      bracketText: asObject(raw.experimental).bracketText !== false,
     },
   };
 }

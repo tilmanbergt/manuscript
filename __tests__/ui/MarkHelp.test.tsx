@@ -61,12 +61,18 @@ describe('MarkHelp', () => {
     toOverview(tree);
     const shown = texts(tree.root);
     expect(shown).toContain('Marks at a glance');
+    const next = () => act(() => tree.root.findByProps({accessibilityLabel: 'Next page'}).props.onPress());
+    // The overview may go on over a second page.
+    const onFirst = MARK_HELP.filter(entry => shown.includes(entry.name)).length;
+    expect(tree.root.findAllByType(Image).length).toBeGreaterThanOrEqual(onFirst);
+    if (onFirst < MARK_HELP.length) {
+      next();
+      shown.push(...texts(tree.root));
+    }
     for (const entry of MARK_HELP) {
       expect(shown).toContain(entry.name);
     }
-    expect(tree.root.findAllByType(Image).length).toBeGreaterThanOrEqual(MARK_HELP.length);
-    const next = tree.root.findByProps({accessibilityLabel: 'Next page'});
-    act(() => next.props.onPress());
+    next();
     expect(texts(tree.root)).toContain('Each mark');
   });
 
