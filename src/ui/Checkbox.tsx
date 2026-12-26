@@ -8,24 +8,26 @@ import {COLORS, FONT, RADII, SPACING} from './theme';
 
 interface Props {
   label: string;
+  /** What a box without a label of its own is for (a table's column says it on the screen). */
+  accessibilityLabel?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;
 }
 
-export default function Checkbox({label, checked, onChange, disabled}: Props): React.JSX.Element {
+export default function Checkbox({label, accessibilityLabel, checked, onChange, disabled}: Props): React.JSX.Element {
   return (
     <Pressable
       accessibilityRole="checkbox"
       accessibilityState={{checked, disabled: !!disabled}}
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       disabled={disabled}
       onPress={() => onChange(!checked)}
       style={[styles.row, disabled && styles.disabled]}>
       <View style={[styles.box, checked && styles.boxChecked]}>
         {checked && <Text style={styles.tick}>✓</Text>}
       </View>
-      <Text style={styles.label}>{label}</Text>
+      {label ? <Text style={styles.label}>{label}</Text> : null}
     </Pressable>
   );
 }

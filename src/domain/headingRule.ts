@@ -23,7 +23,7 @@ export type HeadingInputs = {
 };
 
 export type HeadingContext = {
-  /** The level of a heading without `#`s (Settings → Structure). */
+  /** The level of a heading without `#`s (Settings → Layout). */
   defaultLevel: HeadingLevel;
   /** A heading's level from its linked file's record, for notes linked before the `#`s stayed. */
   recordLevel?: (tag: BlockTag) => number | null;

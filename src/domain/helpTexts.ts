@@ -96,7 +96,7 @@ export const EXPORT_HELP = `## What is exported
 The text of the note's textboxes, in reading order, as a Word file (DOCX) in the Supernote's EXPORT folder. The note doesn't change.
 
 ## Headings, paragraphs, comments
-Headings are found as in the Review: a textbox starting with #, ##, ### (that level), one given a level in the Review's panel, or one under a NOTE title (the default level, Settings → Structure). Every other textbox gets a class from its font size and style: paragraph, comment or meta. Headings and paragraphs are always exported, comments only with "Include comments", meta never. The rules are under Classification rules › (Settings → Export).
+Headings are found as in the Review: a textbox starting with #, ##, ### (that level), one given a level in the Review's panel, or one under a NOTE title (the default level, Settings → Layout). Every other textbox gets a class from its font size and style: paragraph, comment or meta. Headings and paragraphs are always exported, comments only with "Include comments", meta never. The rules are under Classification rules › (Settings → Export).
 
 ## Pages
 This page, the whole note, or a page range. The list on the right updates by itself after every change.`;

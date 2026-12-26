@@ -1,42 +1,39 @@
 /**
- * Settings → Layout (technical-design-settings-layout-files.md §3): the page layout every import,
- * Outline change and Clean up uses — margins, space between blocks, which headings start a new
- * page — and the text: its font (`FontSection`, technical-design-fonts-layout.md §3.5) and the
- * styles of paragraphs and headings. Every change is kept at once; existing pages keep their layout until a
- * change touches them or Clean up layout runs.
+ * Settings → Layout (technical-design-headings-and-layout-tab.md §6): everything about how headings
+ * and text look and are laid out. Left the headings (`HeadingsSection`) and the page's margins and
+ * gaps, right the font (`FontSection`), Clean up layout (`CleanupSection`) and Reset to defaults. Every
+ * change is kept at once; existing pages keep their layout until a change touches them or Clean up
+ * layout runs.
  */
 import React, {useCallback, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
-import {HEADING_LEVELS} from '../../../domain/headingText';
 import {
-  headingsAreBold,
   withDefaultStyles,
-  withHeadingsBold,
-  withStyleFontSize,
   withTextFont,
   type TextboxImportSettings,
 } from '../../../domain/importSettings';
 import {DEFAULT_PAGE_LAYOUT, type PageLayout, type PageMargins} from '../../../domain/pageLayout';
 import {getSettings, updateSettings} from '../../../storage/settingsFile';
-import Checkbox from '../../../ui/Checkbox';
 import NumberField from '../../../ui/NumberField';
 import PillButton from '../../../ui/PillButton';
 import {SPACING} from '../../../ui/theme';
+import type {LinkedFiles} from '../useLinkedFiles';
+import type {Outline} from '../outline/useOutline';
+import CleanupSection from './CleanupSection';
 import FontSection from './FontSection';
+import HeadingsSection from './HeadingsSection';
 import {Hint, Row, Section} from './SettingsParts';
 import {useFontChoices} from './useFontChoices';
 
 const MAX_MARGIN = 1000;
 const MAX_GAP = 400;
-const MIN_FONT = 8;
-const MAX_FONT = 200;
 
 interface Props {
-  /** Clean up layout, when the card offers it (technical-design-settings-layout-files.md §2). */
-  cleanup?: React.ReactNode;
+  outline: Outline;
+  source: LinkedFiles;
 }
 
-export default function LayoutSettings({cleanup}: Props): React.JSX.Element {
+export default function LayoutSettings({outline, source}: Props): React.JSX.Element {
   const [layout, setLayout] = useState<PageLayout>(getSettings().layout);
   const [styles, setStyles] = useState<TextboxImportSettings>(getSettings().import);
   const changeLayout = (next: PageLayout) => {
@@ -62,20 +59,17 @@ export default function LayoutSettings({cleanup}: Props): React.JSX.Element {
       onChange={n => changeLayout({...layout, margins: {...layout.margins, [key]: n}})}
     />
   );
-  const size = (key: 'heading1' | 'heading2' | 'heading3', label: string) => (
-    <NumberField
-      label={label}
-      value={styles.structure[key].fontSize}
-      min={MIN_FONT}
-      max={MAX_FONT}
-      width={96}
-      onChange={n => changeStyles(withStyleFontSize(styles, key, n))}
-    />
-  );
-
   return (
     <View style={layoutStyles.columns}>
       <View style={layoutStyles.column}>
+        <HeadingsSection
+          outline={outline}
+          source={source}
+          layout={layout}
+          onLayout={changeLayout}
+          styles={styles}
+          onStyles={changeStyles}
+        />
         <Section title="Page">
           <Hint>Margins in page pixels. The defaults leave room for handwriting on the right and at the bottom.</Hint>
           <Row>
@@ -103,51 +97,13 @@ export default function LayoutSettings({cleanup}: Props): React.JSX.Element {
               onChange={n => changeLayout({...layout, headingGap: n})}
             />
           </Row>
-          <Row>
-            <Hint>New page before</Hint>
-            {HEADING_LEVELS.map(level => (
-              <Checkbox
-                key={level}
-                label={'#'.repeat(level)}
-                checked={layout.breakBefore.includes(level)}
-                onChange={on =>
-                  changeLayout({
-                    ...layout,
-                    breakBefore: HEADING_LEVELS.filter(item => (item === level ? on : layout.breakBefore.includes(item))),
-                  })
-                }
-              />
-            ))}
-          </Row>
           <Hint>Every linked file starts on a new page. A heading always stays with the text after it.</Hint>
         </Section>
-        {cleanup}
       </View>
       <View style={layoutStyles.column}>
         <FontSection fonts={fonts} chosen={styles.structure.fontPath} />
-        <Section title="Text">
-          <Row>
-            <NumberField
-              label="Paragraph"
-              value={styles.structure.paragraph.fontSize}
-              min={MIN_FONT}
-              max={MAX_FONT}
-              width={96}
-              onChange={n => changeStyles(withStyleFontSize(styles, 'paragraph', n))}
-            />
-            {size('heading1', '# size')}
-            {size('heading2', '## size')}
-            {size('heading3', '### size')}
-          </Row>
-          <Checkbox
-            label="Bold headings"
-            checked={headingsAreBold(styles)}
-            onChange={bold => changeStyles(withHeadingsBold(styles, bold))}
-          />
-          <Hint>
-            Font and sizes are used by the next import, by level changes in the Outline and by Clean up layout.
-          </Hint>
-        </Section>
+        <Hint>Font and sizes are used by the next import, by level changes and by Clean up layout.</Hint>
+        <CleanupSection outline={outline} />
         <Row>
           <PillButton
             size="small"

@@ -343,7 +343,7 @@ its old reading by pages); `sourceExport.ts` regenerates each file from its segm
 files and mode are kept in `sources/note-<key>.json` (`domain/noteLinks.ts`); a note that has
 linked files gets more only linked and after its last page ("Add a file to this note").
 `actions/titleSync.ts` `syncTitles` puts our NOTE titles right on given pages — over every
-divider and every heading of the levels set in Settings → Structure (`domain/noteTitlesPlan.ts` plans
+divider and every heading of the levels set in Settings → Layout (`domain/noteTitlesPlan.ts` plans
 it, tag `k:'t'` with the file or the level; `supernote/noteTitles.ts` writes them) — after an
 import, an Outline apply, Clean up (every page, unless switched off) and on Restore titles; a page that
 fails doesn't stop the others and is named in the message; titles the user made are left alone there (an

@@ -234,7 +234,7 @@ export const REVIEW_HELP: HelpBlock[] = [
   },
   {
     title: 'Headings',
-    text: 'A heading is a textbox starting with #, ## or ###, one given a level in the panel, or one under a NOTE title; without #s it has the default level (Settings → Structure). Level ¶ makes it a paragraph again. A NOTE title you made yourself becomes Manuscript’s when a new level or Clean up changes its page: the text stays as it is, Manuscript keeps the title from then on, and the file gets the heading with its #s. Clean up layout is in Settings → Layout.',
+    text: 'A heading is a textbox starting with #, ## or ###, one given a level in the panel, or one under a NOTE title; without #s it has the default level (Settings → Layout). Level ¶ makes it a paragraph again. A NOTE title you made yourself becomes Manuscript’s when a new level or Clean up changes its page: the text stays as it is, Manuscript keeps the title from then on, and the file gets the heading with its #s. Clean up layout is in Settings → Layout.',
   },
   {
     title: 'Fonts',

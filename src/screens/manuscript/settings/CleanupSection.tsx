@@ -86,6 +86,7 @@ export default function CleanupSection({outline}: Props): React.JSX.Element {
           setAllTitles(on);
         }}
       />
+      <Hint>Off: only the pages laid out again get their titles.</Hint>
       {planned ? (
         <>
           <Text style={styles.state}>

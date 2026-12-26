@@ -114,7 +114,7 @@ function ManuscriptCard({
         setCheatSheetStatus({kind: 'error', text: 'The cheat sheet could not be put on the page or saved to EXPORT.'});
       });
   }, []);
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>('outline');
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('layout');
   const [importFolder, setImportFolder] = useState(false);
   const [tab, setTabState] = useState<Tab>(initialTab ?? 'review');
   // An empty note opens on Files, unless a tab was chosen meanwhile.

@@ -8,6 +8,8 @@ import {DEFAULT_PLUGIN_SETTINGS, type PluginSettings} from '../../src/domain/set
 import ExportSettings from '../../src/screens/manuscript/settings/ExportSettings';
 import type {FontChoice} from '../../src/domain/fontChoices';
 import LayoutSettings from '../../src/screens/manuscript/settings/LayoutSettings';
+import type {LinkedFiles} from '../../src/screens/manuscript/useLinkedFiles';
+import type {Outline} from '../../src/screens/manuscript/outline/useOutline';
 import {useFontChoices, type FontChoicesState} from '../../src/screens/manuscript/settings/useFontChoices';
 
 jest.mock('../../src/utils/screenRefresh', () => ({requestEinkRefresh: jest.fn()}));
@@ -33,6 +35,9 @@ jest.mock('../../src/storage/settingsFile', () => ({
   },
 }));
 
+const OUTLINE = {blocks: [], plan: [], loading: false, busy: false, load: jest.fn(), clear: jest.fn()} as unknown as Outline;
+const SOURCE = {busy: false, restoreTitles: jest.fn()} as unknown as LinkedFiles;
+
 function pressText(tree: renderer.ReactTestRenderer, label: string): void {
   const text = tree.root.findAll(node => node.type === Text && node.props.children === label)[0];
   let node: ReactTestInstance | null = text;
@@ -40,6 +45,10 @@ function pressText(tree: renderer.ReactTestRenderer, label: string): void {
     node = node.parent;
   }
   act(() => node?.props.onPress());
+}
+
+function pressBox(tree: renderer.ReactTestRenderer, label: string): void {
+  act(() => tree.root.findAll(node => node.props.accessibilityLabel === label && typeof node.props.onPress === 'function')[0].props.onPress());
 }
 
 function typeInto(tree: renderer.ReactTestRenderer, label: string, value: string): void {
@@ -65,13 +74,15 @@ describe('Settings → Layout', () => {
   it('keeps a page break, a margin and a font size, and resets them', async () => {
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {
-      tree = renderer.create(<LayoutSettings />);
+      tree = renderer.create(<LayoutSettings outline={OUTLINE} source={SOURCE} />);
     });
     await settle();
-    pressText(tree, '##');
+    pressBox(tree, 'New page before ##');
+    pressBox(tree, 'NOTE title for ###');
     typeInto(tree, 'Bottom', '500');
     typeInto(tree, '# size', '60');
     expect(mockStored.layout.breakBefore).toEqual([2]);
+    expect(mockStored.outline.titleLevels).toContain(3);
     expect(mockStored.layout.margins.bottom).toBe(500);
     expect(mockStored.import.structure.heading1.fontSize).toBe(60);
     typeInto(tree, 'Before headings', '60');
@@ -79,6 +90,21 @@ describe('Settings → Layout', () => {
     pressText(tree, 'Reset to defaults');
     expect(mockStored.layout).toEqual(DEFAULT_PLUGIN_SETTINGS.layout);
     expect(mockStored.import.structure).toEqual(DEFAULT_PLUGIN_SETTINGS.import.structure);
+    // The titled levels aren't part of the layout: Reset leaves them.
+    expect(mockStored.outline.titleLevels).toContain(3);
+  });
+
+  it('keeps the choice of Clean up to put the titles right, and the default level reads the outline again', async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(<LayoutSettings outline={OUTLINE} source={SOURCE} />);
+    });
+    await settle();
+    pressBox(tree, 'Put the NOTE titles right on every page');
+    expect(mockStored.outline.cleanupTitles).toBe(false);
+    pressBox(tree, '##');
+    expect(OUTLINE.clear).toHaveBeenCalled();
+    expect(mockStored.outline).toMatchObject({defaultHeadingLevel: 2});
   });
 });
 

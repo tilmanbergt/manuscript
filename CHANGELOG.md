@@ -10,6 +10,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Changed
 
+- Settings has one Layout tab for headings and pages: a table with each level's text size, NOTE title and new page, then margins, font and Clean up layout. The Structure tab is gone; your settings stay as they are.
 - The contents in the Review fill the whole panel instead of 12 lines at a time; ‹ › turn to the rest.
 - Comments in the Review are corrected like other recognized text: tap the text itself; the separate Correct link is gone.
 - A heading always has its `#`s in its text now, also at the default level. A paragraph you make a heading gets them, and Clean up layout and level changes add them to older headings without `#`s on the pages they write. So a heading stays a heading when you join, split, move or type into it; before, it could turn back into a paragraph.

@@ -14,10 +14,12 @@ interface Props {
   max: number;
   onChange: (value: number) => void;
   disabled?: boolean;
+  /** Off in a table, whose column says what the field is; the label is then read out only. */
+  showLabel?: boolean;
   width?: number;
 }
 
-export default function NumberField({label, value, min, max, onChange, disabled, width = 96}: Props): React.JSX.Element {
+export default function NumberField({label, value, min, max, onChange, disabled, showLabel = true, width = 96}: Props): React.JSX.Element {
   const [text, setText] = useState(String(value));
 
   useEffect(() => {
@@ -29,7 +31,7 @@ export default function NumberField({label, value, min, max, onChange, disabled,
 
   return (
     <View style={[styles.field, {width}]}>
-      <Text style={styles.label}>{label}</Text>
+      {showLabel ? <Text style={styles.label}>{label}</Text> : null}
       <TextInput
         accessibilityLabel={label}
         style={[styles.input, disabled && styles.disabled]}
@@ -44,7 +46,7 @@ export default function NumberField({label, value, min, max, onChange, disabled,
           }
         }}
       />
-      <Text style={styles.error}>{valid ? ' ' : `${min}–${max}`}</Text>
+      {showLabel || !valid ? <Text style={styles.error}>{valid ? ' ' : `${min}–${max}`}</Text> : null}
     </View>
   );
 }

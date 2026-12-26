@@ -124,7 +124,7 @@ For a quick reference on the page, use **Put cheat sheet on this page** in Getti
 - A note imported linked to its text file: Apply also updates the file, and "Update <file>" writes changes made directly in the textboxes; untouched text is written back exactly, a file changed outside is never overwritten (Save as copy instead)
 - Text set aside in earlier versions stays on its pages at the end of the note under "Set aside" and is never written to a file or exported; moving paragraphs, Set aside and Move back come back in the page view in a later version
 - Clean up layout (Settings → Layout): lay the whole note or one linked file out again with the current margins and sizes; long paragraphs are cut to fit, handwriting stays where it is
-- Settings: Structure (the levels of headings, NOTE titles), the page layout (margins that leave room for handwriting, which headings start a new page, text sizes), the export rules, calibration and diagnostics; About shows the version, build and device and What's new in the last versions
+- Settings: Layout (per heading level the text size, NOTE title and new page; margins that leave room for handwriting, font, Clean up layout), the export rules, calibration and diagnostics; About shows the version, build and device and What's new in the last versions
 
 ### Files: Import and Export
 
@@ -171,7 +171,7 @@ be wrong.
 ## Settings
 
 The plugin remembers the import settings, the page layout, the export pages and rules, the
-edit-marker calibration and the heading settings (Structure) in `settings.json` in its own plugin folder. Tagged replacements and insertions are
+edit-marker calibration and the heading settings in `settings.json` in its own plugin folder. Tagged replacements and insertions are
 kept in `pen-edits/` in the same folder, the paragraphs' statuses in `block-status.json`, and
 what a linked import came from (the file's path and its original text) and which files a note is
 linked to in `sources/`, together with each linked file's text before the plugin's latest write
