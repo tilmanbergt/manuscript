@@ -90,7 +90,7 @@ function side(item: NoteEntry, penText = '') {
 describe('Notes tab', () => {
   it('comment side: Read, ‹ ›, Done ✓, Use as text ›, Drop asks first', () => {
     const {tree, calls} = side(entry('comment'));
-    expect(labels(tree)).toEqual(expect.arrayContaining(['Comment · ¶ 2', 'Belongs to', 'Not read yet.', 'Read', 'Correct', 'Use as text ›']));
+    expect(labels(tree)).toEqual(expect.arrayContaining(['Comment · ¶ 2', 'Belongs to', 'Not read yet.', 'Read', 'Use as text ›']));
     expect(labels(tree)).not.toContain('Update image');
     press(tree, 'Read');
     press(tree, '‹ Paragraph above');
@@ -110,7 +110,7 @@ describe('Notes tab', () => {
 
   it('a done comment toggles back', () => {
     const {tree, calls} = side(entry('comment', {note: {done: true}}), 'see note');
-    expect(labels(tree)).toContain('"see note"');
+    expect(labels(tree)).toContain('see note');
     press(tree, 'Done ✓');
     expect(calls.done).toHaveBeenCalledWith(false);
   });

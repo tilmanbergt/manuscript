@@ -1,7 +1,7 @@
 import type {Element} from 'sn-plugin-lib';
 import {withHeadingMark} from '../domain/blockTag';
 import {writtenHeadingText} from '../domain/headingRule';
-import {headingLevelOf, withHeadingLevel, type HeadingLevel} from '../domain/headingText';
+import {headingLevelOf, type HeadingLevel} from '../domain/headingText';
 import {styleForLevel, type LevelStyle} from '../domain/importSettings';
 import {layoutAside, layoutNote, type NoteRebuild, type PageFrame, type Placement} from '../domain/outlineLayout';
 import type {OutlineBlock} from '../domain/outlineModel';
@@ -22,8 +22,8 @@ import {HANDWRITING_IN_THE_WAY, looseHandwriting, readTouchedPages, type Rebuild
 /**
  * Applying the Outline's planned changes (technical-design-manuscript.md §5.4–§5.5,
  * technical-design-outline-sections.md §3): check which pages a rebuild touches and what is in the
- * way, then change heading levels, move, set aside and delete the textboxes. A level change
- * rewrites the textbox's #s and gives it the import's style for its level; if that makes it taller,
+ * way, then change headings (text and level), move, set aside and delete the textboxes. A changed
+ * heading is written with its #s and gets the import's style for its level; if that makes it taller,
  * its page is laid out again from there. A textbox that stays on its page only gets a new place
  * (it keeps its number and tag); one that goes to another page is written there again with its
  * style and tag, then removed from where it was. One backup of every textbox on the pages touched (when Settings asks for backups),
@@ -33,7 +33,7 @@ import {HANDWRITING_IN_THE_WAY, looseHandwriting, readTouchedPages, type Rebuild
 export type RebuildCheck = {
   layout: NoteRebuild | null;
   /**
-   * Headings written anew: a new level, or their `#`s added on a page that is rewritten anyway. Their
+   * Headings written anew: a new text or level, or their `#`s added on a page that is rewritten anyway. Their
    * new text, style and size (at their old place).
    */
   headings: Map<string, HeadingEdit>;
@@ -68,14 +68,14 @@ async function headingEdit(block: OutlineBlock, text: string, level: number): Pr
   return {text, style, rect: {...block.rect, bottom: block.rect.top + Math.ceil(height)}};
 }
 
-/** The headings the plan changes. */
+/** The headings the plan changes: a new text, a new level or both. */
 async function plannedEdits(blocks: OutlineBlock[], planned: PlannedOrder): Promise<Map<string, HeadingEdit>> {
   const edits = new Map<string, HeadingEdit>();
-  const staying = new Set(planned.order.map(block => block.key));
+  const after = new Map(planned.order.map(block => [block.key, block]));
   for (const block of blocks) {
-    const change = planned.levels.get(block.key);
-    if (change && staying.has(block.key)) {
-      edits.set(block.key, await headingEdit(block, withHeadingLevel(block.text, change.to as 0 | HeadingLevel), change.to));
+    const planning = after.get(block.key);
+    if (planning && (planned.levels.has(block.key) || planned.texts.has(block.key))) {
+      edits.set(block.key, await headingEdit(block, planning.text, planning.level ?? 0));
     }
   }
   return edits;
@@ -249,6 +249,7 @@ export async function applyOutlinePlan(
       blocks: changed,
       insert: {at: check.layout?.insertAt ?? pageCount, count: insertCount},
       append,
+      retitle: [...check.headings.keys()],
       edits: (found, {now, at}) => {
         const modify = new Map<number, Element[]>();
         const remove = new Map<number, number[]>();
@@ -287,6 +288,7 @@ export async function applyOutlinePlan(
 
   const moves = [...planned.marks.values()].filter(mark => mark === 'moved').length;
   const counts = [
+    planned.texts.size > 0 ? `${plural(planned.texts.size, 'heading')} renamed` : null,
     planned.levels.size > 0 ? `${plural(planned.levels.size, 'heading level')} changed` : null,
     moves > 0 ? `${plural(moves, 'block')} moved` : null,
     planned.aside.length > 0 ? `${planned.aside.length} set aside` : null,

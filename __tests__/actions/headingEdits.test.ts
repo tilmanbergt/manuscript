@@ -132,6 +132,35 @@ describe('an Outline change', () => {
   });
 });
 
+describe("a heading's new text", () => {
+  it('keeps the level and goes with a new one in one apply; its title is written anew', async () => {
+    const items = [item(0, 1, '## Methods', null), item(0, 2, '# Results', null)];
+    const {blocks, planned} = outline(items, [
+      {kind: 'text', key: '0:1', text: 'How we did it'},
+      {kind: 'text', key: '0:2', text: 'What we found'},
+      {kind: 'level', key: '0:2', level: 2, withSubheadings: false},
+    ]);
+    const check = await checkRebuild('/n', 1, blocks, planned, review);
+    const {message} = await applyOutlinePlan('/n', 1, blocks, planned, check, () => undefined);
+    expect(message).toBe('2 headings renamed, 1 heading level changed on 1 page.');
+    expect(written(items).map(([text]) => text)).toEqual(['## How we did it', '## What we found']);
+    expect(mockRewrite?.retitle).toEqual(['0:1', '0:2']);
+  });
+
+  it('lays the page out when the textbox grows, and ignores a paragraph', async () => {
+    const items = [item(0, 1, '# Methods', null), item(0, 2, 'Text', null)];
+    const {blocks, planned} = outline(items, [
+      {kind: 'text', key: '0:1', text: 'x'.repeat(60)},
+      {kind: 'text', key: '0:2', text: 'Other'},
+    ]);
+    expect([...planned.texts.keys()]).toEqual(['0:1']);
+    const check = await checkRebuild('/n', 1, blocks, planned, review);
+    const rect = (key: string) => check.layout?.placements.get(key)?.rect ?? {top: 0, bottom: 0};
+    expect(rect('0:2').top).toBe(rect('0:1').bottom + 120);
+    expect(rect('0:1').bottom - rect('0:1').top).toBe(120);
+  });
+});
+
 describe('Clean up layout', () => {
   it('writes headings without #s with them, measured with them, and drops the mark', async () => {
     const items = [item(0, 1, 'x'.repeat(39), mark('b-r')), item(0, 2, 'Text', null)];

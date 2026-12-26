@@ -4,12 +4,13 @@
  * handwriting itself, one-tap punctuation picks, the edges of a change with ‹ › to move them,
  * and Drop's question asked in place. Controls are text links, not framed buttons.
  */
-import React, {useEffect, useState} from 'react';
-import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import React from 'react';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
 import type {EdgePoint, EdgeView, PenEditView, PenOperationStatus} from '../../../../domain/markerTypes';
 import {PUNCTUATION_CHARS, type PunctuationChar} from '../../../../domain/marks/shapes/punct';
 import {penEditNumberText} from '../../../../domain/penEditTags';
 import {Handwriting} from './Handwriting';
+import EditableText from '../../../../ui/EditableText';
 import TextLink from '../../../../ui/TextLink';
 import {COLORS, FONT, SPACING} from '../../../../ui/theme';
 
@@ -47,58 +48,24 @@ export function PenText({
   onSaveText: (text: string | null) => void;
   onRecognizeAgain?: () => void;
 }): React.JSX.Element {
-  const [draft, setDraft] = useState(pen.text);
-  const [height, setHeight] = useState(0);
-  useEffect(() => {
-    if (!editing) {
-      setDraft(pen.text);
-    }
-  }, [editing, pen.text]);
   const name = penEditNumberText(pen.view.number);
 
   return (
     <View style={styles.pen}>
       <Handwriting view={pen.view} editing={editing} />
       <Text style={styles.label}>Read as</Text>
-      {editing ? (
-        <>
-          <TextInput
-            style={[styles.field, height > 0 ? {height: Math.max(44, height)} : null]}
-            value={draft}
-            onChangeText={setDraft}
-            onContentSizeChange={event => setHeight(event.nativeEvent.contentSize.height + 8)}
-            multiline
-            autoFocus
-            textAlignVertical="top"
-            accessibilityLabel={`Text of ${name}`}
-          />
-          <View style={styles.links}>
-            <TextLink
-              label="Done"
-              onPress={() => {
-                onSaveText(draft.trim() ? draft : null);
-                onEditing(false);
-              }}
-            />
-            <TextLink label="Cancel" onPress={() => onEditing(false)} />
-          </View>
-        </>
-      ) : (
-        <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Correct the text of ${name}`}
-            disabled={busy}
-            onPress={() => onEditing(true)}>
-            <Text style={[styles.penText, !pen.text ? styles.muted : null]}>{pen.text || STATUS_HINT[pen.status]}</Text>
-          </Pressable>
-          {onRecognizeAgain ? (
-            <View style={styles.links}>
-              <TextLink label="Read again" onPress={onRecognizeAgain} disabled={busy || pen.status === 'recognizing'} />
-            </View>
-          ) : null}
-        </>
-      )}
+      <EditableText
+        text={pen.text}
+        placeholder={STATUS_HINT[pen.status]}
+        name={name}
+        editing={editing}
+        onEditing={onEditing}
+        onDone={onSaveText}
+        disabled={busy}>
+        {onRecognizeAgain ? (
+          <TextLink label="Read again" onPress={onRecognizeAgain} disabled={busy || pen.status === 'recognizing'} />
+        ) : null}
+      </EditableText>
     </View>
   );
 }
@@ -248,23 +215,8 @@ const styles = StyleSheet.create({
     fontSize: FONT.small,
     color: COLORS.muted,
   },
-  penText: {
-    fontSize: FONT.large,
-    color: COLORS.text,
-    borderBottomWidth: 1.5,
-    borderBottomColor: COLORS.text,
-    paddingBottom: 2,
-  },
   muted: {
     color: COLORS.muted,
-  },
-  field: {
-    minHeight: 44,
-    borderBottomWidth: 2,
-    borderBottomColor: COLORS.text,
-    paddingVertical: SPACING.xs,
-    fontSize: FONT.large,
-    color: COLORS.text,
   },
   links: partStyles.links,
   column: {

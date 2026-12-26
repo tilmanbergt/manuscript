@@ -51,6 +51,7 @@ function fakeOutline(lines: string[], plan: PlannedChange[] = [], check: Outline
     checking: false,
     move: jest.fn(),
     setLevel: jest.fn(),
+    setText: jest.fn(),
     setAside: jest.fn(),
     remove: jest.fn(),
     cleanUp: jest.fn(),
@@ -68,6 +69,8 @@ function texts(root: ReactTestInstance): string {
     .join('|');
 }
 
+const noEditing = () => undefined;
+
 const press = (tree: renderer.ReactTestRenderer, label: string) =>
   act(() => tree.root.find(node => node.props.accessibilityLabel === label && typeof node.props.onPress === 'function').props.onPress());
 const pressText = (tree: renderer.ReactTestRenderer, label: string) =>
@@ -84,7 +87,7 @@ describe('Paragraph panel', () => {
     const outline = fakeOutline(ESSAY);
     let tree!: renderer.ReactTestRenderer;
     act(() => {
-      tree = renderer.create(<ParagraphPanel outline={outline} page={0} numInPage={1} disabled={false} />);
+      tree = renderer.create(<ParagraphPanel outline={outline} page={0} numInPage={1} disabled={false} editing={false} onEditing={noEditing} />);
     });
     expect(texts(tree.root)).toContain('Paragraph · page 1');
     expect(texts(tree.root)).toContain('Keyboard is fast.');
@@ -98,7 +101,7 @@ describe('Paragraph panel', () => {
     const outline = fakeOutline(ESSAY);
     let tree!: renderer.ReactTestRenderer;
     act(() => {
-      tree = renderer.create(<ParagraphPanel outline={outline} page={0} numInPage={0} disabled={false} />);
+      tree = renderer.create(<ParagraphPanel outline={outline} page={0} numInPage={0} disabled={false} editing={false} onEditing={noEditing} />);
     });
     press(tree, 'Heading level 2');
     expect(outline.setLevel).not.toHaveBeenCalled();
@@ -113,16 +116,63 @@ describe('Paragraph panel', () => {
     const blocked = fakeOutline(ESSAY, plan, {blockers: [{page: 0, kind: 'edits', reason: 'has 2 edits waiting: apply or drop them first'}], pages: [0]} as never);
     let tree!: renderer.ReactTestRenderer;
     act(() => {
-      tree = renderer.create(<ParagraphPanel outline={blocked} page={0} numInPage={1} disabled={false} />);
+      tree = renderer.create(<ParagraphPanel outline={blocked} page={0} numInPage={1} disabled={false} editing={false} onEditing={noEditing} />);
     });
     expect(texts(tree.root)).toContain('Not yet: page 1 has 2 edits waiting');
     const free = fakeOutline(ESSAY, plan, {blockers: [], pages: [0, 1]} as never);
-    act(() => tree.update(<ParagraphPanel outline={free} page={0} numInPage={1} disabled={false} />));
+    act(() => tree.update(<ParagraphPanel outline={free} page={0} numInPage={1} disabled={false} editing={false} onEditing={noEditing} />));
     expect(texts(tree.root)).toContain('Apply rebuilds 2 pages.');
     pressText(tree, 'Apply');
     expect(free.apply).toHaveBeenCalled();
     pressText(tree, 'Cancel');
     expect(free.undo).toHaveBeenCalledWith(blocks[1].key);
+  });
+});
+
+describe('Paragraph panel: a heading edited in place', () => {
+  const show = (outline: Outline, editing: boolean, onEditing = jest.fn(), numInPage = 0) => {
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<ParagraphPanel outline={outline} page={0} numInPage={numInPage} disabled={false} editing={editing} onEditing={onEditing} />);
+    });
+    return tree;
+  };
+  const type = (tree: renderer.ReactTestRenderer, text: string) =>
+    act(() => tree.root.findByProps({accessibilityLabel: 'Text of the heading'}).props.onChangeText(text));
+
+  it('shows the text without #s, with Edit; a paragraph has no Edit', () => {
+    const onEditing = jest.fn();
+    const tree = show(fakeOutline(ESSAY), false, onEditing);
+    expect(texts(tree.root).split('|')).toEqual(expect.arrayContaining(['Paper', 'Edit']));
+    pressText(tree, 'Edit');
+    expect(onEditing).toHaveBeenCalledWith(true);
+    expect(texts(show(fakeOutline(ESSAY), false, onEditing, 1).root).split('|')).not.toContain('Edit');
+  });
+
+  it('plans one line without #s with Done, nothing for an empty field, and takes the old text as an undo', () => {
+    const outline = fakeOutline(ESSAY);
+    const key = outline.blocks?.[0].key;
+    const tree = show(outline, true);
+    type(tree, '## The long\npaper ');
+    pressText(tree, 'Done');
+    expect(outline.setText).toHaveBeenCalledWith(key, 'The long paper');
+    type(tree, '  ');
+    pressText(tree, 'Done');
+    type(tree, '## ');
+    pressText(tree, 'Done');
+    expect(outline.setText).toHaveBeenCalledTimes(1);
+    type(tree, 'Paper');
+    pressText(tree, 'Done');
+    expect(outline.undo).toHaveBeenCalledWith(key, 'text');
+  });
+
+  it('shows a planned text with the old one, and forgets it when the panel closes', () => {
+    const key = fakeOutline(ESSAY).blocks?.[0].key as string;
+    const outline = fakeOutline(ESSAY, [{kind: 'text', key, text: 'Essay'}], {blockers: [], pages: [0]} as never);
+    const tree = show(outline, false);
+    expect(texts(tree.root).split('|')).toEqual(expect.arrayContaining(['Essay', 'Was “Paper”', 'Apply rebuilds 1 page.']));
+    act(() => tree.unmount());
+    expect(outline.undo).toHaveBeenCalledWith(key);
   });
 });
 
@@ -134,9 +184,9 @@ describe('Paragraph panel: a planned level never waits unseen', () => {
     const outline = fakeOutline(ESSAY, plan, {blockers: [], pages: [0]} as never);
     let tree!: renderer.ReactTestRenderer;
     act(() => {
-      tree = renderer.create(<ParagraphPanel outline={outline} page={0} numInPage={1} disabled={false} />);
+      tree = renderer.create(<ParagraphPanel outline={outline} page={0} numInPage={1} disabled={false} editing={false} onEditing={noEditing} />);
     });
-    act(() => tree.update(<ParagraphPanel outline={outline} page={0} numInPage={3} disabled={false} />));
+    act(() => tree.update(<ParagraphPanel outline={outline} page={0} numInPage={3} disabled={false} editing={false} onEditing={noEditing} />));
     expect(outline.undo).toHaveBeenCalledWith(blocks[1].key);
   });
 
@@ -144,13 +194,13 @@ describe('Paragraph panel: a planned level never waits unseen', () => {
     const applying = {...fakeOutline(ESSAY, plan, {blockers: [], pages: [0]} as never), busy: true};
     let tree!: renderer.ReactTestRenderer;
     act(() => {
-      tree = renderer.create(<ParagraphPanel outline={applying} page={0} numInPage={1} disabled={false} />);
+      tree = renderer.create(<ParagraphPanel outline={applying} page={0} numInPage={1} disabled={false} editing={false} onEditing={noEditing} />);
     });
     act(() => tree.unmount());
     expect(applying.undo).not.toHaveBeenCalled();
     const other = fakeOutline(ESSAY, plan, {blockers: [], pages: [0]} as never);
     act(() => {
-      tree = renderer.create(<ParagraphPanel outline={other} page={0} numInPage={3} disabled={false} />);
+      tree = renderer.create(<ParagraphPanel outline={other} page={0} numInPage={3} disabled={false} editing={false} onEditing={noEditing} />);
     });
     act(() => tree.unmount());
     expect(other.undo).not.toHaveBeenCalled();
@@ -161,7 +211,7 @@ describe('Paragraph panel: a planned level never waits unseen', () => {
     const onReviewPage = jest.fn();
     let tree!: renderer.ReactTestRenderer;
     act(() => {
-      tree = renderer.create(<ParagraphPanel outline={blocked} page={0} numInPage={1} disabled={false} onReviewPage={onReviewPage} />);
+      tree = renderer.create(<ParagraphPanel outline={blocked} page={0} numInPage={1} disabled={false} editing={false} onEditing={noEditing} onReviewPage={onReviewPage} />);
     });
     pressText(tree, 'Review page 1 ›');
     expect(onReviewPage).toHaveBeenCalledWith(0);

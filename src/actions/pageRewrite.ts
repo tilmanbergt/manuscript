@@ -1,10 +1,11 @@
 import type {Element, TextBox} from 'sn-plugin-lib';
 import {createOutlineBackupPayload} from '../domain/backupPayload';
 import {shiftedPage} from '../domain/outlineLayout';
-import {failedTitlesNote} from '../domain/noteTitlesPlan';
+import {covers, failedTitlesNote, isOwnTitle, titleRect} from '../domain/noteTitlesPlan';
 import {plural} from '../domain/plural';
 import {isNormalTextElement} from '../domain/textboxEditPlan';
 import type {StyledTextboxInsert} from '../domain/textboxInsert';
+import type {PageElementData} from '../domain/textboxModel';
 import {backupBeforeChange} from '../storage/backupFile';
 import {deletePageElements, modifyPageElements, readNotePageCount, readPageElements, saveNote} from '../supernote/noteElements';
 import {appendNotePages, insertNotePages, insertTextboxesIntoFile, removeNotePages} from '../supernote/noteTextInsertion';
@@ -46,6 +47,11 @@ export type PageRewrite = {
   append?: number;
   /** The edits, from the textboxes found again; `at` gives a page's number after the inserts. */
   edits: (found: Map<string, TextElement>, context: {now: Date; at: (page: number) => number}) => RewriteEdits;
+  /**
+   * Headings (block keys) whose text changes: our title over them goes, so the title sync writes one
+   * over the new textbox and NOTE's table of contents doesn't keep the old words.
+   */
+  retitle?: string[];
   /** Pages removed at the end, numbered after the inserts and appends. */
   remove?: number[];
   /**
@@ -85,6 +91,24 @@ export function findBlocksAgain(read: Map<number, Element[]>, blocks: RewriteBlo
   return found;
 }
 
+/** Our titles over these blocks' textboxes as read: element numbers by page. */
+function titlesOver(
+  read: Map<number, Element[]>,
+  blocks: RewriteBlock[],
+  found: Map<string, TextElement>,
+): Map<number, number[]> {
+  const over = new Map<number, number[]>();
+  for (const [page, elements] of read) {
+    const rects = blocks.filter(block => block.page === page).flatMap(block => found.get(block.key)?.textBox.textRect ?? []);
+    const titles = elements.filter(element => {
+      const title = isOwnTitle(element as unknown as PageElementData) && element.title ? titleRect(element.title) : null;
+      return !!title && rects.some(rect => covers(title, rect));
+    });
+    over.set(page, titles.map(element => element.numInPage));
+  }
+  return over;
+}
+
 export async function rewritePages(
   notePath: string,
   pageCount: number,
@@ -105,6 +129,8 @@ export async function rewritePages(
     const shift = {insertAt: rewrite.insert?.at ?? pageCount, insertCount: rewrite.insert?.count ?? 0};
     const at = (page: number) => shiftedPage(shift, page);
     const edits = rewrite.edits(found, {now, at});
+
+    const staleTitles = titlesOver(read, rewrite.blocks.filter(block => rewrite.retitle?.includes(block.key)), found);
 
     // NOTE titles of others become ours: the covered textboxes carry the mark from here on.
     const takeover = takeOverTitles(read, now);
@@ -143,7 +169,7 @@ export async function rewritePages(
       const remove = edits.remove.get(page) ?? [];
       const written = new Set([...modify.map(element => element.numInPage), ...remove]);
       await modifyPageElements(notePath, at(page), [...modify, ...unwrittenMarked(takeover, page, written)]);
-      await deletePageElements(notePath, at(page), [...remove, ...(takeover.pages.get(page)?.titles ?? [])]);
+      await deletePageElements(notePath, at(page), [...remove, ...(takeover.pages.get(page)?.titles ?? []), ...(staleTitles.get(page) ?? [])]);
     }
     for (const [page, items] of [...edits.inserts].sort((a, b) => a[0] - b[0])) {
       onProgress(`Writing page ${page + 1}…`);

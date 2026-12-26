@@ -393,7 +393,15 @@ export default function ReviewTab({
       onDrop={() => notes.drop(noted.row)}
     />
   ) : subject?.kind === 'paragraph' ? (
-    <ParagraphPanel outline={outline} page={subject.page} numInPage={subject.numInPage} disabled={busy || loading} onReviewPage={showPage} />
+    <ParagraphPanel
+      outline={outline}
+      page={subject.page}
+      numInPage={subject.numInPage}
+      disabled={busy || loading}
+      editing={editing}
+      onEditing={setEditing}
+      onReviewPage={showPage}
+    />
   ) : subject?.kind === 'contents' ? (
     <ContentsPanel
       outline={outline}

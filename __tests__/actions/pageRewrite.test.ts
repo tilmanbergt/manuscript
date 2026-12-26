@@ -1,4 +1,5 @@
-import {TEXT_TYPE_NORMAL} from '../../src/domain/textboxModel';
+import {formatBlockTag, headingTitleTag} from '../../src/domain/blockTag';
+import {ELEMENT_TYPE_TITLE, TEXT_TYPE_NORMAL} from '../../src/domain/textboxModel';
 
 jest.mock('sn-plugin-lib', () => ({PluginCommAPI: {}, PluginFileAPI: {}, PluginNoteAPI: {}, PluginManager: {}}));
 jest.mock('react-native-fs', () => ({}));
@@ -124,6 +125,18 @@ describe('rewritePages', () => {
     expect(mockCalls.map(call => call[0])).toEqual([
       'save', 'read', 'read', 'insertPages', 'appendPages', 'remember', 'modify', 'delete', 'modify', 'delete', 'insert', 'removePages',
     ]);
+  });
+
+  it('removes our title over a heading that gets a new text, and no other title', async () => {
+    const title = (numInPage: number, top: number, own: boolean) => ({
+      type: ELEMENT_TYPE_TITLE,
+      numInPage,
+      userData: own ? formatBlockTag(headingTitleTag(1, new Date(0))) : null,
+      title: {X: 0, Y: top, width: 100, height: 20, style: 1},
+    });
+    mockPages.set(1, [textbox(1, 'One'), textbox(2, 'Two'), title(3, 0, true), title(4, 200, true), title(5, 0, false)]);
+    await rewritePages('/n.note', 5, {...rewrite(), retitle: ['a']}, () => undefined);
+    expect(mockCalls).toContainEqual(['delete', 1, [2, 3]]);
   });
 
   it('says which pages got no titles (#111)', async () => {

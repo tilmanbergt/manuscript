@@ -1,4 +1,4 @@
-import {headingLevelOf, headingTitleOf, withHeadingLevel} from '../../src/domain/headingText';
+import {headingLevelOf, headingTitleOf, typedHeadingTitle, withHeadingLevel, withHeadingTitle} from '../../src/domain/headingText';
 
 describe('heading text', () => {
   it('reads the level from the leading #s, as Obsidian does', () => {
@@ -23,5 +23,16 @@ describe('heading text', () => {
     expect(withHeadingLevel('### Methods', 1)).toBe('# Methods');
     expect(withHeadingLevel('# Methods, again', 0)).toBe('Methods, again');
     expect(withHeadingLevel('###### Deep', 2)).toBe('## Deep');
+  });
+
+  it('takes a typed title as one line without #s; a #tag stays', () => {
+    expect(typedHeadingTitle(' ## The long\npaper ')).toBe('The long paper');
+    expect(typedHeadingTitle('## ')).toBe('');
+    expect(typedHeadingTitle('#draft')).toBe('#draft');
+  });
+
+  it("gives a heading another title and keeps its #s, or adds its level's", () => {
+    expect(withHeadingTitle('#### Deep', 'Deeper', 3)).toBe('#### Deeper');
+    expect(withHeadingTitle('Methods', 'Tools', 2)).toBe('## Tools');
   });
 });

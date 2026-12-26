@@ -4,8 +4,13 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ## [Unreleased]
 
+### Added
+
+- Edit a heading in the Review: tap in the left margin beside it, then its text or Edit. Done shows the new text with what Apply will change; text and level can be changed together. The NOTE title over the heading and the note's table of contents follow. Before, a heading under a NOTE title had to be freed from its title in NOTE first.
+
 ### Changed
 
+- Comments in the Review are corrected like other recognized text: tap the text itself; the separate Correct link is gone.
 - A heading always has its `#`s in its text now, also at the default level. A paragraph you make a heading gets them, and Clean up layout and level changes add them to older headings without `#`s on the pages they write. So a heading stays a heading when you join, split, move or type into it; before, it could turn back into a paragraph.
 
 ### Fixed

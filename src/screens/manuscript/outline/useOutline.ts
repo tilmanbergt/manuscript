@@ -2,8 +2,8 @@
  * The note's outline (technical-design-manuscript.md §5, technical-design-page-workspace.md §5):
  * its textboxes as blocks, read with the export scan when the contents, a paragraph or Clean up
  * needs them, their statuses (kept in the plugin) and the edits the Review knows on them. A status
- * change writes at once; a block's first status gives its textbox a block tag. A level change and
- * Clean up layout are planned and applied with Apply; after every change of the plan the touched
+ * change writes at once; a block's first status gives its textbox a block tag. A level change, a
+ * heading's new text and Clean up layout are planned and applied with Apply; after every change of the plan the touched
  * pages are checked for what is in the way.
  */
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
@@ -67,11 +67,14 @@ export interface Outline {
   move: (key: string, before: MoveTarget) => void;
   /** Plans a heading level (0: a paragraph); with its subheadings shifting along, or alone. */
   setLevel: (key: string, level: 0 | HeadingLevel, withSubheadings: boolean) => void;
+  /** Plans a heading's new text, without `#`s. */
+  setText: (key: string, text: string) => void;
   setAside: (key: string) => void;
   remove: (key: string) => void;
   /** Plans Clean up layout of the whole note or one file (technical-design-settings-layout-files.md §2). */
   cleanUp: (scope: CleanupScope) => void;
-  undo: (key: string) => void;
+  /** Forgets what is planned for a block, or only its change of one kind. */
+  undo: (key: string, kind?: PlannedChange['kind']) => void;
   undoLastChange: () => void;
   apply: () => void;
   /** True once the plan was applied, until the next change is planned. */
@@ -245,16 +248,16 @@ export function useOutline(
     };
   }, [checkKey, notePath, pageCount]);
 
-  // A block's new change replaces its earlier one of the same sort: a level and a move go together.
+  // A block's new change replaces its earlier one of the same sort: a text, a level and a place go together.
   // A clean up stands alone: it replaces the plan, and any other change replaces a clean up. A new
   // plan after an apply starts a new round.
   const change = useCallback((next: PlannedChange) => {
-    const sameSort = (item: PlannedChange) => (item.kind === 'level') === (next.kind === 'level');
+    const sort = ({kind}: PlannedChange) => (kind === 'level' || kind === 'text' ? kind : 'place');
     setApplied(false);
     setPlan(current =>
       next.kind === 'cleanup'
         ? [next]
-        : [...current.filter(item => item.kind !== 'cleanup' && (item.key !== next.key || !sameSort(item))), next],
+        : [...current.filter(item => item.kind !== 'cleanup' && (item.key !== next.key || sort(item) !== sort(next))), next],
     );
   }, []);
 
@@ -360,6 +363,10 @@ export function useOutline(
         change({kind: 'level', key, level, withSubheadings}),
       [change],
     ),
+    setText: useCallback(
+      (key: string, text: string) => change({kind: 'text', key, text}),
+      [change],
+    ),
     setAside: useCallback(
       (key: string) => change({kind: 'aside', key}),
       [change],
@@ -373,7 +380,7 @@ export function useOutline(
       [change],
     ),
     undo: useCallback(
-      (key: string) => setPlan(current => undoFor(current, key)),
+      (key: string, kind?: PlannedChange['kind']) => setPlan(current => undoFor(current, key, kind)),
       [],
     ),
     undoLastChange: useCallback(

@@ -2,7 +2,7 @@
  * The side of a comment or an image in the Notes tab (technical-design-comments-images.md §5.2;
  * canvas artboards 8 and 9). Every action writes at once; nothing waits for Apply.
  *
- * - Comment: its handwriting large; "Read as" with Read (recognized only when asked) and Correct;
+ * - Comment: its handwriting large; "Read as" with Read (recognized only when asked), corrected by a tap on it;
  *   Belongs to: the page map with the note and its paragraph framed, the paragraph's first words,
  *   ‹ Paragraph above · Paragraph below ›; Done ✓ (toggles; the row greys) · Use as text › (back
  *   to "?") · Drop (the sign goes, the handwriting stays).
@@ -10,13 +10,15 @@
  *   in a later version"; Update image (the picture from its strokes as they are now) · Drop.
  */
 import React, {useEffect, useState} from 'react';
-import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {StyleSheet, Text, View} from 'react-native';
 import type {NoteEntry} from '../../domain/manuscriptPages';
 import type {PenTextState} from '../../domain/markerTypes';
 import {noteRowTitle, paragraphLabel} from '../../domain/notes/noteRows';
 import type {Rect} from '../../domain/textboxModel';
+import EditableText from '../../ui/EditableText';
 import PageMap from '../../ui/PageMap';
 import PillButton from '../../ui/PillButton';
+import TextLink from '../../ui/TextLink';
 import {COLORS, FONT, RADII, SPACING} from '../../ui/theme';
 import {Handwriting} from './review/panel/Handwriting';
 
@@ -164,45 +166,20 @@ function ReadAs({
   onSaveText: (text: string | null) => void;
 }): React.JSX.Element {
   const text = penState ? (penState.correctedText ?? penState.text).trim() : '';
-  const [draft, setDraft] = useState(text);
-  useEffect(() => {
-    if (!editing) {
-      setDraft(text);
-    }
-  }, [editing, text]);
   const reading = penState?.status === 'recognizing';
-  if (editing) {
-    return (
-      <View>
-        <Text style={styles.label}>Read as</Text>
-        <TextInput style={styles.field} value={draft} onChangeText={setDraft} multiline autoFocus textAlignVertical="top" accessibilityLabel="Text of the comment" />
-        <View style={styles.buttons}>
-          <PillButton
-            size="small"
-            primary
-            label="Done"
-            onPress={() => {
-              onSaveText(draft.trim() ? draft : null);
-              onEditing(false);
-            }}
-          />
-          <PillButton size="small" label="Cancel" onPress={() => onEditing(false)} />
-        </View>
-      </View>
-    );
-  }
   return (
     <View>
       <Text style={styles.label}>Read as</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Correct the text of the comment" disabled={busy || !text} onPress={() => onEditing(true)}>
-        <Text style={styles.words} numberOfLines={3}>
-          {reading ? 'Reading…' : text ? `"${text}"` : 'Not read yet.'}
-        </Text>
-      </Pressable>
-      <View style={styles.buttons}>
-        <PillButton size="small" label="Read" onPress={onRead} disabled={busy || reading} />
-        <PillButton size="small" label="Correct" onPress={() => onEditing(true)} disabled={busy || reading} />
-      </View>
+      <EditableText
+        text={text}
+        placeholder={reading ? 'Reading…' : 'Not read yet.'}
+        name="the comment"
+        editing={editing}
+        onEditing={onEditing}
+        onDone={onSaveText}
+        disabled={busy || reading}>
+        <TextLink label={text ? 'Read again' : 'Read'} onPress={onRead} disabled={busy || reading} />
+      </EditableText>
     </View>
   );
 }
@@ -249,15 +226,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: SPACING.sm,
-  },
-  field: {
-    minHeight: 80,
-    borderWidth: 1,
-    borderColor: COLORS.accent,
-    borderRadius: RADII.sm,
-    padding: SPACING.sm,
-    fontSize: FONT.medium,
-    color: COLORS.text,
   },
   confirm: {
     gap: SPACING.sm,

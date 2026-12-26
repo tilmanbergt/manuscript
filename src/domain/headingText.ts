@@ -29,6 +29,20 @@ export function headingTitleOf(text: string): string {
   return found ? found[2] : text;
 }
 
+/**
+ * A heading's title as typed into a field: one line, without `#`s in front (the level is chosen, not
+ * typed); "" when nothing is left.
+ */
+export function typedHeadingTitle(typed: string): string {
+  return typed.replace(/\s+/g, ' ').trim().replace(/^(#{1,6}(\s+|$))+/, '');
+}
+
+/** A heading's text with another title: its own `#`s stay, one without them gets `level`'s. */
+export function withHeadingTitle(text: string, title: string, level: HeadingLevel): string {
+  const found = match(text);
+  return `${found ? found[1] : '#'.repeat(level)} ${title}`;
+}
+
 /** The text with `level` `#`s in front (0 removes them); the title keeps every character. */
 export function withHeadingLevel(text: string, level: 0 | HeadingLevel): string {
   const title = headingTitleOf(text);

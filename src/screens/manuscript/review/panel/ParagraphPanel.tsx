@@ -1,17 +1,18 @@
 /**
  * A paragraph in the Review's panel (technical-design-page-workspace.md §5, canvas C14): opened by
  * a tap in the left margin beside it. Its kind and page, its text, its status (written at once)
- * and its level. A new level is planned first and shows what is in the way (edits waiting, a page
+ * and its level; a heading's text is edited right there. A new text or level is planned first and shows what is in the way (edits waiting, a page
  * not read); Apply rebuilds the pages it touches (after a backup if Settings asks), Cancel forgets it. A heading with
  * subheadings asks whether they change along. Moving and setting aside come later.
  */
 import React, {useEffect, useRef, useState} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
-import {HEADING_LEVELS, type HeadingLevel} from '../../../../domain/headingText';
+import {HEADING_LEVELS, headingTitleOf, typedHeadingTitle, type HeadingLevel} from '../../../../domain/headingText';
 import {BLOCK_STATUSES, STATUS_GLYPH, STATUS_LABEL, type OutlineBlock} from '../../../../domain/outlineModel';
-import {sectionOf} from '../../../../domain/outlinePlan';
+import {canChangeText, sectionOf, type PlannedChange} from '../../../../domain/outlinePlan';
 import {plural} from '../../../../domain/plural';
 import {strayNote} from '../../../../domain/strayMarks';
+import EditableText from '../../../../ui/EditableText';
 import TextChoices from '../../../../ui/TextChoices';
 import TextLink from '../../../../ui/TextLink';
 import {COLORS, FONT, SPACING} from '../../../../ui/theme';
@@ -25,6 +26,10 @@ const LEVEL_CHOICES = [
 ];
 const STATUS_CHOICES = BLOCK_STATUSES.map(status => ({key: status, label: `${STATUS_GLYPH[status]} ${STATUS_LABEL[status]}`}));
 
+/** A change planned in this panel for the block. */
+const isHere = (change: PlannedChange, key: string | null) =>
+  change.key === key && (change.kind === 'level' || change.kind === 'text');
+
 const KIND_LABEL: Record<OutlineBlock['kind'], string> = {
   file: 'File',
   heading: 'Heading',
@@ -37,11 +42,14 @@ interface Props {
   page: number;
   numInPage: number;
   disabled: boolean;
-  /** Show a page in the Review (a planned level waits for its edits). */
+  /** A heading's text is being edited; everything else waits meanwhile. */
+  editing: boolean;
+  onEditing: (editing: boolean) => void;
+  /** Show a page in the Review (a planned change waits for its edits). */
   onReviewPage?: (page: number) => void;
 }
 
-export default function ParagraphPanel({outline, page, numInPage, disabled, onReviewPage}: Props): React.JSX.Element {
+export default function ParagraphPanel({outline, page, numInPage, disabled, editing, onEditing, onReviewPage}: Props): React.JSX.Element {
   const {blocks, loading, load} = outline;
   useEffect(() => {
     if (!blocks) {
@@ -51,14 +59,14 @@ export default function ParagraphPanel({outline, page, numInPage, disabled, onRe
   const block = blocks?.find(item => item.page === page && item.numInPage === numInPage) ?? null;
   const [ask, setAsk] = useState<0 | HeadingLevel | null>(null);
   useEffect(() => setAsk(null), [page, numInPage]);
-  // A level chosen here but not applied goes with the panel: nothing waits where it can't be seen.
+  // A level or text chosen here but not applied goes with the panel: nothing waits where it can't be seen.
   const blockKey = block?.key ?? null;
   const latest = useRef(outline);
   latest.current = outline;
   useEffect(
     () => () => {
       const now = latest.current;
-      const waiting = now.plan.some(change => change.kind === 'level' && change.key === blockKey);
+      const waiting = now.plan.some(change => isHere(change, blockKey));
       if (blockKey && waiting && !now.busy && !now.applied) {
         now.undo(blockKey);
       }
@@ -69,9 +77,12 @@ export default function ParagraphPanel({outline, page, numInPage, disabled, onRe
   if (!block) {
     return <Text style={partStyles.hint}>{loading || !blocks ? 'Reading the outline…' : 'This paragraph is not in the outline.'}</Text>;
   }
-  const busy = disabled || outline.busy;
-  const planned = outline.plan.find(change => change.kind === 'level' && change.key === block.key);
-  const plannedLevel = planned?.kind === 'level' ? planned.level : null;
+  const busy = disabled || editing || outline.busy;
+  const plans = outline.plan.filter(change => isHere(change, block.key));
+  const plannedLevel = plans.flatMap(change => (change.kind === 'level' ? [change.level] : []))[0] ?? null;
+  const plannedText = plans.flatMap(change => (change.kind === 'text' ? [change.text] : []))[0] ?? null;
+  const planned = plans.length > 0;
+  const title = headingTitleOf(block.text);
   const edits = block.pendingEdits ?? 0;
   const subheadings =
     block.kind === 'heading' && blocks
@@ -79,11 +90,19 @@ export default function ParagraphPanel({outline, page, numInPage, disabled, onRe
       : 0;
   const chooseLevel = (level: 0 | HeadingLevel) => {
     if (level === (block.level ?? 0)) {
-      outline.undo(block.key);
+      outline.undo(block.key, 'level');
     } else if (subheadings > 0) {
       setAsk(level);
     } else {
       outline.setLevel(block.key, level, false);
+    }
+  };
+  const saveText = (typed: string | null) => {
+    const next = typedHeadingTitle(typed ?? '');
+    if (next === title) {
+      outline.undo(block.key, 'text');
+    } else if (next) {
+      outline.setText(block.key, next);
     }
   };
   const blockers = planned && outline.check ? outline.check.blockers : [];
@@ -97,9 +116,25 @@ export default function ParagraphPanel({outline, page, numInPage, disabled, onRe
           block.pendingEdits === null ? '' : edits > 0 ? ` · ${plural(edits, 'edit')} waiting` : ''
         }`}
       </Text>
-      <Text style={styles.text} numberOfLines={block.kind === 'paragraph' ? 6 : 3}>
-        {block.text}
-      </Text>
+      {canChangeText(block) ? (
+        <>
+          <EditableText
+            text={plannedText ?? title}
+            name="the heading"
+            editing={editing}
+            onEditing={onEditing}
+            onDone={saveText}
+            required
+            disabled={busy || edits > 0 || ask !== null}>
+            <TextLink label="Edit" onPress={() => onEditing(true)} disabled={busy || edits > 0 || ask !== null} />
+          </EditableText>
+          {plannedText !== null ? <Text style={partStyles.hint}>{`Was “${title}”`}</Text> : null}
+        </>
+      ) : (
+        <Text style={styles.text} numberOfLines={block.kind === 'paragraph' ? 6 : 3}>
+          {block.text}
+        </Text>
+      )}
       {block.kind === 'heading' || block.kind === 'paragraph' ? (
         <>
           <TextChoices
@@ -118,7 +153,11 @@ export default function ParagraphPanel({outline, page, numInPage, disabled, onRe
             onChange={level => chooseLevel(level as 0 | HeadingLevel)}
             disabled={busy || edits > 0 || ask !== null}
           />
-          {edits > 0 ? <Text style={partStyles.hint}>Apply or drop this paragraph's edits first to change its level.</Text> : null}
+          {edits > 0 ? (
+            <Text style={partStyles.hint}>
+              {`Apply or drop this paragraph's edits first to change its ${canChangeText(block) ? 'text or level' : 'level'}.`}
+            </Text>
+          ) : null}
         </>
       ) : null}
       {ask !== null && blocks ? (
@@ -145,7 +184,7 @@ export default function ParagraphPanel({outline, page, numInPage, disabled, onRe
             {outline.checking || !outline.check
               ? 'Checking the pages…'
               : blockers.length > 0
-              ? `Not yet: page ${blockers[0].page + 1} ${blockers[0].reason}. Choose the level again after that.`
+              ? `Not yet: page ${blockers[0].page + 1} ${blockers[0].reason}. Make the change again after that.`
               : `Apply rebuilds ${plural(outline.check.pages.length, 'page')}.${note ? ` ${note}.` : ''}`}
           </Text>
           <View style={partStyles.links}>
