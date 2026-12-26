@@ -59,15 +59,24 @@ export function isOwnLink(element: Pick<PageElementData, 'type' | 'userData'>): 
   return element.type === ELEMENT_TYPE_LINK && parseBlockTag(element.userData)?.k === 'l';
 }
 
-/** An element of ours on a thinking page (textbox, link) or a NOTE title: its place; null for anything else. */
-function ownRect(element: PageElementData): Rect | null {
-  if (isNormalTextElement(element)) {
-    return element.textBox.textRect;
-  }
+/**
+ * The place an element states itself: a textbox, NOTE title, link or picture. Null for strokes and
+ * drawings, whose place is the recognizer's rectangle (`supernote/elementRect.ts`); for the others
+ * that rectangle says nothing about where they are.
+ */
+export function statedRect(element: PageElementData): Rect | null {
   if (element.type === ELEMENT_TYPE_TITLE && element.title) {
     return titleRect(element.title);
   }
-  return isOwnLink(element) && element.link ? titleRect(element.link) : null;
+  if (element.type === ELEMENT_TYPE_LINK && element.link) {
+    return titleRect(element.link);
+  }
+  return element.textBox?.textRect ?? element.picture?.rect ?? null;
+}
+
+/** An element of ours on a thinking page (textbox, link) or a NOTE title: its place; null for anything else. */
+function ownRect(element: PageElementData): Rect | null {
+  return isNormalTextElement(element) || element.type === ELEMENT_TYPE_TITLE || isOwnLink(element) ? statedRect(element) : null;
 }
 
 /** Where a text goes: on this page from `top`, or on a new page after it, and why. */

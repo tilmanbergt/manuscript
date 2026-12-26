@@ -64,7 +64,9 @@ Library: `sn-plugin-lib` 0.2.3.
   `controlTrailNums` and a style, inserted with `PluginFileAPI.insertElements`
   (`supernote/noteTitles.ts`). The titles over linked files' names carry the plugin's tag in
   `userData`. `controlTrailNums` from `getTitles` don't always name the page's element numbers, so
-  the plugin matches a title to its textbox by their rectangles. Whether NOTE keeps a title's
+  the plugin matches a title to its textbox by their rectangles. A title's place is its own `X`, `Y`,
+  `width` and `height`; its `recognizeResult` is not its place (concluded from issue #122, an empty page that
+  looked full; not measured). Whether NOTE keeps a title's
   `userData` through saves and edits is checked on the device.
 - **Links to a page of the same note** are written like titles: an element of type 600 from
   `createElement`, its `link` with category 0 (text), style 0 (underline), link type 0 (a page of a note), the

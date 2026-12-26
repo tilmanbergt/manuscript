@@ -12,6 +12,8 @@ type FakeElement = Record<string, any>;
 let mockNote: FakeElement[][] = [];
 const mockSteps: string[] = [];
 let mockFail: string | null = null;
+/** What NOTE does with a link it accepted. */
+let mockLinkFate: 'kept' | 'dropped' | 'untagged' = 'kept';
 const mockStep = (step: string) => {
   mockSteps.push(step);
   if (mockFail && step.startsWith(mockFail)) {
@@ -61,10 +63,13 @@ jest.mock('../../src/supernote/noteTextInsertion', () => ({
 jest.mock('../../src/supernote/noteLinkElements', () => ({
   insertLinks: async (_note: string, page: number, links: FakeElement[]) => {
     mockStep(`link ${page}`);
+    if (mockLinkFate === 'dropped') {
+      return;
+    }
     links.forEach(({rect, destPage, text, userData}) =>
       mockAdd(page, {
         type: 600,
-        userData,
+        userData: mockLinkFate === 'untagged' ? '' : userData,
         link: {X: rect.left, Y: rect.top, width: rect.right - rect.left, height: rect.bottom - rect.top, destPage, showText: text},
       }),
     );
@@ -76,7 +81,21 @@ jest.mock('../../src/storage/backupFile', () => ({backupBeforeChange: async () =
 jest.mock('../../src/actions/titleSync', () => ({
   takeOverTitles: () => ({pages: new Map(), backup: []}),
   unwrittenMarked: () => [],
-  syncTitles: async () => ({added: 0, removed: 0, failed: []}),
+  // A NOTE title over each divider, with a recognizer rectangle that says nothing about its place.
+  syncTitles: async (_note: string, pages: number[]) => {
+    for (const page of pages) {
+      const divider = mockNote[page].find(item => item.textBox && item.userData?.includes('"k":"a"'));
+      if (divider && !mockNote[page].some(item => item.type === 100)) {
+        const {left, top, right, bottom} = divider.textBox.textRect;
+        mockAdd(page, {
+          type: 100,
+          title: {X: left, Y: top, width: right - left, height: bottom - top, page, style: 1, controlTrailNums: []},
+          recognizeResult: {up_left_point_x: 0, up_left_point_y: 0, key_point_x: 0, key_point_y: 0, down_right_point_x: 1404, down_right_point_y: 1872},
+        });
+      }
+    }
+    return {added: 0, removed: 0, failed: []};
+  },
 }));
 const mockScan = () => ({
   scannedPages: mockNote.map((_, page) => page),
@@ -95,7 +114,7 @@ const mockScan = () => ({
 });
 const mockLinksOf = (page: number, elements: FakeElement[]) =>
   elements
-    .filter(element => element.type === 600)
+    .filter(element => element.type === 600 && element.userData)
     .map(({numInPage, link, userData}) => ({
       page,
       numInPage,
@@ -153,6 +172,7 @@ describe('thinking pages', () => {
   beforeEach(() => {
     clearCacheForTests();
     mockFail = null;
+    mockLinkFate = 'kept';
     mockNote = [[], []];
     mockAdd(0, textbox('# The first steps', 100));
     mockAdd(0, textbox('A will grows.', 200));
@@ -174,7 +194,7 @@ describe('thinking pages', () => {
     const [page] = pagesNow();
     expect(page).toMatchObject({number: 1, page: 2, lastPage: 2, archived: false, sections: [{title: 'The first steps', page: 0}]});
     // The link stands between the title and the text.
-    const [title, text, link] = mockNote[2];
+    const [title, text, , link] = mockNote[2];
     expect(link.link.Y).toBeGreaterThan(title.textBox.textRect.bottom);
     expect(text.textBox.textRect.top).toBeGreaterThan(link.link.Y + link.link.height);
   });
@@ -208,7 +228,7 @@ describe('thinking pages', () => {
     expect(mockSteps).toEqual(['text 2', 'erase c1']);
     expect(texts(2)).toHaveLength(3);
     // The second one is an ordinary paragraph there.
-    expect(mockNote[2][3].userData).toBeNull();
+    expect(mockNote[2][4].userData).toBeNull();
 
     mockAdd(2, stroke(900));
     expect(await checkThinkingPlace('/n.note', comment, pagesNow()[0])).toEqual({newPage: 'content'});
@@ -240,6 +260,18 @@ describe('thinking pages', () => {
     }
     const result = await linkToThinkingPage({notePath: '/n.note', pageCount: 3, source: null, home: find('Later on.'), target: pagesNow()[0]});
     expect(result).toEqual({message: expect.stringContaining('No room for another link'), problem: true});
+  });
+
+  it('says what became of a link that NOTE refused, dropped or stripped of its tag', async () => {
+    mockFail = 'link';
+    expect((await move(null, '# The first steps')).message).toContain('The link to “The first steps” could not be written: NOTE said no.');
+    mockFail = null;
+    const link = () =>
+      linkToThinkingPage({notePath: '/n.note', pageCount: 3, source: null, home: find('Later on.'), target: pagesNow()[0]});
+    mockLinkFate = 'dropped';
+    expect(await link()).toEqual({message: expect.stringContaining('NOTE did not keep the link.'), problem: true});
+    mockLinkFate = 'untagged';
+    expect(await link()).toEqual({message: expect.stringContaining('without the tag'), problem: true});
   });
 
   it('refuses when pages came or went since the note was read', async () => {

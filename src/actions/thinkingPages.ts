@@ -7,7 +7,7 @@ import type {OutlineBlock} from '../domain/outlineModel';
 import {textArea} from '../domain/pageLayout';
 import {isNormalTextElement} from '../domain/textboxEditPlan';
 import {textboxStyle, type StyledTextboxInsert} from '../domain/textboxInsert';
-import type {PageElementData, Rect, TextboxData} from '../domain/textboxModel';
+import {ELEMENT_TYPE_LINK, type PageElementData, type Rect, type TextboxData} from '../domain/textboxModel';
 import {
   belowLinks,
   freeSlot,
@@ -15,6 +15,7 @@ import {
   linkText,
   placeOnPage,
   sectionTitle,
+  statedRect,
   type TextPlace,
 } from '../domain/thinkingLinks';
 import type {NewThinkingPage, ThinkingPage} from '../domain/thinkingPages';
@@ -154,6 +155,23 @@ async function checkUnchanged({notePath, pageCount}: ThinkingRequest): Promise<v
 }
 
 /**
+ * Reads the page again after a link was written: NOTE's answer alone doesn't say that the link is on
+ * the page with its tag, and without it nothing connects the page to the section.
+ */
+async function checkLinkKept(notePath: string, page: number, homeId: string): Promise<void> {
+  const elements = await readPageElements(notePath, page);
+  try {
+    if (linksOf(page, elements).some(link => link.to === homeId)) {
+      return;
+    }
+    const untagged = elements.some(element => element.type === ELEMENT_TYPE_LINK && !element.userData);
+    throw new Error(untagged ? 'NOTE kept the link without the tag that names its section.' : 'NOTE did not keep the link.');
+  } finally {
+    await recycleElements(elements);
+  }
+}
+
+/**
  * Puts a link to the section on the thinking page, once. Returns what to add to the message: ""
  * when it is there, else why not. A missing link never stops the text from moving.
  */
@@ -168,7 +186,7 @@ async function linkBack(notePath: string, page: PageAt, home: OutlineBlock, home
           return '';
         }
         if (at === page.page) {
-          const taken = elements.flatMap(element => element.textBox?.textRect ?? linksOf(at, [element])[0]?.rect ?? elementRect(element) ?? []);
+          const taken = elements.flatMap(element => statedRect(element as unknown as PageElementData) ?? elementRect(element) ?? []);
           slot = freeSlot(linkSlots(area, titleOn(elements, page).bottom), taken);
         }
       } finally {
@@ -183,10 +201,11 @@ async function linkBack(notePath: string, page: PageAt, home: OutlineBlock, home
     ]);
     rememberLink(notePath);
     await saveNote('linking the thinking page');
+    await checkLinkKept(notePath, page.page, homeId);
     return '';
   } catch (error) {
     logWarn('ThinkingPages', 'link not written', error);
-    return ` The link to “${sectionTitle(home.text)}” could not be written.`;
+    return ` The link to “${sectionTitle(home.text)}” could not be written: ${userMessage(error, 'NOTE gave no reason.')}`;
   }
 }
 
