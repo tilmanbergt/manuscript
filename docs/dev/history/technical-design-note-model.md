@@ -32,6 +32,9 @@ As agreed with Tilman:
 - **R7** A change NOTE refuses is taken back on the screen, so it shows what the note really holds; a
   message says so and offers Try again with the text kept. Later changes that build on it are held back.
 - **R8** What each action does stays as it is today, in every case it handles today. §13 is the proof.
+- **R9** The linked file follows every change of its text (headings, levels, Clean up, moves to a
+  thinking page), as long as "Also update" is on. Its previous version is kept. This is the one wanted
+  exception to R8.
 
 The product principles stay: preview first, backup when switched on, the text is never lost.
 
@@ -483,7 +486,7 @@ is the one exception from "one writer", and it is a named one:
   kept; the record is updated; `index.txt` follows for an ordered folder; protected blocks and
   textboxes under another file's title are asked about first. The question waits; the note is already
   written.
-- **One rule for every change** (new, see §16 D2): with "Also update" on, the file follows every change of
+- **One rule for every change** (R9, new): with "Also update" on, the file follows every change of
   its text. Today only Apply in the Review writes it; after a heading change the card just offers
   Update.
 - "Also update" off, or a file that can't be written: the Files tab shows the difference, and Update
@@ -493,7 +496,7 @@ is the one exception from "one writer", and it is a named one:
 
 | Action | Change | Note | File | Differs from today |
 |---|---|---|---|---|
-| Edit a heading, change a level | `outline` | yes | yes | shown at once; the file follows (D2) |
+| Edit a heading, change a level | `outline` | yes | yes | shown at once; the file follows (R9) |
 | Move, set aside, delete a paragraph (no screen yet, #86) | `outline` | yes | yes | same |
 | Clean up layout | `cleanup` | yes | yes | preview from the model |
 | Status of a paragraph | `status` | only the first tag | no | shown at once |
@@ -628,7 +631,7 @@ example notes cover:
 The existing tests in `__tests__/actions/` and `__tests__/domain/` stay and move with their code.
 
 Differences that are wanted are written down in the test with their reason. There are three: the order
-of a write (§8.2), the file after a heading change (D2), fewer saves.
+of a write (§8.2), the file after a heading change (R9), fewer saves.
 
 ### 13.3 Rules that always hold
 
@@ -671,7 +674,7 @@ next page.
 - **Layers and size**: pure parts in `domain/note/`, no file above 1,000 lines; each step removes what it
   replaces.
 - **State**: the store is the owner; lifetime §5.4; keys §5.2.
-- **Side effects**: the file after heading changes (D2); the write order; memory: plain values without
+- **Side effects**: the file after heading changes (R9); the write order; memory: plain values without
   stroke points, less than today's scan plus readings.
 - **Failures**: §8.4, §8.7.
 - **Tests**: §13.
@@ -692,9 +695,6 @@ next page.
 
 - **D1** Which release? Proposal: finish the device test of 0.6.0 and release it, then this as the
   first work of 0.7.0. It touches almost everything that 0.6.0 is testing now.
-- **D2** The linked file follows every change, also headings, levels, Clean up and moves to a thinking
-  page, as long as "Also update" is on. Proposal: yes. A paragraph moved to a thinking page then also
-  leaves the file; the previous version of the file is kept, as today.
 - **D3** (to find out on the device, step 3) Is the save at the end of the queue needed after writes
   through the file API, or does the next save by NOTE do? Until known, it stays.
 - **D4** (to find out, step 1) What a save and an insert cost by themselves on the A5 X.
