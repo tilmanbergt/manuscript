@@ -23,6 +23,7 @@ import {matchByPlace, missingStrokes, type RecordEntry} from '../domain/penUpRec
 import {sdkErrorText, type SdkResponse} from './sdkResult';
 import {recycleByUuid} from './sdkElements';
 import {logInfo, logWarn} from '../utils/log';
+import {pause} from '../utils/pause';
 
 /**
  * The page elements a pen-edit tag adds (technical-design-pen-edits.md §3.2): the badges (geometry
@@ -73,7 +74,6 @@ export type TagElementsResult = {
 /** A change to a page of the open note, announced (`noteWrites.ts`). */
 const onOpenPage = <T>(page: number, call: () => Promise<T>) => announced('tagOpen', {kind: 'openNote', page}, call);
 
-const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 async function create(type: number): Promise<Element> {
   const created = (await PluginCommAPI.createElement(type)) as SdkResponse<Element>;
@@ -190,7 +190,7 @@ export async function insertTagElements(asked: TagElementsRequest): Promise<TagE
     if (error && error.includes(BUSY_ERROR)) {
       retried = true;
       await onStep('insert.retry', {error});
-      await sleep(RETRY_DELAY_MS);
+      await pause(RETRY_DELAY_MS);
       error = await insertOnce(request);
     }
   } catch (caught) {

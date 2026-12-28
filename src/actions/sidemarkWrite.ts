@@ -20,6 +20,7 @@ import {markSign} from '../domain/marks/markSign';
 import type {Reading} from '../domain/marks/reading';
 import {BADGE_SIZE_PX, badgeNumberRect, circlePolygon, penEditNumberText} from '../domain/penEditTags';
 import {logInfo, logWarn} from '../utils/log';
+import {pause} from '../utils/pause';
 
 /**
  * Writing a sidemark - tagged handwriting beside the text - onto the page, shared by "Insertion or
@@ -37,7 +38,6 @@ import {logInfo, logWarn} from '../utils/log';
  */
 export const LASSO_SETTLE_MS = 900;
 
-const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 /**
  * Closing the lasso makes NOTE reload and redraw the page. A page change sent while it does that
@@ -47,7 +47,7 @@ const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, m
 export async function settleAfterLasso(lassoHiddenAt: number): Promise<void> {
   const wait = LASSO_SETTLE_MS - (Date.now() - lassoHiddenAt);
   if (wait > 0) {
-    await sleep(wait);
+    await pause(wait);
   }
 }
 

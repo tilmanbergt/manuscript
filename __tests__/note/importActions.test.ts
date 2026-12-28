@@ -6,6 +6,7 @@ import {box, noteNow, PLUGIN_DIR, setNote, state, type FakeElement} from './fake
 
 jest.mock('sn-plugin-lib', () => require('./fakeNote').fakeSdk);
 jest.mock('react-native-fs', () => require('./fakeNote').fakeFs);
+jest.mock('../../src/utils/pause', () => ({pause: async () => undefined}));
 
 /** What an import makes of a note and of the plugin's record of its files (technical-design-note-model.md §13.2). */
 

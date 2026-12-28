@@ -8,6 +8,7 @@ import {noteInMemory, noteNow, NOTE_PATH, setNote, state} from './fakeNote';
 
 jest.mock('sn-plugin-lib', () => require('./fakeNote').fakeSdk);
 jest.mock('react-native-fs', () => require('./fakeNote').fakeFs);
+jest.mock('../../src/utils/pause', () => ({pause: async () => undefined}));
 
 /**
  * What the card's actions make of a note (technical-design-note-model.md §13.2): the whole note and

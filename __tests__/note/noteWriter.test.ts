@@ -1,6 +1,6 @@
 import {readNote} from '../../src/actions/note/noteReader';
 import {clearNotesForTests, openNoteSession} from '../../src/actions/note/noteStore';
-import {writeEdit} from '../../src/actions/note/noteWriter';
+import {isPartlyWritten, writeEdit} from '../../src/actions/note/noteWriter';
 import * as settingsFile from '../../src/storage/settingsFile';
 import {editOn, type NoteEdit} from '../../src/domain/note/edit';
 import {SPLIT_SIGN} from '../../src/domain/paragraphMarks';
@@ -11,6 +11,7 @@ import {noteInMemory, noteNow, NOTE_PATH, PLUGIN_DIR, setNote, state, textsNow} 
 
 jest.mock('sn-plugin-lib', () => require('./fakeNote').fakeSdk);
 jest.mock('react-native-fs', () => require('./fakeNote').fakeFs);
+jest.mock('../../src/utils/pause', () => ({pause: async () => undefined}));
 
 /** The one way into the note (technical-design-note-model.md §8, §13.3): its order, and what a failure leaves. */
 
@@ -108,6 +109,33 @@ describe('no text is lost, whichever step NOTE refuses or ignores', () => {
 });
 
 const changing = () => state.calls.filter(call => !call.startsWith('get'));
+
+/** NOTE reads a page as it was for a while after a write (seen for the page open in it). */
+describe('a page that shows a write late', () => {
+  it.each(CASES)('%s: the same note, and no failure', async (_name, note, action) => {
+    start(note);
+    const message = await action();
+    const wanted = noteNow();
+    for (const late of [1, 3, 'save'] as const) {
+      start(note);
+      state.late = late;
+      expect([late, await action()]).toEqual([late, message]);
+      expect([late, ...noteNow()]).toEqual([late, ...wanted]);
+      state.old.clear();
+      expect(await readNote(NOTE_PATH)).toEqual(noteInMemory());
+    }
+  });
+
+  it('says so, and offers no second try, when the new text never shows', async () => {
+    start(markedPages);
+    await tagMarkedPages();
+    state.late = 1000;
+    const pages = [{page: 0, texts: {'One two three four.': `One${SPLIT_SIGN}two three four.`}, strokes: [0]}];
+    const error = await applyMarks(pages).catch((reason: Error) => reason);
+    expect(error).toEqual(new Error("The new text isn't on page 1 yet. Look there before you apply it again, or it may be there twice."));
+    expect(isPartlyWritten(error)).toBe(true);
+  });
+});
 
 describe('the order of a write', () => {
   it('writes the new text before the old one goes, titles last', async () => {

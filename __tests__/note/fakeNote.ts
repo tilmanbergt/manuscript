@@ -30,6 +30,13 @@ export const state = {
   busy: false,
   /** While set, NOTE doesn't answer a changing call before this is done. */
   gate: null as null | Promise<void>,
+  /**
+   * How long a page just written is still read as it was: this many readings, or until the note is saved. NOTE
+   * does so for the page open in it.
+   */
+  late: 0 as number | 'save',
+  /** The pages read as they were, and how often still. */
+  old: new Map<number, {elements: FakeElement[]; readings: number}>(),
   /** Runs right before a page is read, for a change from outside. */
   onRead: null as null | ((page: number) => void),
 };
@@ -54,6 +61,10 @@ function renumber(page: number, newest: FakeElement[] = []): void {
 function change(call: string, ignored: unknown = true): unknown | null {
   state.calls.push(call);
   state.changes += 1;
+  const [, page] = call.match(/^(?:insert|modify|delete) (\d+)$/) ?? [];
+  if (page && state.late && !state.old.has(Number(page))) {
+    state.old.set(Number(page), {elements: state.pages[Number(page)].map(plain), readings: state.late === 'save' ? Infinity : state.late});
+  }
   if (state.failAt === state.changes) {
     return state.failure === 'refuse' ? no(state.busy ? '105: busy' : undefined) : ok(ignored);
   }
@@ -71,8 +82,12 @@ const PluginFileAPI = {
     if (!state.pages[page]) {
       return no(`There is no page ${page}.`);
     }
+    const old = state.old.get(page);
+    if (old && --old.readings <= 0) {
+      state.old.delete(page);
+    }
     return ok(
-      state.pages[page].map(element => ({...plain(element), uuid: `u${++uuid}`, pageNum: page, recycle: async () => undefined})),
+      (old?.elements ?? state.pages[page]).map(element => ({...plain(element), uuid: `u${++uuid}`, pageNum: page, recycle: async () => undefined})),
     );
   },
   getTitles: async (_note: string, [page]: number[]) => {
@@ -137,6 +152,9 @@ const PluginCommAPI = {
 const PluginNoteAPI = {
   saveCurrentNote: async () => {
     state.calls.push('save');
+    if (state.late === 'save') {
+      state.old.clear();
+    }
     return ok(true);
   },
 };
@@ -269,6 +287,8 @@ export function setNote(pages: FakeElement[][], files: Record<string, string> = 
   state.busy = false;
   state.failure = 'refuse';
   state.onRead = null;
+  state.late = 0;
+  state.old.clear();
   state.gate = null;
 }
 

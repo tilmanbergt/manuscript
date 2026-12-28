@@ -65,6 +65,9 @@ function content({numInPage: _num, ...rest}: NoteElement): string {
   return JSON.stringify(rest);
 }
 
+/** Whether two readings of a page are the same in everything. */
+export const samePage = (one: NotePage, other: NotePage): boolean => JSON.stringify(one) === JSON.stringify(other);
+
 /**
  * The element on a page read again: the same one under its old number, else the one that is the same
  * in everything but its number (inserting and deleting renumber a page). Undefined when it changed or

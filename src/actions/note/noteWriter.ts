@@ -7,7 +7,7 @@ import {parseBlockTag} from '../../domain/blockTag';
 import {plural} from '../../domain/plural';
 import {isNormalTextElement} from '../../domain/textboxEditPlan';
 import type {StyledTextboxInsert} from '../../domain/textboxInsert';
-import {ELEMENT_TYPE_LINK, TEXT_TYPE_NORMAL} from '../../domain/textboxModel';
+import {ELEMENT_TYPE_GEO, ELEMENT_TYPE_LINK, ELEMENT_TYPE_STROKE, TEXT_TYPE_NORMAL} from '../../domain/textboxModel';
 import {backupBeforeChange} from '../../storage/backupFile';
 import {deletePageElements, modifyPageElements, readNotePageCount, readPageElements, saveNote} from '../../supernote/noteElements';
 import {insertLinks} from '../../supernote/noteLinkElements';
@@ -22,6 +22,7 @@ import {penEditBackupData, penEditEntries} from '../penEditReview';
 import {beginPageWrite} from '../pageWrites';
 import {keepElements, readPages} from './noteReader';
 import {changeStamp} from './noteStore';
+import {pageWhen} from './pageWhen';
 
 /**
  * The one way an edit gets into the note (technical-design-note-model.md §8), always in this order: save,
@@ -55,6 +56,16 @@ const REASON_CHARS = 80;
 function partlyWritten(error: unknown): Error {
   const reason = (error instanceof Error ? error.message : 'NOTE refused a step.').slice(0, REASON_CHARS);
   return Object.assign(new Error(`${reason} The change is only partly on the note: no text is lost, but some may be there twice.`), {
+    [PARTLY]: true,
+  });
+}
+
+/**
+ * NOTE took a new text but doesn't show it, even after waiting. It may still turn up, so the change isn't
+ * offered again: that could put the text there twice.
+ */
+function notShown(page: number): Error {
+  return Object.assign(new Error(`The new text isn't on page ${page + 1} yet. Look there before you apply it again, or it may be there twice.`), {
     [PARTLY]: true,
   });
 }
@@ -93,11 +104,15 @@ class EditWriter {
   private readonly open = new Map<number, OpenPage>();
   /** The pages the edit adds to, as they were before (numbers after the pages were added). */
   private readonly before = new Map<number, NotePage>();
+  /** What the pages should hold afterwards, without titles and links (numbers after the pages were added). */
+  private wanted: Map<number, NotePage> = new Map();
   private pageCount = 0;
   /** Something was added that can still be taken back. */
   private added = false;
   /** The old text is no longer all as it was: from here on nothing is taken back. */
   private changed = false;
+  /** A page of before the edit that took new text and doesn't show it. */
+  private notShownOn: number | null = null;
   /** Pages left without text and removed. */
   private gone: number[] = [];
 
@@ -112,13 +127,13 @@ class EditWriter {
     this.onProgress('Saving the note…');
     await timed('write.save', () => saveNote(edit.reason));
     try {
-      const touched = await timed('write.check', () => this.check());
+      await timed('write.check', () => this.check());
       const backupPath = await this.backup();
       await timed('write.add', () => this.addAll(), {pages: edit.add.size, newPages: edit.insert.count + edit.append});
       await timed('write.change', () => this.changeAll(), {changed: edit.update.length, removed: edit.remove.length});
       const {note, linkError} = await timed('write.own', () => this.ownElements());
       // Everything is written by now: a page that can't be read again is no failure of the change.
-      const differing = await timed('write.confirm', () => this.confirm(touched)).catch(error => {
+      const differing = await timed('write.confirm', () => this.confirm()).catch(error => {
         logWarn('NoteWriter', 'result not compared', error);
         return [];
       });
@@ -126,7 +141,11 @@ class EditWriter {
       return {backupPath, takenOver: edit.backup.titles.length, note: `${note}${differingNote(differing)}`, linkError};
     } catch (error) {
       const partly = this.changed || !(await this.takeBack());
-      logWarn('NoteWriter', 'edit failed', {reason: edit.reason, partly}, error);
+      const unsure = this.changed ? null : this.notShownOn;
+      logWarn('NoteWriter', 'edit failed', {reason: edit.reason, partly, unsure: unsure !== null}, error);
+      if (unsure !== null) {
+        throw notShown(unsure);
+      }
       throw partly ? partlyWritten(error) : error;
     } finally {
       await this.close([...this.open.keys()]);
@@ -134,7 +153,7 @@ class EditWriter {
   }
 
   /** Reads the pages the edit is about and looks its textboxes up. Nothing has been changed so far. */
-  private async check(): Promise<Map<number, NotePage>> {
+  private async check(): Promise<void> {
     const {edit, notePath} = this;
     this.pageCount = await readNotePageCount(notePath);
     const pages = [...new Set([...edit.backup.pages, ...edit.update.map(item => item.page), ...edit.remove.map(item => item.page)])];
@@ -148,7 +167,14 @@ class EditWriter {
     for (const [page, elements] of await readPages(notePath, old)) {
       this.before.set(pageAfterInsert(edit.insert, page), elements);
     }
-    return new Map([...this.open].map(([page, {plain}]) => [page, plain]));
+    const touched = new Map([...this.open].map(([page, {plain}]) => [page, plain]));
+    this.wanted = pagesAfter(touched, edit);
+    // Pages that only get text were not planned on: what they hold plus the new text.
+    for (const [page, elements] of this.before) {
+      if (![...touched.keys()].some(before => pageAfterInsert(edit.insert, before) === page)) {
+        this.wanted.set(page, [...elements, ...(this.wanted.get(page) ?? [])]);
+      }
+    }
   }
 
   /** Reads a page with NOTE's own elements. `at`: the number it has now. */
@@ -228,28 +254,41 @@ class EditWriter {
 
   /**
    * Puts the new textboxes on a page with one call, and one by one when NOTE doesn't take them
-   * together. False when the page doesn't hold them afterwards.
+   * together. False when the page doesn't show them afterwards.
    */
   private async addTextboxes(page: number, inserts: StyledTextboxInsert[]): Promise<boolean> {
     const {notePath} = this;
     const before = this.before.get(page) ?? [];
-    const now = async () => (await readPages(notePath, [page])).get(page) ?? [];
+    const holds = (now: NotePage) => holdsNew(before, now, inserts);
     if (inserts.length > 1) {
       const refused = await insertTextboxesIntoFile(notePath, page, inserts).then(
         () => null,
         error => String(error),
       );
-      const read = await now();
-      if (holdsNew(before, read, inserts)) {
+      const {elements, shown} = await pageWhen(notePath, page, holds);
+      if (shown) {
         return true;
       }
+      const some = addedNumbers(before, elements, inserts);
+      if (!refused && some.length === 0) {
+        return this.newTextMissing(page);
+      }
       logWarn('NoteWriter', 'textboxes go in one by one', {page, count: inserts.length, refused});
-      await deletePageElements(notePath, page, addedNumbers(before, read, inserts));
+      await deletePageElements(notePath, page, some);
     }
     for (const insert of inserts) {
       await insertTextboxesIntoFile(notePath, page, [insert]);
     }
-    return holdsNew(before, await now(), inserts);
+    return (await pageWhen(notePath, page, holds)).shown || this.newTextMissing(page);
+  }
+
+  /** The page took new text without a word against it and doesn't show it. A new page goes again, and the text with it. */
+  private newTextMissing(page: number): false {
+    const {insert} = this.edit;
+    if (page < this.pageCount + insert.count && (page < insert.at || page >= insert.at + insert.count)) {
+      this.notShownOn = page;
+    }
+    return false;
   }
 
   /** Removes the textboxes and pages added so far, so the note is as before. False when some may be left. */
@@ -266,7 +305,11 @@ class EditWriter {
       const written = inserted === insert.count ? [...edit.add].filter(([page]) => page < pageCount + added) : [];
       for (const [page, inserts] of written) {
         const [now = []] = (await readPages(notePath, [page])).values();
-        await deletePageElements(notePath, page, addedNumbers(this.before.get(page) ?? [], now, inserts));
+        const numbers = addedNumbers(this.before.get(page) ?? [], now, inserts);
+        await deletePageElements(notePath, page, numbers);
+        if (page === this.notShownOn && numbers.length >= inserts.length) {
+          this.notShownOn = null;
+        }
       }
       const newPages = [
         ...Array.from({length: inserted}, (_, index) => insert.at + index),
@@ -288,7 +331,7 @@ class EditWriter {
     for (const page of pages) {
       const before = this.before.get(page);
       const now = page >= at + count ? page - count : page;
-      if (before && textsOf((await readPages(this.notePath, [now])).get(now) ?? []).length !== textsOf(before).length) {
+      if (before && !(await pageWhen(this.notePath, now, elements => textsOf(elements).length === textsOf(before).length)).shown) {
         return false;
       }
     }
@@ -330,8 +373,8 @@ class EditWriter {
         this.changed = true;
         // A text that goes may stand in a changed one now (a join): see that it does before it goes.
         if (edit.remove.some(item => item.page === page && isNormalTextElement(item.element))) {
-          const now = (await readPages(notePath, [at])).get(at) ?? [];
-          if (missing(textsOf(updates as unknown as NotePage), textsOf(now)).length > 0) {
+          const wanted = textsOf(updates as unknown as NotePage);
+          if (!(await pageWhen(notePath, at, now => missing(wanted, textsOf(now)).length === 0)).shown) {
             throw new Error('NOTE did not keep the new text.');
           }
         }
@@ -340,6 +383,8 @@ class EditWriter {
         this.changed = true;
         await deletePageElements(notePath, at, remove);
       }
+      // The titles go by what the page shows.
+      await this.showsWanted(at, at);
     }
     await this.removeEmptied();
   }
@@ -350,12 +395,24 @@ class EditWriter {
     if (edit.emptied.length === 0) {
       return;
     }
-    const read = await readPages(notePath, edit.emptied);
-    this.gone = edit.emptied.filter(page => !read.get(page)?.some(isNormalTextElement)).sort((a, b) => a - b);
+    for (const page of edit.emptied) {
+      if ((await pageWhen(notePath, page, elements => !elements.some(isNormalTextElement))).shown) {
+        this.gone.push(page);
+      }
+    }
+    this.gone.sort((a, b) => a - b);
     if (this.gone.length > 0) {
       this.onProgress(`Removing ${plural(this.gone.length, 'empty page')}…`);
       await removeNotePages(notePath, this.gone);
     }
+  }
+
+  /** Whether a page, now at `at`, comes to show the texts it should and not the marks that went. */
+  private async showsWanted(page: number, at: number): Promise<boolean> {
+    const wanted = this.wanted.get(page) ?? [];
+    const texts = textsOf(wanted).sort().join('\n');
+    const {shown} = await pageWhen(this.notePath, at, now => textsOf(now).sort().join('\n') === texts && inkOf(now) <= inkOf(wanted));
+    return shown;
   }
 
   /** Titles and links; a failure here is a sentence for the message, the text is right by then. */
@@ -370,24 +427,16 @@ class EditWriter {
     return {note: failed, linkError};
   }
 
-  /** The pages (0-based, as they are now) that don't hold exactly the texts they should. */
-  private async confirm(touched: Map<number, NotePage>): Promise<number[]> {
-    const {gone, before, edit, notePath} = this;
-    const wanted = pagesAfter(touched, edit);
-    // Pages that only got text were not planned on: what they held plus the new text.
-    for (const [page, elements] of before) {
-      if (![...touched.keys()].some(old => pageAfterInsert(edit.insert, old) === page)) {
-        wanted.set(page, [...elements, ...(wanted.get(page) ?? [])]);
-      }
-    }
+  /** The pages (0-based, as they are now) that don't hold exactly the texts they should, or still marks that went. */
+  private async confirm(): Promise<number[]> {
+    const {gone, wanted} = this;
     const differing: number[] = [];
-    for (const [page, elements] of wanted) {
+    for (const page of wanted.keys()) {
       if (gone.includes(page)) {
         continue;
       }
       const at = page - gone.filter(removed => removed < page).length;
-      const [now = []] = (await readPages(notePath, [at])).values();
-      if (textsOf(now).sort().join('\n') !== textsOf(elements).sort().join('\n')) {
+      if (!(await this.showsWanted(page, at))) {
         differing.push(at);
       }
     }
@@ -401,6 +450,9 @@ class EditWriter {
 /** A page's texts without whitespace, which NOTE may keep differently. */
 const textsOf = (page: NotePage): string[] =>
   page.filter(isNormalTextElement).map(element => (element.textBox.textContentFull ?? '').replace(/\s+/g, ''));
+
+/** How much handwriting a page has. */
+const inkOf = (page: NotePage): number => page.filter(element => element.type === ELEMENT_TYPE_STROKE || element.type === ELEMENT_TYPE_GEO).length;
 
 function differingNote(pages: number[]): string {
   return pages.length === 0

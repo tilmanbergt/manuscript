@@ -12,6 +12,7 @@ import {box, noteInMemory, NOTE_PATH, setNote, state} from './fakeNote';
 
 jest.mock('sn-plugin-lib', () => require('./fakeNote').fakeSdk);
 jest.mock('react-native-fs', () => require('./fakeNote').fakeFs);
+jest.mock('../../src/utils/pause', () => ({pause: async () => undefined}));
 
 const pagesRead = () => state.calls.filter(call => call.startsWith('getElements')).map(call => Number(call.split(' ')[1]));
 const insert = {text: 'New.', rect: {left: 100, top: 1000, right: 1300, bottom: 1060}, style: textboxStyle(box('', 0).textBox)};

@@ -769,6 +769,10 @@ Other than designed:
 - **The import, Restore titles and stored signs** run in order with the other writes but are not shown ahead.
 - **A page being written** shows its remaining signs, but they can't be changed until the page is read again:
   their places in the text are only known then. The paragraph panel stays usable.
+- **A page can show a write late.** The page open in NOTE was read without its new textbox right after the
+  insert; the change was reported as refused, and Try again put the text there twice. A page that reads as before a
+  write is read again after short pauses (`noteReader.ts`), the writer waits until a page shows what it should
+  (`pageWhen.ts`), and saves once when that doesn't help. A text that still doesn't show is reported without Try again.
 - **When NOTE is busy** (its own save), a write is tried once more before it counts as refused.
 - **Several textboxes of a page** go to NOTE in one call.
 - **Our NOTE titles** aren't in the shown note; they follow with the write.

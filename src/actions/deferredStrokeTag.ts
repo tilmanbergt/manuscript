@@ -15,12 +15,12 @@ import {beginPageWrite} from './pageWrites';
 import {lastPenUp, recordStrokesSince} from './penUpRecord';
 import {startTagLog} from './tagStepLog';
 import {logWarn} from '../utils/log';
+import {pause} from '../utils/pause';
 
 /** The pen counts as resting after this long without a pen-up. */
 const PEN_REST_MS = 1500;
 const REST_CHECK_MS = 500;
 
-const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 const counts = {queued: 0, done: 0, partial: 0, skipped: 0, failed: 0, retried: 0, checked: 0, tagsWithLoss: 0, strokesMissing: 0, strokesNoted: 0};
 
@@ -47,7 +47,7 @@ async function penRests(): Promise<void> {
     if (quiet >= PEN_REST_MS) {
       return;
     }
-    await sleep(Math.max(REST_CHECK_MS, PEN_REST_MS - quiet));
+    await pause(Math.max(REST_CHECK_MS, PEN_REST_MS - quiet));
   }
 }
 

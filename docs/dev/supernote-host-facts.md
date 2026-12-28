@@ -154,6 +154,11 @@ Library: `sn-plugin-lib` 0.2.3.
   `getElement` don't contain strokes written since NOTE last wrote the page (seen: not after
   30 s); `getElements` for the open page does. Drawing a lasso appears to make NOTE write the
   page (the look-back by `getElement` finds a mark written just before).
+- **A page just written may be read as it was before.** After `insertElements` on the page open in NOTE, a
+  `getElements` right after it didn't show the new textbox, though it was on the page (A5 X, seen
+  as "did not keep the new text"; how long it takes isn't measured yet: `note.readLate` and
+  `write.waited` in the timings). `noteReader.ts` and `note/pageWhen.ts` read again after short pauses before
+  they believe that a write is missing.
 - **Inserting text boxes is slow.** Two number text boxes took 1.9–2.7 s to insert, two geometry
   polygons 0.6–1.1 s (A5 X, one `insertPageElements` each). Strokes written during an insert
   and the save after it are dropped by NOTE's reload.

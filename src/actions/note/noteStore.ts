@@ -1,4 +1,4 @@
-import type {NotePage} from '../../domain/note/model';
+import {samePage, type NotePage} from '../../domain/note/model';
 import {onNoteWrite, type NoteWrite} from '../../supernote/noteWrites';
 import {perfEvent} from '../../utils/perf';
 
@@ -15,8 +15,9 @@ import {perfEvent} from '../../utils/perf';
 /**
  * `checked`: as the note holds it now. `before`: read before the card opened (the user may have
  * written there since). `changed`: the plugin has written there since, so this is no longer true.
+ * `late`: the same, and a reading after it didn't show the change yet.
  */
-type HeldPage = {elements: NotePage; state: 'checked' | 'before' | 'changed'};
+type HeldPage = {elements: NotePage; state: 'checked' | 'before' | 'changed' | 'late'};
 
 type HeldNote = {
   /** The index is the page number; null: never read. */
@@ -141,6 +142,25 @@ export function setPageCount(notePath: string, count: number): void {
   note.pages = Array.from({length: count}, (_, page) => note.pages[page] ?? null);
 }
 
+/** Whether a reading after a write still is the page from before it. */
+export function readsAsBefore(notePath: string, page: number, elements: NotePage): boolean {
+  const held = notes.get(notePath)?.pages[page];
+  return held?.state === 'changed' && samePage(held.elements, elements);
+}
+
+/** What was read of the page doesn't show the last write yet: it doesn't count, and the page is read again. */
+export function doubtPage(notePath: string, page: number): void {
+  const note = noteOf(notePath);
+  touch(note, page);
+  const held = note.pages[page];
+  if (held) {
+    held.state = 'late';
+  }
+}
+
+/** Whether the last reading of the page didn't show the last write. */
+export const isLate = (notePath: string, page: number): boolean => notes.get(notePath)?.pages[page]?.state === 'late';
+
 /** The page as the note holds it now, or null when it has to be read. */
 export function checkedPage(notePath: string, page: number): NotePage | null {
   const held = notes.get(notePath)?.pages[page];
@@ -164,7 +184,7 @@ export function knownPages(notePath: string): {pages: Map<number, NotePage>; who
 
 /** The pages to read before what is held says what the note holds: written on since they were read; `all`: never read, too. */
 export function pagesToRead(notePath: string, all: boolean): number[] {
-  return (notes.get(notePath)?.pages ?? []).flatMap((page, index) => (page?.state === 'changed' || (all && page === null) ? [index] : []));
+  return (notes.get(notePath)?.pages ?? []).flatMap((page, index) => (page?.state === 'changed' || page?.state === 'late' || (all && page === null) ? [index] : []));
 }
 
 /** Changes with every change of the note, by the plugin or found from outside. */

@@ -10,6 +10,7 @@ import {noteInMemory, noteNow, NOTE_PATH, setNote, state, textsNow} from './fake
 
 jest.mock('sn-plugin-lib', () => require('./fakeNote').fakeSdk);
 jest.mock('react-native-fs', () => require('./fakeNote').fakeFs);
+jest.mock('../../src/utils/pause', () => ({pause: async () => undefined}));
 
 /** Changes shown at once and written behind (technical-design-note-model.md §7.2, §13.3). */
 

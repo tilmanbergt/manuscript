@@ -25,6 +25,7 @@ const mockAdd = (page: number, element: FakeElement) =>
 
 jest.mock('sn-plugin-lib', () => ({PluginCommAPI: {}, PluginFileAPI: {}, PluginNoteAPI: {}, PluginManager: {}}));
 jest.mock('react-native-fs', () => ({}));
+jest.mock('../../src/utils/pause', () => ({pause: async () => undefined}));
 jest.mock('../../src/supernote/noteElements', () => ({
   saveNote: async () => undefined,
   readNotePageCount: async () => mockNote.length,

@@ -9,6 +9,7 @@ import {box, noteNow, NOTE_PATH, setNote, state, stroke, textsNow} from './fakeN
 
 jest.mock('sn-plugin-lib', () => require('./fakeNote').fakeSdk);
 jest.mock('react-native-fs', () => require('./fakeNote').fakeFs);
+jest.mock('../../src/utils/pause', () => ({pause: async () => undefined}));
 
 const pagesRead = () => [...new Set(state.calls.filter(call => call.startsWith('getElements')).map(call => Number(call.split(' ')[1])))];
 
