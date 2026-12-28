@@ -1,0 +1,216 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`recorded imports a file linked already 1`] = `
+"Refused: Essay.txt is already linked to this note.
+--- page 1
+text  [100,200,1300,260] "Essay" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-divider","s":"s-1","k":"f"}
+text  [100,400,1300,460] "# Essay" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b0","s":"s-1","i":0}
+text  [100,600,1300,660] "First paragraph." (36 /f.ttf) tbt:b:{"v":1,"id":"x-b1","s":"s-1","i":1}
+text  [100,800,1300,860] "Added by hand." (36 /f.ttf)
+--- page 2
+text  [100,200,1300,260] "Second paragraph." (36 /f.ttf) tbt:b:{"v":1,"id":"x-b2","s":"s-1","i":2}
+text  [100,400,1300,460] "code" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b3","s":"s-1","i":3,"k":"x"}
+text  [100,600,1300,660] "## Part two" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b4","s":"s-1","i":4}
+text  [100,800,1300,860] "- one\\n- two" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b5","s":"s-1","i":5}
+s-1.json: /storage/emulated/0/Document/Essay.txt, 6 blocks
+links: files ["s-1"]"
+`;
+
+exports[`recorded imports a folder in order 1`] = `
+"Imported 23 textbox(es) and created 4 new page(s). 1 kept as is · Linked to 2 files of the folder INBOX. index.txt written.
+--- page 1
+text  [100,100,1124,246] "Second" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","k":"f"}
+text  [100,264,1124,365] "Second file." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":0}
+text  [100,383,1124,484] "Its text." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":1}
+title [100,100,1124,246] style 1 tbt:b:{"v":1,"id":"new","s":"s-A","k":"t"}
+--- page 2
+text  [100,100,1124,246] "Journey" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","k":"f"}
+text  [100,294,1124,440] "# A journey" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","i":0}
+text  [100,458,1124,559] "It began on a Monday." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","i":1}
+title [100,100,1124,246] style 1 tbt:b:{"v":1,"id":"new","s":"s-B","k":"t"}
+title [100,294,1124,440] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 3
+text  [100,100,1124,229] "## The first day" (46 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","i":2}
+text  [100,1095,1124,1196] "⟦Code · 3 lines · kept as is⟧" (36 italic framed /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","i":4,"k":"x"}
+text  [100,247,1124,1077] "Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","i":3}
+title [100,100,1124,229] style 3 tbt:b:{"v":1,"id":"new","k":"t","h":2}
+--- page 4
+text  [100,100,1124,201] "Paragraph 1 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","i":5}
+text  [100,1052,1124,1153] "Paragraph 9 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","i":13}
+text  [100,219,1124,320] "Paragraph 2 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","i":6}
+text  [100,338,1124,439] "Paragraph 3 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","i":7}
+text  [100,457,1124,558] "Paragraph 4 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","i":8}
+text  [100,576,1124,677] "Paragraph 5 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","i":9}
+text  [100,695,1124,796] "Paragraph 6 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","i":10}
+text  [100,814,1124,915] "Paragraph 7 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","i":11}
+text  [100,933,1124,1034] "Paragraph 8 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","i":12}
+--- page 5
+text  [100,100,1124,201] "Paragraph 10 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","i":14}
+text  [100,219,1124,320] "Paragraph 11 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","i":15}
+text  [100,338,1124,439] "Paragraph 12 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","i":16}
+text  [100,487,1124,633] "# The end" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","i":17}
+text  [100,651,1124,752] "Home again." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-B","i":18}
+title [100,487,1124,633] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+s-A.json: /storage/emulated/0/INBOX/Second.txt, 2 blocks
+s-B.json: /storage/emulated/0/INBOX/Journey.txt, 19 blocks
+links: folder ["s-A","s-B"] /storage/emulated/0/INBOX ordered true
+index: [[Second]]
+[[Journey]]
+"
+`;
+
+exports[`recorded imports a second linked file 1`] = `
+"Imported 3 textbox(es) and created 1 new page(s). Linked to Second.txt.
+--- page 1
+text  [100,200,1300,260] "Essay" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-divider","s":"s-1","k":"f"}
+text  [100,400,1300,460] "# Essay" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b0","s":"s-1","i":0}
+text  [100,600,1300,660] "First paragraph." (36 /f.ttf) tbt:b:{"v":1,"id":"x-b1","s":"s-1","i":1}
+text  [100,800,1300,860] "Added by hand." (36 /f.ttf)
+--- page 2
+text  [100,200,1300,260] "Second paragraph." (36 /f.ttf) tbt:b:{"v":1,"id":"x-b2","s":"s-1","i":2}
+text  [100,400,1300,460] "code" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b3","s":"s-1","i":3,"k":"x"}
+text  [100,600,1300,660] "## Part two" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b4","s":"s-1","i":4}
+text  [100,800,1300,860] "- one\\n- two" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b5","s":"s-1","i":5}
+--- page 3
+text  [100,100,1124,246] "Second" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","k":"f"}
+text  [100,264,1124,365] "Second file." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":0}
+text  [100,383,1124,484] "Its text." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":1}
+title [100,100,1124,246] style 1 tbt:b:{"v":1,"id":"new","s":"s-A","k":"t"}
+s-1.json: /storage/emulated/0/Document/Essay.txt, 6 blocks
+s-A.json: /storage/emulated/0/INBOX/Second.txt, 2 blocks
+links: files ["s-1","s-A"]"
+`;
+
+exports[`recorded imports files added to a linked note 1`] = `
+"Imported 3 textbox(es) and created 1 new page(s). Linked to Second.txt.
+--- page 1
+text  [100,200,1300,260] "Essay" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-divider","s":"s-1","k":"f"}
+text  [100,400,1300,460] "# Essay" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b0","s":"s-1","i":0}
+text  [100,600,1300,660] "First paragraph." (36 /f.ttf) tbt:b:{"v":1,"id":"x-b1","s":"s-1","i":1}
+text  [100,800,1300,860] "Added by hand." (36 /f.ttf)
+--- page 2
+text  [100,200,1300,260] "Second paragraph." (36 /f.ttf) tbt:b:{"v":1,"id":"x-b2","s":"s-1","i":2}
+text  [100,400,1300,460] "code" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b3","s":"s-1","i":3,"k":"x"}
+text  [100,600,1300,660] "## Part two" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b4","s":"s-1","i":4}
+text  [100,800,1300,860] "- one\\n- two" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b5","s":"s-1","i":5}
+--- page 3
+text  [100,100,1124,246] "Second" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","k":"f"}
+text  [100,264,1124,365] "Second file." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":0}
+text  [100,383,1124,484] "Its text." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":1}
+title [100,100,1124,246] style 1 tbt:b:{"v":1,"id":"new","s":"s-A","k":"t"}
+s-1.json: /storage/emulated/0/Document/Essay.txt, 6 blocks
+s-A.json: /storage/emulated/0/INBOX/Second.txt, 2 blocks
+links: files ["s-1","s-A"]"
+`;
+
+exports[`recorded imports linked 1`] = `
+"Imported 20 textbox(es) and created 3 new page(s). 1 kept as is · Linked to Journey.txt.
+--- page 1
+text  [100,100,1124,246] "Journey" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","k":"f"}
+text  [100,294,1124,440] "# A journey" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":0}
+text  [100,458,1124,559] "It began on a Monday." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":1}
+title [100,100,1124,246] style 1 tbt:b:{"v":1,"id":"new","s":"s-A","k":"t"}
+title [100,294,1124,440] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 2
+text  [100,100,1124,229] "## The first day" (46 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":2}
+text  [100,1095,1124,1196] "⟦Code · 3 lines · kept as is⟧" (36 italic framed /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":4,"k":"x"}
+text  [100,247,1124,1077] "Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":3}
+title [100,100,1124,229] style 3 tbt:b:{"v":1,"id":"new","k":"t","h":2}
+--- page 3
+text  [100,100,1124,201] "Paragraph 1 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":5}
+text  [100,1052,1124,1153] "Paragraph 9 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":13}
+text  [100,219,1124,320] "Paragraph 2 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":6}
+text  [100,338,1124,439] "Paragraph 3 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":7}
+text  [100,457,1124,558] "Paragraph 4 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":8}
+text  [100,576,1124,677] "Paragraph 5 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":9}
+text  [100,695,1124,796] "Paragraph 6 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":10}
+text  [100,814,1124,915] "Paragraph 7 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":11}
+text  [100,933,1124,1034] "Paragraph 8 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":12}
+--- page 4
+text  [100,100,1124,201] "Paragraph 10 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":14}
+text  [100,219,1124,320] "Paragraph 11 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":15}
+text  [100,338,1124,439] "Paragraph 12 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":16}
+text  [100,487,1124,633] "# The end" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":17}
+text  [100,651,1124,752] "Home again." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":18}
+title [100,487,1124,633] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+s-A.json: /storage/emulated/0/INBOX/Journey.txt, 19 blocks
+links: files ["s-A"]"
+`;
+
+exports[`recorded imports onto new pages 1`] = `
+"Imported 19 textbox(es) and created 4 new page(s).
+--- page 1
+text  [100,200,1300,260] "# The first steps" (48 bold /f.ttf)
+text  [100,400,1300,460] "A will grows slowly." (36 /f.ttf)
+text  [100,600,1300,660] "It needs time." (36 /f.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+text  [100,100,1124,246] "# A journey" (52 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,264,1124,365] "It began on a Monday." (36 /system/fonts/DroidSansFallbackFull.ttf)
+title [100,100,1124,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 3
+text  [100,100,1124,229] "## The first day" (46 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,247,1124,1077] "Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened." (36 /system/fonts/DroidSansFallbackFull.ttf)
+title [100,100,1124,229] style 3 tbt:b:{"v":1,"id":"new","k":"t","h":2}
+--- page 4
+text  [100,100,1124,298] "\`\`\`\\ncode\\n\`\`\`" (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,1030,1124,1131] "Paragraph 7 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,316,1124,417] "Paragraph 1 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,435,1124,536] "Paragraph 2 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,554,1124,655] "Paragraph 3 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,673,1124,774] "Paragraph 4 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,792,1124,893] "Paragraph 5 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,911,1124,1012] "Paragraph 6 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+--- page 5
+text  [100,100,1124,201] "Paragraph 8 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,219,1124,320] "Paragraph 9 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,338,1124,439] "Paragraph 10 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,457,1124,558] "Paragraph 11 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,576,1124,677] "Paragraph 12 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,725,1124,871] "# The end" (52 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,889,1124,990] "Home again." (36 /system/fonts/DroidSansFallbackFull.ttf)
+title [100,725,1124,871] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 6
+text  [100,200,1300,260] "Later on." (36 /f.ttf) tbt:b:{"v":1,"id":"x-later"}
+text  [100,400,1300,460] "## Methods" (40 bold /f.ttf) tbt:b:{"v":1,"id":"x-methods"}
+text  [100,600,1300,660] "How it was done." (36 /f.ttf)
+title [100,400,1300,460] style 1 tbt:b:{"v":1,"id":"x-title2","k":"t","h":2}
+--- page 7
+text  [100,200,1300,260] "Results" (44 bold /f.ttf)
+text  [100,400,1300,460] "What came out." (36 /f.ttf)
+text  [100,600,1300,660] "Notes on it" (36 /f.ttf) tbt:b:{"v":1,"id":"x-marked","d":1}
+text  [100,800,1300,860] "The rest." (36 /f.ttf)
+title [100,200,1300,260] style 1"
+`;
+
+exports[`recorded imports onto the empty page shown 1`] = `
+"Imported 19 textbox(es) and created 3 new page(s).
+--- page 1
+text  [100,100,1124,246] "# A journey" (52 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,264,1124,365] "It began on a Monday." (36 /system/fonts/DroidSansFallbackFull.ttf)
+title [100,100,1124,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 2
+text  [100,100,1124,229] "## The first day" (46 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,247,1124,1077] "Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened. Nothing happened." (36 /system/fonts/DroidSansFallbackFull.ttf)
+title [100,100,1124,229] style 3 tbt:b:{"v":1,"id":"new","k":"t","h":2}
+--- page 3
+text  [100,100,1124,298] "\`\`\`\\ncode\\n\`\`\`" (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,1030,1124,1131] "Paragraph 7 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,316,1124,417] "Paragraph 1 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,435,1124,536] "Paragraph 2 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,554,1124,655] "Paragraph 3 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,673,1124,774] "Paragraph 4 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,792,1124,893] "Paragraph 5 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,911,1124,1012] "Paragraph 6 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+--- page 4
+text  [100,100,1124,201] "Paragraph 8 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,219,1124,320] "Paragraph 9 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,338,1124,439] "Paragraph 10 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,457,1124,558] "Paragraph 11 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,576,1124,677] "Paragraph 12 of the journey." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,725,1124,871] "# The end" (52 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,889,1124,990] "Home again." (36 /system/fonts/DroidSansFallbackFull.ttf)
+title [100,725,1124,871] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 5
+text  [100,200,1300,260] "After it." (36 /f.ttf)"
+`;
