@@ -1,33 +1,27 @@
-import type {Element} from 'sn-plugin-lib';
-import {withHeadingMark} from '../domain/blockTag';
-import {writtenHeadingText} from '../domain/headingRule';
-import {headingLevelOf, type HeadingLevel} from '../domain/headingText';
-import {styleForLevel, type LevelStyle} from '../domain/importSettings';
-import {layoutAside, layoutNote, type NoteRebuild, type PageFrame, type Placement} from '../domain/outlineLayout';
-import type {OutlineBlock} from '../domain/outlineModel';
-import type {PlannedOrder} from '../domain/outlinePlan';
-import {startsPage, textArea} from '../domain/pageLayout';
-import {plural} from '../domain/plural';
-import {takeoverNote} from '../domain/noteTitlesPlan';
-import {strayNote} from '../domain/strayMarks';
-import type {Rect, TextboxData} from '../domain/textboxModel';
-import {getSettings} from '../storage/settingsFile';
-import {readPageSizeForDiagnostics} from '../supernote/noteElements';
-import {textboxStyle, type StyledTextboxInsert} from '../domain/textboxInsert';
-import {estimateTextboxHeight} from '../supernote/textboxMetrics';
-import {ASIDE_DIVIDER_KEY, asideDividerBlock, asideDividerInsert} from './asideArea';
-import {rewritePages, type TextElement} from './pageRewrite';
-import {HANDWRITING_IN_THE_WAY, looseHandwriting, readTouchedPages, type RebuildBlocker, type ReviewPages} from './rewriteCheck';
+import {withHeadingMark} from '../../blockTag';
+import {writtenHeadingText} from '../../headingRule';
+import {headingLevelOf, type HeadingLevel} from '../../headingText';
+import {styleForLevel, type LevelStyle} from '../../importSettings';
+import {takeoverNote} from '../../noteTitlesPlan';
+import {layoutAside, layoutNote, shiftedPage, type NoteRebuild, type PageFrame, type Placement} from '../../outlineLayout';
+import type {OutlineBlock} from '../../outlineModel';
+import type {PlannedOrder} from '../../outlinePlan';
+import {startsPage, textArea} from '../../pageLayout';
+import {plural} from '../../plural';
+import {strayNote} from '../../strayMarks';
+import type {Rect, TextboxData} from '../../textboxModel';
+import {editOn, withStaleTitles, type NoteEdit} from '../edit';
+import {ASIDE_DIVIDER_KEY, asideDividerBlock, asideDividerInsert} from './asideDivider';
+import {checkPages, HANDWRITING_IN_THE_WAY, looseHandwriting, type PlanContext, type RebuildBlocker} from './pageCheck';
 
 /**
- * Applying the Outline's planned changes (technical-design-manuscript.md §5.4–§5.5,
- * technical-design-outline-sections.md §3): check which pages a rebuild touches and what is in the
- * way, then change headings (text and level), move, set aside and delete the textboxes. A changed
- * heading is written with its #s and gets the import's style for its level; if that makes it taller,
- * its page is laid out again from there. A textbox that stays on its page only gets a new place
- * (it keeps its number and tag); one that goes to another page is written there again with its
- * style and tag, then removed from where it was. One backup of every textbox on the pages touched (when Settings asks for backups),
- * one save before anything changes, our titles put right afterwards.
+ * The Outline's planned changes (technical-design-manuscript.md §5.4–§5.5,
+ * technical-design-outline-sections.md §3): which pages a rebuild touches and what is in the way
+ * (`checkRebuild`), then the edit of the note (`outlineEdit`): headings changed (text and level),
+ * textboxes moved, set aside and deleted. A changed heading is written with its #s and gets the
+ * import's style for its level; if that makes it taller, its page is laid out again from there. A
+ * textbox that stays on its page only gets a new place (it keeps its number and tag); one that goes
+ * to another page is written there again with its style and tag, then removed from where it was. Pure.
  */
 
 export type RebuildCheck = {
@@ -62,21 +56,21 @@ function grows(block: OutlineBlock, edit: HeadingEdit): boolean {
 }
 
 /** A block with its new text in its level's whole style (the text font included), measured in it. */
-async function headingEdit(block: OutlineBlock, text: string, level: number): Promise<HeadingEdit> {
-  const style = styleForLevel(getSettings().import.structure, level);
-  const height = await estimateTextboxHeight(text, block.rect.right - block.rect.left, style.fontSize, style.fontPath);
+async function headingEdit({settings, measureHeight}: PlanContext, block: OutlineBlock, text: string, level: number): Promise<HeadingEdit> {
+  const style = styleForLevel(settings.import.structure, level);
+  const height = await measureHeight(text, block.rect.right - block.rect.left, style.fontSize, style.fontPath, undefined);
   return {text, style, rect: {...block.rect, bottom: block.rect.top + Math.ceil(height)}};
 }
 
 /** The headings the plan changes: a new text, a new level or both. */
-async function plannedEdits(blocks: OutlineBlock[], planned: PlannedOrder): Promise<Map<string, HeadingEdit>> {
+async function plannedEdits(context: PlanContext, blocks: OutlineBlock[], planned: PlannedOrder): Promise<Map<string, HeadingEdit>> {
   const edits = new Map<string, HeadingEdit>();
   const after = new Map(planned.order.map(block => [block.key, block]));
   for (const block of blocks) {
     const planning = after.get(block.key);
     if (planning && (planned.levels.has(block.key) || planned.texts.has(block.key))) {
       // A thinking page's title looks like a `#` heading.
-      edits.set(block.key, await headingEdit(block, planning.text, block.kind === 'aside' ? 1 : planning.level ?? 0));
+      edits.set(block.key, await headingEdit(context, block, planning.text, block.kind === 'aside' ? 1 : planning.level ?? 0));
     }
   }
   return edits;
@@ -87,6 +81,7 @@ async function plannedEdits(blocks: OutlineBlock[], planned: PlannedOrder): Prom
  * left alone on a page that isn't laid out again (`rebuilt`): the user asked for no change there.
  */
 async function missingHashes(
+  context: PlanContext,
   order: OutlineBlock[],
   edits: Map<string, HeadingEdit>,
   pages: Set<number>,
@@ -98,7 +93,7 @@ async function missingHashes(
     if (!plain || edits.has(block.key) || !pages.has(block.page)) {
       continue;
     }
-    const edit = await headingEdit(block, writtenHeadingText(block.text, block.level as HeadingLevel), block.level as number);
+    const edit = await headingEdit(context, block, writtenHeadingText(block.text, block.level as HeadingLevel), block.level as number);
     if (rebuilt.has(block.page) || !grows(block, edit)) {
       added.set(block.key, edit);
     }
@@ -106,18 +101,17 @@ async function missingHashes(
   return added;
 }
 
-/** Reads the touched pages and says what stands in the way of the rebuild. */
+/** Which pages the changes touch, how they are laid out, and what stands in the way there. */
 export async function checkRebuild(
-  notePath: string,
-  pageCount: number,
+  context: PlanContext,
   blocks: OutlineBlock[],
   planned: PlannedOrder,
-  review: ReviewPages,
 ): Promise<RebuildCheck> {
-  const area = await pageArea(notePath, blocks);
+  const pageCount = context.pages.size;
+  const area = pageArea(context, blocks);
   const frame: PageFrame = {top: area.top, bottom: area.bottom};
-  const layoutSettings = getSettings().layout;
-  const edits = await plannedEdits(blocks, planned);
+  const layoutSettings = context.settings.layout;
+  const edits = await plannedEdits(context, blocks, planned);
   // Whether a block starts a page, and is a heading kept with the block after it, goes by its planned level.
   const layoutBlocks = blocks.map(block => {
     const level = planned.levels.get(block.key)?.to ?? block.level;
@@ -154,6 +148,7 @@ export async function checkRebuild(
   const editPages = blocks.filter(block => edits.has(block.key)).map(block => block.page);
   const planOnly = layOut(edits);
   const added = await missingHashes(
+    context,
     planned.order,
     edits,
     new Set([...(planOnly?.pages ?? []), ...removedPages, ...editPages]),
@@ -166,7 +161,7 @@ export async function checkRebuild(
   const lastPage = pageCount - 1 + (layout?.insertCount ?? 0) + (layout?.appendCount ?? 0);
   // The first set aside of a note without aside area starts it with the divider.
   const newDivider = planned.aside.length > 0 && !blocks.some(block => block.aside);
-  const dividerBlock = newDivider || layout?.dividerPage != null ? await asideDividerBlock(area) : null;
+  const dividerBlock = newDivider || layout?.dividerPage != null ? await asideDividerBlock(context, area) : null;
   const aside = layoutAside([...(newDivider && dividerBlock ? [dividerBlock] : []), ...planned.aside], frame, lastPage);
   const dividerHeight = dividerBlock ? dividerBlock.rect.bottom - dividerBlock.rect.top : 0;
   const divider: Placement | null = newDivider
@@ -186,7 +181,7 @@ export async function checkRebuild(
     });
   }
   let stray = 0;
-  const read = await readTouchedPages(notePath, pages, review, (page, elements) => {
+  const {blockers: inTheWay, takeover} = checkPages(context, pages, (page, elements) => {
     // A page whose headings only change in place keeps everything where it is.
     if (!rebuilt.has(page)) {
       return null;
@@ -195,8 +190,7 @@ export async function checkRebuild(
     stray += loose.stray;
     return loose.inTheWay ? {page, kind: 'handwriting', reason: HANDWRITING_IN_THE_WAY} : null;
   });
-  blockers.push(...read.blockers);
-  const takeover = read.takeover;
+  blockers.push(...inTheWay);
   return {layout, headings, aside, divider, pages, frame, blockers, takeover, stray};
 }
 
@@ -204,10 +198,9 @@ export async function checkRebuild(
  * The area textboxes are stacked in: the page layout's text area (technical-design-settings-layout-files.md
  * §1). Without the page size, from the textboxes' extent.
  */
-async function pageArea(notePath: string, blocks: OutlineBlock[]): Promise<Rect> {
-  const size = await readPageSizeForDiagnostics(notePath, 0);
-  if (typeof size !== 'string') {
-    return textArea(size, getSettings().layout);
+function pageArea({pageSize, settings}: PlanContext, blocks: OutlineBlock[]): Rect {
+  if (pageSize) {
+    return textArea(pageSize, settings.layout);
   }
   return {
     left: Math.max(0, Math.min(...blocks.map(block => block.rect.left))),
@@ -217,14 +210,19 @@ async function pageArea(notePath: string, blocks: OutlineBlock[]): Promise<Rect>
   };
 }
 
-export async function applyOutlinePlan(
-  notePath: string,
-  pageCount: number,
+/** A heading's textbox as its edit wants it: text, size, weight and place. */
+function headingBox({text, style, rect}: HeadingEdit): Partial<TextboxData> {
+  return {textContentFull: text, fontSize: style.fontSize, textBold: style.bold ? 1 : 0, fontPath: style.fontPath, textRect: rect};
+}
+
+/** The edit that makes the planned changes, as checked. */
+export function outlineEdit(
+  {pages, settings}: PlanContext,
   blocks: OutlineBlock[],
   planned: PlannedOrder,
   check: RebuildCheck,
-  onProgress: (message: string) => void,
-): Promise<{message: string; backupPath: string | null}> {
+  now: Date,
+): NoteEdit {
   if (check.blockers.length > 0) {
     throw new Error('Something on these pages is in the way of the changes.');
   }
@@ -234,60 +232,64 @@ export async function applyOutlinePlan(
     block => placements.has(block.key) || removed.has(block.key) || check.headings.has(block.key),
   );
   // Pages before the aside area first (text that grew, a divider of its own), then at the end.
-  const insertCount = check.layout?.insertCount ?? 0;
-  const count = pageCount + insertCount;
+  const shift = {insertAt: check.layout?.insertAt ?? pages.size, insertCount: check.layout?.insertCount ?? 0};
+  const count = pages.size + shift.insertCount;
   const append = Math.max(
     check.layout?.appendCount ?? 0,
     ...[...check.aside.values(), ...(check.divider ? [check.divider] : [])].map(place => place.page + 1 - count),
     0,
   );
-
-  const {backupPath, takenOver, titlesNote} = await rewritePages(
-    notePath,
-    pageCount,
-    {
+  const edit = editOn(pages, check.pages, now);
+  const written = new Set<number>();
+  const add = (page: number, insert: Parameters<typeof edit.add>[1]) => {
+    written.add(page);
+    edit.add(page, insert);
+  };
+  if (check.divider) {
+    add(check.divider.page, asideDividerInsert(settings, check.divider, now));
+  }
+  for (const block of changed) {
+    if (removed.has(block.key)) {
+      edit.remove(block);
+      continue;
+    }
+    const heading = check.headings.get(block.key);
+    const place = placements.get(block.key);
+    const {element, textBox, userData: tag, style} = edit.textbox(block);
+    // The text says what a heading is: it needs no mark, not even one for a title taken over.
+    const userData = heading ? withHeadingMark(element.userData, false, now) ?? element.userData : tag;
+    const box = heading ? headingBox(heading) : {};
+    // A textbox that stays on its page only gets its new place; one that goes is written there again.
+    if (!place || place.page === shiftedPage(shift, block.page)) {
+      edit.update(block, {userData, textBox: place ? {...box, textRect: place.rect} : box});
+      continue;
+    }
+    edit.remove(block);
+    add(place.page, {
+      text: heading?.text ?? textBox.textContentFull ?? '',
+      rect: place.rect,
+      userData,
+      style: heading
+        ? {...style, fontSize: heading.style.fontSize, textBold: heading.style.bold ? 1 : 0, fontPath: heading.style.fontPath ?? null}
+        : style,
+    });
+  }
+  return withStaleTitles(
+    edit.finish({
       reason: 'changing the order of textboxes',
-      pages: check.pages,
-      blocks: changed,
-      insert: {at: check.layout?.insertAt ?? pageCount, count: insertCount},
+      insert: {at: shift.insertAt, count: shift.insertCount},
       append,
-      retitle: [...check.headings.keys()],
-      edits: (found, {now, at}) => {
-        const modify = new Map<number, Element[]>();
-        const remove = new Map<number, number[]>();
-        const inserts = new Map<number, StyledTextboxInsert[]>();
-        const add = <T>(map: Map<number, T[]>, page: number, item: T) => map.set(page, [...(map.get(page) ?? []), item]);
-        if (check.divider) {
-          add(inserts, check.divider.page, asideDividerInsert(check.divider));
-        }
-        for (const block of changed) {
-          const element = withHeading(
-            found.get(block.key) as TextElement,
-            removed.has(block.key) ? undefined : check.headings.get(block.key),
-            now,
-          );
-          const place = placements.get(block.key);
-          // A textbox that stays on its page only gets its new place; one that goes is written there again.
-          if (!removed.has(block.key) && (!place || place.page === at(block.page))) {
-            add(modify, block.page, {
-              ...element,
-              textBox: {...element.textBox, textRect: place?.rect ?? element.textBox.textRect},
-            } as Element);
-            continue;
-          }
-          add(remove, block.page, element.numInPage);
-          if (place) {
-            add(inserts, place.page, insertOf(element, place));
-          }
-        }
-        return {modify, remove, inserts};
-      },
       // Titles over linked files' names follow their dividers (technical-design-linked-files.md §4).
-      titles: ({written, at}) => [...check.pages.map(at), ...written],
-    },
-    onProgress,
+      own: {pages: [...check.pages.map(page => shiftedPage(shift, page)), ...written], link: null},
+    }),
+    pages,
+    blocks.filter(block => check.headings.has(block.key)),
+    {titleLevels: settings.outline.titleLevels, defaultLevel: settings.outline.defaultHeadingLevel},
   );
+}
 
+/** What the changes were, for the message. `takenOver`: NOTE titles of others. */
+export function outlineMessage(planned: PlannedOrder, check: RebuildCheck, takenOver: number): string {
   const moves = [...planned.marks.values()].filter(mark => mark === 'moved').length;
   const counts = [
     planned.texts.size > 0 ? `${plural(planned.texts.size, 'heading')} renamed` : null,
@@ -299,37 +301,5 @@ export async function applyOutlinePlan(
     takeoverNote(takenOver),
     strayNote(check.stray),
   ].filter(Boolean);
-  return {message: `${counts.join(', ')} on ${plural(check.pages.length, 'page')}.${titlesNote}`, backupPath};
-}
-
-/**
- * The textbox as its heading edit wants it: text, size, weight and height, without the mark (the text
- * says what it is); as it was without an edit.
- */
-function withHeading(element: TextElement, edit: HeadingEdit | undefined, now: Date): TextElement {
-  if (!edit) {
-    return element;
-  }
-  return {
-    ...element,
-    userData: withHeadingMark(typeof element.userData === 'string' ? element.userData : null, false, now) ?? element.userData,
-    textBox: {
-      ...element.textBox,
-      textContentFull: edit.text,
-      fontSize: edit.style.fontSize,
-      textBold: edit.style.bold ? 1 : 0,
-      fontPath: edit.style.fontPath,
-      textRect: edit.rect,
-    },
-  } as TextElement;
-}
-
-/** A textbox written on another page: its text, style and tag go along. */
-function insertOf(element: TextElement, place: Placement): StyledTextboxInsert {
-  return {
-    text: element.textBox.textContentFull ?? '',
-    rect: place.rect,
-    userData: typeof element.userData === 'string' ? element.userData : null,
-    style: textboxStyle(element.textBox as TextboxData),
-  };
+  return `${counts.join(', ')} on ${plural(check.pages.length, 'page')}.`;
 }

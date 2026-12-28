@@ -1,0 +1,5 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`pages read again after a change a new thinking page 1`] = `6`;
+
+exports[`pages read again after a change a renamed heading 1`] = `3`;

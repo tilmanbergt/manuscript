@@ -1,9 +1,6 @@
 import {asideTitleTag, formatBlockTag, headingTitleTag, titleTag} from '../domain/blockTag';
 import type {HeadingLevel} from '../domain/headingText';
-import type {Element} from 'sn-plugin-lib';
-import type {BackupTitle} from '../domain/backupPayload';
-import {planTakeover, planTitles, titleRect, type TitleWanted} from '../domain/noteTitlesPlan';
-import type {PageElementData} from '../domain/textboxModel';
+import {planTitles, type TitleWanted} from '../domain/noteTitlesPlan';
 import {getSettings} from '../storage/settingsFile';
 import {deletePageElements} from '../supernote/noteElements';
 import {insertTitles} from '../supernote/noteTitles';
@@ -72,45 +69,4 @@ export async function syncTitles(
 async function planPage(notePath: string, page: number, titleLevels: number[], defaultLevel: HeadingLevel) {
   const elements = (await readPages(notePath, [page])).get(page) ?? [];
   return planTitles(elements, titleLevels, defaultLevel);
-}
-
-/** Per page: the titles of others that go, and the textboxes they covered, now marked. */
-export type Takeover = {
-  pages: Map<number, {titles: number[]; marked: Element[]}>;
-  /** The titles as they were, for the backup. */
-  backup: BackupTitle[];
-};
-
-/**
- * Takes over the NOTE titles of others on the pages an Outline apply or a Clean up rewrites
- * (technical-design-note-title-takeover.md §4): the covered textboxes get their new `userData` in
- * `read` itself, so every write that follows (moved, restyled, cut into pieces) carries the mark;
- * the caller deletes the titles with its other removals and writes the marked textboxes it
- * doesn't write anyway; `syncTitles` then puts our titles over them.
- */
-export function takeOverTitles(read: Map<number, Element[]>, now: Date): Takeover {
-  const pages = new Map<number, {titles: number[]; marked: Element[]}>();
-  const backup: BackupTitle[] = [];
-  for (const [page, elements] of read) {
-    const plan = planTakeover(elements as unknown as PageElementData[], now);
-    if (plan.titles.length === 0) {
-      continue;
-    }
-    const marked = elements.filter(element => plan.textboxes.has(element.numInPage));
-    for (const element of marked) {
-      element.userData = plan.textboxes.get(element.numInPage) ?? element.userData;
-    }
-    for (const element of elements) {
-      if (plan.titles.includes(element.numInPage) && element.title) {
-        backup.push({page, rect: titleRect(element.title), style: element.title.style});
-      }
-    }
-    pages.set(page, {titles: plan.titles, marked});
-  }
-  return {pages, backup};
-}
-
-/** The textboxes a takeover marked that the caller doesn't write anyway (`written`: their numbers). */
-export function unwrittenMarked(takeover: Takeover, page: number, written: Set<number>): Element[] {
-  return (takeover.pages.get(page)?.marked ?? []).filter(element => !written.has(element.numInPage));
 }

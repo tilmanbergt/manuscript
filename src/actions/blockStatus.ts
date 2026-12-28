@@ -1,10 +1,10 @@
-import {formatBlockTag, newBlockId, parseBlockTag} from '../domain/blockTag';
+import {formatBlockTag, newBlockId} from '../domain/blockTag';
+import {tagEdit} from '../domain/note/edit';
 import type {BlockStatus, OutlineBlock} from '../domain/outlineModel';
-import {isNormalTextElement} from '../domain/textboxEditPlan';
 import {writeBlockStatus} from '../storage/blockStatusStore';
-import {modifyPageElements, readPageElements, saveNote} from '../supernote/noteElements';
-import {recycleElements} from '../supernote/sdkElements';
 import {logInfo} from '../utils/log';
+import {readPages} from './note/noteReader';
+import {writeEdit} from './note/noteWriter';
 
 /**
  * Setting a block's status in the Outline (technical-design-manuscript.md §5.2). A block without a
@@ -28,28 +28,11 @@ export async function setBlockStatus(
  * user chose (technical-design-comments-images.md §2.2).
  */
 export async function ensureBlockId(notePath: string, block: {page: number; numInPage: number; text: string}): Promise<string> {
-  await saveNote('marking a block');
-  const elements = await readPageElements(notePath, block.page);
-  try {
-    const textbox = elements.find(
-      element =>
-        isNormalTextElement(element) &&
-        element.numInPage === block.numInPage &&
-        (element.textBox.textContentFull ?? '').trim() === block.text.trim(),
-    );
-    if (!textbox) {
-      throw new Error('This textbox changed since it was read. Read the page again.');
-    }
-    const existing = parseBlockTag(textbox.userData)?.id;
-    if (existing) {
-      return existing;
-    }
-    const id = newBlockId(new Date());
-    textbox.userData = formatBlockTag({v: 1, id});
-    await modifyPageElements(notePath, block.page, [textbox]);
+  const id = newBlockId(new Date());
+  const tagged = tagEdit(await readPages(notePath, [block.page]), block, id, formatBlockTag({v: 1, id}));
+  if (tagged.edit) {
+    await writeEdit(notePath, tagged.edit);
     logInfo('BlockStatus', 'tagged', {page: block.page, num: block.numInPage, id});
-    return id;
-  } finally {
-    await recycleElements(elements);
   }
+  return tagged.id;
 }

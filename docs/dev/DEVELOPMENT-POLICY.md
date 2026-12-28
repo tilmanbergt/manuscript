@@ -87,6 +87,11 @@ The architecture as built is described in `design-overview.md`. These rules are 
   `supernote/textboxMetrics.ts` with the native `TextboxMetrics` module. SDK calls go through
   `src/supernote/` (`noteElements.ts`, `sdkResult.ts`, `sdkElements.ts`) rather than being
   repeated in flows: `actions/` imports only types from `sn-plugin-lib` (ESLint enforces it).
+- **One way in, one way out of the note.** What the card shows and plans comes from the note in memory,
+  read through `actions/note/noteReader.ts`. A change of the note's text is a `NoteEdit`
+  (`domain/note/edit.ts`) carried out by `actions/note/noteWriter.ts`: new text is on the page before
+  old text goes. ESLint names the older writers that still go their own way; the list only gets
+  shorter. Every changing SDK call goes through `supernote/noteWrites.ts`.
 - **Page-size pixels everywhere.** Coordinates are the page's pixels: no EMR, no `PointUtils`, no
   `Element.maxX/maxY`. The one exception is the pen-up record, which converts EMR points itself
   (`domain/penCoordinates.ts`). An `sn-plugin-lib` upgrade is a deliberate step with a device test.

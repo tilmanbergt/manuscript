@@ -66,7 +66,7 @@ The choice controls in `ui/`:
 it opens one screen per button, keyed by the press,
 so a screen opened again starts fresh. The button listener subscribes once and calls the latest
 router through a ref. Screens are built on `ui/ScreenFrame.tsx` and own their state in a hook next
-to them: `screens/manuscript/` (the Manuscript card, tabs Review · Thinking · Files · Settings: `review/ReviewTab.tsx` shows one page at a time as it will read (`review/PageBody.tsx`, in one column of text: every paragraph at the same left edge and width, wrapped by the view itself with the note's own line breaks, sizes relative to the page's body text, `domain/pageView/flowLines.ts`; the lines the text layout reports give each line its changes; its frame and sign column `domain/pageView/pageFrame.ts` `flowFrame`, To decide under the text `domain/pageView/pageDecide.ts` drawn by `review/DecideList.tsx`; a full page steps down to a readable minimum, `FLOW.steps`, and what doesn't fit goes to further parts of the page, `domain/pageView/pageParts.ts`) with a panel over the right side for what was tapped: a change (`review/panel/ChangePanel.tsx` with `changeParts.tsx`; its handwriting `review/panel/Handwriting.tsx`, sized by `domain/handwritingFit.ts` and shown larger left of the panel by `ui/HandwritingZoom.tsx`), a To decide item (`review/panel/DecidePanel.tsx`), a note (`NoteSide.tsx`), a paragraph tapped in the left margin (`review/panel/ParagraphPanel.tsx`: status, level and a heading's text) or the contents (`review/panel/ContentsPanel.tsx`, `domain/pageView/contentsList.ts`); `review/useReviewNav.ts` holds the page and the panel's subject, with ‹ Page › ‹ Edits › and the contents button in the footer (`review/ReviewNavBar.tsx`); the review's state is `useManuscriptReview.ts`, composed of `review/usePenEdits.ts`, `review/useReviewOptions.ts` and `review/useReviewWrites.ts`; the Files tab is `files/`, Settings `settings/`; the page states are `domain/manuscriptPages.ts`; the outline is `domain/outlineModel.ts` (what a block is: a file's divider, a heading by the heading rule — `domain/headingRule.ts` — or a paragraph; statuses in `storage/blockStatusStore.ts`, block tags `domain/blockTag.ts`), the contents `domain/outlineContents.ts`, planned levels, heading texts and Clean up `domain/outlinePlan.ts` (moves, set-asides and deletes are still planned there, with no screen for now), their new places `domain/outlineLayout.ts`, and `actions/outlineApply.ts` checks and writes them (the pages through `actions/pageRewrite.ts`: save, read again, refuse a changed textbox, take over titles, backup, add pages, change, write, sync titles; the check's page reading `actions/rewriteCheck.ts`, shared with Clean up); `outline/useOutline.ts` reads the outline and holds the plan, `outline/LevelChoice.tsx` asks how subheadings change; with the shared light controls `ui/TextChoices.tsx`, `ui/ActionBar.tsx`, `ui/TextLink.tsx`, `ui/EditableText.tsx` (a text edited where it stands), `ui/EmptyState.tsx` and the symbols in `ui/glyphs.ts`; what was read is kept in memory by `actions/manuscriptCache.ts` with a page fingerprint, `domain/pageFingerprint.ts` - per note the page numbers and a pool of readings by fingerprint, which survives inserted, deleted and moved pages (a reading is reused only when the page sync changes nothing and its pen edits are the page's entries; one from another page number takes the new one, `relocatePreview`), and the pages the plugin created (import, Outline apply, Clean up), shown as done until checked; a page with no tagged text and either no textbox or no stroke is quiet (`domain/quietPage.ts`) and shows as done from its elements alone; `usePageChecks.ts` checks the cached pages again and probes every other page in the background (a probe never runs the analysis, so a page that needs it stays "?"); timings are `utils/perf.ts`, summarized in the report of `actions/problemReport.ts`), `screens/tools/` (the lasso screen),
+to them: `screens/manuscript/` (the Manuscript card, tabs Review · Thinking · Files · Settings: `review/ReviewTab.tsx` shows one page at a time as it will read (`review/PageBody.tsx`, in one column of text: every paragraph at the same left edge and width, wrapped by the view itself with the note's own line breaks, sizes relative to the page's body text, `domain/pageView/flowLines.ts`; the lines the text layout reports give each line its changes; its frame and sign column `domain/pageView/pageFrame.ts` `flowFrame`, To decide under the text `domain/pageView/pageDecide.ts` drawn by `review/DecideList.tsx`; a full page steps down to a readable minimum, `FLOW.steps`, and what doesn't fit goes to further parts of the page, `domain/pageView/pageParts.ts`) with a panel over the right side for what was tapped: a change (`review/panel/ChangePanel.tsx` with `changeParts.tsx`; its handwriting `review/panel/Handwriting.tsx`, sized by `domain/handwritingFit.ts` and shown larger left of the panel by `ui/HandwritingZoom.tsx`), a To decide item (`review/panel/DecidePanel.tsx`), a note (`NoteSide.tsx`), a paragraph tapped in the left margin (`review/panel/ParagraphPanel.tsx`: status, level and a heading's text) or the contents (`review/panel/ContentsPanel.tsx`, `domain/pageView/contentsList.ts`); `review/useReviewNav.ts` holds the page and the panel's subject, with ‹ Page › ‹ Edits › and the contents button in the footer (`review/ReviewNavBar.tsx`); the review's state is `useManuscriptReview.ts`, composed of `review/usePenEdits.ts`, `review/useReviewOptions.ts` and `review/useReviewWrites.ts`; the Files tab is `files/`, Settings `settings/`; the page states are `domain/manuscriptPages.ts`; the outline is `domain/outlineModel.ts` (what a block is: a file's divider, a heading by the heading rule — `domain/headingRule.ts` — or a paragraph; statuses in `storage/blockStatusStore.ts`, block tags `domain/blockTag.ts`), the contents `domain/outlineContents.ts`, planned levels, heading texts and Clean up `domain/outlinePlan.ts` (moves, set-asides and deletes are still planned there, with no screen for now), their new places `domain/outlineLayout.ts`, and `actions/outlineChange.ts` checks and writes them (planned by `domain/note/plans/outline.ts`, see The note in memory); `outline/useOutline.ts` reads the outline and holds the plan, `outline/LevelChoice.tsx` asks how subheadings change; with the shared light controls `ui/TextChoices.tsx`, `ui/ActionBar.tsx`, `ui/TextLink.tsx`, `ui/EditableText.tsx` (a text edited where it stands), `ui/EmptyState.tsx` and the symbols in `ui/glyphs.ts`; what was read is kept in memory by `actions/manuscriptCache.ts` with a page fingerprint, `domain/pageFingerprint.ts` - per note the page numbers and a pool of readings by fingerprint, which survives inserted, deleted and moved pages (a reading is reused only when the page sync changes nothing and its pen edits are the page's entries; one from another page number takes the new one, `relocatePreview`), and the pages the plugin created (import, Outline apply, Clean up), shown as done until checked; a page with no tagged text and either no textbox or no stroke is quiet (`domain/quietPage.ts`) and shows as done from its elements alone; `usePageChecks.ts` checks the cached pages again and probes every other page in the background (a probe never runs the analysis, so a page that needs it stays "?"); timings are `utils/perf.ts`, summarized in the report of `actions/problemReport.ts`), `screens/tools/` (the lasso screen),
 `screens/import/` (Import with the page drawing) and `screens/export/` (Export), both opened as
 sub-screens from the Manuscript card's Files tab. Every sub-screen (Settings, Import, Export) is
 local state of its screen, whose hooks stay mounted underneath, so going back keeps the preview;
@@ -89,12 +89,12 @@ chosen in Settings → Layout → Font for text (`domain/fontChoices.ts`, `actio
 `screens/manuscript/settings/FontSection.tsx`): Andika (bundled as a Metro asset,
 `supernote/bundledAsset.ts`, copied into `MyStyle/fonts` on Install), the user's fonts, the system
 font and the Supernote's own fonts known from a copy or from the note; each is checked once with
-the native measurement, and one the plugin can't load can't be chosen. **Clean up layout** (`domain/cleanupLayout.ts`, `actions/cleanupApply.ts`)
+the native measurement, and one the plugin can't load can't be chosen. **Clean up layout** (`domain/cleanupLayout.ts`, `domain/note/plans/cleanup.ts`)
 is a planned outline change (Settings → Layout, applied with the card's button there) that lays the whole note or one linked file out again: full width, the
 style of each block's kind and level (the import's role styles), blocks too tall for the area cut
 into pieces (tags keep `s`/`i` with `p`), pieces cut before joined first; for one file pages are
 inserted or removed before the next file (`supernote/noteTextInsertion.ts` `insertNotePages`,
-`removeNotePages`); handwriting stays where it is. It is planned on its own and written through the same `pageRewrite.ts` as the Outline plan.
+`removeNotePages`); handwriting stays where it is. It is planned on its own and written by the same writer as the Outline plan.
 
 What the plugin remembers between sessions - the import settings, the page layout, the export
 scope and rules, the edit-marker calibration, the structure's heading settings - is `domain/settingsModel.ts`, stored by `storage/settingsFile.ts`
@@ -375,15 +375,28 @@ text that grows gets pages inserted before the area; `actions/asideArea.ts` writ
 (from an outline apply and from Clean up) and tells the import where the text ends, so an added
 file goes before the area.
 
+**The note in memory** (technical-design-note-model.md): the outline, contents, thinking pages, linked
+files, fonts and every plan work on the note's pages kept as plain values (`domain/note/model.ts`,
+`actions/note/noteStore.ts`). `actions/note/noteReader.ts` is the one way to read them: a page is read once
+while the card is open, and again only after the plugin changed it. Every changing SDK call announces its
+page through `supernote/noteWrites.ts`, so the store knows; with the card closed nothing counts as
+checked. A change of headings, order, layout, status or thinking pages is planned as a `NoteEdit`
+(`domain/note/edit.ts`, planners in `domain/note/plans/`, pure) and carried out by
+`actions/note/noteWriter.ts`, one edit at a time: save, find every textbox again (refused when it changed),
+backup when asked for, add pages, add the new textboxes and see that they are there, only then change and
+remove the old ones, titles and links, empty pages, and compare the pages with what they should hold.
+When a step fails before old text was touched, what was added is taken back; after that, text may be there
+twice but never missing, and the message says so. Apply and Drop in the Review, the import and the lasso
+actions still write on their own.
+
 **Thinking pages** (technical-design-thinking-pages.md) are parts of the aside area with a name:
 their title is an aside divider with a number (`t`, the 1 in "T1"), what follows up to the next divider is
 theirs, and links to their sections are link elements of ours (tag `k:'l'`, `to` the block id). Archived
 is the title's block status `final`. The note holds all of it; `domain/thinkingPages.ts` builds the list,
 the signs and the questions from the outline's blocks and links, `domain/thinkingLinks.ts` says where links
 and texts go on a page. `actions/thinkingPages.ts` makes a page, moves a comment or paragraph there and
-links it: written on the thinking page first, removed from its place last, so a failure never loses text.
-`actions/ownElements.ts` `syncLinks` writes a link anew when its section's page or title changed; it
-reads the whole note, so it runs only when the note may have links (`manuscriptCache.ts` `mayHaveLinks`).
+links it, all as one edit (`domain/note/plans/thinking.ts`); a comment's handwriting is erased after it.
+`actions/ownElements.ts` `syncLinks` writes a link anew when its section's page or title changed.
 On the card, `screens/manuscript/thinking/useThinking.ts` reads the outline in the background once the
 Review is done and gives it to the margin signs (`review/ThinkingSigns.tsx`), the panels
 (`review/panel/ThinkingLinks.tsx`, `MoveToThinkingPage.tsx`) and `thinking/ThinkingTab.tsx`; its writes run
@@ -410,14 +423,13 @@ level). Whatever Manuscript writes as a heading has its `#`s: a new level is
 `headingText.ts` `withHeadingLevel`; Clean up, the linked file and the Outline's pages give a
 heading without `#`s its level's (`writtenHeadingText`), and the mark goes then. The Outline does so
 on the pages a plan writes anyway, except where the heading would grow on a page that isn't laid out.
-Our title over a heading whose text changes is removed (`pageRewrite.ts` `retitle`) and written anew by
+Our title over a heading whose text changes is removed (`domain/note/edit.ts` `withStaleTitles`) and written anew by
 the title sync, so NOTE's table of contents doesn't keep the old words.
 
 **NOTE titles of others are taken over** by an Outline apply and by Clean up on every page they
 rewrite: `noteTitlesPlan.ts` `planTakeover` lists the titles over textboxes (titles over
-handwriting or nothing stay) and the covered textboxes' marked tags; `actions/titleSync.ts`
-`takeOverTitles` puts the marks into the elements read, so every write after carries them, and
-the caller deletes the titles with its other removals; `syncTitles` then puts ours on. The
+handwriting or nothing stay) and the covered textboxes' marked tags; `domain/note/edit.ts` `editOn`
+puts the marks and the removals into the edit; `syncTitles` then puts ours on. The
 removed titles go into the backup (`OutlineBackupPayload.titles`).
 
 ### Import from URL (`actions/urlImport.ts`, `domain/urlImport.ts`, `supernote/httpFetch.ts`)

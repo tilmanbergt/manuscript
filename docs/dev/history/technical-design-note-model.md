@@ -1,6 +1,7 @@
 # Technical design: one model of the note, one way to change it
 
-Status: design, not approved for building. Issue: #124.
+Status: steps 1–3 and the thinking pages of step 4 are built on `feature/note-model` (§17); steps 5–8 are
+not approved for building. Issue: #124.
 Drawings: https://claude.ai/artifact/TnZujKxBVEq3FCyynodYja
 
 Manuscript keeps one model of the open note in memory. Every screen shows the model. Every change
@@ -702,3 +703,47 @@ next page.
 - **D3** (to find out on the device, step 3) Is the save at the end of the queue needed after writes
   through the file API, or does the next save by NOTE do? Until known, it stays.
 - **D4** (to find out, step 1) What a save and an insert cost by themselves on the A5 X.
+
+## 17. As built: steps 1–3
+
+**Step 1.** `__tests__/note/`: `fakeNote.ts` stands in for the SDK and the file system, `exampleNotes.ts` holds the
+notes, `recordings.test.ts` 45 actions recorded from the code before the model.
+
+**Step 2.** `domain/note/model.ts` and `scan.ts`, `actions/note/noteStore.ts` and `noteReader.ts`.
+`supernote/noteWrites.ts` is new to the design: every changing SDK call announces its page, so writers
+not yet converted need no change. The Outline parts of `manuscriptCache.ts` are gone.
+
+**Step 3.** `domain/note/edit.ts`, `domain/note/plans/`, `actions/note/noteWriter.ts` and `planContext.ts`.
+`pageRewrite.ts`, `rewriteCheck.ts`, `outlineApply.ts` and `cleanupApply.ts` are gone.
+
+Other than designed:
+
+- **Thinking pages (step 4) came along.** They used `pageRewrite.ts`, and keeping it for them alone would
+  have left two writers. A comment's handwriting is still erased by the Review's own code, after the edit.
+- **`changeNote` is not one entry yet.** The screens call `outlineChange.ts`, `blockStatus.ts` and
+  `thinkingPages.ts`, which each plan an edit and hand it to the writer. Restore titles and the import's
+  titles use `ownElements.ts` directly.
+- **R9** is `useLinkedFiles.ts` `follow`: every change of the text by the card ends there. "Also update" also
+  shows when a heading, level or Clean up is planned. A change during a file write is followed after it.
+- **Taking back.** When a step fails before old text was touched, added textboxes and pages are removed and
+  the note is as before. After that point nothing is undone; the message says that some text may be there
+  twice, and the outline is read again.
+- **Reads don't wait for a running write**; the card's `busy` flag keeps them apart, as before. The queue in the
+  background, `pending` and session references belong to step 7.
+- **The differences between plan and note** are the timing event `write.differs`, next to `write.save`, `write.check`,
+  `write.add`, `write.change`, `write.own`, `write.confirm`. `titlesAgree` per page in the diagnostic data
+  compares `getTitles` with the title elements (§15).
+
+Recordings that changed on purpose: three on a note with copied textboxes. A copy keeps its tag, so two
+blocks had the same key, and a move, delete or Clean up took one for the other: text was removed or doubled
+(#125). `buildOutline` now gives a key by tag only to the first.
+
+Kept as it was, and recorded: a textbox on another layer than the main one makes Clean up refuse with
+"changed since the outline was read".
+
+Proof: 16 actions run with NOTE refusing, and then ignoring, each changing call in turn
+(`noteWriter.test.ts`): no text is lost, a refused change leaves the note as it was, and the model equals
+the note. Not covered: a call that never answers, two failures in one write.
+
+Not built from §13.2: recordings of Apply, Drop, the import and the lasso actions; they come with
+steps 5, 6 and 8.

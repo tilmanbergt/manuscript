@@ -188,19 +188,14 @@ function ManuscriptCard({
     [],
   );
   // An apply changes the textboxes: the outline is read again when needed, and the linked
-  // file is written (or compared again when "Also update" is off).
+  // file follows.
   const {clear: clearOutline} = outline;
   const sourceAfterApply = useRef(source);
   sourceAfterApply.current = source;
   useEffect(() => {
     if (review.appliedRound > 0) {
       clearOutline();
-      const link = sourceAfterApply.current;
-      if (link.note && link.alsoUpdate) {
-        link.write();
-      } else if (link.note) {
-        link.refind();
-      }
+      sourceAfterApply.current.follow();
     }
   }, [clearOutline, review.appliedRound]);
   // And a level change or a clean up moves textboxes: the Review checks its pages again (pages
@@ -212,14 +207,14 @@ function ManuscriptCard({
   useEffect(() => {
     if (outline.applied) {
       refreshReview.current(shownPageRef.current);
-      sourceAfterApply.current.refind();
+      sourceAfterApply.current.follow();
     }
   }, [outline.applied]);
 
   const thinking = useThinking({
     review,
     outline,
-    onChanged: useCallback(() => sourceAfterApply.current.refind(), []),
+    onChanged: useCallback(() => sourceAfterApply.current.follow(), []),
     onGoToPage: goToPage,
   });
 
@@ -322,8 +317,11 @@ function ManuscriptCard({
         disabled={loading || reviewBlocked || source.busy || busy}
       />
     ) : null;
+  // Shown while something waits for Apply: edits, or a planned heading, level or clean up.
+  const outlinePlanned = outline.plan.length > 0 && !outline.applied;
+  const textChanges = tab === 'review' ? changes.readyCount > 0 || outlinePlanned : tab === 'settings' && outlinePlanned;
   const alsoUpdate =
-    tab === 'review' && source.note && changes.readyCount > 0 ? (
+    source.note && textChanges ? (
       <Checkbox
         label={source.note.files.length === 1 ? `Also update ${files}` : 'Also update changed files'}
         checked={source.alsoUpdate}

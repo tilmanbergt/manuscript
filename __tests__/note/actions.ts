@@ -1,6 +1,5 @@
 import {scanTextBoxes} from '../../src/actions/textboxScan';
-import {applyCleanup, checkCleanup} from '../../src/actions/cleanupApply';
-import {applyOutlinePlan, checkRebuild} from '../../src/actions/outlineApply';
+import {applyOutlineChange, checkOutlineChange} from '../../src/actions/outlineChange';
 import {setBlockStatus} from '../../src/actions/blockStatus';
 import {readLinkedNote, writeLinkedFiles, writeResultText} from '../../src/actions/linkedFiles';
 import {restoreTitles} from '../../src/actions/ownElements';
@@ -44,21 +43,21 @@ export async function outlineChange(asks: Ask[]): Promise<string> {
     ask.kind === 'move' ? {...ask, key: key(ask.key), before: ask.before === 'end' ? ask.before : key(ask.before)} : {...ask, key: key(ask.key)},
   ) as PlannedChange[];
   const planned = plannedOrder(blocks, plan);
-  const check = await checkRebuild(NOTE_PATH, state.pages.length, blocks, planned, review);
+  const check = await checkOutlineChange(NOTE_PATH, blocks, planned, review);
   if (check.blockers.length > 0) {
     return `Blocked: ${check.blockers.map(item => `page ${item.page + 1} ${item.kind}`).join(', ')}`;
   }
-  return (await applyOutlinePlan(NOTE_PATH, state.pages.length, blocks, planned, check, quiet)).message;
+  return (await applyOutlineChange(NOTE_PATH, blocks, planned, check, quiet)).message;
 }
 
 export async function cleanUp(scope: CleanupScope): Promise<string> {
   const {blocks} = await outline();
   const planned = plannedOrder(blocks, [{kind: 'cleanup', key: CLEANUP_KEY, scope}]);
-  const check = await checkCleanup(NOTE_PATH, state.pages.length, blocks, planned, review);
+  const check = await checkOutlineChange(NOTE_PATH, blocks, planned, review);
   if (check.blockers.length > 0) {
     return `Blocked: ${check.blockers.map(item => `page ${item.page + 1} ${item.kind}`).join(', ')}`;
   }
-  return `${check.note} | ${(await applyCleanup(NOTE_PATH, state.pages.length, blocks, check, quiet)).message}`;
+  return `${'note' in check ? check.note : ''} | ${(await applyOutlineChange(NOTE_PATH, blocks, planned, check, quiet)).message}`;
 }
 
 export async function setStatus(text: string, status: BlockStatus): Promise<string> {

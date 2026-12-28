@@ -232,9 +232,8 @@ exports[`recorded actions clean up copied textboxes 1`] = `
 " | Laid out 5 textboxes on 1 page, 1 empty page removed.
 --- page 1
 text  [100,100,1124,246] "# Copies" (52 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,264,1124,365] "The first one." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-copy"}
 text  [100,383,1124,484] "Between." (36 /system/fonts/DroidSansFallbackFull.ttf)
-text  [100,400,1300,460] "The first one." (36 /f.ttf) tbt:b:{"v":1,"id":"x-copy"}
-text  [100,502,1124,603] "The first one." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-copy"}
 text  [100,502,1124,603] "The second one." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-copy"}
 text  [100,621,1124,722] "Last." (36 /system/fonts/DroidSansFallbackFull.ttf)
 title [100,100,1124,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}"
@@ -361,12 +360,14 @@ title [100,200,1300,260] style 1"
 `;
 
 exports[`recorded actions delete one of two copies 1`] = `
-"2 deleted on 2 pages.
+"1 deleted on 1 page.
 --- page 1
+text  [100,100,1300,160] "# Copies" (36 /f.ttf)
 text  [100,280,1300,340] "Between." (36 /f.ttf)
-text  [100,400,1300,460] "The first one." (36 /f.ttf) tbt:b:{"v":1,"id":"x-copy"}
-text  [100,460,1300,520] "Last." (36 /f.ttf)
---- page 2"
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 2
+text  [100,200,1300,260] "The second one." (36 /f.ttf) tbt:b:{"v":1,"id":"x-copy"}
+text  [100,400,1300,460] "Last." (36 /f.ttf)"
 `;
 
 exports[`recorded actions link a section 1`] = `
@@ -533,11 +534,12 @@ title [100,546,1300,692] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
 exports[`recorded actions move a textbox beside its copy 1`] = `
 "1 block moved on 2 pages.
 --- page 1
-text  [100,400,1300,460] "The first one." (36 /f.ttf) tbt:b:{"v":1,"id":"x-copy"}
+text  [100,100,1300,160] "# Copies" (36 /f.ttf)
+text  [100,280,1300,340] "The first one." (36 /f.ttf) tbt:b:{"v":1,"id":"x-copy"}
 text  [100,460,1300,520] "Last." (36 /f.ttf)
 text  [100,640,1300,700] "Between." (36 /f.ttf)
 text  [100,820,1300,880] "The second one." (36 /f.ttf) tbt:b:{"v":1,"id":"x-copy"}
-text  [100,820,1300,880] "The second one." (36 /f.ttf) tbt:b:{"v":1,"id":"x-copy"}
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
 --- page 2"
 `;
 

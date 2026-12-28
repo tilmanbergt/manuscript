@@ -8,12 +8,8 @@
  */
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {setBlockStatus} from '../../../actions/blockStatus';
-import {applyCleanup, checkCleanup, type CleanupCheck} from '../../../actions/cleanupApply';
-import {
-  applyOutlinePlan,
-  checkRebuild,
-  type RebuildCheck,
-} from '../../../actions/outlineApply';
+import {isPartlyWritten} from '../../../actions/note/noteWriter';
+import {applyOutlineChange, checkOutlineChange, type OutlineCheck} from '../../../actions/outlineChange';
 import type {CleanupScope} from '../../../domain/cleanupLayout';
 import {heldScan, scanTextBoxes} from '../../../actions/textboxScan';
 import {formatBlockTag} from '../../../domain/blockTag';
@@ -64,7 +60,7 @@ export interface Outline {
   plan: PlannedChange[];
   planned: PlannedOrder | null;
   /** What the touched pages hold in the way of the plan; null while it is checked or there's no plan. */
-  check: RebuildCheck | CleanupCheck | null;
+  check: OutlineCheck | null;
   checking: boolean;
   move: (key: string, before: MoveTarget) => void;
   /** Plans a heading level (0: a paragraph); with its subheadings shifting along, or alone. */
@@ -102,7 +98,7 @@ export function useOutline(
   const [status, setFrameStatus] = useState<FrameStatus | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [plan, setPlan] = useState<PlannedChange[]>([]);
-  const [check, setCheck] = useState<RebuildCheck | CleanupCheck | null>(null);
+  const [check, setCheck] = useState<OutlineCheck | null>(null);
   const [checking, setChecking] = useState(false);
   const [applied, setApplied] = useState(false);
 
@@ -228,11 +224,7 @@ export function useOutline(
     }
     let alive = true;
     setChecking(true);
-    timed<RebuildCheck | CleanupCheck>('outline.check', () =>
-      currentPlan.cleanup
-        ? checkCleanup(notePath, pageCount, current, currentPlan, currentPages)
-        : checkRebuild(notePath, pageCount, current, currentPlan, currentPages),
-    )
+    timed('outline.check', () => checkOutlineChange(notePath, current, currentPlan, currentPages))
       .then(result => alive && setCheck(result))
       .catch(error => {
         logWarn('Outline', 'check failed', error);
@@ -280,12 +272,7 @@ export function useOutline(
     setBusy(true);
     timed(
       'outline.apply',
-      () => {
-        const progress = (message: string) => setFrameStatus({text: message});
-        return 'kind' in check
-          ? applyCleanup(notePath, pageCount, blocks, check, progress)
-          : applyOutlinePlan(notePath, pageCount, blocks, planned, check, progress);
-      },
+      () => applyOutlineChange(notePath, blocks, planned, check, message => setFrameStatus({text: message})),
       {changes: plan.length},
     )
       .then(result => {
@@ -298,13 +285,19 @@ export function useOutline(
       })
       .catch(error => {
         logWarn('Outline', 'apply failed', error);
+        if (isPartlyWritten(error)) {
+          // The note isn't as the plan was made for any more: it is read again like after a change.
+          setApplied(true);
+          setPlan([]);
+          setScanned(null);
+        }
         setFrameStatus({
           kind: 'error',
           text: userMessage(error, 'The changes could not be applied.'),
         });
       })
       .finally(() => setBusy(false));
-  }, [blocks, busy, check, notePath, pageCount, plan.length, planned]);
+  }, [blocks, busy, check, notePath, plan.length, planned]);
 
   const setStatus = useCallback(
     (block: OutlineBlock, next: BlockStatus) => {

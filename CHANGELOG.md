@@ -13,6 +13,9 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 ### Changed
 
 - Insertion or Replacement says what went wrong when the lasso holds too much. With a textbox in the lasso the button now works and a card says "Lasso only your new handwriting"; before, it was grey without a word. When the lasso seems to hold the mark along with the new words, nothing is tagged and the card says so; before, the text was tagged with a "?" and its mark couldn't be found any more.
+- Changing a heading, its level or a paragraph's status, cleaning up the layout and making thinking pages are faster: Manuscript reads the note once when it opens, and after a change only the pages it changed instead of the whole note.
+- The linked text file follows every change Manuscript makes to the text, also headings, levels, Clean up layout and thinking pages, while "Also update" is ticked. Before, only Apply in the Review wrote it.
+- When Manuscript moves text, the new text is on its page before the old one is removed. If the Supernote refuses a step, nothing is lost: the change is taken back, or the message says that some text may be there twice.
 - Settings has one Layout tab for headings and pages: a table with each level's text size, NOTE title and new page, then margins, font and Clean up layout. The Structure tab is gone; your settings stay as they are.
 - The contents in the Review fill the whole panel instead of 12 lines at a time; ‹ › turn to the rest.
 - Comments in the Review are corrected like other recognized text: tap the text itself; the separate Correct link is gone.
@@ -21,6 +24,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 ### Fixed
 
 - NOTE titles after Clean up layout: it now puts them right on every page of the note, also on pages it didn't lay out (switch it off in Settings → Layout → Clean up layout). A page whose titles can't be written no longer stops the pages after it, and Manuscript names the page; before, both went unnoticed.
+- After a textbox was copied in NOTE, moving, deleting or cleaning up text could remove or double another textbox. The copy and the original are now kept apart.
 - A small stray mark away from the text (a dot, a slip of the pen) no longer blocks a level change as "handwriting outside textboxes": it stays where it is, and Manuscript says so. Written words, shapes and pictures still do.
 - Join and Split (lasso panel) keep what Manuscript knows about a textbox: its status, its place in a linked file and its heading. The joined textbox stays the first one, and after a split the first part stays the old one. Before, all of it was lost.
 

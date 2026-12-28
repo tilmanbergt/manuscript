@@ -127,16 +127,21 @@ export function buildOutline(
   const tags = items.map(item => parseBlockTag(item.userData));
   const asideFrom = asideStart(items, item => parseBlockTag(item.userData)) ?? items.length;
   const dividers = new Set(dividersOf(items, item => parseBlockTag(item.userData)));
+  // A textbox copied in NOTE keeps its tag: only the first one goes by the id, so that no change of
+  // the outline mistakes one for the other.
+  const seen = new Set<string>();
   return items.map((item, index) => {
     const tag = tags[index];
     const tagId = tag?.id ?? null;
     const place = `${item.page}:${item.numInPage}`;
+    const copy = tagId !== null && seen.has(tagId);
+    seen.add(tagId ?? place);
     const aside = index >= asideFrom;
     const divider = dividers.has(index);
     const fileSource = tag?.k === 'f' && tag.s && !aside ? tag.s : null;
     const level = fileSource || divider ? 0 : headingLevel({text: item.text, tag, underTitle: item.underTitle}, options);
     return {
-      key: tagId ?? place,
+      key: tagId && !copy ? tagId : place,
       tagId,
       page: item.page,
       numInPage: item.numInPage,

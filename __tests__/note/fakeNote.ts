@@ -183,8 +183,8 @@ export const fakeFs = {
     readDir: async (dir: string) =>
       [...state.files.keys()]
         .filter(path => path.startsWith(`${dir}/`) && !path.slice(dir.length + 1).includes('/'))
-        .map(path => ({name: path.slice(dir.length + 1), path, isFile: () => true, isDirectory: () => false, size: 1, mtime: new Date(0)})),
-    stat: async (path: string) => ({path, size: (state.files.get(path) ?? '').length, mtime: new Date(0), isFile: () => true}),
+        .map(path => ({name: path.slice(dir.length + 1), path, isFile: () => true, isDirectory: () => false, size: 1, mtime: new Date()})),
+    stat: async (path: string) => ({path, size: (state.files.get(path) ?? '').length, mtime: new Date(), isFile: () => true}),
   },
 };
 

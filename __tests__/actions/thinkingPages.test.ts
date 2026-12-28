@@ -28,7 +28,7 @@ jest.mock('react-native-fs', () => ({}));
 jest.mock('../../src/supernote/noteElements', () => ({
   saveNote: async () => undefined,
   readNotePageCount: async () => mockNote.length,
-  readPageSize: async () => ({width: 1404, height: 1872}),
+  readPageSizeForDiagnostics: async () => ({width: 1404, height: 1872}),
   readPageElements: async (_note: string, page: number) => mockNote[page].map(element => ({...element})),
   modifyPageElements: async (_note: string, page: number, elements: FakeElement[]) => {
     for (const element of elements) {
@@ -48,6 +48,9 @@ jest.mock('../../src/supernote/noteTextInsertion', () => ({
       mockStep(`pages ${at}+${count}`);
       mockNote.splice(at, 0, ...Array.from({length: count}, () => []));
     }
+  },
+  removeNotePages: async (_note: string, pages: number[]) => {
+    [...pages].sort((a, b) => b - a).forEach(page => mockNote.splice(page, 1));
   },
   appendNotePages: async (_note: string, at: number, count: number) => {
     mockStep(`pages ${at}+${count}`);
@@ -76,11 +79,9 @@ jest.mock('../../src/supernote/noteLinkElements', () => ({
   },
 }));
 jest.mock('../../src/supernote/sdkElements', () => ({recycleElements: async () => undefined}));
-jest.mock('../../src/supernote/textboxMetrics', () => ({estimateTextboxHeight: async () => 60}));
+jest.mock('../../src/supernote/textboxMetrics', () => ({measureTextboxHeight: async () => 60}));
 jest.mock('../../src/storage/backupFile', () => ({backupBeforeChange: async () => ({backupPath: null})}));
 jest.mock('../../src/actions/titleSync', () => ({
-  takeOverTitles: () => ({pages: new Map(), backup: []}),
-  unwrittenMarked: () => [],
   // A NOTE title over each divider, with a recognizer rectangle that says nothing about its place.
   syncTitles: async (_note: string, pages: number[]) => {
     for (const page of pages) {
@@ -194,7 +195,8 @@ describe('thinking pages', () => {
     const [page] = pagesNow();
     expect(page).toMatchObject({number: 1, page: 2, lastPage: 2, archived: false, sections: [{title: 'The first steps', page: 0}]});
     // The link stands between the title and the text.
-    const [title, text, , link] = mockNote[2];
+    const [title, text] = mockNote[2];
+    const link = mockNote[2].find(item => item.link) as FakeElement;
     expect(link.link.Y).toBeGreaterThan(title.textBox.textRect.bottom);
     expect(text.textBox.textRect.top).toBeGreaterThan(link.link.Y + link.link.height);
   });
@@ -213,7 +215,7 @@ describe('thinking pages', () => {
     const home = homeOf(outline(), find('Later on.'), true) as OutlineBlock;
     expect(home.text).toBe('# The first steps');
     await move({kind: 'paragraph', block: find('Later on.')}, home.text);
-    expect(mockSteps).toEqual(['pages 2+1', 'text 2', 'link 2', 'delete 1']);
+    expect(mockSteps).toEqual(['pages 2+1', 'text 2', 'delete 1', 'link 2']);
     expect(texts(1)).toEqual([]);
     expect(texts(2)).toEqual(['T1 · The first steps', 'Later on.']);
     expect(parseBlockTag(mockNote[2][1].userData)?.id).toBe('later');
@@ -245,7 +247,8 @@ describe('thinking pages', () => {
     mockFail = 'text';
     await expect(move(comment, '# The first steps')).rejects.toThrow('NOTE said no.');
     expect(mockSteps).not.toContain('erase c1');
-    mockNote.pop();
+    // The page added for it is gone again.
+    expect(mockNote).toHaveLength(2);
     mockFail = 'erase';
     const result = await move(comment, '# The first steps');
     expect(result.problem).toBe(true);

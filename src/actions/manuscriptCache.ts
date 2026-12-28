@@ -6,7 +6,7 @@ import type {EditMarkerPreview} from '../domain/markerTypes';
  * page's fingerprint, what the Review found for each fingerprint (the pool), and the pages the
  * plugin created. The pages' text, titles and links are in `note/noteStore.ts`. The pool survives a change of the page count: a page that only
  * moved keeps its fingerprint and is found again wherever it is now. What is shown from here is
- * checked again before anything is written (`markerApply.ts`, `outlineApply.ts` read their pages
+ * checked again before anything is written (`markerApply.ts`, `note/noteWriter.ts` read their pages
  * fresh).
  */
 

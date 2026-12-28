@@ -129,6 +129,12 @@ describe('outline', () => {
     ]);
   });
 
+  it('gives a textbox and its copies in NOTE keys of their own (#125)', () => {
+    const tag = formatBlockTag({v: 1, id: 'b-1'});
+    const blocks = buildOutline([item(0, 3, 'One', {userData: tag}), item(0, 5, 'One', {userData: tag}), item(1, 5, 'One', {userData: tag})], {}, {});
+    expect(blocks.map(block => block.key)).toEqual(['b-1', '0:5', '1:5']);
+  });
+
   it('takes a heading\'s level from its #s, its file\'s record or its NOTE title, never its look', () => {
     const divider = formatBlockTag({v: 1, id: 'b-f', s: 's1', k: 'f'});
     const linked = formatBlockTag({v: 1, id: 'b-h', s: 's1', i: 3});

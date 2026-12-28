@@ -55,6 +55,8 @@ export interface LinkedFiles {
   refind: () => void;
   /** Writes every file that changed here. */
   write: () => void;
+  /** Every change of the note's text by the card ends here: the files follow it, unless "Also update" is off. */
+  follow: () => void;
   saveCopy: (sourceId: string, mode: 'copy' | 'export') => void;
   unlink: (file: LinkedFile) => void;
   restoreTitles: () => void;
@@ -184,6 +186,24 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
 
   const write = useCallback(() => run({}), [run]);
 
+  // A change during a write isn't forgotten: the files follow it once that write is done.
+  const waiting = useRef(false);
+  const follow = useCallback(() => {
+    if (busy) {
+      waiting.current = true;
+    } else if (note && alsoUpdate) {
+      write();
+    } else {
+      refind();
+    }
+  }, [alsoUpdate, busy, note, refind, write]);
+  useEffect(() => {
+    if (!busy && waiting.current) {
+      waiting.current = false;
+      follow();
+    }
+  }, [busy, follow]);
+
   const answer = useCallback(
     (yes: boolean) => {
       if (confirm?.kind === 'moves') {
@@ -305,6 +325,7 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
     confirm,
     answer,
     refind,
+    follow,
     write,
     saveCopy,
     unlink,

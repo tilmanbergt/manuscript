@@ -27,6 +27,18 @@ const NO_CLIPBOARD = [
     message: 'Manuscript never uses the clipboard (PRIVACY.md).',
   },
 ];
+// SDK calls go through supernote/ (DEVELOPMENT-POLICY §3); actions use its types only.
+const SDK_TYPES_ONLY = {
+  selector: "ImportDeclaration[source.value='sn-plugin-lib'][importKind!='type'] ImportSpecifier[importKind!='type']",
+  message: 'Call the SDK through src/supernote/; actions/ may import sn-plugin-lib types only.',
+};
+// A change of the note's text is an edit (domain/note/edit.ts) carried out by the one writer, which
+// has the new text on the page before the old one goes (DEVELOPMENT-POLICY §3).
+const ONE_WRITER = {
+  selector:
+    'ImportSpecifier[imported.name=/^(modifyPageElements|deletePageElements|insertTextboxesIntoFile|insertNotePages|appendNotePages|removeNotePages)$/]',
+  message: 'Describe the change as a NoteEdit and hand it to actions/note/noteWriter.ts.',
+};
 const RN_AND_SDK = ['react', 'react-native', 'react-native-*', '@react-native*/**', 'sn-plugin-lib'];
 
 module.exports = {
@@ -72,16 +84,19 @@ module.exports = {
       files: ['src/actions/**'],
       rules: {
         ...layer(['**/ui/**', '**/screens/**'], 'actions/ never imports from ui/ or screens/.'),
-        // SDK calls go through supernote/ (DEVELOPMENT-POLICY §3); actions use its types only.
-        'no-restricted-syntax': [
-          'error',
-          ...NO_CLIPBOARD,
-          {
-            selector: "ImportDeclaration[source.value='sn-plugin-lib'][importKind!='type'] ImportSpecifier[importKind!='type']",
-            message: 'Call the SDK through src/supernote/; actions/ may import sn-plugin-lib types only.',
-          },
-        ],
+        'no-restricted-syntax': ['error', ...NO_CLIPBOARD, SDK_TYPES_ONLY, ONE_WRITER],
       },
+    },
+    {
+      // The writer and its titles and links; Apply and Drop in the Review still write by themselves.
+      files: [
+        'src/actions/note/noteWriter.ts',
+        'src/actions/titleSync.ts',
+        'src/actions/ownElements.ts',
+        'src/actions/markerApply.ts',
+        'src/actions/editMarkerDrop.ts',
+      ],
+      rules: {'no-restricted-syntax': ['error', ...NO_CLIPBOARD, SDK_TYPES_ONLY]},
     },
     {
       files: ['src/ui/**'],
