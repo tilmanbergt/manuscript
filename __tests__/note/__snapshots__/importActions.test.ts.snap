@@ -17,7 +17,7 @@ links: files ["s-1"]"
 `;
 
 exports[`recorded imports a folder in order 1`] = `
-"Imported 23 textbox(es) and created 4 new page(s). 1 kept as is · Linked to 2 files of the folder INBOX. index.txt written.
+"Imported 23 textboxes and created 4 new pages. 1 kept as is · Linked to 2 files of the folder INBOX. index.txt written.
 --- page 1
 text  [100,100,1124,246] "Second" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","k":"f"}
 text  [100,264,1124,365] "Second file." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":0}
@@ -60,7 +60,7 @@ index: [[Second]]
 `;
 
 exports[`recorded imports a second linked file 1`] = `
-"Imported 3 textbox(es) and created 1 new page(s). Linked to Second.txt.
+"Imported 3 textboxes and created 1 new page. Linked to Second.txt.
 --- page 1
 text  [100,200,1300,260] "Essay" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-divider","s":"s-1","k":"f"}
 text  [100,400,1300,460] "# Essay" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b0","s":"s-1","i":0}
@@ -82,7 +82,7 @@ links: files ["s-1","s-A"]"
 `;
 
 exports[`recorded imports files added to a linked note 1`] = `
-"Imported 3 textbox(es) and created 1 new page(s). Linked to Second.txt.
+"Imported 3 textboxes and created 1 new page. Linked to Second.txt.
 --- page 1
 text  [100,200,1300,260] "Essay" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-divider","s":"s-1","k":"f"}
 text  [100,400,1300,460] "# Essay" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b0","s":"s-1","i":0}
@@ -104,7 +104,7 @@ links: files ["s-1","s-A"]"
 `;
 
 exports[`recorded imports linked 1`] = `
-"Imported 20 textbox(es) and created 3 new page(s). 1 kept as is · Linked to Journey.txt.
+"Imported 20 textboxes and created 3 new pages. 1 kept as is · Linked to Journey.txt.
 --- page 1
 text  [100,100,1124,246] "Journey" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","k":"f"}
 text  [100,294,1124,440] "# A journey" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","s":"s-A","i":0}
@@ -138,7 +138,7 @@ links: files ["s-A"]"
 `;
 
 exports[`recorded imports onto new pages 1`] = `
-"Imported 19 textbox(es) and created 4 new page(s).
+"Imported 19 textboxes and created 4 new pages.
 --- page 1
 text  [100,200,1300,260] "# The first steps" (48 bold /f.ttf)
 text  [100,400,1300,460] "A will grows slowly." (36 /f.ttf)
@@ -184,7 +184,7 @@ title [100,200,1300,260] style 1"
 `;
 
 exports[`recorded imports onto the empty page shown 1`] = `
-"Imported 19 textbox(es) and created 3 new page(s).
+"Imported 19 textboxes and created 3 new pages.
 --- page 1
 text  [100,100,1124,246] "# A journey" (52 bold /system/fonts/DroidSansFallbackFull.ttf)
 text  [100,264,1124,365] "It began on a Monday." (36 /system/fonts/DroidSansFallbackFull.ttf)

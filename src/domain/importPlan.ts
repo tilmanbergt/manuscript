@@ -162,32 +162,3 @@ export function countCreatedPages(params: {
 export function countPlannedTextboxes(pages: PlannedTextboxPage[]): number {
   return pages.reduce((total, page) => total + page.chunks.length, 0);
 }
-
-export function buildInsertPages(params: {
-  pages: PlannedTextboxPage[];
-  currentPage: number;
-  effectiveInsertMode: Exclude<TextboxImportInsertMode, 'auto'>;
-}) {
-  const startsOnCurrentPage = params.effectiveInsertMode === 'currentPage';
-
-  return params.pages.flatMap((page, pageIndex) => {
-    const pageNumber = startsOnCurrentPage
-      ? params.currentPage + pageIndex
-      : params.currentPage + 1 + pageIndex;
-
-    const shouldCreatePlannedPage = startsOnCurrentPage ? pageIndex > 0 : true;
-
-    return page.chunks.map((chunk, chunkIndex) => ({
-      pageNumber,
-      text: chunk.text,
-      rect: chunk.rect,
-      fontSize: chunk.fontSize,
-      fontPath: chunk.fontPath,
-      bold: chunk.bold,
-      italic: chunk.placeholder,
-      framed: chunk.placeholder,
-      userData: chunk.userData,
-      createPage: shouldCreatePlannedPage && chunkIndex === 0,
-    }));
-  });
-}

@@ -8,7 +8,6 @@ import {
   type TextboxImportBlockSummary,
 } from '../domain/importParsing';
 import {
-  buildInsertPages,
   buildPreviewText,
   countCreatedPages,
   countPlannedTextboxes,
@@ -33,17 +32,19 @@ import {dividerText} from '../domain/sourceRecord';
 import {countWords} from '../domain/textSplitting';
 import {readUtf8TextFile} from '../storage/importFile';
 import {readNoteLinks} from '../storage/sourceStore';
-import {getCurrentNoteContext, readNoteInfo, readNotePageCount, type CurrentNoteContext} from '../supernote/noteElements';
+import {getCurrentNoteContext, readNoteInfo, saveNote, type CurrentNoteContext} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
-import {rememberWrittenPages} from './manuscriptCache';
-import {insertTextboxPages} from '../supernote/noteTextInsertion';
+import {importEdit} from '../domain/note/plans/import';
+import {plural} from '../domain/plural';
+import {openNoteSession} from './note/noteStore';
+import {isPartlyWritten, writeEdit} from './note/noteWriter';
 import {getSettings} from '../storage/settingsFile';
 import {startsPage, textArea, type PageLayout} from '../domain/pageLayout';
 import {
-  addTitles,
   checkNotLinkedYet,
   linkedName,
   linkImport,
+  unlinkImport,
   writeFirstIndex,
   type FolderImport,
   type ImportFile,
@@ -123,7 +124,6 @@ export type TextboxImportPreview = {
 
 /** How many planned pages the preview carries; the counts cover all of them. */
 const PREVIEW_PAGE_LIMIT = 3;
-const BLANK_TEMPLATE_NAME = 'style_white';
 
 async function buildImportPlan(params: {
   settings: TextboxImportSettings;
@@ -392,7 +392,12 @@ async function runTextboxImport(
   const sourcePath = paths[0] ?? '';
 
   options?.onProgress?.({message: 'Reading current note context...'});
-  const noteContext = await getCurrentNoteContext();
+  // While the import runs nothing else changes the note: a page read once holds.
+  const endSession = openNoteSession();
+  const noteContext = await getCurrentNoteContext().catch(error => {
+    endSession();
+    throw error;
+  });
 
   try {
     const target = await importTarget(request, noteContext.notePath);
@@ -416,33 +421,19 @@ async function runTextboxImport(
       : null;
     const records = linked?.records ?? [];
 
-    const pages = buildInsertPages({
-      pages: plan.pages,
-      currentPage: context.currentPage,
-      effectiveInsertMode: plan.effectiveInsertMode,
-    });
-
-    options?.onProgress?.({
-      message:
-        plan.effectiveInsertMode === 'currentPage'
-          ? `Inserting on current page plus ${plan.expectedCreatedPageCount} new page(s)...`
-          : `Creating ${plan.expectedCreatedPageCount} new page(s)...`,
-    });
-
-    const insertResult = await insertTextboxPages({
-      notePath: context.notePath,
-      currentPage: context.currentPage,
-      pages,
-      templateName: BLANK_TEMPLATE_NAME,
-      onProgress: update => {
-        options?.onProgress?.(update);
-      },
-    });
-
-    await rememberCreatedPages(context.notePath, pages.filter(page => page.createPage !== false).map(page => page.pageNumber));
-
-    options?.onProgress?.({message: 'Adding the titles...'});
-    let titleNote = await addTitles(context.notePath, pages);
+    const {pages, effectiveInsertMode} = plan;
+    const edit = importEdit(pages, context.currentPage, effectiveInsertMode === 'currentPage');
+    let titleNote: string;
+    try {
+      ({note: titleNote} = await writeEdit(context.notePath, edit, message => options?.onProgress?.({message})));
+    } catch (error) {
+      if (linked && !isPartlyWritten(error)) {
+        await unlinkImport(context.notePath, target.links, records);
+      }
+      throw error;
+    }
+    // NOTE shows the new pages once the note is saved; the text is on them either way.
+    await saveNote('finishing the import').catch(error => logWarn('TextImport', 'note not saved', error));
     if (linked?.links.folder?.ordered && request.folder) {
       titleNote += await writeFirstIndex(linked.links, records.map(record => record.filePath));
     }
@@ -453,33 +444,19 @@ async function runTextboxImport(
         ? ` ${protectedCount ? `${protectedCount} kept as is · ` : ''}Linked to ${linkedName(records, request.folder)}.${titleNote}`
         : '';
     return {
-      message: `Imported ${insertResult.insertedTextboxCount} textbox(es) and created ${insertResult.createdPageCount} new page(s).${linkedNote || titleNote}`,
+      message: `Imported ${plural(plan.expectedTextboxCount, 'textbox', 'textboxes')} and created ${plural(edit.insert.count, 'new page')}.${linkedNote || titleNote}`,
       sourceId: records[0]?.sourceId ?? null,
       sourceIds: records.map(record => record.sourceId),
       sourcePath,
-      createdPageCount: insertResult.createdPageCount,
-      insertedTextboxCount: insertResult.insertedTextboxCount,
+      createdPageCount: edit.insert.count,
+      insertedTextboxCount: plan.expectedTextboxCount,
       characterCount: text.length,
       wordCount: countWords(text),
       effectiveInsertMode: plan.effectiveInsertMode,
     };
   } finally {
+    endSession();
     await recycleElements(noteContext.pageElements);
-  }
-}
-
-/**
- * The pages an import created hold only its textboxes: the Review shows them as done at once and
- * checks them first (technical-design-review-speed.md §5). A failure here only costs that.
- */
-async function rememberCreatedPages(notePath: string, pages: number[]): Promise<void> {
-  if (pages.length === 0) {
-    return;
-  }
-  try {
-    rememberWrittenPages(notePath, await readNotePageCount(notePath), pages);
-  } catch (error) {
-    logWarn('TextImport', 'created pages not remembered', error);
   }
 }
 

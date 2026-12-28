@@ -1,5 +1,4 @@
 import {
-  buildInsertPages,
   buildPreviewText,
   countCreatedPages,
   getRecommendedInsertMode,
@@ -7,6 +6,8 @@ import {
   pageHasContentInImportArea,
   resolveEffectiveInsertMode,
 } from '../../src/domain/importPlan';
+import type {NoteEdit} from '../../src/domain/note/edit';
+import {importEdit} from '../../src/domain/note/plans/import';
 import type {PageElementData, Rect} from '../../src/domain/textboxModel';
 
 const rect = (left: number, top: number, right: number, bottom: number): Rect => ({left, top, right, bottom});
@@ -55,17 +56,10 @@ describe('import plan', () => {
     expect(countCreatedPages({plannedPageCount: 3, effectiveInsertMode: 'afterCurrentPage'})).toBe(3);
   });
 
-  it('numbers the pages and marks where a new page starts', () => {
+  it('starts on the page shown or on a new one after it', () => {
     const pages = ['one', 'two'].map(text => ({chunks: [{text, rect: rect(0, 0, 10, 10), fontSize: 36}]}));
-    const onCurrent = buildInsertPages({pages, currentPage: 4, effectiveInsertMode: 'currentPage'});
-    expect(onCurrent.map(item => [item.pageNumber, item.text, item.createPage])).toEqual([
-      [4, 'one', false],
-      [5, 'two', true],
-    ]);
-    const after = buildInsertPages({pages, currentPage: 4, effectiveInsertMode: 'afterCurrentPage'});
-    expect(after.map(item => [item.pageNumber, item.createPage])).toEqual([
-      [5, true],
-      [6, true],
-    ]);
+    const where = ({insert, add}: NoteEdit) => [insert, [...add].map(([page, [{text}]]) => [page, text])];
+    expect(where(importEdit(pages, 4, true))).toEqual([{at: 5, count: 1}, [[4, 'one'], [5, 'two']]]);
+    expect(where(importEdit(pages, 4, false))).toEqual([{at: 5, count: 2}, [[5, 'one'], [6, 'two']]]);
   });
 });

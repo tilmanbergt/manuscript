@@ -1,8 +1,8 @@
 /**
  * Linking an import to its files (technical-design-source-link.md §3,
  * technical-design-linked-files.md §2.2): the records of the files and the note's links, written
- * before the insert; every planned textbox's tag; the file titles over the dividers after it; an
- * ordered folder's first `index.txt`.
+ * before the insert (and taken back when it failed); every planned textbox's tag; an ordered
+ * folder's first `index.txt`.
  */
 
 import {dividerTag, formatBlockTag, newBlockId} from '../domain/blockTag';
@@ -12,9 +12,7 @@ import {indexText, newLinkedFolder, newNoteLinks, withSources, type NoteLinks} f
 import {plural} from '../domain/plural';
 import type {ParsedSource} from '../domain/sourceBlocks';
 import {newSourceId, sourceFileName, type SourceRecord} from '../domain/sourceRecord';
-import {readSourceRecord, writeNoteLinks, writeSourceRecord} from '../storage/sourceStore';
-import {saveNote} from '../supernote/noteElements';
-import {syncOwnElements} from './ownElements';
+import {deleteNoteLinks, deleteSourceRecord, readSourceRecord, writeNoteLinks, writeSourceRecord} from '../storage/sourceStore';
 import {folderName, linkedFileNames, writeIndexFile} from './folderLink';
 import {logInfo, logWarn} from '../utils/log';
 
@@ -64,23 +62,6 @@ export async function writeFirstIndex(links: NoteLinks, filePaths: string[]): Pr
   } catch (error) {
     logWarn('TextImport', 'index not written', error);
     return ' index.txt could not be written: Manuscript → Update writes it.';
-  }
-}
-
-/**
- * Puts our NOTE titles over the imported files' dividers and the headings of the titled levels
- * (technical-design-outline-sections.md §4), puts our links right (pages went in before their
- * sections), and saves the note. A title that can't be written
- * doesn't undo the import: the text (and the link) are there; Restore titles in Settings tries again.
- */
-export async function addTitles(notePath: string, pages: {pageNumber: number}[]): Promise<string> {
-  try {
-    const {failed} = await syncOwnElements(notePath, pages.map(page => page.pageNumber));
-    await saveNote('adding the titles');
-    return failed;
-  } catch (error) {
-    logWarn('TextImport', 'titles not added', error);
-    return ' The note could not be saved after adding the titles: Restore titles in Settings tries again.';
   }
 }
 
@@ -152,3 +133,15 @@ export async function linkImport(params: {
   return {records, links};
 }
 
+
+/** Takes back what `linkImport` wrote, when no text of the import is on the note: it can be imported again. */
+export async function unlinkImport(notePath: string, before: NoteLinks | null, records: SourceRecord[]): Promise<void> {
+  try {
+    await (before ? writeNoteLinks(before) : deleteNoteLinks(notePath));
+    for (const record of records) {
+      await deleteSourceRecord(record.sourceId);
+    }
+  } catch (error) {
+    logWarn('TextImport', 'link not taken back', error);
+  }
+}

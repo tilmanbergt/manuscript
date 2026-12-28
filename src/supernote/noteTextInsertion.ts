@@ -1,118 +1,14 @@
-import {PluginFileAPI, type Rect} from 'sn-plugin-lib';
+import {PluginFileAPI} from 'sn-plugin-lib';
 import {assertBooleanSuccess, withTimeout, type SdkResponse} from './sdkResult';
-import {saveNote} from './noteElements';
 import {announced} from './noteWrites';
 import {insertBuiltElements, textboxBuilder} from './pageElementInsert';
 import type {StyledTextboxInsert} from '../domain/textboxInsert';
 import {logInfo} from '../utils/log';
 
-export type TextboxInsertInstruction = {
-  pageNumber: number;
-  text: string;
-  rect: Rect;
-  fontSize: number;
-  fontPath?: string;
-  bold?: boolean;
-  /** A protected block's placeholder in a linked import: italic and framed. */
-  italic?: boolean;
-  framed?: boolean;
-  /** The block tag of a linked import (technical-design-source-link.md §2.2). */
-  userData?: string;
-  createPage?: boolean;
-};
+/** Adding and removing pages of the note file, and putting textboxes on them. */
 
-export type InsertTextboxPagesProgressUpdate = {
-  message: string;
-};
-
-export type InsertTextboxPagesResult = {
-  createdPageCount: number;
-  insertedTextboxCount: number;
-};
-
-const DEFAULT_TEMPLATE_NAME = 'style_white';
+const PAGE_TEMPLATE = 'style_white';
 const INSERT_PAGE_TIMEOUT_MS = 8000;
-/** A thin frame around a textbox (NOTE's first frame style). */
-const FRAME_STYLE_LINE = 1;
-
-/** The textbox of an import instruction: left-aligned, framed for a protected block. */
-function importedTextbox(instruction: TextboxInsertInstruction): StyledTextboxInsert {
-  return {
-    text: instruction.text,
-    rect: instruction.rect,
-    userData: instruction.userData,
-    style: {
-      fontSize: instruction.fontSize,
-      fontPath: instruction.fontPath || null,
-      textAlign: 0,
-      textBold: instruction.bold ? 1 : 0,
-      textItalics: instruction.italic ? 1 : 0,
-      textFrameWidthType: 0,
-      textFrameStyle: instruction.framed ? FRAME_STYLE_LINE : 0,
-      textEditable: 0,
-    },
-  };
-}
-
-/* -----------------------------
-   main API
------------------------------ */
-
-export async function insertTextboxPages(params: {
-  notePath: string;
-  currentPage: number;
-  pages: TextboxInsertInstruction[];
-  templateName?: string;
-  onProgress?: (update: InsertTextboxPagesProgressUpdate) => void;
-}): Promise<InsertTextboxPagesResult> {
-  const templateName = params.templateName ?? DEFAULT_TEMPLATE_NAME;
-
-  const pagesToCreate = params.pages.filter(p => p.createPage !== false);
-
-  params.onProgress?.({ message: 'Saving current note...' });
-  await saveNote('inserting the text');
-
-  /* -----------------------------
-     page creation
-  ----------------------------- */
-  for (const [index, page] of pagesToCreate.entries()) {
-    params.onProgress?.({
-      message: `Creating page ${index + 1} of ${pagesToCreate.length}…`,
-    });
-
-    await insertNotePage(params.notePath, page.pageNumber, templateName);
-  }
-
-  /* -----------------------------
-     textbox + heading insertion
-  ----------------------------- */
-  let insertedCount = 0;
-
-  for (const [index, instruction] of params.pages.entries()) {
-    params.onProgress?.({
-      message: `Inserting textbox ${index + 1} of ${params.pages.length} (page ${instruction.pageNumber + 1})…`,
-    });
-
-    await insertBuiltElements(
-      params.notePath,
-      instruction.pageNumber,
-      [textboxBuilder(importedTextbox(instruction))],
-      `Could not insert textbox ${index + 1} of ${params.pages.length} on page ${instruction.pageNumber + 1}.`,
-    );
-    insertedCount += 1;
-  }
-
-  /* -----------------------------
-     final save
-  ----------------------------- */
-  params.onProgress?.({ message: 'Saving final note...' });
-  await saveNote('finishing the insertion');
-
-  return {
-    createdPageCount: pagesToCreate.length,
-    insertedTextboxCount: insertedCount,
-  };
-}
 
 /**
  * Writes new textboxes into the note file with one call (`PluginFileAPI.insertElements`), like the other edit
@@ -124,13 +20,13 @@ export async function insertTextboxesIntoFile(notePath: string, page: number, in
 }
 
 /** Inserts one empty page as page `page`. */
-async function insertNotePage(notePath: string, page: number, template: string): Promise<void> {
+async function insertNotePage(notePath: string, page: number): Promise<void> {
   await announced(
     'insertPage',
     {kind: 'pageAdded', notePath, page},
     async () => {
       const result = await withTimeout(
-        PluginFileAPI.insertNotePage({notePath, page, template}),
+        PluginFileAPI.insertNotePage({notePath, page, template: PAGE_TEMPLATE}),
         INSERT_PAGE_TIMEOUT_MS,
         `Timeout creating page ${page + 1}`,
       );
@@ -141,7 +37,7 @@ async function insertNotePage(notePath: string, page: number, template: string):
   );
 }
 
-/** Adds `count` empty pages at the end of the note (after `pageCount` pages), with the default template. */
+/** Adds `count` empty pages at the end of the note (after `pageCount` pages). */
 export async function appendNotePages(notePath: string, pageCount: number, count: number): Promise<void> {
   await insertNotePages(notePath, pageCount, count);
 }
@@ -149,7 +45,7 @@ export async function appendNotePages(notePath: string, pageCount: number, count
 /** Inserts `count` empty pages before page `at` (at the note's end: after its last page). */
 export async function insertNotePages(notePath: string, at: number, count: number): Promise<void> {
   for (let index = 0; index < count; index++) {
-    await insertNotePage(notePath, at + index, DEFAULT_TEMPLATE_NAME);
+    await insertNotePage(notePath, at + index);
   }
 }
 

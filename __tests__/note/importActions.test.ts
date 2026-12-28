@@ -94,3 +94,29 @@ describe('recorded imports', () => {
   });
 });
 
+
+describe('an import NOTE refuses a step of', () => {
+  it.each(['refuse', 'ignore'] as const)('leaves the note and its links as they were, or says it is partly there (%s)', async failure => {
+    const run = () => performTextboxImport(settings({filePath: `${INBOX}/Second.txt`}));
+    linkedNote();
+    const before = [...noteNow(), ...links()];
+    await run();
+    const steps = state.changes;
+    expect(steps).toBeGreaterThan(2);
+    for (let failAt = 1; failAt <= steps; failAt++) {
+      linkedNote();
+      state.failAt = failAt;
+      state.failure = failure;
+      const message = await run().then(
+        () => null,
+        (error: Error) => error.message,
+      );
+      if (message !== null && !message.includes('only partly')) {
+        expect([failAt, ...noteNow(), ...links()]).toEqual([failAt, ...before]);
+      } else {
+        expect([failAt, links().at(-1)]).toEqual([failAt, expect.stringMatching(/"s-1","s-/)]);
+        expect([failAt, noteNow().filter(line => line.includes('Its text.'))]).toEqual([failAt, [expect.any(String)]]);
+      }
+    }
+  });
+});

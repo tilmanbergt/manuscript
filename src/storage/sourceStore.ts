@@ -97,6 +97,14 @@ export async function readNoteLinks(notePath: string): Promise<NoteLinks | null>
   }
 }
 
+/** Forgets that the note has linked files. */
+export async function deleteNoteLinks(notePath: string): Promise<void> {
+  const path = buildNoteLinksPath(await pluginFolder(), noteKey(notePath));
+  if (await RNFS.exists(path)) {
+    await RNFS.unlink(path);
+  }
+}
+
 export async function writeNoteLinks(links: NoteLinks): Promise<void> {
   await writeTextAtomic(buildNoteLinksPath(await pluginFolder(), noteKey(links.notePath)), serializeNoteLinks(links));
 }
