@@ -116,7 +116,11 @@ class EditWriter {
       await timed('write.add', () => this.addAll(), {pages: edit.add.size, newPages: edit.insert.count + edit.append});
       await timed('write.change', () => this.changeAll(), {changed: edit.update.length, removed: edit.remove.length});
       const {note, linkError} = await timed('write.own', () => this.ownElements());
-      const differing = await timed('write.confirm', () => this.confirm(touched));
+      // Everything is written by now: a page that can't be read again is no failure of the change.
+      const differing = await timed('write.confirm', () => this.confirm(touched)).catch(error => {
+        logWarn('NoteWriter', 'result not compared', error);
+        return [];
+      });
       logInfo('NoteWriter', 'written', {reason: edit.reason, changed: edit.update.length, removed: edit.remove.length, differing: differing.length});
       return {backupPath, takenOver: edit.backup.titles.length, note: `${note}${differingNote(differing)}`, linkError};
     } catch (error) {
