@@ -571,6 +571,12 @@ accident.
 Each step works by itself, passes `npm run check`, gets its device test, and removes the code it
 replaces in the same change. No switch back to the old way: the way back is the build before.
 
+It is part of 0.6.0, built on a branch of its own, `feature/note-model`, started from
+`release/0.6.0`. Fixes for 0.6.0 go to `release/0.6.0` and are merged into the feature branch often.
+The feature branch goes back in one merge commit, after its device tests, so one revert takes it out
+again. No file the plugin keeps (settings, statuses, pen edits, source records) changes its format, so
+a build of `release/0.6.0` can be installed again at any time.
+
 | Step | Content | What the user notices |
 |---|---|---|
 | **1 Safety net** | The fake NOTE and the recordings of today's behaviour (§13.1, §13.2); timings for each part of a write; the 0.6.0 numbers | nothing |
@@ -689,12 +695,10 @@ next page.
 | The model says something the note doesn't | Checked on opening, checked before each write, read after each write; differences are counted |
 | New textboxes before old ones: NOTE behaves differently in that order | First thing tested on the device in step 3; `thinkingPages` works in that order today |
 | `getElements` lists fewer titles than `getTitles` | Step 1 compares both on real notes before `getTitles` goes |
-| Later work on 0.6.0 collides with it | Proposed: start after 0.6.0 is released (D1) |
+| The rest of 0.6.0 has to wait for it, or a step goes wrong | Built on its own branch (§12); 0.6.0 can be released without it |
 
 ## 16. Open points
 
-- **D1** Which release? Proposal: finish the device test of 0.6.0 and release it, then this as the
-  first work of 0.7.0. It touches almost everything that 0.6.0 is testing now.
 - **D3** (to find out on the device, step 3) Is the save at the end of the queue needed after writes
   through the file API, or does the next save by NOTE do? Until known, it stays.
 - **D4** (to find out, step 1) What a save and an insert cost by themselves on the A5 X.
