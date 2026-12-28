@@ -1,0 +1,905 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`recorded actions a first status 1`] = `
+"["review"]
+--- page 1
+text  [100,200,1300,260] "# The first steps" (48 bold /f.ttf)
+text  [100,400,1300,460] "A will grows slowly." (36 /f.ttf)
+text  [100,600,1300,660] "It needs time." (36 /f.ttf) tbt:b:{"v":1,"id":"new"}
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+text  [100,200,1300,260] "Later on." (36 /f.ttf) tbt:b:{"v":1,"id":"x-later"}
+text  [100,400,1300,460] "## Methods" (40 bold /f.ttf) tbt:b:{"v":1,"id":"x-methods"}
+text  [100,600,1300,660] "How it was done." (36 /f.ttf)
+title [100,400,1300,460] style 1 tbt:b:{"v":1,"id":"x-title2","k":"t","h":2}
+--- page 3
+text  [100,200,1300,260] "Results" (44 bold /f.ttf)
+text  [100,400,1300,460] "What came out." (36 /f.ttf)
+text  [100,600,1300,660] "Notes on it" (36 /f.ttf) tbt:b:{"v":1,"id":"x-marked","d":1}
+text  [100,800,1300,860] "The rest." (36 /f.ttf)
+title [100,200,1300,260] style 1"
+`;
+
+exports[`recorded actions a new empty thinking page 1`] = `
+"T1 · The first steps is on page 4.
+--- page 1
+text  [100,200,1300,260] "# The first steps" (48 bold /f.ttf)
+text  [100,400,1300,460] "A will grows slowly." (36 /f.ttf)
+text  [100,600,1300,660] "It needs time." (36 /f.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+text  [100,200,1300,260] "Later on." (36 /f.ttf) tbt:b:{"v":1,"id":"x-later"}
+text  [100,400,1300,460] "## Methods" (40 bold /f.ttf) tbt:b:{"v":1,"id":"x-methods"}
+text  [100,600,1300,660] "How it was done." (36 /f.ttf)
+title [100,400,1300,460] style 1 tbt:b:{"v":1,"id":"x-title2","k":"t","h":2}
+--- page 3
+text  [100,200,1300,260] "Results" (44 bold /f.ttf)
+text  [100,400,1300,460] "What came out." (36 /f.ttf)
+text  [100,600,1300,660] "Notes on it" (36 /f.ttf) tbt:b:{"v":1,"id":"x-marked","d":1}
+text  [100,800,1300,860] "The rest." (36 /f.ttf)
+title [100,200,1300,260] style 1
+--- page 4
+link  [100,262,600,302] "Later on. · p. 2" to page 2 tbt:b:{"v":1,"id":"new","k":"l","to":"x-later"}
+text  [100,100,1124,246] "T1 · The first steps" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","k":"a","t":1}
+title [100,100,1124,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","a":1}"
+`;
+
+exports[`recorded actions a new thinking page from a paragraph 1`] = `
+"T3 · The question is on page 7.
+--- page 1
+text  [100,200,1300,260] "# The question" (36 /f.ttf) tbt:b:{"v":1,"id":"x-question"}
+text  [100,400,1300,460] "Who decides?" (36 /f.ttf) tbt:b:{"v":1,"id":"x-who"}
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 2
+text  [100,200,1300,260] "# The answer" (36 /f.ttf) tbt:b:{"v":1,"id":"x-answer"}
+text  [100,400,1300,460] "Everybody." (36 /f.ttf)
+--- page 3
+text  [100,200,1300,260] "Set aside" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-aside","k":"a"}
+text  [100,400,1300,460] "Left over." (36 /f.ttf)
+--- page 4
+link  [100,300,600,340] "The question · p. 1" to page 1 tbt:b:{"v":1,"id":"x-link","k":"l","to":"x-question"}
+text  [100,200,1300,260] "T1 · The question" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-t1","k":"a","t":1}
+text  [100,600,1300,660] "A thought." (36 /f.ttf)
+--- page 5
+text  [100,200,1300,260] "It goes on." (36 /f.ttf)
+--- page 6
+ink   [300,900,700,1100]
+text  [100,200,1300,260] "T2 · Scraps" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-t2","k":"a","t":2}
+text  [100,600,1300,660] "Loose ends." (36 /f.ttf)
+--- page 7
+link  [100,262,600,302] "The question · p. 1" to page 1 tbt:b:{"v":1,"id":"new","k":"l","to":"x-question"}
+text  [100,100,1124,246] "T3 · The question" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","k":"a","t":3}
+text  [100,470,1300,530] "Nobody knows." (36 /f.ttf)
+title [100,100,1124,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","a":1}"
+`;
+
+exports[`recorded actions a paragraph onto a thinking page 1`] = `
+"Moved to T1 · The question.
+--- page 1
+text  [100,200,1300,260] "# The question" (36 /f.ttf) tbt:b:{"v":1,"id":"x-question"}
+text  [100,400,1300,460] "Who decides?" (36 /f.ttf) tbt:b:{"v":1,"id":"x-who"}
+text  [100,600,1300,660] "Nobody knows." (36 /f.ttf)
+--- page 2
+text  [100,200,1300,260] "# The answer" (36 /f.ttf) tbt:b:{"v":1,"id":"x-answer"}
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 3
+text  [100,200,1300,260] "Set aside" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-aside","k":"a"}
+text  [100,400,1300,460] "Left over." (36 /f.ttf)
+--- page 4
+link  [100,300,600,340] "The question · p. 1" to page 1 tbt:b:{"v":1,"id":"x-link","k":"l","to":"x-question"}
+link  [624,276,1124,316] "The answer · p. 2" to page 2 tbt:b:{"v":1,"id":"new","k":"l","to":"x-answer"}
+text  [100,200,1300,260] "T1 · The question" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-t1","k":"a","t":1}
+text  [100,600,1300,660] "A thought." (36 /f.ttf)
+--- page 5
+text  [100,200,1300,260] "It goes on." (36 /f.ttf)
+text  [100,278,1300,338] "Everybody." (36 /f.ttf)
+--- page 6
+ink   [300,900,700,1100]
+text  [100,200,1300,260] "T2 · Scraps" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-t2","k":"a","t":2}
+text  [100,600,1300,660] "Loose ends." (36 /f.ttf)"
+`;
+
+exports[`recorded actions a paragraph onto a thinking page with handwriting 1`] = `
+"Moved to T2 · Scraps.
+--- page 1
+text  [100,200,1300,260] "# The question" (36 /f.ttf) tbt:b:{"v":1,"id":"x-question"}
+text  [100,400,1300,460] "Who decides?" (36 /f.ttf) tbt:b:{"v":1,"id":"x-who"}
+text  [100,600,1300,660] "Nobody knows." (36 /f.ttf)
+--- page 2
+text  [100,200,1300,260] "# The answer" (36 /f.ttf) tbt:b:{"v":1,"id":"x-answer"}
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 3
+text  [100,200,1300,260] "Set aside" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-aside","k":"a"}
+text  [100,400,1300,460] "Left over." (36 /f.ttf)
+--- page 4
+link  [100,300,600,340] "The question · p. 1" to page 1 tbt:b:{"v":1,"id":"x-link","k":"l","to":"x-question"}
+text  [100,200,1300,260] "T1 · The question" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-t1","k":"a","t":1}
+text  [100,600,1300,660] "A thought." (36 /f.ttf)
+--- page 5
+text  [100,200,1300,260] "It goes on." (36 /f.ttf)
+--- page 6
+ink   [300,900,700,1100]
+link  [100,276,600,316] "The answer · p. 2" to page 2 tbt:b:{"v":1,"id":"new","k":"l","to":"x-answer"}
+text  [100,200,1300,260] "T2 · Scraps" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-t2","k":"a","t":2}
+text  [100,600,1300,660] "Loose ends." (36 /f.ttf)
+--- page 7
+text  [100,100,1300,160] "Everybody." (36 /f.ttf)"
+`;
+
+exports[`recorded actions a status on a tagged paragraph 1`] = `
+"["final"]
+--- page 1
+text  [100,200,1300,260] "# The first steps" (48 bold /f.ttf)
+text  [100,400,1300,460] "A will grows slowly." (36 /f.ttf)
+text  [100,600,1300,660] "It needs time." (36 /f.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+text  [100,200,1300,260] "Later on." (36 /f.ttf) tbt:b:{"v":1,"id":"x-later"}
+text  [100,400,1300,460] "## Methods" (40 bold /f.ttf) tbt:b:{"v":1,"id":"x-methods"}
+text  [100,600,1300,660] "How it was done." (36 /f.ttf)
+title [100,400,1300,460] style 1 tbt:b:{"v":1,"id":"x-title2","k":"t","h":2}
+--- page 3
+text  [100,200,1300,260] "Results" (44 bold /f.ttf)
+text  [100,400,1300,460] "What came out." (36 /f.ttf)
+text  [100,600,1300,660] "Notes on it" (36 /f.ttf) tbt:b:{"v":1,"id":"x-marked","d":1}
+text  [100,800,1300,860] "The rest." (36 /f.ttf)
+title [100,200,1300,260] style 1"
+`;
+
+exports[`recorded actions change a level 1`] = `
+"1 heading level changed on 1 page.
+--- page 1
+text  [100,200,1300,260] "# The first steps" (48 bold /f.ttf)
+text  [100,400,1300,460] "A will grows slowly." (36 /f.ttf)
+text  [100,600,1300,660] "It needs time." (36 /f.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+text  [100,100,1300,160] "Later on." (36 /f.ttf) tbt:b:{"v":1,"id":"x-later"}
+text  [100,280,1300,392] "### Methods" (40 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-methods"}
+text  [100,512,1300,572] "How it was done." (36 /f.ttf)
+--- page 3
+text  [100,200,1300,260] "Results" (44 bold /f.ttf)
+text  [100,400,1300,460] "What came out." (36 /f.ttf)
+text  [100,600,1300,660] "Notes on it" (36 /f.ttf) tbt:b:{"v":1,"id":"x-marked","d":1}
+text  [100,800,1300,860] "The rest." (36 /f.ttf)
+title [100,200,1300,260] style 1"
+`;
+
+exports[`recorded actions change a level with its subheadings 1`] = `
+"2 heading levels changed on 2 pages.
+--- page 1
+text  [100,100,1300,229] "## The first steps" (46 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,1121,1300,1181] "How it was done." (36 /f.ttf)
+text  [100,349,1300,409] "A will grows slowly." (36 /f.ttf)
+text  [100,529,1300,589] "It needs time." (36 /f.ttf)
+text  [100,709,1300,769] "Later on." (36 /f.ttf) tbt:b:{"v":1,"id":"x-later"}
+text  [100,889,1300,1001] "### Methods" (40 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-methods"}
+title [100,100,1300,229] style 3 tbt:b:{"v":1,"id":"new","k":"t","h":2}
+--- page 2
+--- page 3
+text  [100,200,1300,260] "Results" (44 bold /f.ttf)
+text  [100,400,1300,460] "What came out." (36 /f.ttf)
+text  [100,600,1300,660] "Notes on it" (36 /f.ttf) tbt:b:{"v":1,"id":"x-marked","d":1}
+text  [100,800,1300,860] "The rest." (36 /f.ttf)
+title [100,200,1300,260] style 1"
+`;
+
+exports[`recorded actions clean up a linked file 1`] = `
+" | Laid out 8 textboxes on 1 page, 1 empty page removed.
+--- page 1
+text  [100,100,1124,246] "Essay" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-divider","s":"s-1","k":"f"}
+text  [100,1070,1124,1220] "- one\\n- two" (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-b5","s":"s-1","i":5}
+text  [100,294,1124,440] "# Essay" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-b0","s":"s-1","i":0}
+text  [100,458,1124,559] "First paragraph." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-b1","s":"s-1","i":1}
+text  [100,577,1124,678] "Added by hand." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,696,1124,797] "Second paragraph." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-b2","s":"s-1","i":2}
+text  [100,815,1124,875] "code" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b3","s":"s-1","i":3,"k":"x"}
+text  [100,923,1124,1052] "## Part two" (46 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-b4","s":"s-1","i":4}
+title [100,100,1124,246] style 1 tbt:b:{"v":1,"id":"new","s":"s-1","k":"t"}
+title [100,294,1124,440] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+title [100,923,1124,1052] style 3 tbt:b:{"v":1,"id":"new","k":"t","h":2}
+Essay.txt updated.
+# Essay
+
+First paragraph.
+
+Added by hand.
+
+Second paragraph.
+
+\`\`\`
+code
+\`\`\`
+
+## Part two
+
+- one
+- two
+"
+`;
+
+exports[`recorded actions clean up beside handwriting 1`] = `
+"handwriting on page 1 stays in place | Laid out 3 textboxes on 1 page, 1 empty page removed.
+--- page 1
+ink   [300,900,800,1200]
+text  [100,100,1124,246] "# Drawn" (52 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,264,1124,365] "Beside a sketch." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,383,1124,484] "Without ink." (36 /system/fonts/DroidSansFallbackFull.ttf)
+title [100,100,1124,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}"
+`;
+
+exports[`recorded actions clean up copied textboxes 1`] = `
+" | Laid out 5 textboxes on 1 page, 1 empty page removed.
+--- page 1
+text  [100,100,1124,246] "# Copies" (52 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,383,1124,484] "Between." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,400,1300,460] "The first one." (36 /f.ttf) tbt:b:{"v":1,"id":"x-copy"}
+text  [100,502,1124,603] "The first one." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-copy"}
+text  [100,502,1124,603] "The second one." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-copy"}
+text  [100,621,1124,722] "Last." (36 /system/fonts/DroidSansFallbackFull.ttf)
+title [100,100,1124,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}"
+`;
+
+exports[`recorded actions clean up full pages 1`] = `
+" | Laid out 6 textboxes on 1 page, 1 empty page removed.
+--- page 1
+text  [100,100,1124,246] "# Short" (52 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,264,1124,365] "First." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,383,1124,484] "Second." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,502,1124,603] "Third." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,651,1124,780] "## Next" (46 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,798,1124,899] "Fourth." (36 /system/fonts/DroidSansFallbackFull.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+title [100,651,1124,780] style 3 tbt:b:{"v":1,"id":"new","k":"t","h":2}"
+`;
+
+exports[`recorded actions clean up long and cut paragraphs 1`] = `
+"1 long paragraph cut to fit · 1 cut paragraph joined again | Laid out 8 textboxes on 6 pages.
+--- page 1
+text  [100,100,1124,246] "# Long" (52 bold /system/fonts/DroidSansFallbackFull.ttf)
+title [100,100,1124,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 2
+text  [100,100,1124,1222] "Sentence number 1 is here. Sentence number 2 is here. Sentence number 3 is here. Sentence number 4 is here. Sentence number 5 is here. Sentence number 6 is here. Sentence number 7 is here. Sentence number 8 is here. Sentence number 9 is here. Sentence number 10 is here. Sentence number 11 is here. Sentence number 12 is here. Sentence number 13 is here. Sentence number 14 is here. Sentence number 15 is here. Sentence number 16 is here. Sentence number 17 is here. Sentence number 18 is here. Sentence number 19 is here. Sentence number 20 is here. Sentence number 21 is here. Sentence number 22 is here. Sentence number 23 is here. Sentence number 24 is here. Sentence number 25 is here. Sentence number 26 is here. Sentence number 27 is here. Sentence number 28 is here. Sentence number 29 is here. Sentence number 30 is here. Sentence number 31 is here. Sentence number 32 is here. Sentence number 33 is here. Sentence number 34 is here. Sentence number 35 is here. Sentence number 36 is here. Sentence number 37 is here. Sentence number 38 is here." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-long"}
+--- page 3
+text  [100,100,1124,1222] "Sentence number 39 is here. Sentence number 40 is here. Sentence number 41 is here. Sentence number 42 is here. Sentence number 43 is here. Sentence number 44 is here. Sentence number 45 is here. Sentence number 46 is here. Sentence number 47 is here. Sentence number 48 is here. Sentence number 49 is here. Sentence number 50 is here. Sentence number 51 is here. Sentence number 52 is here. Sentence number 53 is here. Sentence number 54 is here. Sentence number 55 is here. Sentence number 56 is here. Sentence number 57 is here. Sentence number 58 is here. Sentence number 59 is here. Sentence number 60 is here. Sentence number 61 is here. Sentence number 62 is here. Sentence number 63 is here. Sentence number 64 is here. Sentence number 65 is here. Sentence number 66 is here. Sentence number 67 is here. Sentence number 68 is here. Sentence number 69 is here. Sentence number 70 is here. Sentence number 71 is here. Sentence number 72 is here. Sentence number 73 is here. Sentence number 74 is here. Sentence number 75 is here. Sentence number 76 is here." (36 /system/fonts/DroidSansFallbackFull.ttf)
+--- page 4
+text  [100,100,1124,1222] "Sentence number 77 is here. Sentence number 78 is here. Sentence number 79 is here. Sentence number 80 is here. Sentence number 81 is here. Sentence number 82 is here. Sentence number 83 is here. Sentence number 84 is here. Sentence number 85 is here. Sentence number 86 is here. Sentence number 87 is here. Sentence number 88 is here. Sentence number 89 is here. Sentence number 90 is here. Sentence number 91 is here. Sentence number 92 is here. Sentence number 93 is here. Sentence number 94 is here. Sentence number 95 is here. Sentence number 96 is here. Sentence number 97 is here. Sentence number 98 is here. Sentence number 99 is here. Sentence number 100 is here. Sentence number 101 is here. Sentence number 102 is here. Sentence number 103 is here. Sentence number 104 is here. Sentence number 105 is here. Sentence number 106 is here. Sentence number 107 is here. Sentence number 108 is here. Sentence number 109 is here. Sentence number 110 is here. Sentence number 111 is here. Sentence number 112 is here. Sentence number 113 is here. Sentence number 114 is here." (36 /system/fonts/DroidSansFallbackFull.ttf)
+--- page 5
+text  [100,100,1124,1222] "Sentence number 115 is here. Sentence number 116 is here. Sentence number 117 is here. Sentence number 118 is here. Sentence number 119 is here. Sentence number 120 is here. Sentence number 121 is here. Sentence number 122 is here. Sentence number 123 is here. Sentence number 124 is here. Sentence number 125 is here. Sentence number 126 is here. Sentence number 127 is here. Sentence number 128 is here. Sentence number 129 is here. Sentence number 130 is here. Sentence number 131 is here. Sentence number 132 is here. Sentence number 133 is here. Sentence number 134 is here. Sentence number 135 is here. Sentence number 136 is here. Sentence number 137 is here. Sentence number 138 is here. Sentence number 139 is here. Sentence number 140 is here. Sentence number 141 is here. Sentence number 142 is here. Sentence number 143 is here. Sentence number 144 is here. Sentence number 145 is here. Sentence number 146 is here. Sentence number 147 is here. Sentence number 148 is here. Sentence number 149 is here. Sentence number 150 is here." (36 /system/fonts/DroidSansFallbackFull.ttf)
+--- page 6
+text  [100,100,1124,444] "Sentence number 151 is here. Sentence number 152 is here. Sentence number 153 is here. Sentence number 154 is here. Sentence number 155 is here. Sentence number 156 is here. Sentence number 157 is here. Sentence number 158 is here. Sentence number 159 is here. Sentence number 160 is here." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,462,1124,563] "The start of a list and its end." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-list","s":"s-9","i":3}
+text  [100,581,1124,682] "After an empty page." (36 /system/fonts/DroidSansFallbackFull.ttf)"
+`;
+
+exports[`recorded actions clean up odd textboxes 1`] = `
+"handwriting on page 1 stays in place · 1 small mark stays in place | Laid out 5 textboxes on 1 page, 1 empty page removed.
+--- page 1
+ink   [1350,1500,1356,1506]
+text  [100,100,1124,229] "## Twice" (46 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,247,1124,348] "The same." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,366,1124,467] "The same." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,485,1124,586] "The same." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,604,1124,705] "Last." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,800,1300,860] "" (36 /f.ttf)
+title [100,100,1124,229] style 3 tbt:b:{"v":1,"id":"new","k":"t","h":2}"
+`;
+
+exports[`recorded actions clean up the note 1`] = `
+"1 NOTE title taken over as headings | Laid out 10 textboxes on 2 pages, 1 empty page removed.
+--- page 1
+text  [100,100,1124,246] "# The first steps" (52 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,1111,1124,1212] "What came out." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,264,1124,365] "A will grows slowly." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,383,1124,484] "It needs time." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,502,1124,603] "Later on." (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-later"}
+text  [100,651,1124,780] "## Methods" (46 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-methods"}
+text  [100,798,1124,899] "How it was done." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,947,1124,1093] "# Results" (52 bold /system/fonts/DroidSansFallbackFull.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+title [100,651,1124,780] style 3 tbt:b:{"v":1,"id":"new","k":"t","h":2}
+title [100,947,1124,1093] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 2
+text  [100,100,1124,246] "# Notes on it" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-marked"}
+text  [100,264,1124,365] "The rest." (36 /system/fonts/DroidSansFallbackFull.ttf)
+title [100,100,1124,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}"
+`;
+
+exports[`recorded actions clean up thinking pages 1`] = `
+" | Laid out 5 textboxes on 1 page, 1 empty page removed.
+--- page 1
+text  [100,100,1124,246] "# The question" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-question"}
+text  [100,264,1124,365] "Who decides?" (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-who"}
+text  [100,383,1124,484] "Nobody knows." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,532,1124,678] "# The answer" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-answer"}
+text  [100,696,1124,797] "Everybody." (36 /system/fonts/DroidSansFallbackFull.ttf)
+title [100,100,1124,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+title [100,532,1124,678] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 2
+text  [100,200,1300,260] "Set aside" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-aside","k":"a"}
+text  [100,400,1300,460] "Left over." (36 /f.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"new","k":"t","a":1}
+--- page 3
+link  [100,300,600,340] "The question · p. 1" to page 1 tbt:b:{"v":1,"id":"x-link","k":"l","to":"x-question"}
+text  [100,200,1300,260] "T1 · The question" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-t1","k":"a","t":1}
+text  [100,600,1300,660] "A thought." (36 /f.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"new","k":"t","a":1}
+--- page 4
+text  [100,200,1300,260] "It goes on." (36 /f.ttf)
+--- page 5
+ink   [300,900,700,1100]
+text  [100,200,1300,260] "T2 · Scraps" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-t2","k":"a","t":2}
+text  [100,600,1300,660] "Loose ends." (36 /f.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"new","k":"t","a":1}"
+`;
+
+exports[`recorded actions clean up with a textbox on another layer 1`] = `
+"Refused: A textbox on page 1 changed since the outline was read. Read it again.
+--- page 1
+text  [100,200,1300,260] "# Layers" (36 /f.ttf)
+text  [100,400,1300,460] "On the main layer." (36 /f.ttf)
+text  [100,600,1300,660] "On another." (36 /f.ttf)
+--- page 2
+text  [100,200,1300,260] "Last." (36 /f.ttf)"
+`;
+
+exports[`recorded actions delete a section 1`] = `
+"2 deleted on 1 page.
+--- page 1
+text  [100,200,1300,260] "# The first steps" (48 bold /f.ttf)
+text  [100,400,1300,460] "A will grows slowly." (36 /f.ttf)
+text  [100,600,1300,660] "It needs time." (36 /f.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+text  [100,100,1300,160] "Later on." (36 /f.ttf) tbt:b:{"v":1,"id":"x-later"}
+--- page 3
+text  [100,200,1300,260] "Results" (44 bold /f.ttf)
+text  [100,400,1300,460] "What came out." (36 /f.ttf)
+text  [100,600,1300,660] "Notes on it" (36 /f.ttf) tbt:b:{"v":1,"id":"x-marked","d":1}
+text  [100,800,1300,860] "The rest." (36 /f.ttf)
+title [100,200,1300,260] style 1"
+`;
+
+exports[`recorded actions delete one of two copies 1`] = `
+"2 deleted on 2 pages.
+--- page 1
+text  [100,280,1300,340] "Between." (36 /f.ttf)
+text  [100,400,1300,460] "The first one." (36 /f.ttf) tbt:b:{"v":1,"id":"x-copy"}
+text  [100,460,1300,520] "Last." (36 /f.ttf)
+--- page 2"
+`;
+
+exports[`recorded actions link a section 1`] = `
+"“The answer” is linked on T1 · The question.
+--- page 1
+text  [100,200,1300,260] "# The question" (36 /f.ttf) tbt:b:{"v":1,"id":"x-question"}
+text  [100,400,1300,460] "Who decides?" (36 /f.ttf) tbt:b:{"v":1,"id":"x-who"}
+text  [100,600,1300,660] "Nobody knows." (36 /f.ttf)
+--- page 2
+text  [100,200,1300,260] "# The answer" (36 /f.ttf) tbt:b:{"v":1,"id":"x-answer"}
+text  [100,400,1300,460] "Everybody." (36 /f.ttf)
+--- page 3
+text  [100,200,1300,260] "Set aside" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-aside","k":"a"}
+text  [100,400,1300,460] "Left over." (36 /f.ttf)
+--- page 4
+link  [100,300,600,340] "The question · p. 1" to page 1 tbt:b:{"v":1,"id":"x-link","k":"l","to":"x-question"}
+link  [624,276,1124,316] "The answer · p. 2" to page 2 tbt:b:{"v":1,"id":"new","k":"l","to":"x-answer"}
+text  [100,200,1300,260] "T1 · The question" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-t1","k":"a","t":1}
+text  [100,600,1300,660] "A thought." (36 /f.ttf)
+--- page 5
+text  [100,200,1300,260] "It goes on." (36 /f.ttf)
+--- page 6
+ink   [300,900,700,1100]
+text  [100,200,1300,260] "T2 · Scraps" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-t2","k":"a","t":2}
+text  [100,600,1300,660] "Loose ends." (36 /f.ttf)"
+`;
+
+exports[`recorded actions make a heading of a paragraph 1`] = `
+"1 heading level changed on 1 page.
+--- page 1
+text  [100,100,1300,160] "# The first steps" (48 bold /f.ttf)
+text  [100,280,1300,340] "A will grows slowly." (36 /f.ttf)
+text  [100,460,1300,606] "# It needs time." (52 bold /system/fonts/DroidSansFallbackFull.ttf)
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+title [100,460,1300,606] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 2
+text  [100,200,1300,260] "Later on." (36 /f.ttf) tbt:b:{"v":1,"id":"x-later"}
+text  [100,400,1300,460] "## Methods" (40 bold /f.ttf) tbt:b:{"v":1,"id":"x-methods"}
+text  [100,600,1300,660] "How it was done." (36 /f.ttf)
+title [100,400,1300,460] style 1 tbt:b:{"v":1,"id":"x-title2","k":"t","h":2}
+--- page 3
+text  [100,200,1300,260] "Results" (44 bold /f.ttf)
+text  [100,400,1300,460] "What came out." (36 /f.ttf)
+text  [100,600,1300,660] "Notes on it" (36 /f.ttf) tbt:b:{"v":1,"id":"x-marked","d":1}
+text  [100,800,1300,860] "The rest." (36 /f.ttf)
+title [100,200,1300,260] style 1"
+`;
+
+exports[`recorded actions make a paragraph of a heading 1`] = `
+"1 heading level changed on 1 page.
+--- page 1
+text  [100,200,1300,260] "# The first steps" (48 bold /f.ttf)
+text  [100,400,1300,460] "A will grows slowly." (36 /f.ttf)
+text  [100,600,1300,660] "It needs time." (36 /f.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+text  [100,100,1300,160] "Later on." (36 /f.ttf) tbt:b:{"v":1,"id":"x-later"}
+text  [100,280,1300,381] "Methods" (36 /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-methods"}
+text  [100,501,1300,561] "How it was done." (36 /f.ttf)
+--- page 3
+text  [100,200,1300,260] "Results" (44 bold /f.ttf)
+text  [100,400,1300,460] "What came out." (36 /f.ttf)
+text  [100,600,1300,660] "Notes on it" (36 /f.ttf) tbt:b:{"v":1,"id":"x-marked","d":1}
+text  [100,800,1300,860] "The rest." (36 /f.ttf)
+title [100,200,1300,260] style 1"
+`;
+
+exports[`recorded actions move a paragraph of a linked file 1`] = `
+"1 block moved on 1 page.
+--- page 1
+text  [100,100,1300,160] "Essay" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-divider","s":"s-1","k":"f"}
+text  [100,280,1300,340] "# Essay" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b0","s":"s-1","i":0}
+text  [100,460,1300,520] "Added by hand." (36 /f.ttf)
+text  [100,640,1300,700] "First paragraph." (36 /f.ttf) tbt:b:{"v":1,"id":"x-b1","s":"s-1","i":1}
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"new","s":"s-1","k":"t"}
+title [100,280,1300,340] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 2
+text  [100,200,1300,260] "Second paragraph." (36 /f.ttf) tbt:b:{"v":1,"id":"x-b2","s":"s-1","i":2}
+text  [100,400,1300,460] "code" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b3","s":"s-1","i":3,"k":"x"}
+text  [100,600,1300,660] "## Part two" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b4","s":"s-1","i":4}
+text  [100,800,1300,860] "- one\\n- two" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b5","s":"s-1","i":5}
+Essay.txt updated.
+# Essay
+
+Added by hand.
+
+First paragraph.
+
+Second paragraph.
+
+\`\`\`
+code
+\`\`\`
+
+## Part two
+
+- one
+- two
+"
+`;
+
+exports[`recorded actions move a paragraph on its page 1`] = `
+"1 block moved on 1 page.
+--- page 1
+text  [100,100,1300,160] "# The first steps" (48 bold /f.ttf)
+text  [100,280,1300,340] "It needs time." (36 /f.ttf)
+text  [100,460,1300,520] "A will grows slowly." (36 /f.ttf)
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 2
+text  [100,200,1300,260] "Later on." (36 /f.ttf) tbt:b:{"v":1,"id":"x-later"}
+text  [100,400,1300,460] "## Methods" (40 bold /f.ttf) tbt:b:{"v":1,"id":"x-methods"}
+text  [100,600,1300,660] "How it was done." (36 /f.ttf)
+title [100,400,1300,460] style 1 tbt:b:{"v":1,"id":"x-title2","k":"t","h":2}
+--- page 3
+text  [100,200,1300,260] "Results" (44 bold /f.ttf)
+text  [100,400,1300,460] "What came out." (36 /f.ttf)
+text  [100,600,1300,660] "Notes on it" (36 /f.ttf) tbt:b:{"v":1,"id":"x-marked","d":1}
+text  [100,800,1300,860] "The rest." (36 /f.ttf)
+title [100,200,1300,260] style 1"
+`;
+
+exports[`recorded actions move a paragraph to another page 1`] = `
+"1 block moved, 1 NOTE title taken over as headings on 2 pages.
+--- page 1
+text  [100,200,1300,260] "# The first steps" (48 bold /f.ttf)
+text  [100,400,1300,460] "A will grows slowly." (36 /f.ttf)
+text  [100,600,1300,660] "It needs time." (36 /f.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+text  [100,100,1300,160] "## Methods" (40 bold /f.ttf) tbt:b:{"v":1,"id":"x-methods"}
+text  [100,280,1300,340] "How it was done." (36 /f.ttf)
+text  [100,460,1300,606] "# Results" (52 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,726,1300,786] "Later on." (36 /f.ttf) tbt:b:{"v":1,"id":"x-later"}
+text  [100,906,1300,966] "What came out." (36 /f.ttf)
+title [100,100,1300,160] style 3 tbt:b:{"v":1,"id":"new","k":"t","h":2}
+title [100,460,1300,606] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 3
+text  [100,100,1300,246] "# Notes on it" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-marked"}
+text  [100,366,1300,426] "The rest." (36 /f.ttf)
+title [100,100,1300,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}"
+`;
+
+exports[`recorded actions move a paragraph to the end 1`] = `
+"1 block moved, 1 NOTE title taken over as headings on 3 pages.
+--- page 1
+text  [100,100,1300,160] "# The first steps" (48 bold /f.ttf)
+text  [100,280,1300,340] "It needs time." (36 /f.ttf)
+text  [100,460,1300,520] "Later on." (36 /f.ttf) tbt:b:{"v":1,"id":"x-later"}
+text  [100,640,1300,700] "## Methods" (40 bold /f.ttf) tbt:b:{"v":1,"id":"x-methods"}
+text  [100,820,1300,880] "How it was done." (36 /f.ttf)
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+title [100,640,1300,700] style 3 tbt:b:{"v":1,"id":"new","k":"t","h":2}
+--- page 2
+text  [100,100,1300,246] "# Results" (52 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,366,1300,426] "What came out." (36 /f.ttf)
+text  [100,546,1300,692] "# Notes on it" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-marked"}
+text  [100,812,1300,872] "The rest." (36 /f.ttf)
+text  [100,992,1300,1052] "A will grows slowly." (36 /f.ttf)
+title [100,100,1300,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+title [100,546,1300,692] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 3"
+`;
+
+exports[`recorded actions move a textbox beside its copy 1`] = `
+"1 block moved on 2 pages.
+--- page 1
+text  [100,400,1300,460] "The first one." (36 /f.ttf) tbt:b:{"v":1,"id":"x-copy"}
+text  [100,460,1300,520] "Last." (36 /f.ttf)
+text  [100,640,1300,700] "Between." (36 /f.ttf)
+text  [100,820,1300,880] "The second one." (36 /f.ttf) tbt:b:{"v":1,"id":"x-copy"}
+text  [100,820,1300,880] "The second one." (36 /f.ttf) tbt:b:{"v":1,"id":"x-copy"}
+--- page 2"
+`;
+
+exports[`recorded actions move beside handwriting 1`] = `
+"Blocked: page 1 handwriting
+--- page 1
+ink   [300,900,800,1200]
+text  [100,200,1300,260] "# Drawn" (36 /f.ttf)
+text  [100,400,1300,460] "Beside a sketch." (36 /f.ttf)
+--- page 2
+text  [100,200,1300,260] "Without ink." (36 /f.ttf)"
+`;
+
+exports[`recorded actions move one of two equal texts 1`] = `
+"Blocked: page 1 handwriting
+--- page 1
+ink   [1350,1500,1356,1506]
+text  [100,200,1300,260] "## Twice" (36 /f.ttf)
+text  [100,400,1300,460] "The same." (36 /f.ttf)
+text  [100,600,1300,660] "The same." (36 /f.ttf)
+text  [100,800,1300,860] "" (36 /f.ttf)
+--- page 2
+text  [100,200,1300,260] "The same." (36 /f.ttf)
+text  [100,400,1300,460] "Last." (36 /f.ttf)"
+`;
+
+exports[`recorded actions move onto full pages 1`] = `
+"1 block moved on 2 pages.
+--- page 1
+text  [100,100,1300,160] "# Short" (48 bold /f.ttf)
+text  [100,280,1300,980] "Fourth." (36 /f.ttf)
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 2
+text  [100,100,1300,600] "First." (36 /f.ttf)
+text  [100,700,1300,1100] "Second." (36 /f.ttf)
+--- page 3
+text  [100,100,1300,400] "Third." (36 /f.ttf)
+text  [100,520,1300,580] "## Next" (40 bold /f.ttf)
+title [100,520,1300,580] style 3 tbt:b:{"v":1,"id":"new","k":"t","h":2}"
+`;
+
+exports[`recorded actions move with a textbox on another layer 1`] = `
+"Blocked: page 1 handwriting
+--- page 1
+text  [100,200,1300,260] "# Layers" (36 /f.ttf)
+text  [100,400,1300,460] "On the main layer." (36 /f.ttf)
+text  [100,600,1300,660] "On another." (36 /f.ttf)
+--- page 2
+text  [100,200,1300,260] "Last." (36 /f.ttf)"
+`;
+
+exports[`recorded actions rename a heading 1`] = `
+"1 heading renamed on 1 page.
+--- page 1
+text  [100,100,1300,246] "# First steps" (52 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,366,1300,426] "A will grows slowly." (36 /f.ttf)
+text  [100,546,1300,606] "It needs time." (36 /f.ttf)
+title [100,100,1300,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 2
+text  [100,200,1300,260] "Later on." (36 /f.ttf) tbt:b:{"v":1,"id":"x-later"}
+text  [100,400,1300,460] "## Methods" (40 bold /f.ttf) tbt:b:{"v":1,"id":"x-methods"}
+text  [100,600,1300,660] "How it was done." (36 /f.ttf)
+title [100,400,1300,460] style 1 tbt:b:{"v":1,"id":"x-title2","k":"t","h":2}
+--- page 3
+text  [100,200,1300,260] "Results" (44 bold /f.ttf)
+text  [100,400,1300,460] "What came out." (36 /f.ttf)
+text  [100,600,1300,660] "Notes on it" (36 /f.ttf) tbt:b:{"v":1,"id":"x-marked","d":1}
+text  [100,800,1300,860] "The rest." (36 /f.ttf)
+title [100,200,1300,260] style 1"
+`;
+
+exports[`recorded actions rename a heading beside handwriting 1`] = `
+"Blocked: page 1 handwriting
+--- page 1
+ink   [300,900,800,1200]
+text  [100,200,1300,260] "# Drawn" (36 /f.ttf)
+text  [100,400,1300,460] "Beside a sketch." (36 /f.ttf)
+--- page 2
+text  [100,200,1300,260] "Without ink." (36 /f.ttf)"
+`;
+
+exports[`recorded actions rename a heading of a linked file 1`] = `
+"1 heading renamed on 1 page.
+--- page 1
+text  [100,200,1300,260] "Essay" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-divider","s":"s-1","k":"f"}
+text  [100,400,1300,460] "# Essay" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b0","s":"s-1","i":0}
+text  [100,600,1300,660] "First paragraph." (36 /f.ttf) tbt:b:{"v":1,"id":"x-b1","s":"s-1","i":1}
+text  [100,800,1300,860] "Added by hand." (36 /f.ttf)
+--- page 2
+text  [100,100,1300,160] "Second paragraph." (36 /f.ttf) tbt:b:{"v":1,"id":"x-b2","s":"s-1","i":2}
+text  [100,280,1300,340] "code" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b3","s":"s-1","i":3,"k":"x"}
+text  [100,460,1300,589] "## Part 2" (46 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-b4","s":"s-1","i":4}
+text  [100,709,1300,769] "- one\\n- two" (36 /f.ttf) tbt:b:{"v":1,"id":"x-b5","s":"s-1","i":5}
+title [100,460,1300,589] style 3 tbt:b:{"v":1,"id":"new","k":"t","h":2}
+Essay.txt updated.
+# Essay
+
+First paragraph.
+
+Added by hand.
+
+Second paragraph.
+
+\`\`\`
+code
+\`\`\`
+
+## Part 2
+
+- one
+- two
+"
+`;
+
+exports[`recorded actions rename a heading that grows and moves the page 1`] = `
+"1 heading renamed on 2 pages.
+--- page 1
+text  [100,100,1300,316] "# A much longer heading that needs more than one line on this page, surely" (52 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,436,1300,936] "First." (36 /f.ttf)
+title [100,100,1300,316] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 2
+text  [100,100,1300,500] "Second." (36 /f.ttf)
+text  [100,550,1300,850] "Third." (36 /f.ttf)
+--- page 3
+text  [100,100,1300,160] "## Next" (40 bold /f.ttf)
+text  [100,280,1300,980] "Fourth." (36 /f.ttf)
+title [100,100,1300,160] style 3 tbt:b:{"v":1,"id":"new","k":"t","h":2}"
+`;
+
+exports[`recorded actions rename a heading under a title of the user 1`] = `
+"1 heading renamed, 1 NOTE title taken over as headings on 1 page.
+--- page 1
+text  [100,200,1300,260] "# The first steps" (48 bold /f.ttf)
+text  [100,400,1300,460] "A will grows slowly." (36 /f.ttf)
+text  [100,600,1300,660] "It needs time." (36 /f.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+text  [100,200,1300,260] "Later on." (36 /f.ttf) tbt:b:{"v":1,"id":"x-later"}
+text  [100,400,1300,460] "## Methods" (40 bold /f.ttf) tbt:b:{"v":1,"id":"x-methods"}
+text  [100,600,1300,660] "How it was done." (36 /f.ttf)
+title [100,400,1300,460] style 1 tbt:b:{"v":1,"id":"x-title2","k":"t","h":2}
+--- page 3
+text  [100,100,1300,246] "# What we found" (52 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,366,1300,426] "What came out." (36 /f.ttf)
+text  [100,546,1300,692] "# Notes on it" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-marked"}
+text  [100,812,1300,872] "The rest." (36 /f.ttf)
+title [100,100,1300,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+title [100,546,1300,692] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}"
+`;
+
+exports[`recorded actions rename a section a thinking page links to 1`] = `
+"1 heading renamed on 1 page.
+--- page 1
+text  [100,100,1300,246] "# The real question" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-question"}
+text  [100,366,1300,426] "Who decides?" (36 /f.ttf) tbt:b:{"v":1,"id":"x-who"}
+text  [100,546,1300,606] "Nobody knows." (36 /f.ttf)
+title [100,100,1300,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 2
+text  [100,200,1300,260] "# The answer" (36 /f.ttf) tbt:b:{"v":1,"id":"x-answer"}
+text  [100,400,1300,460] "Everybody." (36 /f.ttf)
+--- page 3
+text  [100,200,1300,260] "Set aside" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-aside","k":"a"}
+text  [100,400,1300,460] "Left over." (36 /f.ttf)
+--- page 4
+link  [100,300,600,340] "The question · p. 1" to page 1 tbt:b:{"v":1,"id":"x-link","k":"l","to":"x-question"}
+text  [100,200,1300,260] "T1 · The question" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-t1","k":"a","t":1}
+text  [100,600,1300,660] "A thought." (36 /f.ttf)
+--- page 5
+text  [100,200,1300,260] "It goes on." (36 /f.ttf)
+--- page 6
+ink   [300,900,700,1100]
+text  [100,200,1300,260] "T2 · Scraps" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-t2","k":"a","t":2}
+text  [100,600,1300,660] "Loose ends." (36 /f.ttf)"
+`;
+
+exports[`recorded actions rename a thinking page 1`] = `
+"1 heading renamed on 1 page.
+--- page 1
+text  [100,200,1300,260] "# The question" (36 /f.ttf) tbt:b:{"v":1,"id":"x-question"}
+text  [100,400,1300,460] "Who decides?" (36 /f.ttf) tbt:b:{"v":1,"id":"x-who"}
+text  [100,600,1300,660] "Nobody knows." (36 /f.ttf)
+--- page 2
+text  [100,200,1300,260] "# The answer" (36 /f.ttf) tbt:b:{"v":1,"id":"x-answer"}
+text  [100,400,1300,460] "Everybody." (36 /f.ttf)
+--- page 3
+text  [100,200,1300,260] "Set aside" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-aside","k":"a"}
+text  [100,400,1300,460] "Left over." (36 /f.ttf)
+--- page 4
+link  [100,300,600,340] "The question · p. 1" to page 1 tbt:b:{"v":1,"id":"x-link","k":"l","to":"x-question"}
+text  [100,200,1300,346] "T1 · Who?" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-t1","k":"a","t":1}
+text  [100,600,1300,660] "A thought." (36 /f.ttf)
+title [100,200,1300,346] style 1 tbt:b:{"v":1,"id":"new","k":"t","a":1}
+--- page 5
+text  [100,200,1300,260] "It goes on." (36 /f.ttf)
+--- page 6
+ink   [300,900,700,1100]
+text  [100,200,1300,260] "T2 · Scraps" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-t2","k":"a","t":2}
+text  [100,600,1300,660] "Loose ends." (36 /f.ttf)"
+`;
+
+exports[`recorded actions rename and change the level together 1`] = `
+"1 heading renamed, 1 heading level changed on 1 page.
+--- page 1
+text  [100,200,1300,260] "# The first steps" (48 bold /f.ttf)
+text  [100,400,1300,460] "A will grows slowly." (36 /f.ttf)
+text  [100,600,1300,660] "It needs time." (36 /f.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+text  [100,100,1300,160] "Later on." (36 /f.ttf) tbt:b:{"v":1,"id":"x-later"}
+text  [100,280,1300,426] "# Ways" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-methods"}
+text  [100,546,1300,606] "How it was done." (36 /f.ttf)
+title [100,280,1300,426] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 3
+text  [100,200,1300,260] "Results" (44 bold /f.ttf)
+text  [100,400,1300,460] "What came out." (36 /f.ttf)
+text  [100,600,1300,660] "Notes on it" (36 /f.ttf) tbt:b:{"v":1,"id":"x-marked","d":1}
+text  [100,800,1300,860] "The rest." (36 /f.ttf)
+title [100,200,1300,260] style 1"
+`;
+
+exports[`recorded actions restore the titles 1`] = `
+"1 title added.
+--- page 1
+text  [100,200,1300,260] "# The first steps" (48 bold /f.ttf)
+text  [100,400,1300,460] "A will grows slowly." (36 /f.ttf)
+text  [100,600,1300,660] "It needs time." (36 /f.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+text  [100,200,1300,260] "Later on." (36 /f.ttf) tbt:b:{"v":1,"id":"x-later"}
+text  [100,400,1300,460] "## Methods" (40 bold /f.ttf) tbt:b:{"v":1,"id":"x-methods"}
+text  [100,600,1300,660] "How it was done." (36 /f.ttf)
+title [100,400,1300,460] style 1 tbt:b:{"v":1,"id":"x-title2","k":"t","h":2}
+--- page 3
+text  [100,200,1300,260] "Results" (44 bold /f.ttf)
+text  [100,400,1300,460] "What came out." (36 /f.ttf)
+text  [100,600,1300,660] "Notes on it" (36 /f.ttf) tbt:b:{"v":1,"id":"x-marked","d":1}
+text  [100,800,1300,860] "The rest." (36 /f.ttf)
+title [100,200,1300,260] style 1
+title [100,600,1300,660] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}"
+`;
+
+exports[`recorded actions restore titles and links 1`] = `
+"5 titles added.
+--- page 1
+text  [100,200,1300,260] "# The question" (36 /f.ttf) tbt:b:{"v":1,"id":"x-question"}
+text  [100,400,1300,460] "Who decides?" (36 /f.ttf) tbt:b:{"v":1,"id":"x-who"}
+text  [100,600,1300,660] "Nobody knows." (36 /f.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 2
+text  [100,200,1300,260] "# The answer" (36 /f.ttf) tbt:b:{"v":1,"id":"x-answer"}
+text  [100,400,1300,460] "Everybody." (36 /f.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 3
+text  [100,200,1300,260] "Set aside" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-aside","k":"a"}
+text  [100,400,1300,460] "Left over." (36 /f.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"new","k":"t","a":1}
+--- page 4
+link  [100,300,600,340] "The question · p. 1" to page 1 tbt:b:{"v":1,"id":"x-link","k":"l","to":"x-question"}
+text  [100,200,1300,260] "T1 · The question" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-t1","k":"a","t":1}
+text  [100,600,1300,660] "A thought." (36 /f.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"new","k":"t","a":1}
+--- page 5
+text  [100,200,1300,260] "It goes on." (36 /f.ttf)
+--- page 6
+ink   [300,900,700,1100]
+text  [100,200,1300,260] "T2 · Scraps" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-t2","k":"a","t":2}
+text  [100,600,1300,660] "Loose ends." (36 /f.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"new","k":"t","a":1}"
+`;
+
+exports[`recorded actions set a section aside 1`] = `
+"2 set aside on 1 page.
+--- page 1
+text  [100,200,1300,260] "# The question" (36 /f.ttf) tbt:b:{"v":1,"id":"x-question"}
+text  [100,400,1300,460] "Who decides?" (36 /f.ttf) tbt:b:{"v":1,"id":"x-who"}
+text  [100,600,1300,660] "Nobody knows." (36 /f.ttf)
+--- page 2
+--- page 3
+text  [100,200,1300,260] "Set aside" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-aside","k":"a"}
+text  [100,400,1300,460] "Left over." (36 /f.ttf)
+--- page 4
+link  [100,300,600,340] "The question · p. 1" to page 1 tbt:b:{"v":1,"id":"x-link","k":"l","to":"x-question"}
+text  [100,200,1300,260] "T1 · The question" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-t1","k":"a","t":1}
+text  [100,600,1300,660] "A thought." (36 /f.ttf)
+--- page 5
+text  [100,200,1300,260] "It goes on." (36 /f.ttf)
+--- page 6
+ink   [300,900,700,1100]
+text  [100,200,1300,260] "T2 · Scraps" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-t2","k":"a","t":2}
+text  [100,600,1300,660] "Loose ends." (36 /f.ttf)
+--- page 7
+text  [100,100,1300,160] "# The answer" (36 /f.ttf) tbt:b:{"v":1,"id":"x-answer"}
+text  [100,184,1300,244] "Everybody." (36 /f.ttf)
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}"
+`;
+
+exports[`recorded actions set the first paragraph aside 1`] = `
+"1 set aside, “Set aside” started on 1 page.
+--- page 1
+text  [100,100,1300,160] "# The first steps" (48 bold /f.ttf)
+text  [100,280,1300,340] "A will grows slowly." (36 /f.ttf)
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 2
+text  [100,200,1300,260] "Later on." (36 /f.ttf) tbt:b:{"v":1,"id":"x-later"}
+text  [100,400,1300,460] "## Methods" (40 bold /f.ttf) tbt:b:{"v":1,"id":"x-methods"}
+text  [100,600,1300,660] "How it was done." (36 /f.ttf)
+title [100,400,1300,460] style 1 tbt:b:{"v":1,"id":"x-title2","k":"t","h":2}
+--- page 3
+text  [100,200,1300,260] "Results" (44 bold /f.ttf)
+text  [100,400,1300,460] "What came out." (36 /f.ttf)
+text  [100,600,1300,660] "Notes on it" (36 /f.ttf) tbt:b:{"v":1,"id":"x-marked","d":1}
+text  [100,800,1300,860] "The rest." (36 /f.ttf)
+title [100,200,1300,260] style 1
+--- page 4
+text  [100,100,1124,246] "Set aside" (52 bold system) tbt:b:{"v":1,"id":"new","k":"a"}
+text  [100,270,1300,330] "It needs time." (36 /f.ttf)
+title [100,100,1124,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","a":1}"
+`;
+
+exports[`recorded actions several changes in one 1`] = `
+"1 heading renamed, 1 block moved, 1 set aside, 1 deleted, “Set aside” started, 1 NOTE title taken over as headings on 3 pages.
+--- page 1
+text  [100,100,1300,246] "# Start" (52 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,1086,1300,1146] "How it was done." (36 /f.ttf)
+text  [100,366,1300,426] "A will grows slowly." (36 /f.ttf)
+text  [100,546,1300,606] "Later on." (36 /f.ttf) tbt:b:{"v":1,"id":"x-later"}
+text  [100,726,1300,786] "## Methods" (40 bold /f.ttf) tbt:b:{"v":1,"id":"x-methods"}
+text  [100,906,1300,966] "It needs time." (36 /f.ttf)
+title [100,100,1300,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+title [100,726,1300,786] style 3 tbt:b:{"v":1,"id":"new","k":"t","h":2}
+--- page 2
+text  [100,100,1300,246] "# Results" (52 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,366,1300,512] "# Notes on it" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"x-marked"}
+title [100,100,1300,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+title [100,366,1300,512] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
+--- page 3
+--- page 4
+text  [100,100,1124,246] "Set aside" (52 bold system) tbt:b:{"v":1,"id":"new","k":"a"}
+text  [100,270,1300,330] "What came out." (36 /f.ttf)
+title [100,100,1124,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","a":1}"
+`;
+
+exports[`recorded actions the first thinking page 1`] = `
+"T1 · The first steps is on page 4.
+--- page 1
+text  [100,200,1300,260] "# The first steps" (48 bold /f.ttf) tbt:b:{"v":1,"id":"new"}
+text  [100,400,1300,460] "A will grows slowly." (36 /f.ttf)
+title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+text  [100,200,1300,260] "Later on." (36 /f.ttf) tbt:b:{"v":1,"id":"x-later"}
+text  [100,400,1300,460] "## Methods" (40 bold /f.ttf) tbt:b:{"v":1,"id":"x-methods"}
+text  [100,600,1300,660] "How it was done." (36 /f.ttf)
+title [100,400,1300,460] style 1 tbt:b:{"v":1,"id":"x-title2","k":"t","h":2}
+--- page 3
+text  [100,200,1300,260] "Results" (44 bold /f.ttf)
+text  [100,400,1300,460] "What came out." (36 /f.ttf)
+text  [100,600,1300,660] "Notes on it" (36 /f.ttf) tbt:b:{"v":1,"id":"x-marked","d":1}
+text  [100,800,1300,860] "The rest." (36 /f.ttf)
+title [100,200,1300,260] style 1
+--- page 4
+link  [100,262,600,302] "The first steps · p. 1" to page 1 tbt:b:{"v":1,"id":"new","k":"l","to":"new"}
+text  [100,100,1124,246] "T1 · The first steps" (52 bold /system/fonts/DroidSansFallbackFull.ttf) tbt:b:{"v":1,"id":"new","k":"a","t":1}
+text  [100,470,1300,530] "It needs time." (36 /f.ttf)
+title [100,100,1124,246] style 1 tbt:b:{"v":1,"id":"new","k":"t","a":1}"
+`;
