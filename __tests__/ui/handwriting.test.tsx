@@ -10,7 +10,18 @@ import type {PenEditView} from '../../src/domain/markerTypes';
 
 jest.mock('sn-plugin-lib', () => ({}));
 jest.mock('react-native-fs', () => ({}));
-jest.mock('../../src/actions/penEditReview', () => ({loadPenEditStrokePoints: async () => null}));
+jest.mock('../../src/actions/penEditReview', () => ({loadPenEditStrokePoints: async () => [[0, 0, 600, 0, 600, 240]]}));
+
+const mockPictures = {uri: null as string | null, underWay: false, retried: [] as string[], listeners: new Set<() => void>()};
+jest.mock('../../src/actions/handwritingPicture', () => ({
+  currentPictureUri: async () => mockPictures.uri,
+  pictureUnderWay: () => mockPictures.underWay,
+  retryPicture: (id: string) => mockPictures.retried.push(id),
+  subscribePictures: (listener: () => void) => {
+    mockPictures.listeners.add(listener);
+    return () => mockPictures.listeners.delete(listener);
+  },
+}));
 
 let pictureSize = {width: 1200, height: 480};
 beforeEach(() => {
@@ -22,11 +33,11 @@ afterEach(() => jest.restoreAllMocks());
 
 const view = {id: 'pe1', kind: 'replace', number: 1, pictureUri: 'file:///p.png'} as unknown as PenEditView;
 
-function render(editing = false, show = true) {
+function render(editing = false, show = true, shownView = view) {
   let tree!: renderer.ReactTestRenderer;
   const element = (edit: boolean, visible: boolean) => (
     <HandwritingZoomArea panelX={500} panelWidth={300}>
-      {visible ? <Handwriting view={view} editing={edit} /> : null}
+      {visible ? <Handwriting view={shownView} editing={edit} /> : null}
     </HandwritingZoomArea>
   );
   act(() => {
@@ -90,5 +101,69 @@ describe('Handwriting', () => {
     press(tree, 'Show larger');
     update(false, false);
     expect(boxLabel(tree)).toBeUndefined();
+  });
+});
+
+describe('Handwriting without its picture yet', () => {
+  const late = {...view, kind: 'insertion', pictureUri: null} as PenEditView;
+  const settle = () => act(async () => undefined);
+  const pictures = (tree: renderer.ReactTestRenderer) => tree.root.findAll(node => node.type === Image).map(node => node.props.source.uri);
+  const changed = async (change: Partial<typeof mockPictures>) => {
+    Object.assign(mockPictures, change);
+    await act(async () => mockPictures.listeners.forEach(listener => listener()));
+  };
+
+  beforeEach(() => {
+    pictureSize = {width: 1200, height: 480};
+    Object.assign(mockPictures, {uri: null, underWay: true, retried: []});
+    mockPictures.listeners.clear();
+  });
+
+  it('says that the picture is being prepared, and Check again answers', async () => {
+    const {tree} = render(false, true, late);
+    await settle();
+    expect(texts(tree)).toContain('Full picture is being prepared.');
+    press(tree, 'Check again');
+    await settle();
+    expect(texts(tree)).toContain('Full picture is still being prepared.');
+    mockPictures.uri = 'file:///late.png';
+    press(tree, 'Check again');
+    await settle();
+    expect(pictures(tree)).toEqual(['file:///late.png']);
+    expect(texts(tree)).not.toContain('Check again');
+  });
+
+  it('shows a picture that is done by itself, also in the larger box', async () => {
+    const {tree} = render(false, true, late);
+    await settle();
+    press(tree, 'Show larger');
+    expect(pictures(tree)).toEqual([]);
+    await changed({uri: 'file:///late.png', underWay: false});
+    expect(pictures(tree)).toEqual(['file:///late.png', 'file:///late.png']);
+    expect(boxLabel(tree)).toBe('Handwriting · 40 %');
+  });
+
+  it('offers Try again when there is no picture and none is being made', async () => {
+    mockPictures.underWay = false;
+    const {tree} = render(false, true, late);
+    await settle();
+    expect(texts(tree)).toContain('No full picture yet.');
+    press(tree, 'Try again');
+    expect(mockPictures.retried).toEqual(['pe1']);
+    await changed({underWay: true});
+    expect(texts(tree)).toContain('Full picture is being prepared.');
+    await changed({underWay: false});
+    expect(texts(tree)).toContain('The full picture could not be made.');
+  });
+
+  it('says nothing for an image, whose strokes are drawn on purpose, and leaves no listener', async () => {
+    const {tree} = render(false, true, {...late, kind: 'image'} as PenEditView);
+    await settle();
+    expect(texts(tree)).not.toContain('Try again');
+    const other = render(false, true, late);
+    await settle();
+    expect(mockPictures.listeners.size).toBe(1);
+    act(() => other.tree.unmount());
+    expect(mockPictures.listeners.size).toBe(0);
   });
 });

@@ -12,6 +12,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Changed
 
+- Text in brackets whose full picture isn't ready yet says so in the Review: "Full picture is being prepared" with Check again; the picture takes the drawing's place by itself once it is done. When it couldn't be made, Try again makes it anew.
 - Insertion or Replacement says what went wrong when the lasso holds too much. With a textbox in the lasso the button now works and a card says "Lasso only your new handwriting"; before, it was grey without a word. When the lasso seems to hold the mark along with the new words, nothing is tagged and the card says so; before, the text was tagged with a "?" and its mark couldn't be found any more.
 - Changes show at once: after Apply, Drop, a new heading text, level, status or thinking page the Review shows the result straight away and Manuscript writes the note behind it ("Saving…"). You can turn the page and make the next change meanwhile; only the signs of a page being written wait. If the Supernote refuses a change, it and those after it are taken back, the message says so, and Try again makes them again. Close waits until the note is written and then closes by itself; after 20 seconds without an answer it offers Close anyway.
 - Changing a heading, its level or a paragraph's status, cleaning up the layout and making thinking pages are faster: Manuscript reads the note once when it opens, and after a change only the pages it changed instead of the whole note. The check before Apply no longer waits for the rest of the note to be read, and Clean up layout and the import hand the Supernote all textboxes of a page together.
@@ -26,6 +27,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 - The Review's background reading could stop for good after a change, so that pages kept their "?".
 - When Apply changes a heading's words, the NOTE title over it and the note's table of contents follow.
+- Long handwriting without its full picture is readable in the Review; before, its letters were drawn as a few straight lines.
 - NOTE titles after Clean up layout: it now puts them right on every page of the note, also on pages it didn't lay out (switch it off in Settings → Layout → Clean up layout). A page whose titles can't be written no longer stops the pages after it, and Manuscript names the page; before, both went unnoticed.
 - After a textbox was copied in NOTE, moving, deleting or cleaning up text could remove or double another textbox. The copy and the original are now kept apart.
 - A small stray mark away from the text (a dot, a slip of the pen) no longer blocks a level change as "handwriting outside textboxes": it stays where it is, and Manuscript says so. Written words, shapes and pictures still do.
