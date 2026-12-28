@@ -7,7 +7,7 @@ import {deletePageElements, saveNote} from '../supernote/noteElements';
 import {insertLinks} from '../supernote/noteLinkElements';
 import {timed} from '../utils/perf';
 import {scanOf} from '../domain/note/scan';
-import {readNote} from './note/noteReader';
+import {planOnNote} from './note/planContext';
 import {syncTitles} from './titleSync';
 import {logInfo, logWarn} from '../utils/log';
 
@@ -24,9 +24,19 @@ import {logInfo, logWarn} from '../utils/log';
  */
 export async function syncLinks(notePath: string): Promise<number> {
   const {export: rules, outline} = getSettings();
-  const pages = await timed('links.scan', () => readNote(notePath));
-  const scan = scanOf([...pages.entries()], rules.rules, {defaultLevel: outline.defaultHeadingLevel});
-  const fixes = planLinks(scan.links, linkTargets(scan.items.map(item => ({id: parseBlockTag(item.userData)?.id ?? null, text: item.text, page: item.page}))));
+  const {
+    plan: {links, fixes},
+  } = await timed('links.scan', () =>
+    planOnNote(
+      notePath,
+      ({pages}) => {
+        const scan = scanOf([...pages], rules.rules, {defaultLevel: outline.defaultHeadingLevel});
+        const targets = linkTargets(scan.items.map(item => ({id: parseBlockTag(item.userData)?.id ?? null, text: item.text, page: item.page})));
+        return {links: scan.links, fixes: planLinks(scan.links, targets)};
+      },
+      planned => planned.fixes.flatMap(({link, target}) => [link.page, target.page]),
+    ),
+  );
   if (fixes.length === 0) {
     return 0;
   }
@@ -47,7 +57,7 @@ export async function syncLinks(notePath: string): Promise<number> {
     );
   }
   await saveNote('putting the links right');
-  logInfo('OwnElements', 'links put right', {links: scan.links.length, fixed: fixes.length});
+  logInfo('OwnElements', 'links put right', {links: links.length, fixed: fixes.length});
   return fixes.length;
 }
 

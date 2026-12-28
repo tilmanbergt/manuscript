@@ -43,14 +43,13 @@ const elementOf = (box: ScannedTextBox) =>
     textBox: {textContentFull: box.text, textRect: box.rect, fontSize: box.fontSize},
   } as unknown as ReadElement);
 const stroke = noteElement({type: ELEMENT_TYPE_STROKE, layerNum: 0, numInPage: 9} as ReadElement);
-const review = {unread: [], pendingByPage: new Map<number, number>()};
 
 function outline(items: ScannedTextBox[], plan: PlannedChange[]) {
   const pages: PlanContext['pages'] = new Map(
     [...new Set(items.map(box => box.page))].map(page => [page, items.filter(box => box.page === page).map(elementOf)]),
   );
   const blocks = buildOutline(items, {}, {}, {defaultLevel: 2});
-  const context: PlanContext = {pages, pageSize: {width: 1404, height: 1872}, settings: DEFAULT_PLUGIN_SETTINGS, measureHeight, review};
+  const context: PlanContext = {pages, pageSize: {width: 1404, height: 1872}, settings: DEFAULT_PLUGIN_SETTINGS, measureHeight};
   return {blocks, planned: plannedOrder(blocks, plan), context};
 }
 

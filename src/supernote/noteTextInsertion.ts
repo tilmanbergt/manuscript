@@ -128,6 +128,7 @@ export async function insertTextboxesIntoFile(notePath: string, page: number, in
 /** Inserts one empty page as page `page`. */
 async function insertNotePage(notePath: string, page: number, template: string): Promise<void> {
   await announced(
+    'insertPage',
     {kind: 'pageAdded', notePath, page},
     async () => {
       const result = await withTimeout(
@@ -158,6 +159,7 @@ export async function insertNotePages(notePath: string, at: number, count: numbe
 export async function removeNotePages(notePath: string, pages: number[]): Promise<void> {
   for (const page of [...pages].sort((a, b) => b - a)) {
     await announced(
+      'removePage',
       {kind: 'pageRemoved', notePath, page},
       async () => {
         const result = await withTimeout(

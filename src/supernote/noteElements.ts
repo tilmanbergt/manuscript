@@ -179,7 +179,7 @@ export async function jumpToNotePage(page: number): Promise<void> {
  * on a page that didn't save.
  */
 export async function saveNote(reason: string): Promise<void> {
-  const response = (await announced({kind: 'saved'}, () => PluginNoteAPI.saveCurrentNote())) as SdkResponse<boolean>;
+  const response = (await announced('save', {kind: 'saved'}, () => PluginNoteAPI.saveCurrentNote())) as SdkResponse<boolean>;
   if (!saveSucceeded(response)) {
     throw new Error(response?.error?.message || `Could not save the note before ${reason}.`);
   }
@@ -188,7 +188,7 @@ export async function saveNote(reason: string): Promise<void> {
 /** Saves the open note; false when NOTE reports a failure or the call throws. Never throws. */
 export async function trySaveNote(): Promise<boolean> {
   try {
-    return saveSucceeded((await announced({kind: 'saved'}, () => PluginNoteAPI.saveCurrentNote())) as SdkResponse<boolean>);
+    return saveSucceeded((await announced('save', {kind: 'saved'}, () => PluginNoteAPI.saveCurrentNote())) as SdkResponse<boolean>);
   } catch (error) {
     logWarn('NoteElements', 'saveCurrentNote threw', error);
     return false;
@@ -197,7 +197,7 @@ export async function trySaveNote(): Promise<boolean> {
 
 export async function modifySelectedTextbox(textBox: TextBox): Promise<void> {
   assertApiSuccess(
-    (await announced({kind: 'openNote', page: null}, () => PluginNoteAPI.modifyLassoText(textBox))) as SdkResponse<unknown>,
+    (await announced('modifyLassoText', {kind: 'openNote', page: null}, () => PluginNoteAPI.modifyLassoText(textBox))) as SdkResponse<unknown>,
     'modifyLassoText failed',
   );
 }
@@ -207,14 +207,14 @@ export async function typeTextbox({text, rect, style}: StyledTextboxInsert): Pro
   const {fontPath, ...rest} = style;
   const textBox = {textContentFull: text, textRect: rect, ...rest, ...(fontPath ? {fontPath} : {})};
   assertApiSuccess(
-    (await announced({kind: 'openNote', page: null}, () => PluginNoteAPI.insertText(textBox))) as SdkResponse<unknown>,
+    (await announced('insertText', {kind: 'openNote', page: null}, () => PluginNoteAPI.insertText(textBox))) as SdkResponse<unknown>,
     'Could not put the new textbox on the page.',
   );
 }
 
 export async function deleteLassoElements(): Promise<void> {
   assertApiSuccess(
-    (await announced({kind: 'openNote', page: null}, () => PluginCommAPI.deleteLassoElements())) as SdkResponse<unknown>,
+    (await announced('deleteLasso', {kind: 'openNote', page: null}, () => PluginCommAPI.deleteLassoElements())) as SdkResponse<unknown>,
     'Could not delete the selected textboxes.',
   );
 }
@@ -231,7 +231,7 @@ export async function modifyPageElements(notePath: string, page: number, element
   if (elements.length === 0) {
     return;
   }
-  const response = await announced({kind: 'page', notePath, page}, () =>
+  const response = await announced('modify', {kind: 'page', notePath, page}, () =>
     PluginFileAPI.modifyElements(notePath, page, elements as unknown as Object[]),
   );
   assertApiSuccess(response as SdkResponse<unknown>, `Could not modify page ${page} elements.`);
@@ -242,6 +242,6 @@ export async function deletePageElements(notePath: string, page: number, numsInP
   if (uniqueNums.length === 0) {
     return;
   }
-  const response = await announced({kind: 'page', notePath, page}, () => PluginFileAPI.deleteElements(notePath, page, uniqueNums));
+  const response = await announced('delete', {kind: 'page', notePath, page}, () => PluginFileAPI.deleteElements(notePath, page, uniqueNums));
   assertApiSuccess(response as SdkResponse<unknown>, `Could not delete page ${page} elements ${uniqueNums.join(', ')}.`);
 }

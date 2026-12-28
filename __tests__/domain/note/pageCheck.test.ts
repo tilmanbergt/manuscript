@@ -2,7 +2,7 @@ import {penEditUserData} from '../../../src/domain/penEditTags';
 import {ELEMENT_TYPE_STROKE, TEXT_TYPE_NORMAL} from '../../../src/domain/textboxModel';
 
 import {noteElement, type ReadElement} from '../../../src/domain/note/model';
-import {checkPages, looseHandwriting, type PlanContext} from '../../../src/domain/note/plans/pageCheck';
+import {checkPages, looseHandwriting, withReview, type PlanContext, type RebuildBlocker} from '../../../src/domain/note/plans/pageCheck';
 
 const textbox = (numInPage: number) => ({
   type: TEXT_TYPE_NORMAL,
@@ -13,29 +13,35 @@ const textbox = (numInPage: number) => ({
 });
 const stroke = {type: ELEMENT_TYPE_STROKE, layerNum: 0, numInPage: 9, uuid: 's'};
 
-const context = (pages: unknown[][], review: PlanContext['review']) =>
-  ({pages: new Map(pages.map((elements, page) => [page, elements.map(element => noteElement(element as ReadElement))])), review} as unknown as PlanContext);
+const context = (pages: unknown[][]) =>
+  ({pages: new Map(pages.map((elements, page) => [page, elements.map(element => noteElement(element as ReadElement))]))} as unknown as PlanContext);
 
-describe('checkPages', () => {
-  it('lists unread pages without asking more of them, and edits waiting on the others', () => {
-    const asked: number[] = [];
-    const result = checkPages(context([[], [textbox(1)]], {unread: [0], pendingByPage: new Map([[1, 2]])}), [0, 1], page => {
-      asked.push(page);
-      return null;
-    });
-    expect(asked).toEqual([1]);
-    expect(result.blockers.map(blocker => [blocker.page, blocker.kind])).toEqual([
+it("checkPages lists the planner's blocker for a page", () => {
+  const result = checkPages(context([[textbox(1), stroke], [textbox(1)]]), [0, 1], (page, elements) =>
+    looseHandwriting(elements).inTheWay ? {page, kind: 'handwriting', reason: 'in the way'} : null,
+  );
+  expect(result).toEqual({blockers: [{page: 0, kind: 'handwriting', reason: 'in the way'}], takeover: 0});
+});
+
+describe('withReview', () => {
+  const ink = (page: number) => ({page, kind: 'handwriting' as const, reason: 'in the way'});
+  const kinds = (blockers: RebuildBlocker[]) => blockers.map(blocker => [blocker.page, blocker.kind]);
+
+  it('puts edits waiting before what else is in the way, and an unread page instead of it', () => {
+    const plan = {page: 3, kind: 'plan' as const, reason: 'not like this'};
+    const check = {pages: [0, 1, 2], blockers: [ink(0), ink(1), plan]};
+    const known = {unread: [0, 5], pendingByPage: new Map([[1, 2], [4, 1]])};
+    expect(kinds(withReview(check, known).blockers)).toEqual([
+      [3, 'plan'],
       [0, 'unread'],
       [1, 'edits'],
+      [1, 'handwriting'],
     ]);
   });
 
-  it("adds the planner's blocker for a page", () => {
-    const pages = context([[textbox(1), stroke], [textbox(1)]], {unread: [], pendingByPage: new Map()});
-    const result = checkPages(pages, [0, 1], (page, elements) =>
-      looseHandwriting(elements).inTheWay ? {page, kind: 'handwriting', reason: 'in the way'} : null,
-    );
-    expect(result).toEqual({blockers: [{page: 0, kind: 'handwriting', reason: 'in the way'}], takeover: 0});
+  it('leaves a check alone when the Review has nothing on its pages', () => {
+    const check = {pages: [0], blockers: [ink(0)]};
+    expect(withReview(check, {unread: [], pendingByPage: new Map([[0, 0]])})).toEqual(check);
   });
 });
 

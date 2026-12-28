@@ -10,6 +10,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {setBlockStatus} from '../../../actions/blockStatus';
 import {isPartlyWritten} from '../../../actions/note/noteWriter';
 import {applyOutlineChange, checkOutlineChange, type OutlineCheck} from '../../../actions/outlineChange';
+import {withReview} from '../../../domain/note/plans/pageCheck';
 import type {CleanupScope} from '../../../domain/cleanupLayout';
 import {heldScan, scanTextBoxes} from '../../../actions/textboxScan';
 import {formatBlockTag} from '../../../domain/blockTag';
@@ -98,7 +99,7 @@ export function useOutline(
   const [status, setFrameStatus] = useState<FrameStatus | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [plan, setPlan] = useState<PlannedChange[]>([]);
-  const [check, setCheck] = useState<OutlineCheck | null>(null);
+  const [pageCheck, setPageCheck] = useState<OutlineCheck | null>(null);
   const [checking, setChecking] = useState(false);
   const [applied, setApplied] = useState(false);
 
@@ -200,36 +201,28 @@ export function useOutline(
     return {pendingByPage, unread: unreadPages(pageCount, pages)};
   }, [pageCount, pages]);
 
-  // Every change of the plan, or of what the Review knows: which pages it touches, and what is in
-  // the way there. Pen text being recognized doesn't count, so it doesn't read the pages again.
-  const latest = useRef({blocks, planned, reviewPages});
-  latest.current = {blocks, planned, reviewPages};
-  const checkKey = planned
-    ? JSON.stringify([
-        plan,
-        items?.length,
-        [...reviewPages.pendingByPage],
-        reviewPages.unread,
-      ])
-    : '';
+  // Every change of the plan or the text: which pages it touches, and what is in the way there. What
+  // the Review knows of them comes on top, so its reading on doesn't start the check again.
+  const check = useMemo(() => pageCheck && withReview(pageCheck, reviewPages), [pageCheck, reviewPages]);
+  const latest = useRef({blocks, planned});
+  latest.current = {blocks, planned};
   useEffect(() => {
     const {
       blocks: current,
       planned: currentPlan,
-      reviewPages: currentPages,
     } = latest.current;
-    if (!notePath || !current || !currentPlan || !checkKey) {
-      setCheck(null);
+    if (!notePath || !current || !currentPlan || plan.length === 0) {
+      setPageCheck(null);
       return;
     }
     let alive = true;
     setChecking(true);
-    timed('outline.check', () => checkOutlineChange(notePath, current, currentPlan, currentPages))
-      .then(result => alive && setCheck(result))
+    timed('outline.check', () => checkOutlineChange(notePath, current, currentPlan))
+      .then(result => alive && setPageCheck(result))
       .catch(error => {
         logWarn('Outline', 'check failed', error);
         if (alive) {
-          setCheck(null);
+          setPageCheck(null);
           setFrameStatus({
             kind: 'error',
             text: userMessage(
@@ -243,7 +236,7 @@ export function useOutline(
     return () => {
       alive = false;
     };
-  }, [checkKey, notePath, pageCount]);
+  }, [items, notePath, pageCount, plan]);
 
   // A block's new change replaces its earlier one of the same sort: a text, a level and a place go together.
   // A clean up stands alone: it replaces the plan, and any other change replaces a clean up. A new

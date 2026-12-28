@@ -80,7 +80,7 @@ describe('the note in memory', () => {
 
   it('reads a page changed in the open note again after it was saved', async () => {
     await readNote(NOTE_PATH);
-    await announced({kind: 'openNote', page: 2}, async () => undefined);
+    await announced('test', {kind: 'openNote', page: 2}, async () => undefined);
     // The file still holds the page as before the change.
     await readNote(NOTE_PATH);
     state.calls = [];

@@ -1,3 +1,5 @@
+import {timed} from '../utils/perf';
+
 /**
  * Every change to a note says here what it touched, so whoever holds pages read before knows which
  * ones no longer say what the note holds (`actions/note/noteStore.ts`). The supernote functions
@@ -29,11 +31,14 @@ function announce(write: NoteWrite): void {
   listeners.forEach(listener => listener(write));
 }
 
-/** Runs a call that changes the note, then says what it touched, also when it failed (`failed`, else the same). */
-export async function announced<T>(write: NoteWrite, call: () => Promise<T>, failed: NoteWrite = write): Promise<T> {
+/**
+ * Runs a call that changes the note, then says what it touched, also when it failed (`failed`, else
+ * the same). How long NOTE took is in the timings as "sdk.{name}".
+ */
+export async function announced<T>(name: string, write: NoteWrite, call: () => Promise<T>, failed: NoteWrite = write): Promise<T> {
   let done = false;
   try {
-    const result = await call();
+    const result = await timed(`sdk.${name}`, call, 'page' in write && write.page !== null ? {page: write.page} : undefined);
     done = true;
     return result;
   } finally {

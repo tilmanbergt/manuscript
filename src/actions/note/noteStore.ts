@@ -12,7 +12,11 @@ import {perfEvent} from '../../utils/perf';
  * Only `noteReader.ts` puts pages in here.
  */
 
-type HeldPage = {elements: NotePage; checked: boolean};
+/**
+ * `checked`: as the note holds it now. `before`: read before the card opened (the user may have
+ * written there since). `changed`: the plugin has written there since, so this is no longer true.
+ */
+type HeldPage = {elements: NotePage; state: 'checked' | 'before' | 'changed'};
 
 type HeldNote = {
   /** The index is the page number; null: never read. */
@@ -45,7 +49,11 @@ function noteOf(notePath: string): HeldNote {
 function forgetChecks(): void {
   for (const note of notes.values()) {
     note.moves += 1;
-    note.pages.forEach(page => page && (page.checked = false));
+    note.pages.forEach(page => {
+      if (page?.state === 'checked') {
+        page.state = 'before';
+      }
+    });
   }
 }
 
@@ -70,7 +78,7 @@ function touch(note: HeldNote, page: number): void {
   note.writes[page] = (note.writes[page] ?? 0) + 1;
   const held = note.pages[page];
   if (held) {
-    held.checked = false;
+    held.state = 'changed';
   }
 }
 
@@ -136,7 +144,7 @@ export function setPageCount(notePath: string, count: number): void {
 /** The page as the note holds it now, or null when it has to be read. */
 export function checkedPage(notePath: string, page: number): NotePage | null {
   const held = notes.get(notePath)?.pages[page];
-  return sessions > 0 && held?.checked ? held.elements : null;
+  return sessions > 0 && held?.state === 'checked' ? held.elements : null;
 }
 
 /** The whole note as last read, checked or not; null unless every page was read once. */
@@ -145,6 +153,11 @@ export function heldNote(notePath: string, pageCount: number): NotePage[] | null
   const pages = note?.counted ? note.pages : [];
   const elements = pages.flatMap(page => (page ? [page.elements] : []));
   return pageCount > 0 && pages.length === pageCount && elements.length === pageCount ? elements : null;
+}
+
+/** The pages the plugin has written on since they were read: what is held of them says nothing any more. */
+export function writtenSince(notePath: string): number[] {
+  return (notes.get(notePath)?.pages ?? []).flatMap((page, index) => (page?.state === 'changed' ? [index] : []));
 }
 
 /** Where the changes stand for a page: taken before reading it, given with what was read. */
@@ -162,7 +175,7 @@ export function holdPage(notePath: string, page: number, elements: NotePage, sta
   while (pages.length <= page) {
     pages.push(null);
   }
-  pages[page] = {elements, checked: true};
+  pages[page] = {elements, state: 'checked'};
 }
 
 /** The Review read this page's marks; `stamp` as for `holdPage`. */
@@ -178,7 +191,7 @@ export function reviewHolds(notePath: string, page: number): boolean {
 /** For the timings file: what is held right now. */
 export function noteStoreState(): {notes: number; pages: number; checked: number} {
   const pages = [...notes.values()].flatMap(note => note.pages);
-  return {notes: notes.size, pages: pages.length, checked: pages.filter(page => page?.checked).length};
+  return {notes: notes.size, pages: pages.length, checked: pages.filter(page => page?.state === 'checked').length};
 }
 
 /** Tests only. */

@@ -71,7 +71,7 @@ export type TagElementsResult = {
 };
 
 /** A change to a page of the open note, announced (`noteWrites.ts`). */
-const onOpenPage = <T>(page: number, call: () => Promise<T>) => announced({kind: 'openNote', page}, call);
+const onOpenPage = <T>(page: number, call: () => Promise<T>) => announced('tagOpen', {kind: 'openNote', page}, call);
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 

@@ -17,7 +17,6 @@ import {NOTE_PATH, state} from './fakeNote';
  * the code behind an action can change while its recorded result stays.
  */
 
-const review = {unread: [], pendingByPage: new Map<number, number>()};
 const quiet = () => undefined;
 
 async function outline(): Promise<{blocks: OutlineBlock[]; links: Awaited<ReturnType<typeof scanTextBoxes>>['links']}> {
@@ -43,7 +42,7 @@ export async function outlineChange(asks: Ask[]): Promise<string> {
     ask.kind === 'move' ? {...ask, key: key(ask.key), before: ask.before === 'end' ? ask.before : key(ask.before)} : {...ask, key: key(ask.key)},
   ) as PlannedChange[];
   const planned = plannedOrder(blocks, plan);
-  const check = await checkOutlineChange(NOTE_PATH, blocks, planned, review);
+  const check = await checkOutlineChange(NOTE_PATH, blocks, planned);
   if (check.blockers.length > 0) {
     return `Blocked: ${check.blockers.map(item => `page ${item.page + 1} ${item.kind}`).join(', ')}`;
   }
@@ -53,7 +52,7 @@ export async function outlineChange(asks: Ask[]): Promise<string> {
 export async function cleanUp(scope: CleanupScope): Promise<string> {
   const {blocks} = await outline();
   const planned = plannedOrder(blocks, [{kind: 'cleanup', key: CLEANUP_KEY, scope}]);
-  const check = await checkOutlineChange(NOTE_PATH, blocks, planned, review);
+  const check = await checkOutlineChange(NOTE_PATH, blocks, planned);
   if (check.blockers.length > 0) {
     return `Blocked: ${check.blockers.map(item => `page ${item.page + 1} ${item.kind}`).join(', ')}`;
   }

@@ -6,7 +6,7 @@ import type {NewThinkingPage, ThinkingPage} from '../domain/thinkingPages';
 import {userMessage, withBackup} from '../domain/userMessage';
 import {logWarn} from '../utils/log';
 import {isPartlyWritten, writeEdit, type WriteResult} from './note/noteWriter';
-import {checkPageCount, planContext} from './note/planContext';
+import {checkPageCount, planOnNote} from './note/planContext';
 import {eraseNote} from './noteEdit';
 
 /**
@@ -34,16 +34,31 @@ export type ThinkingResult = {message: string; problem: boolean};
 
 /** The place a text would get on an existing thinking page, for the question before it moves. */
 export async function checkThinkingPlace(notePath: string, source: MoveSource, target: ThinkingPage): Promise<TextPlace> {
-  return thinkingPlace(await planContext(notePath), source, target);
+  const {plan} = await planOnNote(
+    notePath,
+    context => thinkingPlace(context, source, target),
+    () => [target.page, target.lastPage],
+  );
+  return plan;
 }
 
 async function write(
   {notePath, pageCount, target, source, home}: ThinkingRequest,
   onProgress: (message: string) => void,
 ): Promise<{plan: ThinkingPlan; result: WriteResult; linkNote: string}> {
-  const context = await planContext(notePath);
-  checkPageCount(context, pageCount);
-  const plan = await planThinking(context, {target, source, home}, new Date());
+  const now = new Date();
+  const {plan} = await planOnNote(
+    notePath,
+    context => {
+      checkPageCount(context, pageCount);
+      return planThinking(context, {target, source, home}, now);
+    },
+    () => [
+      ...('block' in target ? [target.page, target.lastPage] : []),
+      ...(source?.kind === 'paragraph' ? [source.block.page] : []),
+      ...(home ? [home.page] : []),
+    ],
+  );
   const result = await writeEdit(notePath, plan.edit, onProgress);
   return {plan, result, linkNote: home ? linkNoteOf(plan, result, target.name, home) : ''};
 }

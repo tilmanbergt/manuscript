@@ -69,7 +69,7 @@ export function insertBuiltElements(notePath: string, page: number, builders: El
   return insertBuilt(
     page,
     builders,
-    elements => announced({kind: 'page', notePath, page}, () => PluginFileAPI.insertElements(notePath, page, elements)),
+    elements => announced('insert', {kind: 'page', notePath, page}, () => PluginFileAPI.insertElements(notePath, page, elements)),
     response => assertBooleanSuccess(response, failure),
   );
 }
@@ -82,7 +82,7 @@ export function insertBuiltElementsInOpenNote(page: number, builders: ElementBui
   return insertBuilt(
     page,
     builders,
-    elements => announced({kind: 'openNote', page}, () => PluginCommAPI.insertPageElements(elements, page, null)),
+    elements => announced('insertOpen', {kind: 'openNote', page}, () => PluginCommAPI.insertPageElements(elements, page, null)),
     response => assertApiSuccess(response, failure),
   );
 }

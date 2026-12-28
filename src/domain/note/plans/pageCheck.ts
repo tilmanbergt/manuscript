@@ -30,7 +30,6 @@ export type PlanContext = {
   pageSize: {width: number; height: number} | null;
   settings: PluginSettings;
   measureHeight: MeasureTextboxHeight;
-  review: ReviewPages;
 };
 
 export type RebuildBlocker = {
@@ -66,27 +65,18 @@ export const HANDWRITING_IN_THE_WAY =
   'handwriting outside textboxes would stay where it is while the text moves: lasso it into a textbox, move it off the page, or erase it';
 
 /**
- * Lists what is in the way on the pages a change touches. Of a page the Review hasn't read, the edits
- * are unknown, so nothing else is asked; `onPage` asks the planner's own question of the others and may
- * return a blocker. Also counts the NOTE titles of others the change would take over
+ * Lists what is in the way on the pages a change touches: `onPage` asks the planner's question of each
+ * and may return a blocker. Also counts the NOTE titles of others the change would take over
  * (technical-design-note-title-takeover.md §4).
  */
 export function checkPages(
-  {pages, review}: PlanContext,
+  {pages}: PlanContext,
   touched: number[],
   onPage: (page: number, elements: NotePage) => RebuildBlocker | null,
 ): {blockers: RebuildBlocker[]; takeover: number} {
   const blockers: RebuildBlocker[] = [];
   let takeover = 0;
   for (const page of touched) {
-    if (review.unread.includes(page)) {
-      blockers.push({page, kind: 'unread', reason: 'not read in the Review yet: read it first, so no edits are lost'});
-      continue;
-    }
-    const pending = review.pendingByPage.get(page) ?? 0;
-    if (pending > 0) {
-      blockers.push({page, kind: 'edits', reason: `${plural(pending, 'edit')} waiting: apply or drop them first`});
-    }
     const elements = pages.get(page) ?? [];
     takeover += planTakeover(elements, new Date()).titles.length;
     const blocker = onPage(page, elements);
@@ -95,4 +85,22 @@ export function checkPages(
     }
   }
   return {blockers, takeover};
+}
+
+/**
+ * A check with what the Review knows of its pages: edits waiting there are in the way. Of a page it
+ * hasn't read the edits are unknown, so that comes before anything else there. Kept apart from the
+ * check itself, which stays true while the Review reads on.
+ */
+export function withReview<Check extends {pages: number[]; blockers: RebuildBlocker[]}>(check: Check, {pendingByPage, unread}: ReviewPages): Check {
+  const ofPages = check.pages.flatMap((page): RebuildBlocker[] => {
+    if (unread.includes(page)) {
+      return [{page, kind: 'unread', reason: 'not read in the Review yet: read it first, so no edits are lost'}];
+    }
+    const pending = pendingByPage.get(page) ?? 0;
+    const waiting: RebuildBlocker[] =
+      pending > 0 ? [{page, kind: 'edits', reason: `${plural(pending, 'edit')} waiting: apply or drop them first`}] : [];
+    return [...waiting, ...check.blockers.filter(blocker => blocker.page === page && blocker.kind !== 'plan')];
+  });
+  return {...check, blockers: [...check.blockers.filter(blocker => blocker.kind === 'plan'), ...ofPages]};
 }
