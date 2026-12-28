@@ -9,6 +9,8 @@
  *   jest.mock('sn-plugin-lib', () => require('./fakeNote').fakeSdk);
  *   jest.mock('react-native-fs', () => require('./fakeNote').fakeFs);
  */
+import {noteElement, type ReadElement} from '../../src/domain/note/model';
+
 export type FakeElement = Record<string, any>;
 
 export const NOTE_PATH = '/storage/emulated/0/Note/Test.note';
@@ -282,6 +284,9 @@ function shown(element: FakeElement): string {
 export function noteNow(): string[] {
   return state.pages.flatMap((elements, page) => [`--- page ${page + 1}`, ...elements.map(shown).sort()]);
 }
+
+/** The note as the plugin's model should hold it. */
+export const noteInMemory = () => state.pages.map(elements => elements.map(element => noteElement(element as ReadElement)));
 
 /** Every text on the note, in no order: for "no text is lost". */
 export const textsNow = (): string[] =>

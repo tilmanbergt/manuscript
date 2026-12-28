@@ -31,7 +31,6 @@ import {
   writeSourceRecord,
 } from '../storage/sourceStore';
 import {linkedFileNames, readFolderState, writeIndexFile, type FolderState} from './folderLink';
-import {cachedOutline, rememberOutline} from './manuscriptCache';
 import {scanTextBoxes} from './textboxScan';
 import {timed} from '../utils/perf';
 import {logInfo, logWarn} from '../utils/log';
@@ -80,16 +79,8 @@ export function sourceItems(scanned: ScannedTextBox[]): SourceItem[] {
   return scanned.map(item => ({page: item.page, text: item.text, tag: parseBlockTag(item.userData), underTitle: item.underTitle}));
 }
 
-/** The note's textboxes in reading order: from the cache, or scanned (`fresh` always scans). */
-export async function readNoteTextboxes(
-  notePath: string,
-  pageCount: number,
-  fresh = false,
-): Promise<ScannedTextBox[]> {
-  const cached = fresh ? null : cachedOutline(notePath, pageCount);
-  if (cached) {
-    return cached.items;
-  }
+/** The note's textboxes in reading order. */
+export async function readNoteTextboxes(notePath: string, pageCount: number): Promise<ScannedTextBox[]> {
   const scan = await timed(
     'source.scan',
     () =>
@@ -101,13 +92,12 @@ export async function readNoteTextboxes(
       }),
     {pages: pageCount},
   );
-  rememberOutline(notePath, pageCount, scan);
   return scan.items;
 }
 
 /** The note's linked files with their states, or null when the note has none. */
-export async function readLinkedNote(notePath: string, pageCount: number, fresh = false): Promise<LinkedNote | null> {
-  const items = sourceItems(await readNoteTextboxes(notePath, pageCount, fresh));
+export async function readLinkedNote(notePath: string, pageCount: number): Promise<LinkedNote | null> {
+  const items = sourceItems(await readNoteTextboxes(notePath, pageCount));
   const links = await readNoteLinks(notePath);
   const segments = segmentByFile(items);
   const sourceIds = [...new Set([...segments.order, ...(links?.sources ?? [])])];
@@ -307,7 +297,7 @@ export async function writeLinkedFiles(params: {
   /** Also overwrite an `index.txt` changed in Obsidian (Files → Rewrite index.txt). */
   rewriteIndex?: boolean;
 }): Promise<FilesWriteResult> {
-  const read = await readLinkedNote(params.notePath, params.pageCount, true);
+  const read = await readLinkedNote(params.notePath, params.pageCount);
   if (!read) {
     throw new Error('The note has no linked files any more.');
   }
@@ -448,7 +438,7 @@ export async function saveFileCopy(params: {
   sourceId: string;
   mode: 'copy' | 'export';
 }): Promise<string> {
-  const note = await readLinkedNote(params.notePath, params.pageCount, true);
+  const note = await readLinkedNote(params.notePath, params.pageCount);
   const file = note?.files.find(item => item.record.sourceId === params.sourceId);
   if (!file) {
     throw new Error('The link to the text file is gone.');

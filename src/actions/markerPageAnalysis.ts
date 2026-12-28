@@ -40,6 +40,8 @@ import {getEditMarkerCalibration, noteDiagnosticsPage} from './markerCalibration
 import {createTextboxMeasurer, type MeasuredTextbox, type TextboxMeasurer} from './markerMeasure';
 import {cachedPage, poolHit, rememberPage} from './manuscriptCache';
 import {waitForPageWrites} from './pageWrites';
+import {keepElements} from './note/noteReader';
+import {changeStamp, markReviewed} from './note/noteStore';
 import {settleBrackets} from './bracketSettle';
 import {hostWorkNow} from './hostWork';
 import {noteRead} from './reviewOpenLog';
@@ -123,6 +125,7 @@ async function readPage(
     // A lasso action writing onto the page is finished first; the read time keeps a tag stored
     // during the read from being taken for lost (technical-design-ink-timing-probe.md §3).
     await waitForPageWrites(page);
+    let stamp = changeStamp(notePath, page);
     let context = await timed('page.getElements', () => readPageContext(notePath, page), {page});
     pageElements = context.pageElements;
     // Handwriting in brackets becomes tagged text before anything else reads the page
@@ -130,9 +133,12 @@ async function readPage(
     if (await timed('page.brackets', () => settleBrackets(context), {page})) {
       recycleElements(pageElements);
       pageElements = [];
+      stamp = changeStamp(notePath, page);
       context = await timed('page.getElements', () => readPageContext(notePath, page), {page});
       pageElements = context.pageElements;
     }
+    // The note in memory takes this reading too (`note/noteReader.ts`).
+    keepElements(notePath, page, pageElements, stamp);
     const readAt = new Date().toISOString();
     const cached = options.reuse ? cachedPage(notePath, page) : null;
     const check = await timed('page.fingerprint', () => fingerprintOf(pageElements, calibration, notePath, page), {page});
@@ -152,6 +158,7 @@ async function readPage(
           ...(known.base && known.base.page !== page ? {from: known.base.page} : {}),
         });
         rememberPage(notePath, page, check.fingerprint, reused);
+        markReviewed(notePath, page, stamp);
         endRead({reused: true, elements: pageElements.length});
         return {preview: reused, reused: true};
       }
@@ -167,6 +174,7 @@ async function readPage(
       logEditMarker('quietPage', {page, ...summary});
       const preview = {...createEmptyPreview(), pageText: pageTextOf(page, pageElements)};
       rememberPage(notePath, page, check.fingerprint, preview);
+      markReviewed(notePath, page, stamp);
       endRead({reused: false, quiet: true, elements: pageElements.length});
       return {preview, reused: false};
     }
@@ -183,6 +191,7 @@ async function readPage(
     // After the analysis: it may have moved pen edits to this page in the index.
     const {fingerprint} = await timed('page.fingerprint', () => fingerprintOf(pageElements, calibration, notePath, page), {page});
     rememberPage(notePath, page, fingerprint, preview);
+    markReviewed(notePath, page, stamp);
     endRead({
       reused: false,
       elements: pageElements.length,

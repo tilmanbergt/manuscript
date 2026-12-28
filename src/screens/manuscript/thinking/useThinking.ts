@@ -4,7 +4,6 @@
  * Every change writes at once through the Review (`changeNote`) and the outline is read again.
  */
 import {useCallback, useEffect, useMemo} from 'react';
-import {mayHaveLinks} from '../../../actions/manuscriptCache';
 import {syncLinks} from '../../../actions/ownElements';
 import {checkThinkingPlace, linkToThinkingPage, moveToThinkingPage, type MoveSource} from '../../../actions/thinkingPages';
 import type {OutlineBlock} from '../../../domain/outlineModel';
@@ -77,7 +76,7 @@ export function useThinking({
   const idle = !!notePath && !review.loading && !review.busy && review.checking.length === 0;
   const wanted = idle && !ready && !loading && outline.status?.kind !== 'error';
   useEffect(() => {
-    if (!wanted || !notePath || !mayHaveLinks(notePath)) {
+    if (!wanted) {
       return;
     }
     const timer = setTimeout(load, READ_DELAY_MS);

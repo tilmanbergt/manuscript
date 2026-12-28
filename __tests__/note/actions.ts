@@ -97,7 +97,7 @@ export async function linkSection(about: string, onto: number): Promise<string> 
 
 /** Writes the linked files from the note as it is. */
 export async function updateFiles(): Promise<string> {
-  if (!(await readLinkedNote(NOTE_PATH, state.pages.length, true))) {
+  if (!(await readLinkedNote(NOTE_PATH, state.pages.length))) {
     return 'No files.';
   }
   return writeResultText(await writeLinkedFiles({notePath: NOTE_PATH, pageCount: state.pages.length}));

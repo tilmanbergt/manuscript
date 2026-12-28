@@ -6,8 +6,8 @@ import {getSettings} from '../storage/settingsFile';
 import {deletePageElements, saveNote} from '../supernote/noteElements';
 import {insertLinks} from '../supernote/noteLinkElements';
 import {timed} from '../utils/perf';
-import {forgetOutline, mayHaveLinks, rememberLink, rememberOutline} from './manuscriptCache';
-import {scanTextBoxes} from './textboxScan';
+import {scanOf} from '../domain/note/scan';
+import {readNote} from './note/noteReader';
 import {syncTitles} from './titleSync';
 import {logInfo, logWarn} from '../utils/log';
 
@@ -19,20 +19,15 @@ import {logInfo, logWarn} from '../utils/log';
 
 /**
  * Puts our links right: one whose section moved to another page or got another title is written anew
- * on its place. A link whose section is gone stays, and so do links of others. Reads the whole note,
- * so only for a note that may have links of ours. Saves the note when it changed some, and returns how
- * many.
+ * on its place. A link whose section is gone stays, and so do links of others. Saves the note when it
+ * changed some, and returns how many.
  */
 export async function syncLinks(notePath: string): Promise<number> {
-  if (!mayHaveLinks(notePath)) {
-    return 0;
-  }
-  const scan = await timed('links.scan', () =>
-    scanTextBoxes({notePath, currentPage: null, scope: 'wholeNote', config: getSettings().export.rules}),
-  );
+  const {export: rules, outline} = getSettings();
+  const pages = await timed('links.scan', () => readNote(notePath));
+  const scan = scanOf([...pages.entries()], rules.rules, {defaultLevel: outline.defaultHeadingLevel});
   const fixes = planLinks(scan.links, linkTargets(scan.items.map(item => ({id: parseBlockTag(item.userData)?.id ?? null, text: item.text, page: item.page}))));
   if (fixes.length === 0) {
-    rememberOutline(notePath, scan.scannedPages.length, scan);
     return 0;
   }
   const byPage = new Map<number, LinkFix[]>();
@@ -51,9 +46,6 @@ export async function syncLinks(notePath: string): Promise<number> {
       })),
     );
   }
-  // What a scan read before has other element numbers now.
-  forgetOutline(notePath);
-  rememberLink(notePath);
   await saveNote('putting the links right');
   logInfo('OwnElements', 'links put right', {links: scan.links.length, fixed: fixes.length});
   return fixes.length;

@@ -1,6 +1,7 @@
 import {PluginFileAPI, type Rect} from 'sn-plugin-lib';
 import {assertBooleanSuccess, withTimeout, type SdkResponse} from './sdkResult';
 import {saveNote} from './noteElements';
+import {announced} from './noteWrites';
 import {insertBuiltElements, textboxBuilder} from './pageElementInsert';
 import type {StyledTextboxInsert} from '../domain/textboxInsert';
 import {logInfo} from '../utils/log';
@@ -126,13 +127,19 @@ export async function insertTextboxesIntoFile(notePath: string, page: number, in
 
 /** Inserts one empty page as page `page`. */
 async function insertNotePage(notePath: string, page: number, template: string): Promise<void> {
-  const result = await withTimeout(
-    PluginFileAPI.insertNotePage({notePath, page, template}),
-    INSERT_PAGE_TIMEOUT_MS,
-    `Timeout creating page ${page + 1}`,
+  await announced(
+    {kind: 'pageAdded', notePath, page},
+    async () => {
+      const result = await withTimeout(
+        PluginFileAPI.insertNotePage({notePath, page, template}),
+        INSERT_PAGE_TIMEOUT_MS,
+        `Timeout creating page ${page + 1}`,
+      );
+      logInfo('NoteTextInsertion', 'insertNotePage', {page, result});
+      assertBooleanSuccess(result as SdkResponse<boolean>, `Could not create page ${page + 1}.`);
+    },
+    {kind: 'unknown', notePath},
   );
-  logInfo('NoteTextInsertion', 'insertNotePage', {page, result});
-  assertBooleanSuccess(result as SdkResponse<boolean>, `Could not create page ${page + 1}.`);
 }
 
 /** Adds `count` empty pages at the end of the note (after `pageCount` pages), with the default template. */
@@ -150,12 +157,18 @@ export async function insertNotePages(notePath: string, at: number, count: numbe
 /** Removes these pages, the highest first, so the others keep their numbers until removed. */
 export async function removeNotePages(notePath: string, pages: number[]): Promise<void> {
   for (const page of [...pages].sort((a, b) => b - a)) {
-    const result = await withTimeout(
-      PluginFileAPI.removeNotePage(notePath, page),
-      INSERT_PAGE_TIMEOUT_MS,
-      `Timeout removing page ${page + 1}`,
+    await announced(
+      {kind: 'pageRemoved', notePath, page},
+      async () => {
+        const result = await withTimeout(
+          PluginFileAPI.removeNotePage(notePath, page),
+          INSERT_PAGE_TIMEOUT_MS,
+          `Timeout removing page ${page + 1}`,
+        );
+        logInfo('NoteTextInsertion', 'removeNotePage', {page, result});
+        assertBooleanSuccess(result as SdkResponse<boolean>, `Could not remove page ${page + 1}.`);
+      },
+      {kind: 'unknown', notePath},
     );
-    logInfo('NoteTextInsertion', 'removeNotePage', {page, result});
-    assertBooleanSuccess(result as SdkResponse<boolean>, `Could not remove page ${page + 1}.`);
   }
 }

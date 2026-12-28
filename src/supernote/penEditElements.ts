@@ -15,6 +15,7 @@ import {
 import {occurrenceItems} from '../domain/penEditOccurrence';
 import {canDrawText, glyphPolygons, MARK_GLYPH_MAX_PX, SNIPPET_GLYPH_MAX_PX} from '../domain/digitGlyphs';
 import {readPageElements, trySaveNote} from './noteElements';
+import {announced} from './noteWrites';
 import {recycleElements} from './sdkElements';
 import {ELEMENT_TYPE_GEO, ELEMENT_TYPE_STROKE, MAIN_LAYER, TEXT_TYPE_NORMAL, type Point, type Rect} from '../domain/textboxModel';
 import {buildRecognizeRect} from '../domain/markerStrokes';
@@ -68,6 +69,9 @@ export type TagElementsResult = {
   insertMs: number;
   saveMs: number;
 };
+
+/** A change to a page of the open note, announced (`noteWrites.ts`). */
+const onOpenPage = <T>(page: number, call: () => Promise<T>) => announced({kind: 'openNote', page}, call);
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
@@ -141,7 +145,7 @@ async function insertOnce(request: TagElementsRequest): Promise<string | null> {
   const elements = await buildElements(request);
   lastCreateMs = Date.now() - createStart;
   try {
-    const response = (await PluginCommAPI.insertPageElements(elements, request.page, null)) as SdkResponse<boolean>;
+    const response = (await onOpenPage(request.page, () => PluginCommAPI.insertPageElements(elements, request.page, null))) as SdkResponse<boolean>;
     return response?.success ? null : 'insertPageElements: ' + sdkErrorText(response, 'failed');
   } finally {
     recycleByUuid(elements);
@@ -228,10 +232,8 @@ export async function tagUserStrokes(
     strokes.forEach(({element, role}) => {
       element.userData = penEditUserData(id, role);
     });
-    const response = (await PluginCommAPI.modifyPageElements(
-      strokes.map(item => item.element),
-      page,
-      null,
+    const response = (await onOpenPage(page, () =>
+      PluginCommAPI.modifyPageElements(strokes.map(item => item.element), page, null),
     )) as SdkResponse<number[]>;
     const error = response?.success ? null : 'modifyPageElements: ' + sdkErrorText(response, 'failed');
     return {tagged: error === null, error, ms: Date.now() - start};
@@ -299,7 +301,7 @@ export async function setSnippetNumber(
     if (badgeRect) {
       numberBox.textBox.textRect = badgeTextRect(badgeRect, text, numberBox.textBox.fontSize ?? SNIPPET_NUMBER_FONT_SIZE);
     }
-    const response = (await PluginCommAPI.modifyPageElements([numberBox], page, null)) as SdkResponse<number[]>;
+    const response = (await onOpenPage(page, () => PluginCommAPI.modifyPageElements([numberBox], page, null))) as SdkResponse<number[]>;
     const error = response?.success ? null : 'modifyPageElements: ' + sdkErrorText(response, 'failed');
     return {changed: error === null, error};
   } catch (caught) {
@@ -316,7 +318,7 @@ export async function setSnippetNumber(
  * error returned (an insert that fails here fails before NOTE changes the page).
  */
 async function redrawNumber(page: number, id: string, lines: Element[], ring: Rect, text: string): Promise<{changed: boolean; error: string | null}> {
-  const deleted = (await PluginCommAPI.deletePageElements(lines.map(element => element.numInPage), page, null)) as SdkResponse<boolean>;
+  const deleted = (await onOpenPage(page, () => PluginCommAPI.deletePageElements(lines.map(element => element.numInPage), page, null))) as SdkResponse<boolean>;
   if (!deleted?.success) {
     return {changed: false, error: 'deletePageElements: ' + sdkErrorText(deleted, 'failed')};
   }
@@ -366,7 +368,7 @@ export async function replaceSnippetSign(
       };
     };
     if (own.length > 0) {
-      const response = (await PluginCommAPI.deletePageElements(own.map(element => element.numInPage), page, null)) as SdkResponse<boolean>;
+      const response = (await onOpenPage(page, () => PluginCommAPI.deletePageElements(own.map(element => element.numInPage), page, null))) as SdkResponse<boolean>;
       if (!response?.success) {
         return {changed: false, error: 'deletePageElements: ' + sdkErrorText(response, 'failed')};
       }
@@ -411,13 +413,13 @@ export async function removeSidemarkTags(
       strokes.forEach(element => {
         element.userData = '';
       });
-      const modified = (await PluginCommAPI.modifyPageElements(strokes, page, null)) as SdkResponse<number[]>;
+      const modified = (await onOpenPage(page, () => PluginCommAPI.modifyPageElements(strokes, page, null))) as SdkResponse<number[]>;
       if (!modified?.success) {
         return {done: false, error: 'modifyPageElements: ' + sdkErrorText(modified, 'failed')};
       }
     }
     if (signs.length > 0) {
-      const deleted = (await PluginCommAPI.deletePageElements(signs.map(element => element.numInPage), page, null)) as SdkResponse<boolean>;
+      const deleted = (await onOpenPage(page, () => PluginCommAPI.deletePageElements(signs.map(element => element.numInPage), page, null))) as SdkResponse<boolean>;
       if (!deleted?.success) {
         return {done: false, error: 'deletePageElements: ' + sdkErrorText(deleted, 'failed')};
       }

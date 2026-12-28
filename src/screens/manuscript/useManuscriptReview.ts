@@ -18,6 +18,7 @@ import {
 } from '../../actions/markerCalibration';
 import {openCachedNote} from '../../actions/manuscriptCache';
 import {withNewParagraphs} from '../../actions/hereOnOpen';
+import {openNoteSession, reviewHolds} from '../../actions/note/noteStore';
 import {holdHostWork, hostWorkNow} from '../../actions/hostWork';
 import {noteOpen, type OpenRecord} from '../../actions/reviewOpenLog';
 import {forgetChoices, keepChoice, keptChoices} from '../../actions/reviewChoices';
@@ -282,6 +283,8 @@ export function useManuscriptReview(): ManuscriptReview {
       .finally(release);
   }, [enqueue, read, takeStates]);
 
+  // Before anything is read: from here until the card closes, only the plugin changes the note.
+  useEffect(() => openNoteSession(), []);
   useEffect(() => {
     void openCard();
   }, [openCard]);
@@ -501,10 +504,11 @@ export function useManuscriptReview(): ManuscriptReview {
    * at once, the other pages read before are checked in the background by their fingerprint and
    * keep their analysis and choices when unchanged. Another page count (pages inserted) opens the
    * card's pages again, found by their fingerprint wherever they are now
-   * (technical-design-review-speed.md §4.3).
+   * (technical-design-review-speed.md §4.3). `changedOnly`: pages nothing was written on since they
+   * were read aren't checked at all.
    */
   const afterWriteOf = useCallback(
-    async (written: number[], current: number, keepStatus: boolean) => {
+    async (written: number[], current: number, keepStatus: boolean, changedOnly = false) => {
       await stop();
       // The note was written already: if its info can't be read, the written pages are still read
       // again (a page that fails shows as failed), so no plan from before the write stays to apply.
@@ -518,7 +522,12 @@ export function useManuscriptReview(): ManuscriptReview {
         resetOptions();
         return openCard();
       }
-      const {foreground, checks: toCheck} = afterWrite(readPageList(analyses), written, current);
+      const path = noteRef.current?.notePath ?? '';
+      const {foreground, checks: toCheck} = afterWrite(
+        readPageList(analyses).filter(page => !changedOnly || !reviewHolds(path, page)),
+        written,
+        current,
+      );
       forgetOperations(
         new Set(
           foreground.flatMap(page => {
@@ -541,7 +550,7 @@ export function useManuscriptReview(): ManuscriptReview {
       if (loading || busy) {
         return;
       }
-      afterWriteOf([shown], shown, false).catch(error => {
+      afterWriteOf([shown], shown, false, true).catch(error => {
         logWarn('Manuscript', 'recheck failed', error);
         setStatus({kind: 'error', text: userMessage(error, 'Could not read this note.')});
       });
@@ -569,6 +578,7 @@ export function useManuscriptReview(): ManuscriptReview {
     stop,
     reread: useCallback((list: number[]) => read(list, true), [read]),
     afterApply: useCallback((applied: number[]) => afterWriteOf(applied, applied[0] ?? 0, true), [afterWriteOf]),
+    afterChange: useCallback((changed: number[]) => afterWriteOf(changed, changed[0] ?? 0, true, true), [afterWriteOf]),
     options,
   });
 

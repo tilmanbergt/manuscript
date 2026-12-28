@@ -67,6 +67,8 @@ type Options = {
   reread: (pages: number[]) => Promise<void>;
   /** After an apply: the applied pages read again, the others checked in the background. */
   afterApply: (applied: number[]) => Promise<void>;
+  /** After a change of the note: these pages read again, others only where something was written. */
+  afterChange: (changed: number[]) => Promise<void>;
   options: Pick<ReviewOptions, 'choose'>;
 };
 
@@ -82,6 +84,7 @@ export function useReviewWrites({
   stop,
   reread,
   afterApply,
+  afterChange,
   options,
 }: Options): ReviewWrites {
   /** Applies these plans (one per page), after a backup if Settings asks; the card stays open and reads the pages again. */
@@ -206,7 +209,7 @@ export function useReviewWrites({
         .then(async status => {
           forgetPages(notePath() ?? '', written);
           onDone();
-          await afterApply(written);
+          await afterChange(written);
           setStatus(status);
         })
         .catch(error => {
@@ -215,7 +218,7 @@ export function useReviewWrites({
         })
         .finally(() => setBusy(false));
     },
-    [afterApply, busy, loading, notePath, setBusy, setStatus, stop],
+    [afterChange, busy, loading, notePath, setBusy, setStatus, stop],
   );
 
   const placeHere = useCallback(

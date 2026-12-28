@@ -8,7 +8,6 @@
  */
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {setBlockStatus} from '../../../actions/blockStatus';
-import {cachedOutline, forgetOutline, rememberOutline} from '../../../actions/manuscriptCache';
 import {applyCleanup, checkCleanup, type CleanupCheck} from '../../../actions/cleanupApply';
 import {
   applyOutlinePlan,
@@ -16,7 +15,7 @@ import {
   type RebuildCheck,
 } from '../../../actions/outlineApply';
 import type {CleanupScope} from '../../../domain/cleanupLayout';
-import {scanTextBoxes} from '../../../actions/textboxScan';
+import {heldScan, scanTextBoxes} from '../../../actions/textboxScan';
 import {formatBlockTag} from '../../../domain/blockTag';
 import type {NoteScan, ScannedLink} from '../../../domain/exportClassification';
 import {unreadPages, type PageReview} from '../../../domain/manuscriptPages';
@@ -111,15 +110,15 @@ export function useOutline(
   const planRef = useRef(plan);
   planRef.current = plan;
 
-  // A scan cached for this note shows at once and is checked by scanning again; the new scan
-  // replaces it unless something is planned (technical-design-manuscript-cache.md §5).
+  // The note as last read shows at once; pages not checked since the card opened are read, and what
+  // is new replaces it unless something is planned (technical-design-manuscript-cache.md §5).
   const scanning = useRef(false);
   const load = useCallback(() => {
     if (!notePath || loading || scanning.current) {
       return;
     }
     scanning.current = true;
-    const cached = cachedOutline(notePath, pageCount);
+    const cached = heldScan(notePath, pageCount);
     if (cached) {
       setScanned(cached);
       perfEvent('outline.cacheShown', {blocks: cached.items.length});
@@ -146,7 +145,6 @@ export function useOutline(
     ])
       .then(([scan, stored, entries]) => {
         const read: NoteScan = {items: scan.items, links: scan.links};
-        rememberOutline(notePath, pageCount, read);
         setStatuses(stored);
         setNoteEntries(entries);
         const changed = !cached || JSON.stringify(cached) !== JSON.stringify(read);
@@ -291,7 +289,6 @@ export function useOutline(
       {changes: plan.length},
     )
       .then(result => {
-        forgetOutline(notePath);
         setApplied(true);
         setPlan([]);
         setScanned(null);
@@ -319,8 +316,6 @@ export function useOutline(
         .then(({id, statuses: stored}) => {
           setStatuses(stored);
           if (!block.tagId) {
-            // The cached scan doesn't know the new tag: the next opening scans again.
-            forgetOutline(notePath);
             // The textbox carries its new tag now: the block's key becomes its id.
             setScanned(
               current =>

@@ -96,12 +96,12 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
   const started = useRef(false);
 
   const find = useCallback(
-    (fresh: boolean): Promise<LinkedNote | null> => {
+    (): Promise<LinkedNote | null> => {
       if (!info) {
         return Promise.resolve(null);
       }
       setFinding(true);
-      return readLinkedNote(info.notePath, info.pageCount, fresh)
+      return readLinkedNote(info.notePath, info.pageCount)
         .then(found => {
           setNote(found);
           setWarnings(dryRunWarnings(found));
@@ -117,17 +117,16 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
     [info, setStatus],
   );
 
-  // Once the current page shows, quietly in the background. Always a fresh scan: the Outline's
-  // cached scan may be older than an import or a change made since (it is updated by this scan).
+  // Once the current page shows, quietly in the background.
   useEffect(() => {
     if (info && ready && !started.current) {
       started.current = true;
-      find(true);
+      find();
     }
   }, [find, info, ready]);
 
   const refind = useCallback(() => {
-    find(true);
+    void find();
   }, [find]);
 
   /** Runs a step that changes files or the note, then reads the note again. */
@@ -143,7 +142,7 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
           if (text !== null) {
             setStatus({text});
           }
-          await find(true);
+          await find();
         },
         errorText: message => (message.startsWith("Can't write") ? `${message} Files → Save to EXPORT.` : message),
       });

@@ -1,6 +1,8 @@
 import {cleanUp, linkSection, moveToThinking, newThinking, outlineChange, restore, setStatus, updateFiles} from './actions';
 import {copies, essay, FILE_PATH, fullPages, layered, linkedFile, longText, oddities, thinking, written, type ExampleNote} from './exampleNotes';
-import {noteNow, setNote, state} from './fakeNote';
+import {readNote} from '../../src/actions/note/noteReader';
+import {clearNotesForTests, openNoteSession} from '../../src/actions/note/noteStore';
+import {noteInMemory, noteNow, NOTE_PATH, setNote, state} from './fakeNote';
 
 jest.mock('sn-plugin-lib', () => require('./fakeNote').fakeSdk);
 jest.mock('react-native-fs', () => require('./fakeNote').fakeFs);
@@ -78,12 +80,21 @@ describe('recorded actions', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  it.each(CASES)('%s', async (_name, note, action) => {
+  const record = async (note: () => ExampleNote, action: () => Promise<string>) => {
+    clearNotesForTests();
     const {pages, files} = note();
     setNote(pages, files);
+    const close = openNoteSession();
     const message = await action().catch((error: Error) => `Refused: ${error.message}`);
     const after = noteNow();
     const filesText = files ? [await updateFiles(), state.files.get(FILE_PATH)] : [];
-    expect([message, ...after, ...filesText].join('\n')).toMatchSnapshot();
+    // What the plugin holds in memory is what is on the note, without reading it again.
+    expect(await readNote(NOTE_PATH)).toEqual(noteInMemory());
+    close();
+    return [message, ...after, ...filesText].join('\n');
+  };
+
+  it.each(CASES)('%s', async (_name, note, action) => {
+    expect(await record(note, action)).toMatchSnapshot();
   });
 });

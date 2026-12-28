@@ -48,14 +48,14 @@ export function insertTitles(notePath: string, page: number, inserts: TitleInser
 type RawTitle = {X?: number; Y?: number; width?: number; height?: number};
 
 /**
- * The rects of the NOTE titles on a page (`getTitles`), or an empty list when the host doesn't
- * answer: the scan then treats no textbox as under a title.
+ * The rects of the NOTE titles on a page as NOTE lists them (`getTitles`), or null when it doesn't
+ * answer. Headings go by the page's title elements; the report compares the two.
  */
-export async function readTitleRects(notePath: string, page: number): Promise<Rect[]> {
+export async function readTitleRects(notePath: string, page: number): Promise<Rect[] | null> {
   const titles = tryApiResult<RawTitle[]>(await PluginFileAPI.getTitles(notePath, [page]));
   if (titles === null) {
     logInfo('NoteTitles', 'titleAreas:unavailable', {page: page + 1});
-    return [];
+    return null;
   }
   return titles
     .map(title => ({X: Number(title.X ?? 0), Y: Number(title.Y ?? 0), width: Number(title.width ?? 0), height: Number(title.height ?? 0)}))

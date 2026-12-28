@@ -702,7 +702,7 @@ text  [100,400,1300,460] "Everybody." (36 /f.ttf)
 text  [100,200,1300,260] "Set aside" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-aside","k":"a"}
 text  [100,400,1300,460] "Left over." (36 /f.ttf)
 --- page 4
-link  [100,300,600,340] "The question · p. 1" to page 1 tbt:b:{"v":1,"id":"x-link","k":"l","to":"x-question"}
+link  [100,300,600,340] "The real question · p. 1" to page 1 tbt:b:{"v":1,"id":"new","k":"l","to":"x-question"}
 text  [100,200,1300,260] "T1 · The question" (48 bold /f.ttf) tbt:b:{"v":1,"id":"x-t1","k":"a","t":1}
 text  [100,600,1300,660] "A thought." (36 /f.ttf)
 --- page 5

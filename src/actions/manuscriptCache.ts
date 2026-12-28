@@ -1,11 +1,10 @@
-import type {NoteScan} from '../domain/exportClassification';
 import type {EditMarkerPreview} from '../domain/markerTypes';
 
 /**
  * What the Manuscript card read, kept in memory while the plugin's JS runs
  * (technical-design-manuscript-cache.md §3, technical-design-review-speed.md §4): per note, each
- * page's fingerprint, what was read for each fingerprint (the pool), the Outline's last scan, and
- * the pages the plugin created. The pool survives a change of the page count: a page that only
+ * page's fingerprint, what the Review found for each fingerprint (the pool), and the pages the
+ * plugin created. The pages' text, titles and links are in `note/noteStore.ts`. The pool survives a change of the page count: a page that only
  * moved keeps its fingerprint and is found again wherever it is now. What is shown from here is
  * checked again before anything is written (`markerApply.ts`, `outlineApply.ts` read their pages
  * fresh).
@@ -19,7 +18,6 @@ type CachedNote = {
   pages: Map<number, string>;
   /** Fingerprint → what was read. */
   pool: Map<string, PoolEntry>;
-  outline: NoteScan | null;
   /** Pages the plugin created, not read since (technical-design-review-speed.md §5). */
   written: Set<number>;
 };
@@ -29,11 +27,8 @@ const POOL_SPARE = 20;
 
 const notes = new Map<string, CachedNote>();
 
-/** Whether a note holds links of ours, as far as known: they are looked after only where there are some. */
-const linked = new Map<string, boolean>();
-
 function emptyNote(pageCount: number): CachedNote {
-  return {pageCount, pages: new Map(), pool: new Map(), outline: null, written: new Set()};
+  return {pageCount, pages: new Map(), pool: new Map(), written: new Set()};
 }
 
 export type OpenedNote = {
@@ -47,7 +42,7 @@ export type OpenedNote = {
 
 /**
  * The note as cached. A different page count means pages were inserted, deleted or moved: the page
- * numbers, the Outline and the written pages are forgotten, the pool is kept.
+ * numbers and the written pages are forgotten, the pool is kept.
  */
 export function openCachedNote(notePath: string, pageCount: number): OpenedNote {
   const note = notes.get(notePath);
@@ -58,7 +53,6 @@ export function openCachedNote(notePath: string, pageCount: number): OpenedNote 
   if (note.pageCount !== pageCount) {
     note.pageCount = pageCount;
     note.pages.clear();
-    note.outline = null;
     note.written.clear();
     return {pages: new Map(), shifted: true, written: []};
   }
@@ -115,8 +109,7 @@ export function rememberPage(
 }
 
 /**
- * Forgets pages (all of the note's when `pages` is left out) and what was read for them, and the
- * Outline scan with them: after an apply, a drop or an ignore, their old reading must not come back.
+ * Forgets pages (all of the note's when `pages` is left out) and what was read for them: after an apply, a drop or an ignore, their old reading must not come back.
  */
 export function forgetPages(notePath: string, pages?: number[]): void {
   const note = notes.get(notePath);
@@ -134,7 +127,6 @@ export function forgetPages(notePath: string, pages?: number[]): void {
   if (!pages) {
     note.pool.clear();
   }
-  note.outline = null;
 }
 
 /**
@@ -154,57 +146,20 @@ export function rememberWrittenPages(notePath: string, pageCount: number, pages:
     known.pages.delete(page);
     known.written.add(page);
   });
-  known.outline = null;
-}
-
-export function cachedOutline(notePath: string, pageCount: number): NoteScan | null {
-  const note = notes.get(notePath);
-  return note && note.pageCount === pageCount ? note.outline : null;
-}
-
-export function rememberOutline(notePath: string, pageCount: number, scan: NoteScan): void {
-  const outline: NoteScan = {items: scan.items, links: scan.links};
-  linked.set(notePath, outline.links.length > 0);
-  const note = notes.get(notePath);
-  if (note && note.pageCount === pageCount) {
-    note.outline = outline;
-  } else {
-    notes.set(notePath, {...emptyNote(pageCount), pool: note?.pool ?? new Map(), outline});
-  }
-}
-
-/** A link of ours was put into the note. */
-export function rememberLink(notePath: string): void {
-  linked.set(notePath, true);
-}
-
-/** Whether the note may hold links of ours: yes until a scan found none. */
-export function mayHaveLinks(notePath: string): boolean {
-  return linked.get(notePath) ?? true;
-}
-
-export function forgetOutline(notePath: string): void {
-  const note = notes.get(notePath);
-  if (note) {
-    note.outline = null;
-  }
 }
 
 /** For the timings file: what is cached right now. */
-export function cacheState(): {notes: number; pages: number; pool: number; outlines: number} {
+export function cacheState(): {notes: number; pages: number; pool: number} {
   let pages = 0;
   let pool = 0;
-  let outlines = 0;
   notes.forEach(note => {
     pages += note.pages.size;
     pool += note.pool.size;
-    outlines += note.outline ? 1 : 0;
   });
-  return {notes: notes.size, pages, pool, outlines};
+  return {notes: notes.size, pages, pool};
 }
 
 /** Tests only. */
 export function clearCacheForTests(): void {
   notes.clear();
-  linked.clear();
 }

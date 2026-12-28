@@ -27,10 +27,10 @@ import {insertLinks} from '../supernote/noteLinkElements';
 import {recycleElements} from '../supernote/sdkElements';
 import {estimateTextboxHeight} from '../supernote/textboxMetrics';
 import {ensureBlockId} from './blockStatus';
-import {rememberLink} from './manuscriptCache';
 import {eraseNote} from './noteEdit';
 import {changedSinceRead, findBlocksAgain, rewritePages} from './pageRewrite';
-import {linksOf} from './textboxScan';
+import {linksOf} from '../domain/note/scan';
+import {noteElement, type ReadElement} from '../domain/note/model';
 import {logWarn} from '../utils/log';
 
 /**
@@ -57,6 +57,8 @@ export type ThinkingRequest = {
 
 /** `problem`: the text is on its new place, but something after that failed. */
 export type ThinkingResult = {message: string; problem: boolean};
+
+const plain = (element: Element) => noteElement(element as unknown as ReadElement);
 
 /** A thinking page in the note: its title's text and its first and last page. */
 type PageAt = {name: string; title: string; page: number; lastPage: number};
@@ -161,7 +163,7 @@ async function checkUnchanged({notePath, pageCount}: ThinkingRequest): Promise<v
 async function checkLinkKept(notePath: string, page: number, homeId: string): Promise<void> {
   const elements = await readPageElements(notePath, page);
   try {
-    if (linksOf(page, elements).some(link => link.to === homeId)) {
+    if (linksOf(page, elements.map(plain)).some(link => link.to === homeId)) {
       return;
     }
     const untagged = elements.some(element => element.type === ELEMENT_TYPE_LINK && !element.userData);
@@ -182,7 +184,7 @@ async function linkBack(notePath: string, page: PageAt, home: OutlineBlock, home
     for (let at = page.page; at <= page.lastPage; at++) {
       const elements = await readPageElements(notePath, at);
       try {
-        if (linksOf(at, elements).some(link => link.to === homeId)) {
+        if (linksOf(at, elements.map(plain)).some(link => link.to === homeId)) {
           return '';
         }
         if (at === page.page) {
@@ -199,7 +201,6 @@ async function linkBack(notePath: string, page: PageAt, home: OutlineBlock, home
     await insertLinks(notePath, page.page, [
       {rect: slot, destPage: home.page, text: linkText(home.text, home.page), userData: formatBlockTag(linkTag(homeId, new Date()))},
     ]);
-    rememberLink(notePath);
     await saveNote('linking the thinking page');
     await checkLinkKept(notePath, page.page, homeId);
     return '';

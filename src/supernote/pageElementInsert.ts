@@ -1,6 +1,7 @@
 import {PluginCommAPI, PluginFileAPI, TextBox, type Element} from 'sn-plugin-lib';
 import type {StyledTextboxInsert} from '../domain/textboxInsert';
 import {MAIN_LAYER, TEXT_TYPE_NORMAL} from '../domain/textboxModel';
+import {announced} from './noteWrites';
 import {recycleByUuid} from './sdkElements';
 import {assertApiSuccess, assertBooleanSuccess, type SdkResponse} from './sdkResult';
 import {logInfo} from '../utils/log';
@@ -68,7 +69,7 @@ export function insertBuiltElements(notePath: string, page: number, builders: El
   return insertBuilt(
     page,
     builders,
-    elements => PluginFileAPI.insertElements(notePath, page, elements),
+    elements => announced({kind: 'page', notePath, page}, () => PluginFileAPI.insertElements(notePath, page, elements)),
     response => assertBooleanSuccess(response, failure),
   );
 }
@@ -81,7 +82,7 @@ export function insertBuiltElementsInOpenNote(page: number, builders: ElementBui
   return insertBuilt(
     page,
     builders,
-    elements => PluginCommAPI.insertPageElements(elements, page, null),
+    elements => announced({kind: 'openNote', page}, () => PluginCommAPI.insertPageElements(elements, page, null)),
     response => assertApiSuccess(response, failure),
   );
 }

@@ -6,13 +6,13 @@
 import {fileName} from '../domain/devicePath';
 import {ANDIKA_FILE} from '../domain/fontChoices';
 import {buildFontFallbackPaths, isDefaultTypefaceStatus, PLUGIN_FONT_DIR, USER_FONT_DIR} from '../domain/fontPaths';
-import {TEXT_TYPE_NORMAL} from '../domain/textboxModel';
+import {isNormalTextElement} from '../domain/textboxEditPlan';
 import {copyFontFile, listFontFiles, type FontFileEntry} from '../storage/fontFiles';
 import {resolveBundledAsset} from '../supernote/bundledAsset';
-import {readNoteInfo, readPageElements} from '../supernote/noteElements';
-import {recycleElements} from '../supernote/sdkElements';
+import {readNoteInfo} from '../supernote/noteElements';
 import {probeFontFile} from '../supernote/textboxMetrics';
-import {cachedOutline} from './manuscriptCache';
+import {readPages} from './note/noteReader';
+import {heldNote} from './note/noteStore';
 import {logInfo, logWarn} from '../utils/log';
 
 // Metro bundles these as assets: the build puts them into raw/ next to the bundle, where the
@@ -36,29 +36,14 @@ async function folder(dir: string): Promise<FontFileEntry[]> {
 }
 
 /**
- * The open note's fonts: from the Outline's scan when it is cached, else from the current page.
+ * The open note's fonts: of every page when all were read, else of the current page.
  * Empty when no note can be read.
  */
 async function noteFonts(): Promise<string[]> {
   try {
     const {notePath, pageCount, currentPage} = await readNoteInfo();
-    const scanned = cachedOutline(notePath, pageCount);
-    if (scanned) {
-      return [...new Set(scanned.items.map(item => item.fontPath).filter((path): path is string => !!path))];
-    }
-    const elements = await readPageElements(notePath, currentPage, 'Could not read this page.');
-    try {
-      return [
-        ...new Set(
-          elements
-            .filter(element => element.type === TEXT_TYPE_NORMAL)
-            .map(element => element.textBox?.fontPath)
-            .filter((path): path is string => !!path),
-        ),
-      ];
-    } finally {
-      await recycleElements(elements);
-    }
+    const elements = heldNote(notePath, pageCount)?.flat() ?? (await readPages(notePath, [currentPage])).get(currentPage) ?? [];
+    return [...new Set(elements.filter(isNormalTextElement).flatMap(element => element.textBox.fontPath || []))];
   } catch (error) {
     logWarn('FontChoices', 'note fonts not read', error);
     return [];

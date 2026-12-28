@@ -5,9 +5,9 @@ import type {BackupTitle} from '../domain/backupPayload';
 import {planTakeover, planTitles, titleRect, type TitleWanted} from '../domain/noteTitlesPlan';
 import type {PageElementData} from '../domain/textboxModel';
 import {getSettings} from '../storage/settingsFile';
-import {deletePageElements, readPageElements} from '../supernote/noteElements';
-import {recycleElements} from '../supernote/sdkElements';
+import {deletePageElements} from '../supernote/noteElements';
 import {insertTitles} from '../supernote/noteTitles';
+import {readPages} from './note/noteReader';
 import {logInfo, logWarn} from '../utils/log';
 
 /**
@@ -70,12 +70,8 @@ export async function syncTitles(
 }
 
 async function planPage(notePath: string, page: number, titleLevels: number[], defaultLevel: HeadingLevel) {
-  const elements = await readPageElements(notePath, page);
-  try {
-    return planTitles(elements as unknown as PageElementData[], titleLevels, defaultLevel);
-  } finally {
-    await recycleElements(elements);
-  }
+  const elements = (await readPages(notePath, [page])).get(page) ?? [];
+  return planTitles(elements, titleLevels, defaultLevel);
 }
 
 /** Per page: the titles of others that go, and the textboxes they covered, now marked. */

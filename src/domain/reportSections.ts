@@ -130,6 +130,8 @@ export type ReportElementInput = {
 };
 
 export type ReportPageInput = {
+  /** Whether NOTE's list of the page's titles names the same places as its title elements, on which the headings rest; null when it can't be read. */
+  titlesAgree?: boolean | null;
   /** 0-based. */
   page: number;
   layers: PageLayer[] | null;
@@ -141,6 +143,7 @@ export type ReportPageInput = {
 };
 
 export type ReportPage = {
+  titlesAgree?: boolean | null;
   page: number;
   elementCount: number | null;
   types: Record<string, number>;
@@ -178,6 +181,7 @@ export function reportPage(input: ReportPageInput, includeText: boolean): Report
     layers: layers ?? null,
     ...(input.layersError ? {layersError: input.layersError} : {}),
     tagged,
+    ...(input.titlesAgree === undefined ? {} : {titlesAgree: input.titlesAgree}),
     ...(input.elementsError ? {elementsError: input.elementsError} : {}),
     ms: {layers: input.layersMs, elements: input.elementsMs},
   };

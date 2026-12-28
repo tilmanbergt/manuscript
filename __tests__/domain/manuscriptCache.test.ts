@@ -1,5 +1,4 @@
 import {
-  cachedOutline,
   cachedPage,
   cacheState,
   poolHit,
@@ -7,9 +6,6 @@ import {
   clearCacheForTests,
   forgetPages,
   openCachedNote,
-  mayHaveLinks,
-  rememberLink,
-  rememberOutline,
   rememberPage,
 } from '../../src/actions/manuscriptCache';
 import {afterWrite, checkOrder, listChanged, openingQueue, relocatePreview} from '../../src/domain/manuscriptPages';
@@ -172,24 +168,13 @@ describe('manuscript cache', () => {
     expect(openCachedNote('/w.note', 5).written).toEqual([]);
   });
 
-  it('forgets written pages and the outline with them', () => {
+  it('forgets written pages', () => {
     openCachedNote('/n.note', 3);
     rememberPage('/n.note', 1, 'fp1', preview);
     rememberPage('/n.note', 2, 'fp2', preview);
-    rememberOutline('/n.note', 3, {items: [], links: []});
     forgetPages('/n.note', [1]);
     expect(cachedPage('/n.note', 1)).toBeNull();
     expect(cachedPage('/n.note', 2)).not.toBeNull();
-    expect(cachedOutline('/n.note', 3)).toBeNull();
-  });
-
-  it('keeps the outline only for the same page count', () => {
-    rememberOutline('/m.note', 4, {items: [], links: []});
-    expect(cachedOutline('/m.note', 4)).toEqual({items: [], links: []});
-    expect(cachedOutline('/m.note', 5)).toBeNull();
-    expect([mayHaveLinks('/m.note'), mayHaveLinks('/other.note')]).toEqual([false, true]);
-    rememberLink('/m.note');
-    expect(mayHaveLinks('/m.note')).toBe(true);
   });
 });
 

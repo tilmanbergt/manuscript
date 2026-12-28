@@ -10,6 +10,8 @@ import {fileName} from '../domain/devicePath';
 import {calmTaggingSnapshot} from './calmTagging';
 import {Dimensions, Platform} from 'react-native';
 import {BUILD_INFO} from '../generated/buildInfo';
+import {titleRect} from '../domain/noteTitlesPlan';
+import type {Rect} from '../domain/textboxModel';
 import {countEvents, summarizePerf} from '../domain/perfLog';
 import {
   buildProblemReport,
@@ -35,6 +37,7 @@ import {getSettings} from '../storage/settingsFile';
 import {writeJsonExportFile} from '../storage/exportFile';
 import {getCurrentNoteContext, readNotePageCount, readPageElements} from '../supernote/noteElements';
 import {recycleElements} from '../supernote/sdkElements';
+import {readTitleRects} from '../supernote/noteTitles';
 import {getPageLayers} from '../supernote/noteLayers';
 import {markerDiagnostics} from '../utils/editMarkerLog';
 import {sessionErrorSnapshot} from '../utils/errorLog';
@@ -115,6 +118,9 @@ async function readNote(includeText: boolean): Promise<NoteRead> {
 
 const elapsed = (start: number) => Math.round((Date.now() - start) * 10) / 10;
 
+const titlePlaces = (rects: Rect[]): string =>
+  JSON.stringify(rects.map(rect => [rect.left, rect.top, rect.right, rect.bottom].map(Math.round).join()).sort());
+
 /** One page's layers and elements as the report needs them; a failed call is recorded, not thrown. */
 async function readReportPage(notePath: string, page: number): Promise<ReportPageInput> {
   const input: ReportPageInput = {page, layers: null, layersMs: null, elements: null, elementsMs: null};
@@ -139,6 +145,9 @@ async function readReportPage(notePath: string, page: number): Promise<ReportPag
         rect: elementRect(element),
       }),
     );
+    const titles = elements.flatMap(element => (element.title ? [titleRect(element.title)] : []));
+    const listed = await readTitleRects(notePath, page).catch(() => null);
+    input.titlesAgree = listed && titlePlaces(listed) === titlePlaces(titles);
   } catch (error) {
     input.elementsError = String(error);
   } finally {
