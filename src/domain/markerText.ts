@@ -2,7 +2,6 @@ import {cloneRect} from './geometry';
 import type {
   EditMarkerHighlightRange,
   EditMarkerPreview,
-  TextMutationPlan,
   TextMutationRange,
 } from './markerTypes';
 import type {PageElementData, Rect, TextElementData} from './textboxModel';
@@ -193,20 +192,6 @@ export function mergeHighlightRanges(
   }
 
   return merged;
-}
-
-export function cloneTextElementForMutation<Textbox extends TextElementData>(
-  element: Textbox,
-  mutation: TextMutationPlan,
-): Textbox {
-  return {
-    ...element,
-    textBox: {
-      ...element.textBox,
-      textContentFull: mutation.nextText,
-      textRect: cloneRect(mutation.nextTextRect),
-    },
-  } as Textbox;
 }
 
 export function countElementTypes(elements: PageElementData[]): Record<string, number> {

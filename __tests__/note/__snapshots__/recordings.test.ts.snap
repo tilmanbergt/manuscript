@@ -234,7 +234,8 @@ text  [100,573,1300,633] "Second paragraph." (36 /f.ttf)
 text  [100,693,1300,753] "Third paragraph." (36 /f.ttf)
 text  [1310,540,1300,600] "Beside it." (36 /f.ttf)
 text  [260,1400,1300,1430] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-003:snippetnum
-title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+title [100,100,1300,229] style 3 tbt:b:{"v":1,"id":"new","k":"t","h":2}
+title [100,253,1300,313] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
 --- page 2
 ink   [200,210,260,218]
 ink   [300,220,340,250] tbh:pe:pe-20260101-100000-002:mark
@@ -367,6 +368,7 @@ text  [1310,540,1300,600] "Beside it." (36 /f.ttf)
 text  [260,1200,1300,1230] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-001:snippetnum
 text  [260,1400,1300,1430] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-003:snippetnum
 title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+title [100,461,1300,590] style 3 tbt:b:{"v":1,"id":"new","k":"t","h":2}
 --- page 2
 ink   [200,210,260,218]
 ink   [300,220,340,250] tbh:pe:pe-20260101-100000-002:mark
@@ -569,7 +571,7 @@ title [100,200,1300,260] style 1 tbt:b:{"v":1,"id":"new","k":"t","a":1}"
 `;
 
 exports[`recorded actions clean up with a textbox on another layer 1`] = `
-"Refused: A textbox on page 1 changed since the outline was read. Read it again.
+"Refused: A textbox on page 1 changed since the note was read. Read it again.
 --- page 1
 text  [100,200,1300,260] "# Layers" (36 /f.ttf)
 text  [100,400,1300,460] "On the main layer." (36 /f.ttf)

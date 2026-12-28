@@ -11,7 +11,7 @@ import {removeSidemarkTags} from '../supernote/penEditElements';
 import {ensureBlockId} from './blockStatus';
 import {erasePenEdits} from './editMarkerDrop';
 import {pageParagraphs} from './notesRead';
-import {resolvePenEdit} from './penEditReview';
+import {resolvePenEdit} from '../domain/penEditResolve';
 import {logInfo} from '../utils/log';
 
 /**

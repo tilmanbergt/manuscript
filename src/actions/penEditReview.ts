@@ -13,7 +13,6 @@ import type {
   PenTextState,
 } from '../domain/markerTypes';
 import {
-  badgeAnchor,
   originalIdOf,
   storageId,
   tagId,
@@ -24,7 +23,7 @@ import {
   setAwaitingMark,
   type PenEditStrokeData,
 } from '../domain/penEditModel';
-import {occurrenceItems, type TaggedItem} from '../domain/penEditOccurrence';
+import {resolvePenEdit} from '../domain/penEditResolve';
 import {unionRects} from '../domain/geometry';
 import {
   isPenEditDecoration,
@@ -111,99 +110,6 @@ export function stateOf(entry: PenEditEntry): PenTextState {
     correctedText: entry.correctedText,
     edges: entry.edges,
   };
-}
-
-/** A pen edit as found on the page now. */
-export type ResolvedPenEdit = {
-  badge: Element | null;
-  /** The badges and numbers of this entry. */
-  decorations: Element[];
-  strokes: Element[];
-  strike: Element | null;
-  /** The strike and its verticals, when they carry the tag. */
-  markElements: Element[];
-  /** The brackets and sign around text in brackets: they go with the handwriting. */
-  frameElements: Element[];
-  shift: {dx: number; dy: number};
-};
-
-/**
- * Finds an entry's parts among `elements`: by their `userData` first, by place as a fallback (the
- * snippet's strokes shifted like its badge; the strike where it was).
- */
-export function resolvePenEdit(
-  entry: PenEditEntry,
-  elements: Element[],
-): ResolvedPenEdit {
-  let badge: Element | null = null;
-  const decorations: Element[] = [];
-  const taggedStrokes: Element[] = [];
-  const markElements: Element[] = [];
-  const frameElements: Element[] = [];
-  const untagged: Array<{element: Element; rect: Rect | null}> = [];
-  const tagged: Array<TaggedItem<Element>> = [];
-  for (const element of elements) {
-    const tag = parsePenEditUserData(element.userData);
-    if (!tag) {
-      if (isSupportedEditMarkerElement(element)) {
-        untagged.push({element, rect: elementRect(element)});
-      }
-      continue;
-    }
-    tagged.push({item: element, tagId: tag.id, role: tag.role, rect: taggedRect(element)});
-  }
-  // Only this occurrence's elements: a copy on the same page carries the same tag
-  // (technical-design-copies-and-insert-here.md §1.5).
-  for (const element of occurrenceItems(tagged, tagId(entry), badgeAnchor(entry))) {
-    const role = parsePenEditUserData(element.userData)?.role;
-    if (role === 'snippet') {
-      badge = element;
-      decorations.push(element);
-    } else if (role === 'stroke') {
-      taggedStrokes.push(element);
-    } else if (role === 'mark') {
-      markElements.push(element);
-    } else if (role === 'frame') {
-      frameElements.push(element);
-    } else {
-      decorations.push(element);
-    }
-  }
-  const shift = rectShift(entry.iconRect, badge ? elementRect(badge) : null);
-  const strokes =
-    taggedStrokes.length > 0
-      ? taggedStrokes
-      : matchByRects(entry.strokeRects, untagged, shift).map(
-          item => item.element,
-        );
-  let strike: Element | null = null;
-  if (entry.mark) {
-    const strikeRect =
-      entry.mark.kind === 'replace'
-        ? entry.mark.strikeRect
-        : entry.mark.caretRect;
-    const candidates =
-      markElements.length > 0
-        ? markElements.map(element => ({element, rect: elementRect(element)}))
-        : untagged;
-    strike = matchByRects([strikeRect], candidates, shift)[0]?.element ?? null;
-    if (!strike && markElements.length > 0) {
-      // Tagged but moved: the widest tagged stroke is the strike.
-      strike = [...markElements].sort(
-        (a, b) => width(elementRect(b)) - width(elementRect(a)),
-      )[0];
-    }
-  }
-  return {badge, decorations, strokes, strike, markElements, frameElements, shift};
-}
-
-/** A tagged element's rect: its own, or a number's textbox. */
-function taggedRect(element: Element): Rect | null {
-  return elementRect(element) ?? (element.textBox?.textRect ? {...element.textBox.textRect} : null);
-}
-
-function width(rect: Rect | null): number {
-  return rect ? rect.right - rect.left : 0;
 }
 
 /**
@@ -805,46 +711,6 @@ async function setPenEditsState(
     }
     return next;
   });
-}
-
-/** The element numbers to remove for applied pen edits: their strokes, badges and numbers. */
-export function penEditElementNums(
-  ids: string[],
-  entries: PenEditEntry[],
-  pageElements: Element[],
-  options: {handwriting: boolean; replaceMark: boolean} = {
-    handwriting: true,
-    replaceMark: false,
-  },
-): number[] {
-  const counts = new Map<number, number>();
-  pageElements.forEach(element =>
-    counts.set(element.numInPage, (counts.get(element.numInPage) ?? 0) + 1),
-  );
-  const nums: number[] = [];
-  for (const entry of entries.filter(item => ids.includes(item.id))) {
-    const resolved = resolvePenEdit(entry, pageElements);
-    // A caret always goes with its insertion. A replace mark goes as a consumed marker when
-    // applying; when dropping (`replaceMark`) it goes here, or it would read as a delete later.
-    const marks =
-      entry.mark?.kind === 'caret' || options.replaceMark
-        ? [
-            ...resolved.markElements,
-            ...(resolved.strike ? [resolved.strike] : []),
-          ]
-        : [];
-    for (const element of [
-      ...resolved.decorations,
-      ...(options.handwriting ? [...resolved.strokes, ...resolved.frameElements] : []),
-      ...marks,
-    ]) {
-      // Kept GTD's rule: remove by number only when the number is unique on the page.
-      if (counts.get(element.numInPage) === 1) {
-        nums.push(element.numInPage);
-      }
-    }
-  }
-  return [...new Set(nums)];
 }
 
 /** A pen edit's stored strokes as flat x,y point lists, for drawing them; null when missing. */

@@ -115,14 +115,12 @@ export async function insertTextboxPages(params: {
 }
 
 /**
- * Writes new textboxes into the note file (`PluginFileAPI.insertElements`), like the other edit
+ * Writes new textboxes into the note file with one call (`PluginFileAPI.insertElements`), like the other edit
  * steps that write the file. Inserting through the open note instead (`insertText`) was lost when
  * NOTE reloaded the changed file.
  */
 export async function insertTextboxesIntoFile(notePath: string, page: number, inserts: StyledTextboxInsert[]): Promise<void> {
-  for (const insert of inserts) {
-    await insertBuiltElements(notePath, page, [textboxBuilder(insert)], 'Could not put the new paragraph into the note.');
-  }
+  await insertBuiltElements(notePath, page, inserts.map(textboxBuilder), 'Could not put the new text into the note.');
 }
 
 /** Inserts one empty page as page `page`. */

@@ -1,5 +1,5 @@
 import type {Element} from 'sn-plugin-lib';
-import {createOutlineBackupPayload} from '../../domain/backupPayload';
+import {createNoteBackupPayload} from '../../domain/backupPayload';
 import {changedSinceRead, pageAfterInsert, pagesAfter, type ElementAt, type NewLink, type NoteEdit} from '../../domain/note/edit';
 import {findAgain, type NotePage} from '../../domain/note/model';
 import {linksOf} from '../../domain/note/scan';
@@ -18,6 +18,7 @@ import {perfEvent, timed} from '../../utils/perf';
 import {holdHostWork} from '../hostWork';
 import {rememberWrittenPages} from '../manuscriptCache';
 import {syncOwnElements} from '../ownElements';
+import {penEditBackupData, penEditEntries} from '../penEditReview';
 import {beginPageWrite} from '../pageWrites';
 import {keepElements, readPages} from './noteReader';
 import {changeStamp} from './noteStore';
@@ -176,7 +177,7 @@ class EditWriter {
     for (const {element} of wanted) {
       const now = findAgain(plain, element, taken) ?? sameText(plain, element, taken);
       if (!now) {
-        throw changedSinceRead(at);
+        throw changedSinceRead(at, element.textBox ? undefined : 'Handwriting');
       }
       taken.add(now.numInPage);
       found.set(element.numInPage, now.numInPage);
@@ -185,17 +186,19 @@ class EditWriter {
   }
 
   private async backup(): Promise<string | null> {
-    const {pages, titles} = this.edit.backup;
+    const {pages, titles, marks} = this.edit.backup;
     if (pages.length === 0) {
       return null;
     }
     const {backupPath} = await backupBeforeChange(
-      () =>
-        createOutlineBackupPayload(
+      async () => {
+        const entries = await penEditEntries(marks?.penEditIds ?? []);
+        return createNoteBackupPayload(
           this.notePath,
           pages.map(page => ({page, textboxes: (this.open.get(page)?.elements ?? []).filter(isNormalTextElement)})),
-          titles,
-        ),
+          {titles, marks, ...(entries.length > 0 ? {penEdits: await penEditBackupData(entries)} : {})},
+        );
+      },
       () => this.onProgress('Writing the backup…'),
     );
     return backupPath;
@@ -216,13 +219,37 @@ class EditWriter {
     }
     for (const [page, inserts] of [...edit.add].sort(([a], [b]) => a - b)) {
       this.onProgress(`Writing page ${page + 1}…`);
-      await insertTextboxesIntoFile(notePath, page, inserts);
-      const now = (await readPages(notePath, [page])).get(page) ?? [];
-      if (!holdsNew(this.before.get(page) ?? [], now, inserts)) {
+      if (!(await this.addTextboxes(page, inserts))) {
         throw new Error('NOTE did not keep the new text.');
       }
     }
     this.rememberNewPages();
+  }
+
+  /**
+   * Puts the new textboxes on a page with one call, and one by one when NOTE doesn't take them
+   * together. False when the page doesn't hold them afterwards.
+   */
+  private async addTextboxes(page: number, inserts: StyledTextboxInsert[]): Promise<boolean> {
+    const {notePath} = this;
+    const before = this.before.get(page) ?? [];
+    const now = async () => (await readPages(notePath, [page])).get(page) ?? [];
+    if (inserts.length > 1) {
+      const refused = await insertTextboxesIntoFile(notePath, page, inserts).then(
+        () => null,
+        error => String(error),
+      );
+      const read = await now();
+      if (holdsNew(before, read, inserts)) {
+        return true;
+      }
+      logWarn('NoteWriter', 'textboxes go in one by one', {page, count: inserts.length, refused});
+      await deletePageElements(notePath, page, addedNumbers(before, read, inserts));
+    }
+    for (const insert of inserts) {
+      await insertTextboxesIntoFile(notePath, page, [insert]);
+    }
+    return holdsNew(before, await now(), inserts);
   }
 
   /** Removes the textboxes and pages added so far, so the note is as before. False when some may be left. */
@@ -301,6 +328,13 @@ class EditWriter {
       if (updates.length > 0) {
         await modifyPageElements(notePath, at, updates);
         this.changed = true;
+        // A text that goes may stand in a changed one now (a join): see that it does before it goes.
+        if (edit.remove.some(item => item.page === page && isNormalTextElement(item.element))) {
+          const now = (await readPages(notePath, [at])).get(at) ?? [];
+          if (missing(textsOf(updates as unknown as NotePage), textsOf(now)).length > 0) {
+            throw new Error('NOTE did not keep the new text.');
+          }
+        }
       }
       if (remove.length > 0) {
         this.changed = true;
@@ -392,13 +426,19 @@ function holdsNew(before: NotePage, now: NotePage, inserts: StyledTextboxInsert[
   if (boxes(now) >= boxes(before) + inserts.length) {
     return true;
   }
-  const left = textsOf(now);
-  return [...textsOf(before), ...inserts.map(insert => insert.text.replace(/\s+/g, ''))].every(text => {
+  return missing([...textsOf(before), ...inserts.map(insert => insert.text.replace(/\s+/g, ''))], textsOf(now)).length === 0;
+}
+
+/** The texts of `wanted` that `texts` doesn't hold as often. */
+function missing(wanted: string[], texts: string[]): string[] {
+  const left = [...texts];
+  return wanted.filter(text => {
     const index = left.indexOf(text);
     left.splice(index, index < 0 ? 0 : 1);
-    return index >= 0;
+    return index < 0;
   });
 }
+
 
 /** The numbers of the elements that weren't on the page before and carry a text of `inserts`. */
 function addedNumbers(before: NotePage, now: NotePage, inserts: StyledTextboxInsert[]): number[] {

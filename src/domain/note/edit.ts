@@ -4,7 +4,7 @@
  * (`actions/note/noteWriter.ts`), which carries it out. Every textbox to change or remove is given
  * as the plan saw it, so the writer can tell whether the note still holds it. Pure.
  */
-import type {BackupTitle} from '../backupPayload';
+import type {BackupMarks, BackupTitle} from '../backupPayload';
 import {parseBlockTag} from '../blockTag';
 import type {HeadingLevel} from '../headingText';
 import {covers, isOwnTitle, planTakeover, planTitles, titleRect} from '../noteTitlesPlan';
@@ -41,8 +41,8 @@ export type NoteEdit = {
   remove: ElementAt[];
   /** Pages left without text, removed in the end. */
   emptied: number[];
-  /** Whose textboxes go into the backup, with the NOTE titles taken over. */
-  backup: {pages: number[]; titles: BackupTitle[]};
+  /** Whose textboxes go into the backup, with the NOTE titles taken over; `marks` for edits applied or dropped. */
+  backup: {pages: number[]; titles: BackupTitle[]; marks?: BackupMarks};
   /** Pages whose titles are put right, and a new link; null: titles and links don't change. */
   own: {pages: number[]; link: NewLink | null} | null;
 };
@@ -50,8 +50,8 @@ export type NoteEdit = {
 /** What a planner needs of a block to find its textbox. */
 export type BlockAt = Pick<OutlineBlock, 'page' | 'numInPage' | 'text'>;
 
-export function changedSinceRead(page: number): Error {
-  return new Error(`A textbox on page ${page + 1} changed since the outline was read. Read it again.`);
+export function changedSinceRead(page: number, what = 'A textbox'): Error {
+  return new Error(`${what} on page ${page + 1} changed since the note was read. Read it again.`);
 }
 
 /** The textbox of a block, by number and text; throws when the page holds another one there. */

@@ -1,4 +1,4 @@
-import {createEditMarkerBackupPayload} from '../../src/domain/backupPayload';
+import {createNoteBackupPayload} from '../../src/domain/backupPayload';
 import {
   buildRecognizeRect,
   buildStrokeStats,
@@ -9,8 +9,8 @@ import {
   applyTextMutationRangesDetailed,
   mergeHighlightRanges,
 } from '../../src/domain/markerText';
-import type {EditMarkerApplyPlan, StrokeStats} from '../../src/domain/markerTypes';
-import type {PageElementData, Rect} from '../../src/domain/textboxModel';
+import type {StrokeStats} from '../../src/domain/markerTypes';
+import type {PageElementData, Rect, TextElementData} from '../../src/domain/textboxModel';
 
 const rect = (left: number, top: number, right: number, bottom: number): Rect => ({left, top, right, bottom});
 
@@ -78,38 +78,13 @@ describe('marker text changes', () => {
   });
 });
 
-describe('edit-marker backup', () => {
-  it('holds every page of one apply', () => {
-    const plan: EditMarkerApplyPlan = {
-      notePath: '/note.note',
-      page: 2,
-      changes: [],
-      recognizedMarkerNums: [],
-      penEditIds: [],
-      insertions: [],
-      textMutations: [
-        {
-          uuid: 't',
-          numInPage: 7,
-          layerNum: 0,
-          originalText: 'Old text',
-          nextText: 'New',
-          textRect: rect(0, 0, 100, 50),
-          nextTextRect: rect(0, 0, 100, 50),
-          fontSize: 36,
-          fontPath: null,
-          textAlign: 0,
-          textBold: 0,
-          textItalics: 0,
-          textFrameWidthType: 0,
-          textFrameStyle: 0,
-          textEditable: 0,
-        },
-      ],
-    };
-    const payload = {...createEditMarkerBackupPayload([plan, {...plan, page: 4}]), createdAt: '2026-11-15T12:00:00.000Z'};
-    expect(payload.texts.map(text => text.page)).toEqual([2, 4]);
-    expect(payload).toMatchObject({action: 'edit-markers', notePath: '/note.note', pages: [2, 4]});
-    expect(payload.texts.map(text => text.textContentFull)).toEqual(['Old text', 'Old text']);
+describe('the backup of applied edits', () => {
+  it('holds the textboxes of every page and the pen edits', () => {
+    const textbox = {uuid: 't', type: 500, numInPage: 7, layerNum: 0, title: null, link: null, picture: null, geometry: null};
+    const textboxes = [{...textbox, textBox: {textContentFull: 'Old text', textRect: rect(0, 0, 100, 50), fontSize: 36, fontPath: null}}] as unknown as TextElementData[];
+    const penEdits = {entries: ['entry'], strokes: ['strokes']};
+    const payload = createNoteBackupPayload('/note.note', [{page: 2, textboxes}, {page: 4, textboxes}], {titles: [], marks: {count: 3, penEditIds: ['pe']}, penEdits});
+    expect(payload).toMatchObject({action: 'edit-markers', notePath: '/note.note', pages: [2, 4], recognizedOperationCount: 3, penEdits});
+    expect(payload.texts.map(text => [text.page, text.textContentFull])).toEqual([[2, 'Old text'], [4, 'Old text']]);
   });
 });

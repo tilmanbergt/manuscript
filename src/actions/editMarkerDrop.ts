@@ -1,24 +1,16 @@
-import type {Element} from 'sn-plugin-lib';
-import {isSupportedEditMarkerElement} from '../domain/markerStrokes';
 import type {
   EditMarkerPreview,
   ReviewChange,
 } from '../domain/markerTypes';
 import type {ToDecideItem} from '../domain/marks/toDecide';
-import {isPenEditElement} from '../domain/penEditTags';
+import {dropEdit} from '../domain/note/plans/marks';
 import {plural} from '../domain/plural';
 import {withBackup} from '../domain/userMessage';
-import {backupBeforeChange} from '../storage/backupFile';
-import {deletePageElements, readPageElements, saveNote} from '../supernote/noteElements';
-import {recycleElements} from '../supernote/sdkElements';
 import {logEditMarker} from '../utils/editMarkerLog';
-import {
-  markPenEditsDropped,
-  penEditBackupData,
-  penEditElementNums,
-  penEditEntries,
-} from './penEditReview';
 import {logWarn} from '../utils/log';
+import {readPages} from './note/noteReader';
+import {writeEdit} from './note/noteWriter';
+import {markPenEditsDropped, penEditEntries} from './penEditReview';
 
 /**
  * Something the review can drop from the page (technical-design-pen-edits-2.md §7): a pen edit,
@@ -48,55 +40,23 @@ export function dropItemOfChange(
 }
 
 /** What dropping took off the page. */
-type Dropped = {backupPath: string | null; markerNums: number[]; count: number};
+type Dropped = {backupPath: string | null; strokes: number; count: number};
 
-/**
- * Takes tagged texts (their badges, numbers and marks; with `eraseHandwriting` their handwriting too)
- * and the strokes `markerNumsOf` names off the page: backup if Settings asks and handwriting goes,
- * save, delete, entries marked dropped. Reads the page fresh and deletes only elements still there
- * under a unique number.
- */
+/** Takes tagged texts and strokes off the page (`dropEdit`), then marks the tagged texts dropped. */
 async function dropFromPage(
   notePath: string,
   page: number,
   penIds: string[],
   eraseHandwriting: boolean,
-  markerNumsOf: (elements: Element[]) => number[] = () => [],
+  markerNums: number[] = [],
 ): Promise<Dropped> {
-  let pageElements: Element[] = [];
-  try {
-    pageElements = await readPageElements(notePath, page);
-    const markerNums = markerNumsOf(pageElements);
-    const penEntries = await penEditEntries(penIds);
-    const penNums = penEditElementNums(penIds, penEntries, pageElements, {handwriting: eraseHandwriting, replaceMark: true});
-
-    let backupPath: string | null = null;
-    if (eraseHandwriting && penEntries.length > 0) {
-      ({backupPath} = await backupBeforeChange(async () => ({
-        action: 'edit-markers',
-        createdAt: new Date().toISOString(),
-        notePath,
-        pages: [page],
-        recognizedOperationCount: 0,
-        texts: [],
-        penEdits: await penEditBackupData(penEntries),
-      })));
-    }
-
-    const nums = [...new Set([...markerNums, ...penNums])];
-    logEditMarker('drop', {penIds, markerNums, penNums, eraseHandwriting});
-    // As in apply: save first, so the file the delete works on holds the latest strokes.
-    await saveNote('dropping changes');
-    await deletePageElements(notePath, page, nums);
-    try {
-      await markPenEditsDropped(penIds);
-    } catch (error) {
-      logWarn('EditMarkerActions', 'pen edits not marked dropped', error);
-    }
-    return {backupPath, markerNums, count: nums.length};
-  } finally {
-    await recycleElements(pageElements);
-  }
+  const context = {pages: await readPages(notePath, [page]), penEntries: await penEditEntries(penIds)};
+  const {edit, strokes} = dropEdit(context, page, markerNums, eraseHandwriting);
+  const count = edit.remove.length;
+  logEditMarker('drop', {penIds, markerNums, count, eraseHandwriting});
+  const {backupPath} = await writeEdit(notePath, edit);
+  await markPenEditsDropped(penIds).catch(error => logWarn('EditMarkerActions', 'pen edits not marked dropped', error));
+  return {backupPath, strokes, count};
 }
 
 /** Takes tagged texts with their handwriting off the page, because their text stands elsewhere now. */
@@ -125,21 +85,12 @@ export async function dropItems(
     throw new Error('Nothing here can be dropped.');
   }
   const penIds = [...new Set(items.map(item => item.penEditId).filter((id): id is string => !!id))];
-  const {backupPath, markerNums, count} = await dropFromPage(base.notePath, base.page, penIds, eraseHandwriting, elements => {
-    const counts = new Map<number, number>();
-    elements.forEach(element => counts.set(element.numInPage, (counts.get(element.numInPage) ?? 0) + 1));
-    const byNum = new Map(elements.map(element => [element.numInPage, element]));
-    return items
-      .flatMap(item => (item.penEditId ? [] : item.markerNums ?? []))
-      .filter(num => {
-        const element = byNum.get(num);
-        return !!element && counts.get(num) === 1 && isSupportedEditMarkerElement(element) && !isPenEditElement(element);
-      });
-  });
+  const markerNums = items.flatMap(item => (item.penEditId ? [] : item.markerNums ?? []));
+  const {backupPath, strokes, count} = await dropFromPage(base.notePath, base.page, penIds, eraseHandwriting, markerNums);
   const markCount = items.filter(item => !item.penEditId).length;
   const parts = [
     penIds.length > 0 ? plural(penIds.length, 'tagged text') : null,
-    markerNums.length > 0 ? plural(markCount, 'mark') : null,
+    strokes > 0 ? plural(markCount, 'mark') : null,
   ].filter(Boolean);
   const kept = penIds.length > 0 && !eraseHandwriting ? ' Your handwriting stays.' : '';
   return {

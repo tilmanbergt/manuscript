@@ -88,13 +88,11 @@ module.exports = {
       },
     },
     {
-      // The writer and its titles and links; Apply and Drop in the Review still write by themselves.
+      // The writer, and the titles and links it sets.
       files: [
         'src/actions/note/noteWriter.ts',
         'src/actions/titleSync.ts',
         'src/actions/ownElements.ts',
-        'src/actions/markerApply.ts',
-        'src/actions/editMarkerDrop.ts',
       ],
       rules: {'no-restricted-syntax': ['error', ...NO_CLIPBOARD, SDK_TYPES_ONLY]},
     },

@@ -3,6 +3,8 @@ import {clearNotesForTests, openNoteSession} from '../../src/actions/note/noteSt
 import {writeEdit} from '../../src/actions/note/noteWriter';
 import * as settingsFile from '../../src/storage/settingsFile';
 import {editOn, type NoteEdit} from '../../src/domain/note/edit';
+import {SPLIT_SIGN} from '../../src/domain/paragraphMarks';
+import {applyMarks, dropMarks, markedPages, tagMarkedPages} from './markActions';
 import {cleanUp, linkSection, moveToThinking, newThinking, outlineChange, setStatus} from './actions';
 import {essay, fullPages, linkedFile, longText, thinking, type ExampleNote} from './exampleNotes';
 import {noteInMemory, noteNow, NOTE_PATH, PLUGIN_DIR, setNote, state, textsNow} from './fakeNote';
@@ -31,7 +33,18 @@ const CASES: Case[] = [
   ['onto a new page of a thinking page', thinking, () => moveToThinking('Everybody.', 2)],
   ['an empty thinking page', essay, () => newThinking('Later on.')],
   ['link a section', thinking, () => linkSection('# The answer', 1)],
+  ['apply a longer text', markedPages, () => marks([{page: 0, texts: {'One two three four.': 'One two three four. '.repeat(9)}, strokes: [0]}])],
+  ['apply paragraph breaks', markedPages, () => marks([{page: 0, texts: {'One two three four.': `One${SPLIT_SIGN}# two three${SPLIT_SIGN}four.`}, strokes: [0]}])],
+  ['apply a join', markedPages, () => marks([{page: 0, texts: {'Second paragraph.': 'Second paragraph. Third paragraph.', 'Third paragraph.': ''}, strokes: [1]}])],
+  ['apply on two pages', markedPages, () =>
+    marks([
+      {page: 0, texts: {'One two three four.': 'One, two, three, four.'}, strokes: [0], insert: [{pen: 'between', text: 'In between.', above: 'Second paragraph.', below: 'Third paragraph.'}]},
+      {page: 1, texts: {'Another page.': 'The other page.'}, strokes: [0], pens: ['instead']},
+    ])],
+  ['drop a tagged text', markedPages, () => tagMarkedPages().then(() => dropMarks(0, [1], ['between'], true))],
 ];
+
+const marks = (pages: Parameters<typeof applyMarks>[0]) => tagMarkedPages().then(() => applyMarks(pages));
 
 let close = () => undefined as void;
 

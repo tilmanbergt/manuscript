@@ -1,5 +1,5 @@
 import type {Element} from 'sn-plugin-lib';
-import {penEditElementNums} from '../../src/actions/penEditReview';
+import {penEditElementNums} from '../../src/domain/penEditResolve';
 import {parsePenEditEntry, type PenEditEntry} from '../../src/domain/penEditModel';
 import {penEditUserData, type PenEditRole} from '../../src/domain/penEditTags';
 

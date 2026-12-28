@@ -103,7 +103,7 @@ export function useReviewWrites({
             'review.apply',
             () =>
               applyMarkerPlans(plans, {
-                onProgress: update => setStatus({text: update.message}),
+                onProgress: text => setStatus({text}),
                 leftForLater,
               }),
             {pages: appliedPages.length, edits},

@@ -1,9 +1,8 @@
 import type {Element} from 'sn-plugin-lib';
-import {boundsOfPoints} from '../domain/geometry';
-import {buildRecognizeRect} from '../domain/markerStrokes';
+import {drawnRectOf} from '../domain/penEditResolve';
 import type {Rect} from '../domain/textboxModel';
 
-/** An element's rect: the host's recognize rect, or a straight line's or polygon's points. */
+/** The rect of an element of NOTE's (`drawnRectOf`). */
 export function elementRect(element: Element): Rect | null {
-  return buildRecognizeRect(element.recognizeResult) ?? boundsOfPoints(element.geometry?.points ?? []);
+  return drawnRectOf(element);
 }

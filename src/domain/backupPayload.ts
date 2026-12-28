@@ -1,5 +1,4 @@
 import {cloneRect} from './geometry';
-import type {EditMarkerApplyPlan} from './markerTypes';
 import type {TextboxActionKind} from './textboxActionKinds';
 import {DEFAULT_FONT_SIZE, type Rect, type TextElementData} from './textboxModel';
 
@@ -37,7 +36,12 @@ export type TextboxBackupPayload = {
   texts: BackupText[];
 };
 
-/** Backup of applying edit markers. */
+/** What a backup says of edits applied or dropped: how many, and which pen edits go (their ids). */
+export type BackupMarks = {count: number; penEditIds: string[]};
+
+export type PenEditBackup = {entries: unknown[]; strokes: unknown[]};
+
+/** Backup of applying or dropping edit marks. */
 export type EditMarkerBackupPayload = {
   action: 'edit-markers';
   createdAt: string;
@@ -45,14 +49,14 @@ export type EditMarkerBackupPayload = {
   pages: number[];
   recognizedOperationCount: number;
   texts: BackupText[];
-  /** The applied pen edits and their handwriting, so deleted snippets can be restored. */
-  penEdits?: {entries: unknown[]; strokes: unknown[]};
+  /** The pen edits applied or dropped and their handwriting, so deleted snippets can be restored. */
+  penEdits?: PenEditBackup;
 };
 
 /** A NOTE title taken over (technical-design-note-title-takeover.md §4.3): where it was and how it looked. */
 export type BackupTitle = {page: number; rect: Rect; style: number};
 
-/** Backup of applying the Outline's planned changes: every textbox of the pages rebuilt. */
+/** Backup of any other change of the note: every textbox of the pages it changes. */
 export type OutlineBackupPayload = {
   action: 'outline';
   createdAt: string;
@@ -85,19 +89,21 @@ function backupText(element: TextElementData, page?: number): BackupText {
   };
 }
 
-export function createOutlineBackupPayload(
+/** The backup of an edit of the note: every textbox of its pages as it was. */
+export function createNoteBackupPayload(
   notePath: string,
   pages: Array<{page: number; textboxes: TextElementData[]}>,
-  titles: BackupTitle[] = [],
-): OutlineBackupPayload {
-  return {
-    action: 'outline',
+  {titles, marks, penEdits}: {titles: BackupTitle[]; marks?: BackupMarks; penEdits?: PenEditBackup},
+): OutlineBackupPayload | EditMarkerBackupPayload {
+  const saved = {
     createdAt: new Date().toISOString(),
     notePath,
     pages: pages.map(item => item.page),
     texts: pages.flatMap(item => item.textboxes.map(textbox => backupText(textbox, item.page))),
-    ...(titles.length > 0 ? {titles} : {}),
   };
+  return marks
+    ? {action: 'edit-markers', ...saved, recognizedOperationCount: marks.count, ...(penEdits ? {penEdits} : {})}
+    : {action: 'outline', ...saved, ...(titles.length > 0 ? {titles} : {})};
 }
 
 export function createBackupPayload(
@@ -113,34 +119,5 @@ export function createBackupPayload(
     page,
     selectedCount: elements.length,
     texts: elements.map(element => backupText(element)),
-  };
-}
-
-/** One backup for applying edit marks on one or more pages (technical-design-manuscript.md §4.5). */
-export function createEditMarkerBackupPayload(plans: EditMarkerApplyPlan[]): EditMarkerBackupPayload {
-  return {
-    action: 'edit-markers',
-    createdAt: new Date().toISOString(),
-    notePath: plans[0]?.notePath ?? '',
-    pages: plans.map(plan => plan.page),
-    recognizedOperationCount: plans.reduce((sum, plan) => sum + plan.changes.length, 0),
-    texts: plans.flatMap(plan =>
-      plan.textMutations.map(text => ({
-        page: plan.page,
-        uuid: text.uuid,
-        numInPage: text.numInPage,
-        layerNum: text.layerNum,
-        textContentFull: text.originalText,
-        textRect: cloneRect(text.textRect),
-        fontSize: text.fontSize,
-        fontPath: text.fontPath,
-        textAlign: text.textAlign,
-        textBold: text.textBold,
-        textItalics: text.textItalics,
-        textFrameWidthType: text.textFrameWidthType,
-        textFrameStyle: text.textFrameStyle,
-        textEditable: text.textEditable,
-      })),
-    ),
   };
 }
