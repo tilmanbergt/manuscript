@@ -1,5 +1,7 @@
 import {cleanUp, linkSection, moveToThinking, newThinking, outlineChange, restore, setStatus, updateFiles} from './actions';
 import {copies, essay, FILE_PATH, fullPages, layered, linkedFile, longText, oddities, thinking, written, type ExampleNote} from './exampleNotes';
+import {SPLIT_SIGN} from '../../src/domain/paragraphMarks';
+import {applyMarks, dropMarks, markedPages, penStates, tagMarkedPages} from './markActions';
 import {readNote} from '../../src/actions/note/noteReader';
 import {clearNotesForTests, openNoteSession} from '../../src/actions/note/noteStore';
 import {noteInMemory, noteNow, NOTE_PATH, setNote, state} from './fakeNote';
@@ -73,6 +75,32 @@ const CASES: Case[] = [
   ['move a paragraph of a linked file', linkedFile, () => outlineChange([{kind: 'move', key: 'Added by hand.', before: 'First paragraph.'}])],
 ];
 
+/** Apply and Drop in the Review; the tagged texts' states belong to what is recorded. */
+const MARKS: Array<[name: string, action: () => Promise<string>]> = [
+  ['apply a change in a paragraph', () => applyMarks([{page: 0, texts: {'One two three four.': 'One two four.'}, strokes: [0]}])],
+  ['apply a change that makes a paragraph longer', () =>
+    applyMarks([{page: 0, texts: {'One two three four.': `One two three four. ${'And so much more to say about it. '.repeat(6)}`}, strokes: [0]}], 2)],
+  ['apply two paragraph breaks', () => applyMarks([{page: 0, texts: {'One two three four.': `One${SPLIT_SIGN}## two three${SPLIT_SIGN}four.`}, strokes: [0]}])],
+  ['delete a paragraph', () => applyMarks([{page: 0, texts: {'Second paragraph.': ''}, strokes: [1]}])],
+  ['join two paragraphs', () => applyMarks([{page: 0, texts: {'Second paragraph.': 'Second paragraph. Third paragraph.', 'Third paragraph.': ''}, strokes: [1]}])],
+  ['apply a tagged text between two paragraphs', () =>
+    applyMarks([{page: 0, texts: {}, insert: [{pen: 'between', text: 'In between.', above: 'Second paragraph.', below: 'Third paragraph.'}]}])],
+  ['apply a tagged heading at the top', () => applyMarks([{page: 0, texts: {}, insert: [{pen: 'between', text: '## First', above: null, below: '# Marks'}]}])],
+  ['apply on two pages', () =>
+    applyMarks([
+      {page: 0, texts: {'One two three four.': 'One, two, three, four.'}, strokes: [0], insert: [{pen: 'between', text: 'In between.', above: 'Second paragraph.', below: 'Third paragraph.'}]},
+      {page: 1, texts: {'Another page.': 'The other page.'}, strokes: [0], pens: ['instead']},
+    ])],
+  ['apply on a textbox that changed', () =>
+    applyMarks([{page: 1, texts: {'Another page.': 'The other page.'}, strokes: [0]}], 0, () => {
+      state.pages[1][0].textBox.textContentFull = 'Written over.';
+    })],
+  ['drop a stroke', () => dropMarks(0, [1], [], false)],
+  ['drop a tagged text, its handwriting stays', () => dropMarks(0, [], ['between'], false)],
+  ['drop a tagged text with its handwriting', () => dropMarks(0, [], ['loose'], true)],
+  ['drop a replacement and a stroke', () => dropMarks(1, [0], ['instead'], true)],
+];
+
 describe('recorded actions', () => {
   beforeEach(() => {
     jest.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -96,5 +124,16 @@ describe('recorded actions', () => {
 
   it.each(CASES)('%s', async (_name, note, action) => {
     expect(await record(note, action)).toMatchSnapshot();
+  });
+
+  it.each(MARKS)('%s', async (_name, action) => {
+    let pens: string[] = [];
+    const recorded = await record(markedPages, async () => {
+      await tagMarkedPages();
+      const message = await action().catch((error: Error) => `Refused: ${error.message}`);
+      pens = await penStates();
+      return message;
+    });
+    expect([recorded, ...pens].join('\n')).toMatchSnapshot();
   });
 });

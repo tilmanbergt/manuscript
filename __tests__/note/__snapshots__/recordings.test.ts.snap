@@ -146,6 +146,242 @@ text  [100,800,1300,860] "The rest." (36 /f.ttf)
 title [100,200,1300,260] style 1"
 `;
 
+exports[`recorded actions apply a change in a paragraph 1`] = `
+"Applied 1 change and removed 1 marker. Moved 2 paragraphs below down to make room.
+--- page 1
+ink   [100,440,500,448]
+ink   [200,500,240,530] tbh:pe:pe-20260101-100000-001:mark
+ink   [240,500,270,530] tbh:pe:pe-20260101-100000-001:markring
+ink   [260,1200,290,1230] tbh:pe:pe-20260101-100000-001:snippet
+ink   [260,1400,290,1430] tbh:pe:pe-20260101-100000-003:snippet
+ink   [300,1200,500,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [300,1400,500,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [510,1200,570,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [510,1400,570,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [900,1700,1100,1760]
+text  [100,100,1300,160] "# Marks" (48 bold /f.ttf)
+text  [100,300,1300,401] "One two four." (36 /f.ttf)
+text  [100,461,1300,521] "Second paragraph." (36 /f.ttf)
+text  [100,581,1300,641] "Third paragraph." (36 /f.ttf)
+text  [1310,540,1300,600] "Beside it." (36 /f.ttf)
+text  [260,1200,1300,1230] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-001:snippetnum
+text  [260,1400,1300,1430] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-003:snippetnum
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+ink   [200,210,260,218]
+ink   [300,220,340,250] tbh:pe:pe-20260101-100000-002:mark
+ink   [340,220,370,250] tbh:pe:pe-20260101-100000-002:markring
+ink   [360,900,390,930] tbh:pe:pe-20260101-100000-002:snippet
+ink   [400,900,600,950] tbh:pe:pe-20260101-100000-002:stroke
+ink   [610,900,670,950] tbh:pe:pe-20260101-100000-002:stroke
+text  [100,200,1300,260] "Another page." (36 /f.ttf)
+text  [100,320,1300,380] "Its end." (36 /f.ttf)
+text  [360,900,1300,930] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-002:snippetnum
+tagged text between: active
+tagged text loose: active
+tagged text instead: active"
+`;
+
+exports[`recorded actions apply a change that makes a paragraph longer 1`] = `
+"Applied 1 change and removed 1 marker. 2 pen edits left for later. Moved 2 paragraphs below down to make room.
+--- page 1
+ink   [100,440,500,448]
+ink   [200,500,240,530] tbh:pe:pe-20260101-100000-001:mark
+ink   [240,500,270,530] tbh:pe:pe-20260101-100000-001:markring
+ink   [260,1200,290,1230] tbh:pe:pe-20260101-100000-001:snippet
+ink   [260,1400,290,1430] tbh:pe:pe-20260101-100000-003:snippet
+ink   [300,1200,500,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [300,1400,500,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [510,1200,570,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [510,1400,570,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [900,1700,1100,1760]
+text  [100,100,1300,160] "# Marks" (48 bold /f.ttf)
+text  [100,300,1300,547] "One two three four. And so much more to say about it. And so much more to say about it. And so much more to say about it. And so much more to say about it. And so much more to say about it. And so much more to say about it. " (36 /f.ttf)
+text  [100,607,1300,667] "Second paragraph." (36 /f.ttf)
+text  [100,727,1300,787] "Third paragraph." (36 /f.ttf)
+text  [1310,540,1300,600] "Beside it." (36 /f.ttf)
+text  [260,1200,1300,1230] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-001:snippetnum
+text  [260,1400,1300,1430] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-003:snippetnum
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+ink   [200,210,260,218]
+ink   [300,220,340,250] tbh:pe:pe-20260101-100000-002:mark
+ink   [340,220,370,250] tbh:pe:pe-20260101-100000-002:markring
+ink   [360,900,390,930] tbh:pe:pe-20260101-100000-002:snippet
+ink   [400,900,600,950] tbh:pe:pe-20260101-100000-002:stroke
+ink   [610,900,670,950] tbh:pe:pe-20260101-100000-002:stroke
+text  [100,200,1300,260] "Another page." (36 /f.ttf)
+text  [100,320,1300,380] "Its end." (36 /f.ttf)
+text  [360,900,1300,930] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-002:snippetnum
+tagged text between: active
+tagged text loose: active
+tagged text instead: active"
+`;
+
+exports[`recorded actions apply a tagged heading at the top 1`] = `
+"Applied 1 change and removed 0 markers. Moved 4 paragraphs below down to make room.
+--- page 1
+ink   [100,440,500,448]
+ink   [260,1400,290,1430] tbh:pe:pe-20260101-100000-003:snippet
+ink   [300,1400,500,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [300,320,380,326]
+ink   [510,1400,570,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [900,1700,1100,1760]
+text  [100,100,1300,229] "## First" (46 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,253,1300,313] "# Marks" (48 bold /f.ttf)
+text  [100,453,1300,513] "One two three four." (36 /f.ttf)
+text  [100,573,1300,633] "Second paragraph." (36 /f.ttf)
+text  [100,693,1300,753] "Third paragraph." (36 /f.ttf)
+text  [1310,540,1300,600] "Beside it." (36 /f.ttf)
+text  [260,1400,1300,1430] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-003:snippetnum
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+ink   [200,210,260,218]
+ink   [300,220,340,250] tbh:pe:pe-20260101-100000-002:mark
+ink   [340,220,370,250] tbh:pe:pe-20260101-100000-002:markring
+ink   [360,900,390,930] tbh:pe:pe-20260101-100000-002:snippet
+ink   [400,900,600,950] tbh:pe:pe-20260101-100000-002:stroke
+ink   [610,900,670,950] tbh:pe:pe-20260101-100000-002:stroke
+text  [100,200,1300,260] "Another page." (36 /f.ttf)
+text  [100,320,1300,380] "Its end." (36 /f.ttf)
+text  [360,900,1300,930] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-002:snippetnum
+tagged text between: applied
+tagged text loose: active
+tagged text instead: active"
+`;
+
+exports[`recorded actions apply a tagged text between two paragraphs 1`] = `
+"Applied 1 change and removed 0 markers. Moved 1 paragraph below down to make room.
+--- page 1
+ink   [100,440,500,448]
+ink   [260,1400,290,1430] tbh:pe:pe-20260101-100000-003:snippet
+ink   [300,1400,500,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [300,320,380,326]
+ink   [510,1400,570,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [900,1700,1100,1760]
+text  [100,100,1300,160] "# Marks" (48 bold /f.ttf)
+text  [100,300,1300,360] "One two three four." (36 /f.ttf)
+text  [100,420,1300,480] "Second paragraph." (36 /f.ttf)
+text  [100,540,1300,641] "In between." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,701,1300,761] "Third paragraph." (36 /f.ttf)
+text  [1310,540,1300,600] "Beside it." (36 /f.ttf)
+text  [260,1400,1300,1430] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-003:snippetnum
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+ink   [200,210,260,218]
+ink   [300,220,340,250] tbh:pe:pe-20260101-100000-002:mark
+ink   [340,220,370,250] tbh:pe:pe-20260101-100000-002:markring
+ink   [360,900,390,930] tbh:pe:pe-20260101-100000-002:snippet
+ink   [400,900,600,950] tbh:pe:pe-20260101-100000-002:stroke
+ink   [610,900,670,950] tbh:pe:pe-20260101-100000-002:stroke
+text  [100,200,1300,260] "Another page." (36 /f.ttf)
+text  [100,320,1300,380] "Its end." (36 /f.ttf)
+text  [360,900,1300,930] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-002:snippetnum
+tagged text between: applied
+tagged text loose: active
+tagged text instead: active"
+`;
+
+exports[`recorded actions apply on a textbox that changed 1`] = `
+"Refused: Textbox 1 changed after preview. Refresh the review before applying.
+--- page 1
+ink   [100,440,500,448]
+ink   [200,500,240,530] tbh:pe:pe-20260101-100000-001:mark
+ink   [240,500,270,530] tbh:pe:pe-20260101-100000-001:markring
+ink   [260,1200,290,1230] tbh:pe:pe-20260101-100000-001:snippet
+ink   [260,1400,290,1430] tbh:pe:pe-20260101-100000-003:snippet
+ink   [300,1200,500,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [300,1400,500,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [300,320,380,326]
+ink   [510,1200,570,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [510,1400,570,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [900,1700,1100,1760]
+text  [100,100,1300,160] "# Marks" (48 bold /f.ttf)
+text  [100,300,1300,360] "One two three four." (36 /f.ttf)
+text  [100,420,1300,480] "Second paragraph." (36 /f.ttf)
+text  [100,540,1300,600] "Third paragraph." (36 /f.ttf)
+text  [1310,540,1300,600] "Beside it." (36 /f.ttf)
+text  [260,1200,1300,1230] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-001:snippetnum
+text  [260,1400,1300,1430] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-003:snippetnum
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+ink   [200,210,260,218]
+ink   [300,220,340,250] tbh:pe:pe-20260101-100000-002:mark
+ink   [340,220,370,250] tbh:pe:pe-20260101-100000-002:markring
+ink   [360,900,390,930] tbh:pe:pe-20260101-100000-002:snippet
+ink   [400,900,600,950] tbh:pe:pe-20260101-100000-002:stroke
+ink   [610,900,670,950] tbh:pe:pe-20260101-100000-002:stroke
+text  [100,200,1300,260] "Written over." (36 /f.ttf)
+text  [100,320,1300,380] "Its end." (36 /f.ttf)
+text  [360,900,1300,930] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-002:snippetnum
+tagged text between: active
+tagged text loose: active
+tagged text instead: active"
+`;
+
+exports[`recorded actions apply on two pages 1`] = `
+"Applied 3 changes on 2 pages and removed 2 markers. Moved 3 paragraphs below down to make room.
+--- page 1
+ink   [100,440,500,448]
+ink   [260,1400,290,1430] tbh:pe:pe-20260101-100000-003:snippet
+ink   [300,1400,500,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [510,1400,570,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [900,1700,1100,1760]
+text  [100,100,1300,160] "# Marks" (48 bold /f.ttf)
+text  [100,300,1300,401] "One, two, three, four." (36 /f.ttf)
+text  [100,461,1300,521] "Second paragraph." (36 /f.ttf)
+text  [100,581,1300,682] "In between." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,742,1300,802] "Third paragraph." (36 /f.ttf)
+text  [1310,540,1300,600] "Beside it." (36 /f.ttf)
+text  [260,1400,1300,1430] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-003:snippetnum
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+ink   [300,220,340,250] tbh:pe:pe-20260101-100000-002:mark
+text  [100,200,1300,301] "The other page." (36 /f.ttf)
+text  [100,361,1300,421] "Its end." (36 /f.ttf)
+tagged text between: applied
+tagged text loose: active
+tagged text instead: applied"
+`;
+
+exports[`recorded actions apply two paragraph breaks 1`] = `
+"Applied 1 change and removed 1 marker. Moved 2 paragraphs below down to make room.
+--- page 1
+ink   [100,440,500,448]
+ink   [200,500,240,530] tbh:pe:pe-20260101-100000-001:mark
+ink   [240,500,270,530] tbh:pe:pe-20260101-100000-001:markring
+ink   [260,1200,290,1230] tbh:pe:pe-20260101-100000-001:snippet
+ink   [260,1400,290,1430] tbh:pe:pe-20260101-100000-003:snippet
+ink   [300,1200,500,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [300,1400,500,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [510,1200,570,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [510,1400,570,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [900,1700,1100,1760]
+text  [100,100,1300,160] "# Marks" (48 bold /f.ttf)
+text  [100,300,1300,401] "One" (36 /f.ttf)
+text  [100,461,1300,590] "## two three" (46 bold /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,609,1300,710] "four." (36 /system/fonts/DroidSansFallbackFull.ttf)
+text  [100,729,1300,789] "Second paragraph." (36 /f.ttf)
+text  [100,849,1300,909] "Third paragraph." (36 /f.ttf)
+text  [1310,540,1300,600] "Beside it." (36 /f.ttf)
+text  [260,1200,1300,1230] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-001:snippetnum
+text  [260,1400,1300,1430] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-003:snippetnum
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+ink   [200,210,260,218]
+ink   [300,220,340,250] tbh:pe:pe-20260101-100000-002:mark
+ink   [340,220,370,250] tbh:pe:pe-20260101-100000-002:markring
+ink   [360,900,390,930] tbh:pe:pe-20260101-100000-002:snippet
+ink   [400,900,600,950] tbh:pe:pe-20260101-100000-002:stroke
+ink   [610,900,670,950] tbh:pe:pe-20260101-100000-002:stroke
+text  [100,200,1300,260] "Another page." (36 /f.ttf)
+text  [100,320,1300,380] "Its end." (36 /f.ttf)
+text  [360,900,1300,930] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-002:snippetnum
+tagged text between: active
+tagged text loose: active
+tagged text instead: active"
+`;
+
 exports[`recorded actions change a level 1`] = `
 "1 heading level changed on 1 page.
 --- page 1
@@ -342,6 +578,41 @@ text  [100,600,1300,660] "On another." (36 /f.ttf)
 text  [100,200,1300,260] "Last." (36 /f.ttf)"
 `;
 
+exports[`recorded actions delete a paragraph 1`] = `
+"Applied 1 change and removed 1 marker. Moved 1 paragraph below down to make room.
+--- page 1
+ink   [200,500,240,530] tbh:pe:pe-20260101-100000-001:mark
+ink   [240,500,270,530] tbh:pe:pe-20260101-100000-001:markring
+ink   [260,1200,290,1230] tbh:pe:pe-20260101-100000-001:snippet
+ink   [260,1400,290,1430] tbh:pe:pe-20260101-100000-003:snippet
+ink   [300,1200,500,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [300,1400,500,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [300,320,380,326]
+ink   [510,1200,570,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [510,1400,570,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [900,1700,1100,1760]
+text  [100,100,1300,160] "# Marks" (48 bold /f.ttf)
+text  [100,300,1300,360] "One two three four." (36 /f.ttf)
+text  [100,621,1300,681] "Third paragraph." (36 /f.ttf)
+text  [1310,540,1300,600] "Beside it." (36 /f.ttf)
+text  [260,1200,1300,1230] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-001:snippetnum
+text  [260,1400,1300,1430] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-003:snippetnum
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+ink   [200,210,260,218]
+ink   [300,220,340,250] tbh:pe:pe-20260101-100000-002:mark
+ink   [340,220,370,250] tbh:pe:pe-20260101-100000-002:markring
+ink   [360,900,390,930] tbh:pe:pe-20260101-100000-002:snippet
+ink   [400,900,600,950] tbh:pe:pe-20260101-100000-002:stroke
+ink   [610,900,670,950] tbh:pe:pe-20260101-100000-002:stroke
+text  [100,200,1300,260] "Another page." (36 /f.ttf)
+text  [100,320,1300,380] "Its end." (36 /f.ttf)
+text  [360,900,1300,930] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-002:snippetnum
+tagged text between: active
+tagged text loose: active
+tagged text instead: active"
+`;
+
 exports[`recorded actions delete a section 1`] = `
 "2 deleted on 1 page.
 --- page 1
@@ -368,6 +639,173 @@ title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"new","k":"t","h":1}
 --- page 2
 text  [100,200,1300,260] "The second one." (36 /f.ttf) tbt:b:{"v":1,"id":"x-copy"}
 text  [100,400,1300,460] "Last." (36 /f.ttf)"
+`;
+
+exports[`recorded actions drop a replacement and a stroke 1`] = `
+"Dropped 1 tagged text and 1 mark.
+--- page 1
+ink   [100,440,500,448]
+ink   [200,500,240,530] tbh:pe:pe-20260101-100000-001:mark
+ink   [240,500,270,530] tbh:pe:pe-20260101-100000-001:markring
+ink   [260,1200,290,1230] tbh:pe:pe-20260101-100000-001:snippet
+ink   [260,1400,290,1430] tbh:pe:pe-20260101-100000-003:snippet
+ink   [300,1200,500,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [300,1400,500,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [300,320,380,326]
+ink   [510,1200,570,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [510,1400,570,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [900,1700,1100,1760]
+text  [100,100,1300,160] "# Marks" (48 bold /f.ttf)
+text  [100,300,1300,360] "One two three four." (36 /f.ttf)
+text  [100,420,1300,480] "Second paragraph." (36 /f.ttf)
+text  [100,540,1300,600] "Third paragraph." (36 /f.ttf)
+text  [1310,540,1300,600] "Beside it." (36 /f.ttf)
+text  [260,1200,1300,1230] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-001:snippetnum
+text  [260,1400,1300,1430] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-003:snippetnum
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+text  [100,200,1300,260] "Another page." (36 /f.ttf)
+text  [100,320,1300,380] "Its end." (36 /f.ttf)
+tagged text between: active
+tagged text loose: active
+tagged text instead: dropped (user)"
+`;
+
+exports[`recorded actions drop a stroke 1`] = `
+"Dropped 1 mark.
+--- page 1
+ink   [200,500,240,530] tbh:pe:pe-20260101-100000-001:mark
+ink   [240,500,270,530] tbh:pe:pe-20260101-100000-001:markring
+ink   [260,1200,290,1230] tbh:pe:pe-20260101-100000-001:snippet
+ink   [260,1400,290,1430] tbh:pe:pe-20260101-100000-003:snippet
+ink   [300,1200,500,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [300,1400,500,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [300,320,380,326]
+ink   [510,1200,570,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [510,1400,570,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [900,1700,1100,1760]
+text  [100,100,1300,160] "# Marks" (48 bold /f.ttf)
+text  [100,300,1300,360] "One two three four." (36 /f.ttf)
+text  [100,420,1300,480] "Second paragraph." (36 /f.ttf)
+text  [100,540,1300,600] "Third paragraph." (36 /f.ttf)
+text  [1310,540,1300,600] "Beside it." (36 /f.ttf)
+text  [260,1200,1300,1230] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-001:snippetnum
+text  [260,1400,1300,1430] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-003:snippetnum
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+ink   [200,210,260,218]
+ink   [300,220,340,250] tbh:pe:pe-20260101-100000-002:mark
+ink   [340,220,370,250] tbh:pe:pe-20260101-100000-002:markring
+ink   [360,900,390,930] tbh:pe:pe-20260101-100000-002:snippet
+ink   [400,900,600,950] tbh:pe:pe-20260101-100000-002:stroke
+ink   [610,900,670,950] tbh:pe:pe-20260101-100000-002:stroke
+text  [100,200,1300,260] "Another page." (36 /f.ttf)
+text  [100,320,1300,380] "Its end." (36 /f.ttf)
+text  [360,900,1300,930] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-002:snippetnum
+tagged text between: active
+tagged text loose: active
+tagged text instead: active"
+`;
+
+exports[`recorded actions drop a tagged text with its handwriting 1`] = `
+"Dropped 1 tagged text.
+--- page 1
+ink   [100,440,500,448]
+ink   [200,500,240,530] tbh:pe:pe-20260101-100000-001:mark
+ink   [240,500,270,530] tbh:pe:pe-20260101-100000-001:markring
+ink   [260,1200,290,1230] tbh:pe:pe-20260101-100000-001:snippet
+ink   [300,1200,500,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [300,320,380,326]
+ink   [510,1200,570,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [900,1700,1100,1760]
+text  [100,100,1300,160] "# Marks" (48 bold /f.ttf)
+text  [100,300,1300,360] "One two three four." (36 /f.ttf)
+text  [100,420,1300,480] "Second paragraph." (36 /f.ttf)
+text  [100,540,1300,600] "Third paragraph." (36 /f.ttf)
+text  [1310,540,1300,600] "Beside it." (36 /f.ttf)
+text  [260,1200,1300,1230] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-001:snippetnum
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+ink   [200,210,260,218]
+ink   [300,220,340,250] tbh:pe:pe-20260101-100000-002:mark
+ink   [340,220,370,250] tbh:pe:pe-20260101-100000-002:markring
+ink   [360,900,390,930] tbh:pe:pe-20260101-100000-002:snippet
+ink   [400,900,600,950] tbh:pe:pe-20260101-100000-002:stroke
+ink   [610,900,670,950] tbh:pe:pe-20260101-100000-002:stroke
+text  [100,200,1300,260] "Another page." (36 /f.ttf)
+text  [100,320,1300,380] "Its end." (36 /f.ttf)
+text  [360,900,1300,930] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-002:snippetnum
+tagged text between: active
+tagged text loose: dropped (user)
+tagged text instead: active"
+`;
+
+exports[`recorded actions drop a tagged text, its handwriting stays 1`] = `
+"Dropped 1 tagged text. Your handwriting stays.
+--- page 1
+ink   [100,440,500,448]
+ink   [260,1400,290,1430] tbh:pe:pe-20260101-100000-003:snippet
+ink   [300,1200,500,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [300,1400,500,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [300,320,380,326]
+ink   [510,1200,570,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [510,1400,570,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [900,1700,1100,1760]
+text  [100,100,1300,160] "# Marks" (48 bold /f.ttf)
+text  [100,300,1300,360] "One two three four." (36 /f.ttf)
+text  [100,420,1300,480] "Second paragraph." (36 /f.ttf)
+text  [100,540,1300,600] "Third paragraph." (36 /f.ttf)
+text  [1310,540,1300,600] "Beside it." (36 /f.ttf)
+text  [260,1400,1300,1430] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-003:snippetnum
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+ink   [200,210,260,218]
+ink   [300,220,340,250] tbh:pe:pe-20260101-100000-002:mark
+ink   [340,220,370,250] tbh:pe:pe-20260101-100000-002:markring
+ink   [360,900,390,930] tbh:pe:pe-20260101-100000-002:snippet
+ink   [400,900,600,950] tbh:pe:pe-20260101-100000-002:stroke
+ink   [610,900,670,950] tbh:pe:pe-20260101-100000-002:stroke
+text  [100,200,1300,260] "Another page." (36 /f.ttf)
+text  [100,320,1300,380] "Its end." (36 /f.ttf)
+text  [360,900,1300,930] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-002:snippetnum
+tagged text between: dropped (user)
+tagged text loose: active
+tagged text instead: active"
+`;
+
+exports[`recorded actions join two paragraphs 1`] = `
+"Applied 2 changes and removed 1 marker. Moved 1 paragraph below down to make room.
+--- page 1
+ink   [200,500,240,530] tbh:pe:pe-20260101-100000-001:mark
+ink   [240,500,270,530] tbh:pe:pe-20260101-100000-001:markring
+ink   [260,1200,290,1230] tbh:pe:pe-20260101-100000-001:snippet
+ink   [260,1400,290,1430] tbh:pe:pe-20260101-100000-003:snippet
+ink   [300,1200,500,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [300,1400,500,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [300,320,380,326]
+ink   [510,1200,570,1250] tbh:pe:pe-20260101-100000-001:stroke
+ink   [510,1400,570,1450] tbh:pe:pe-20260101-100000-003:stroke
+ink   [900,1700,1100,1760]
+text  [100,100,1300,160] "# Marks" (48 bold /f.ttf)
+text  [100,300,1300,360] "One two three four." (36 /f.ttf)
+text  [100,420,1300,521] "Second paragraph. Third paragraph." (36 /f.ttf)
+text  [1310,540,1300,600] "Beside it." (36 /f.ttf)
+text  [260,1200,1300,1230] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-001:snippetnum
+text  [260,1400,1300,1430] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-003:snippetnum
+title [100,100,1300,160] style 1 tbt:b:{"v":1,"id":"x-title1","k":"t","h":1}
+--- page 2
+ink   [200,210,260,218]
+ink   [300,220,340,250] tbh:pe:pe-20260101-100000-002:mark
+ink   [340,220,370,250] tbh:pe:pe-20260101-100000-002:markring
+ink   [360,900,390,930] tbh:pe:pe-20260101-100000-002:snippet
+ink   [400,900,600,950] tbh:pe:pe-20260101-100000-002:stroke
+ink   [610,900,670,950] tbh:pe:pe-20260101-100000-002:stroke
+text  [100,200,1300,260] "Another page." (36 /f.ttf)
+text  [100,320,1300,380] "Its end." (36 /f.ttf)
+text  [360,900,1300,930] "1" (20 /f.ttf) tbh:pe:pe-20260101-100000-002:snippetnum
+tagged text between: active
+tagged text loose: active
+tagged text instead: active"
 `;
 
 exports[`recorded actions link a section 1`] = `

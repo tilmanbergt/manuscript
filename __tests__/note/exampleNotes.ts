@@ -10,7 +10,7 @@ import {box, link, NOTE_PATH, PLUGIN_DIR, stroke, title, type FakeElement} from 
 const NOW = new Date(0);
 export const tag = (id: string, more: Partial<BlockTag> = {}) => formatBlockTag({v: 1, id: `x-${id}`, ...more});
 const own = (level: number) => formatBlockTag({...headingTitleTag(level, NOW), id: `x-title${level}`});
-const withTitle = (heading: FakeElement, level: number) => [heading, title(heading, own(level))];
+export const withTitle = (heading: FakeElement, level: number) => [heading, title(heading, own(level))];
 
 export type ExampleNote = {pages: FakeElement[][]; files?: Record<string, string>};
 
