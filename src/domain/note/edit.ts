@@ -11,7 +11,7 @@ import {covers, isOwnTitle, planTakeover, planTitles, titleRect} from '../noteTi
 import type {OutlineBlock} from '../outlineModel';
 import {isNormalTextElement} from '../textboxEditPlan';
 import {textboxStyle, type StyledTextboxInsert} from '../textboxInsert';
-import {MAIN_LAYER, TEXT_TYPE_NORMAL, type Rect, type TextboxData} from '../textboxModel';
+import {ELEMENT_TYPE_LINK, MAIN_LAYER, TEXT_TYPE_NORMAL, type Rect, type TextboxData} from '../textboxModel';
 import type {NoteElement, NotePage} from './model';
 
 /** Pages by their number. */
@@ -168,6 +168,25 @@ function newTextbox({text, rect, style, userData}: StyledTextboxInsert, numInPag
   };
 }
 
+/** 0, or the lowest number given to a new element so far. */
+const lowestNumber = (elements: NotePage): number => Math.min(0, ...elements.map(element => element.numInPage));
+
+function newLinkElement({rect, destPage, text, userData}: NewLink, numInPage: number): NoteElement {
+  return {
+    uuid: '',
+    type: ELEMENT_TYPE_LINK,
+    layerNum: MAIN_LAYER,
+    numInPage,
+    userData,
+    textBox: null,
+    title: null,
+    link: {X: rect.left, Y: rect.top, width: rect.right - rect.left, height: rect.bottom - rect.top, destPage, showText: text},
+    picture: null,
+    geometry: null,
+    drawnRect: null,
+  };
+}
+
 /**
  * These pages as they should be when the edit's textboxes are written, with the numbers pages have
  * then; titles and links not yet put right, emptied pages still there. New textboxes have negative
@@ -189,9 +208,43 @@ export function pagesAfter(pages: NotePages, edit: NoteEdit): Map<number, NotePa
     );
   }
   for (const [page, inserts] of edit.add) {
-    after.set(page, [...(after.get(page) ?? []), ...inserts.map((insert, index) => newTextbox(insert, -1 - index))]);
+    const elements = after.get(page) ?? [];
+    const lowest = lowestNumber(elements);
+    after.set(page, [...elements, ...inserts.map((insert, index) => newTextbox(insert, lowest - 1 - index))]);
   }
   return after;
+}
+
+/** Pages change their numbers with this edit: pages go in before others, or emptied ones go. */
+export function renumbersPages({insert, emptied}: NoteEdit): boolean {
+  return insert.count > 0 || emptied.length > 0;
+}
+
+/** The pages an edit without `renumbersPages` is about, new ones at the end included. */
+export function pagesOfEdit({add, update, remove, backup, own}: NoteEdit): number[] {
+  const pages = [...add.keys(), ...[...update, ...remove].map(item => item.page), ...backup.pages, ...(own?.pages ?? []), ...(own?.link ? [own.link.page] : [])];
+  return [...new Set(pages)].sort((a, b) => a - b);
+}
+
+/**
+ * The note as it should be once the edit is written, for the screens until then: with the new link,
+ * without the emptied pages. Titles of ours are not in it yet, they only follow the text.
+ */
+export function noteAfter(pages: NotePages, edit: NoteEdit): Map<number, NotePage> {
+  const after = pagesAfter(pages, edit);
+  const gone = edit.emptied.filter(page => !after.get(page)?.some(isNormalTextElement));
+  const note = new Map(
+    [...after]
+      .filter(([page]) => !gone.includes(page))
+      .map(([page, elements]) => [page - gone.filter(removed => removed < page).length, elements] as const)
+      .sort(([a], [b]) => a - b),
+  );
+  const link = edit.own?.link;
+  if (link) {
+    const elements = note.get(link.page) ?? [];
+    note.set(link.page, [...elements, newLinkElement(link, lowestNumber(elements) - 1)]);
+  }
+  return note;
 }
 
 /**

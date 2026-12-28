@@ -24,6 +24,7 @@ import ErrorBoundary from './ErrorBoundary';
 import HelpOverlay from './HelpOverlay';
 import MarkHelp from './MarkHelp';
 import PillButton from './PillButton';
+import TextLink from './TextLink';
 import {COLORS, FONT, SPACING} from './theme';
 import {requestEinkRefresh} from '../utils/screenRefresh';
 import {fileNameOf} from '../domain/userMessage';
@@ -47,6 +48,8 @@ export interface FramePrimary {
 export interface FrameStatus {
   text: string;
   kind?: 'info' | 'error';
+  /** What can be done about it, as a link after the text ("Try again"). */
+  action?: {label: string; onPress: () => void};
   /** A × after the text puts the message away. */
   onDismiss?: () => void;
 }
@@ -170,6 +173,7 @@ export default function ScreenFrame({
           accessibilityLiveRegion="polite">
           {status?.text ?? ''}
         </Text>
+        {status?.action ? <TextLink label={status.action.label} onPress={status.action.onPress} /> : null}
         {status?.onDismiss ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Dismiss the message" onPress={status.onDismiss} style={styles.dismiss}>
             <Text style={styles.dismissText}>×</Text>

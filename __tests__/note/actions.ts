@@ -1,14 +1,17 @@
-import {scanTextBoxes} from '../../src/actions/textboxScan';
-import {applyOutlineChange, checkOutlineChange} from '../../src/actions/outlineChange';
-import {setBlockStatus} from '../../src/actions/blockStatus';
+import {scanTextBoxes, shownScan} from '../../src/actions/textboxScan';
+import {checkOutlineChange, outlineChange as planned} from '../../src/actions/outlineChange';
+import {firstStatus} from '../../src/actions/blockStatus';
+import {pendingChanges, shownPages, writeChange, type NoteChange} from '../../src/actions/note/changeNote';
 import {readLinkedNote, writeLinkedFiles, writeResultText} from '../../src/actions/linkedFiles';
 import {restoreTitles} from '../../src/actions/ownElements';
-import {linkToThinkingPage, moveToThinkingPage} from '../../src/actions/thinkingPages';
+import {thinkingLink, thinkingMove} from '../../src/actions/thinkingPages';
 import {CLEANUP_KEY, plannedOrder, type PlannedChange} from '../../src/domain/outlinePlan';
 import {buildOutline, type BlockStatus, type OutlineBlock} from '../../src/domain/outlineModel';
 import {newThinkingPage, thinkingPages} from '../../src/domain/thinkingPages';
 import {homeOf} from '../../src/domain/thinkingPages';
 import type {CleanupScope} from '../../src/domain/cleanupLayout';
+import {newBlockId} from '../../src/domain/blockTag';
+import {readBlockStatuses, writeBlockStatus} from '../../src/storage/blockStatusStore';
 import {getSettings} from '../../src/storage/settingsFile';
 import {NOTE_PATH, state} from './fakeNote';
 
@@ -17,17 +20,20 @@ import {NOTE_PATH, state} from './fakeNote';
  * the code behind an action can change while its recorded result stays.
  */
 
-const quiet = () => undefined;
+/** Runs a change by itself, as when nothing else waits; gives its message. */
+const run = async (change: NoteChange): Promise<string> => (await writeChange(change)).message;
 
 async function outline(): Promise<{blocks: OutlineBlock[]; links: Awaited<ReturnType<typeof scanTextBoxes>>['links']}> {
-  const scan = await scanTextBoxes({notePath: NOTE_PATH, currentPage: null, scope: 'wholeNote', config: getSettings().export.rules});
+  const scan =
+    (pendingChanges(NOTE_PATH) > 0 && shownScan(NOTE_PATH)) ||
+    (await scanTextBoxes({notePath: NOTE_PATH, currentPage: null, scope: 'wholeNote', config: getSettings().export.rules}));
   return {blocks: buildOutline(scan.items, {}, {}), links: scan.links};
 }
 
 const named = (blocks: OutlineBlock[], text: string): OutlineBlock => {
   const block = blocks.find(item => item.text === text);
   if (!block) {
-    throw new Error(`No textbox "${text}" on the example note.`);
+    throw new Error(`No textbox "${text}" on the example note: ${blocks.map(item => item.text).join(' | ')}`);
   }
   return block;
 };
@@ -35,52 +41,58 @@ const named = (blocks: OutlineBlock[], text: string): OutlineBlock => {
 /** A planned change with a textbox's words in place of its key. */
 export type Ask = PlannedChange extends infer Change ? (Change extends {key: string} ? Change : never) : never;
 
-export async function outlineChange(asks: Ask[]): Promise<string> {
+/** The change of the outline as the card makes it after its check, or what is in the way. */
+export async function outlineEdit(asks: Array<Ask | {kind: 'cleanup'; key: string; scope: CleanupScope}>): Promise<{change: NoteChange; note: string} | string> {
   const {blocks} = await outline();
-  const key = (text: string) => named(blocks, text).key;
+  const key = (text: string) => (text === CLEANUP_KEY ? text : named(blocks, text).key);
   const plan = asks.map(ask =>
     ask.kind === 'move' ? {...ask, key: key(ask.key), before: ask.before === 'end' ? ask.before : key(ask.before)} : {...ask, key: key(ask.key)},
   ) as PlannedChange[];
-  const planned = plannedOrder(blocks, plan);
-  const check = await checkOutlineChange(NOTE_PATH, blocks, planned);
+  const check = await checkOutlineChange(NOTE_PATH, blocks, plannedOrder(blocks, plan));
   if (check.blockers.length > 0) {
     return `Blocked: ${check.blockers.map(item => `page ${item.page + 1} ${item.kind}`).join(', ')}`;
   }
-  return (await applyOutlineChange(NOTE_PATH, blocks, planned, check, quiet)).message;
+  return {change: planned(NOTE_PATH, blocks, plan, check), note: 'note' in check ? check.note : ''};
+}
+
+export async function outlineChange(asks: Ask[]): Promise<string> {
+  const made = await outlineEdit(asks);
+  return typeof made === 'string' ? made : run(made.change);
 }
 
 export async function cleanUp(scope: CleanupScope): Promise<string> {
-  const {blocks} = await outline();
-  const planned = plannedOrder(blocks, [{kind: 'cleanup', key: CLEANUP_KEY, scope}]);
-  const check = await checkOutlineChange(NOTE_PATH, blocks, planned);
-  if (check.blockers.length > 0) {
-    return `Blocked: ${check.blockers.map(item => `page ${item.page + 1} ${item.kind}`).join(', ')}`;
-  }
-  return `${'note' in check ? check.note : ''} | ${(await applyOutlineChange(NOTE_PATH, blocks, planned, check, quiet)).message}`;
+  const made = await outlineEdit([{kind: 'cleanup', key: CLEANUP_KEY, scope}]);
+  return typeof made === 'string' ? made : `${made.note} | ${await run(made.change)}`;
 }
 
 export async function setStatus(text: string, status: BlockStatus): Promise<string> {
-  const {statuses} = await setBlockStatus(NOTE_PATH, named((await outline()).blocks, text), status);
-  return JSON.stringify(Object.values(statuses));
+  const block = named((await outline()).blocks, text);
+  if (!block.tagId) {
+    await run(firstStatus(NOTE_PATH, block, newBlockId(new Date()), status));
+    return JSON.stringify(Object.values(await readBlockStatuses()));
+  }
+  return JSON.stringify(Object.values(await writeBlockStatus(block.tagId, status)));
 }
 
 export const restore = (): Promise<string> => restoreTitles(NOTE_PATH, state.pages.length);
 
 /** Moves a paragraph to a thinking page: a new one, or an open one by its number. */
-export async function moveToThinking(text: string, onto: number | null): Promise<string> {
+export async function thinkingMoveOf(text: string, onto: number | null): Promise<NoteChange> {
   const {blocks, links} = await outline();
+  const pageCount = shownPages(NOTE_PATH)?.size ?? state.pages.length;
   const block = named(blocks, text);
   const home = homeOf(blocks, block, true);
-  const target = thinkingPages(blocks, links, state.pages.length).find(page => page.number === onto) ?? newThinkingPage(blocks, home, text);
-  const request = {notePath: NOTE_PATH, pageCount: state.pages.length, target, source: {kind: 'paragraph' as const, block}, home};
-  return (await moveToThinkingPage(request, quiet)).message;
+  const target = thinkingPages(blocks, links, pageCount).find(page => page.number === onto) ?? newThinkingPage(blocks, home, text);
+  return thinkingMove({notePath: NOTE_PATH, pageCount, target, source: {kind: 'paragraph' as const, block}, home}, block.page);
 }
+
+export const moveToThinking = async (text: string, onto: number | null): Promise<string> => run(await thinkingMoveOf(text, onto));
 
 export async function newThinking(about: string): Promise<string> {
   const {blocks} = await outline();
   const home = named(blocks, about);
-  const request = {notePath: NOTE_PATH, pageCount: state.pages.length, target: newThinkingPage(blocks, homeOf(blocks, home, false), about), source: null, home};
-  return (await moveToThinkingPage(request, quiet)).message;
+  const target = newThinkingPage(blocks, homeOf(blocks, home, false), about);
+  return run(thinkingMove({notePath: NOTE_PATH, pageCount: state.pages.length, target, source: null, home}, home.page));
 }
 
 export async function linkSection(about: string, onto: number): Promise<string> {
@@ -89,8 +101,7 @@ export async function linkSection(about: string, onto: number): Promise<string> 
   if (!target) {
     throw new Error(`No thinking page ${onto}.`);
   }
-  const request = {notePath: NOTE_PATH, pageCount: state.pages.length, target, source: null, home: named(blocks, about)};
-  return (await linkToThinkingPage(request)).message;
+  return run(thinkingLink({notePath: NOTE_PATH, pageCount: state.pages.length, target, source: null, home: named(blocks, about)}));
 }
 
 /** Writes the linked files from the note as it is. */

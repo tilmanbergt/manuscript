@@ -7,6 +7,7 @@
  */
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {readImportFolder, type ImportFolder} from '../../actions/folderLink';
+import {inOrder} from '../../actions/note/changeNote';
 import {
   getTextboxImportPreview,
   performTextboxImport,
@@ -175,7 +176,7 @@ export function useTextImport(initialWholeFolder = false): TextImport {
     if (busy || !preview) {
       return;
     }
-    runBusy('Importing…', report => performTextboxImport(settings, {onProgress: update => report(update.message)}, folderImport ?? undefined), {
+    runBusy('Importing…', report => inOrder(() => performTextboxImport(settings, {onProgress: update => report(update.message)}, folderImport ?? undefined)), {
       fallback: 'The import failed.',
       log: ['TextImport', 'import failed'],
       onDone: result => {

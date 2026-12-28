@@ -7,13 +7,13 @@
  * pages are checked for what is in the way.
  */
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {setBlockStatus} from '../../../actions/blockStatus';
-import {isPartlyWritten} from '../../../actions/note/noteWriter';
-import {applyOutlineChange, checkOutlineChange, type OutlineCheck} from '../../../actions/outlineChange';
+import {firstStatus} from '../../../actions/blockStatus';
+import {commitChange, onNoteChange, pendingChanges, whenWritten, type NoteChange} from '../../../actions/note/changeNote';
+import {checkOutlineChange, outlineChange, type OutlineCheck} from '../../../actions/outlineChange';
 import {withReview} from '../../../domain/note/plans/pageCheck';
 import type {CleanupScope} from '../../../domain/cleanupLayout';
-import {heldScan, scanTextBoxes} from '../../../actions/textboxScan';
-import {formatBlockTag} from '../../../domain/blockTag';
+import {scanTextBoxes, shownScan} from '../../../actions/textboxScan';
+import {newBlockId} from '../../../domain/blockTag';
 import type {NoteScan, ScannedLink} from '../../../domain/exportClassification';
 import {unreadPages, type PageReview} from '../../../domain/manuscriptPages';
 import {
@@ -30,12 +30,13 @@ import {
   type PlannedChange,
   type PlannedOrder,
 } from '../../../domain/outlinePlan';
+import {placeKey} from '../../../domain/note/follow';
 import type {HeadingLevel} from '../../../domain/headingText';
 import type {HeadingContext} from '../../../domain/headingRule';
 import {legacyHeadingLevel} from '../../../domain/sourceBlocks';
 import type {SourceRecord} from '../../../domain/sourceRecord';
-import {userMessage, withBackup} from '../../../domain/userMessage';
-import {readBlockStatuses} from '../../../storage/blockStatusStore';
+import {userMessage} from '../../../domain/userMessage';
+import {readBlockStatuses, writeBlockStatus} from '../../../storage/blockStatusStore';
 import {getSettings} from '../../../storage/settingsFile';
 import type {NoteInfo} from '../../../supernote/noteElements';
 import type {FrameStatus} from '../../../ui/ScreenFrame';
@@ -75,9 +76,8 @@ export interface Outline {
   /** Forgets what is planned for a block, or only its change of one kind. */
   undo: (key: string, kind?: PlannedChange['kind']) => void;
   undoLastChange: () => void;
+  /** Makes the planned changes: shown at once, written behind. */
   apply: () => void;
-  /** True once the plan was applied, until the next change is planned. */
-  applied: boolean;
 }
 
 const NO_LINKS: ScannedLink[] = [];
@@ -101,7 +101,8 @@ export function useOutline(
   const [plan, setPlan] = useState<PlannedChange[]>([]);
   const [pageCheck, setPageCheck] = useState<OutlineCheck | null>(null);
   const [checking, setChecking] = useState(false);
-  const [applied, setApplied] = useState(false);
+  /** A change being written gives pages other numbers: the next one waits. */
+  const [moving, setMoving] = useState(false);
 
   const pageCount = note?.pageCount ?? 0;
   const planRef = useRef(plan);
@@ -110,28 +111,34 @@ export function useOutline(
   // The note as last read shows at once; pages not checked since the card opened are read, and what
   // is new replaces it unless something is planned (technical-design-manuscript-cache.md §5).
   const scanning = useRef(false);
+  /** Counts the card's changes of the note. */
+  const changes = useRef(0);
+  /** The plan itself is being made: it is done once the change shows. */
+  const applying = useRef(false);
   const load = useCallback(() => {
     if (!notePath || loading || scanning.current) {
       return;
     }
     scanning.current = true;
-    const cached = heldScan(notePath, pageCount);
+    const cached = shownScan(notePath);
     if (cached) {
       setScanned(cached);
       perfEvent('outline.cacheShown', {blocks: cached.items.length});
     }
     setLoading(!cached);
     setFrameStatus({text: cached ? 'Checking the outline…' : 'Reading the outline…'});
-    Promise.all([
+    const reading = Promise.all([
       timed(
         'outline.scan',
         () =>
-          scanTextBoxes({
-            notePath,
-            currentPage: null,
-            scope: 'wholeNote',
-            config: getSettings().export.rules,
-          }),
+          whenWritten().then(() =>
+            scanTextBoxes({
+              notePath,
+              currentPage: null,
+              scope: 'wholeNote',
+              config: getSettings().export.rules,
+            }),
+          ),
         {pages: pageCount, cached: !!cached},
       ),
       readBlockStatuses(),
@@ -139,11 +146,20 @@ export function useOutline(
         logWarn('Outline', 'comments and images not read', error);
         return [];
       }),
-    ])
+    ]);
+    const started = changes.current;
+    reading
       .then(([scan, stored, entries]) => {
-        const read: NoteScan = {items: scan.items, links: scan.links};
         setStatuses(stored);
         setNoteEntries(entries);
+        const ahead = started !== changes.current || pendingChanges(notePath) > 0 ? shownScan(notePath) : null;
+        if (ahead) {
+          // Changed by the card while it was read: what the card shows is ahead of the reading.
+          setScanned(ahead);
+          setFrameStatus(null);
+          return;
+        }
+        const read: NoteScan = {items: scan.items, links: scan.links};
         const changed = !cached || JSON.stringify(cached) !== JSON.stringify(read);
         if (changed && cached && planRef.current.length > 0) {
           setFrameStatus({
@@ -239,11 +255,9 @@ export function useOutline(
   }, [items, notePath, pageCount, plan]);
 
   // A block's new change replaces its earlier one of the same sort: a text, a level and a place go together.
-  // A clean up stands alone: it replaces the plan, and any other change replaces a clean up. A new
-  // plan after an apply starts a new round.
+  // A clean up stands alone: it replaces the plan, and any other change replaces a clean up.
   const change = useCallback((next: PlannedChange) => {
     const sort = ({kind}: PlannedChange) => (kind === 'level' || kind === 'text' ? kind : 'place');
-    setApplied(false);
     setPlan(current =>
       next.kind === 'cleanup'
         ? [next]
@@ -251,89 +265,104 @@ export function useOutline(
     );
   }, []);
 
+  /** Makes a change of the note; what follows from it on the screen comes with the events below. */
+  const commit = useCallback(async (made: NoteChange): Promise<boolean> => {
+    setBusy(true);
+    try {
+      await commitChange(made);
+      return true;
+    } catch (error) {
+      logWarn('Outline', 'change not made', error);
+      setFrameStatus({kind: 'error', text: userMessage(error, made.failure)});
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
   const apply = useCallback(() => {
-    if (
-      !notePath ||
-      !blocks ||
-      !planned ||
-      !check ||
-      check.blockers.length > 0 ||
-      busy
-    ) {
+    if (!notePath || !blocks || !planned || !pageCheck || !check || check.blockers.length > 0 || busy) {
       return;
     }
-    setBusy(true);
-    timed(
-      'outline.apply',
-      () => applyOutlineChange(notePath, blocks, planned, check, message => setFrameStatus({text: message})),
-      {changes: plan.length},
-    )
-      .then(result => {
-        setApplied(true);
-        setPlan([]);
-        setScanned(null);
-        setFrameStatus({
-          text: withBackup(result.message, result.backupPath),
-        });
-      })
-      .catch(error => {
-        logWarn('Outline', 'apply failed', error);
-        if (isPartlyWritten(error)) {
-          // The note isn't as the plan was made for any more: it is read again like after a change.
-          setApplied(true);
-          setPlan([]);
-          setScanned(null);
-        }
-        setFrameStatus({
-          kind: 'error',
-          text: userMessage(error, 'The changes could not be applied.'),
-        });
-      })
-      .finally(() => setBusy(false));
-  }, [blocks, busy, check, notePath, plan.length, planned]);
+    setFrameStatus(null);
+    applying.current = true;
+    void commit(outlineChange(notePath, blocks, plan, pageCheck)).finally(() => {
+      applying.current = false;
+    });
+  }, [blocks, busy, check, commit, notePath, pageCheck, plan, planned]);
 
   const setStatus = useCallback(
     (block: OutlineBlock, next: BlockStatus) => {
       if (!notePath || busy || block.status === next) {
         return;
       }
-      setBusy(true);
-      setBlockStatus(notePath, block, next)
-        .then(({id, statuses: stored}) => {
-          setStatuses(stored);
-          if (!block.tagId) {
-            // The textbox carries its new tag now: the block's key becomes its id.
-            setScanned(
-              current =>
-                current && {
-                  ...current,
-                  items: current.items.map(item =>
-                    item.page === block.page && item.numInPage === block.numInPage
-                      ? {...item, userData: formatBlockTag({v: 1, id})}
-                      : item,
-                  ),
-                },
-            );
-            setSelectedKey(id);
-          }
-        })
-        .catch(error => {
+      if (block.tagId) {
+        const before = statuses;
+        setStatuses({...before, [block.tagId]: next});
+        writeBlockStatus(block.tagId, next).then(setStatuses, error => {
           logWarn('Outline', 'status not set', error);
-          setFrameStatus({
-            kind: 'error',
-            text: userMessage(error, 'Could not set the status.'),
-          });
-        })
-        .finally(() => setBusy(false));
+          setStatuses(before);
+          setFrameStatus({kind: 'error', text: userMessage(error, 'Could not set the status.')});
+        });
+        return;
+      }
+      // Kept by the id the textbox gets with it.
+      const id = newBlockId(new Date());
+      setStatuses(current => ({...current, [id]: next}));
+      void commit(firstStatus(notePath, block, id, next));
     },
-    [busy, notePath],
+    [busy, commit, notePath, statuses],
+  );
+
+  // The outline is always the note as the card shows it: with every change made, written or taken
+  // back it follows, and what is selected or planned stays with its textbox under its new key.
+  const shown = useRef(blocks);
+  shown.current = blocks;
+  useEffect(
+    () =>
+      onNoteChange(event => {
+        if (event.notePath !== notePath) {
+          return;
+        }
+        changes.current += 1;
+        setMoving(current => event.pending > 0 && (current || event.renumbered));
+        const before = shown.current;
+        if (event.kind === 'shown' && applying.current) {
+          setPlan([]);
+        }
+        if (!before) {
+          return;
+        }
+        const scan = shownScan(notePath);
+        setScanned(scan);
+        if (!scan) {
+          return;
+        }
+        shown.current = buildOutline(scan.items, {}, {});
+        const now = new Map(shown.current.map(block => [placeKey(block), block.key]));
+        const keys = new Map(
+          before.flatMap(block => {
+            const place = event.places.get(placeKey(block));
+            const key = place && now.get(placeKey(place));
+            return key ? [[block.key, key] as const] : [];
+          }),
+        );
+        const follow = (key: string) => keys.get(key) ?? key;
+        setSelectedKey(current => current && follow(current));
+        setPlan(current =>
+          current.map((item): PlannedChange =>
+            item.kind === 'cleanup' ? item : item.kind === 'move' ? {...item, key: follow(item.key), before: follow(item.before)} : {...item, key: follow(item.key)},
+          ),
+        );
+      }),
+    [notePath],
   );
 
   return {
     blocks,
     links: scanned?.links ?? NO_LINKS,
     loading,
-    busy,
+    busy: busy || moving,
     status,
     selectedKey,
     select: setSelectedKey,
@@ -381,6 +410,5 @@ export function useOutline(
       [],
     ),
     apply,
-    applied,
   };
 }

@@ -1,7 +1,6 @@
 # Technical design: one model of the note, one way to change it
 
-Status: steps 1–3 and the thinking pages of step 4 are built on `feature/note-model` (§17); steps 5–8 are
-not approved for building. Issue: #124.
+Status: steps 1–7 are built on `feature/note-model` (§17, §18); step 8 is not approved for building. Issue: #124.
 Drawings: https://claude.ai/artifact/TnZujKxBVEq3FCyynodYja
 
 Manuscript keeps one model of the open note in memory. Every screen shows the model. Every change
@@ -747,3 +746,38 @@ the note. Not covered: a call that never answers, two failures in one write.
 
 Not built from §13.2: recordings of Apply, Drop, the import and the lasso actions; they come with
 steps 5, 6 and 8.
+
+## 18. As built: steps 5–7
+
+**The check before Apply.** Once the whole note is held, a check plans on it and reads only the pages the
+change touches. The first build waited there for the reading of the whole note and began again with every page
+read behind it (median 10 s on a note of 31 pages). Each call into NOTE has its own timing (`sdk.*`).
+
+**Step 5.** `domain/note/plans/marks.ts`; `markerApply.ts` and `editMarkerDrop.ts` only plan and
+follow up. **Step 6.** The import is an edit (`plans/import.ts`), linked files are written from the note in memory.
+Recordings of Apply, Drop and the import were made from the code before (§13.2). **Step 7.** `actions/note/changeNote.ts`,
+`domain/note/follow.ts`, `review/useSaving.ts`, `useClosing.ts`.
+
+Other than designed:
+
+- **A failure takes back all later changes**, not only those that build on it: they were planned on text that
+  isn't there. The message says how many. Try again makes them all again.
+- **A change that waited is planned again** on the written note at its turn. What was shown is the promise,
+  the plan on the real note decides.
+- **Edits that insert or remove pages** (Clean up, a new page inside the text) hold the Review until they are written,
+  and the card's pages are opened anew. Pages added at the end show at once.
+- **The import, Restore titles and stored signs** run in order with the other writes but are not shown ahead.
+- **A page being written** shows its remaining signs, but they can't be changed until the page is read again:
+  their places in the text are only known then. The paragraph panel stays usable.
+- **When NOTE is busy** (its own save), a write is tried once more before it counts as refused.
+- **Several textboxes of a page** go to NOTE in one call.
+- **Our NOTE titles** aren't in the shown note; they follow with the write.
+- **One save per edit** stays (D3 is open).
+
+Recordings that changed on purpose: a title of ours follows when Apply changes its heading's words; Apply
+puts new text on the page before the old goes; a refused import is taken back.
+
+Proof, besides the recordings: `changeNote.test.ts` (nine sequences made quickly give the same note as one by one; every
+step of a sequence refused and ignored; Try again; busy; order) and `card.test.tsx` (the whole card: a heading, a refused
+change, Close, the linked file, a new thinking page, Clean up, Apply and Drop). Only on the device: sleep while saving,
+writing with the pen right after Close, a call that never answers.

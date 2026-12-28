@@ -80,7 +80,7 @@ export default function ReviewTab({
   outline,
   thinking,
 }: Props): React.JSX.Element {
-  const {note, pages, view, loading, busy} = review;
+  const {note, pages, view, loading} = review;
   const [editing, setEditing] = useState(false);
   const [pendingDrop, setPendingDrop] = useState<PendingDrop | null>(null);
   const [droppingNote, setDroppingNote] = useState(false);
@@ -89,6 +89,9 @@ export default function ReviewTab({
   const [picking, setPicking] = useState<Picking | null>(null);
   const notes = useNotes(review);
   const {page, subject, open, showPage} = nav;
+  // While a change of this page is written its marks wait; its paragraphs don't.
+  const saving = review.saving.has(page);
+  const busy = review.busy || saving;
 
   useEffect(
     () => onBlockedChange(editing || adjusting || !!pendingDrop || droppingNote || !!picking),
@@ -263,7 +266,7 @@ export default function ReviewTab({
     subject?.kind === 'paragraph' && subject.page === page
       ? textboxes.find(item => item.numInPage === subject.numInPage)?.uuid ?? null
       : null;
-  const disabled = busy || loading;
+  const disabled = review.busy || loading;
   const {signs} = thinking;
   const thinkingSigns = useMemo(() => {
     const byNum = signs(page);
@@ -428,11 +431,12 @@ export default function ReviewTab({
     />
   ) : subject?.kind === 'paragraph' ? (
     <ParagraphPanel
+      key={openKey}
       outline={outline}
       thinking={thinking}
       page={subject.page}
       numInPage={subject.numInPage}
-      disabled={busy || loading}
+      disabled={review.busy || loading}
       editing={editing}
       onEditing={setEditing}
       onReviewPage={showPage}
@@ -442,7 +446,7 @@ export default function ReviewTab({
     <ContentsPanel
       outline={outline}
       page={page}
-      disabled={busy || loading}
+      disabled={review.busy || loading}
       onPage={at => {
         showPage(at);
         open({kind: 'contents'});

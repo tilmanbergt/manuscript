@@ -1,11 +1,12 @@
 /**
  * The note's thinking pages for the Review and the Thinking tab (technical-design-thinking-pages.md
  * §3, §5.5): built from the outline, which is read in the background so the signs come without a tap.
- * Every change writes at once through the Review (`changeNote`) and the outline is read again.
+ * Every change shows at once and is written behind the card (the Review's `changeNote`).
  */
 import {useCallback, useEffect, useMemo} from 'react';
+import {inOrder, type NoteChange} from '../../../actions/note/changeNote';
 import {syncLinks} from '../../../actions/ownElements';
-import {checkThinkingPlace, linkToThinkingPage, moveToThinkingPage, type MoveSource} from '../../../actions/thinkingPages';
+import {checkThinkingPlace, thinkingLink, thinkingMove, type MoveSource} from '../../../actions/thinkingPages';
 import type {OutlineBlock} from '../../../domain/outlineModel';
 import {linkTargets, planLinks, type TextPlace} from '../../../domain/thinkingLinks';
 import {
@@ -56,18 +57,15 @@ const homeFor = (blocks: OutlineBlock[], source: MoveSource, place: OutlineBlock
 export function useThinking({
   review,
   outline,
-  onChanged,
   onGoToPage,
 }: {
   review: ManuscriptReview;
   outline: Outline;
-  /** The note's text changed: the linked files are compared again. */
-  onChanged: () => void;
   /** Closes the card and shows a page of the note in NOTE. */
   onGoToPage: (page: number) => void;
 }): Thinking {
   const {note, changeNote} = review;
-  const {clear, load, loading, links, setStatus} = outline;
+  const {load, loading, links, setStatus} = outline;
   const notePath = note?.notePath ?? null;
   const pageCount = note?.pageCount ?? 0;
   const blocks = outline.blocks ?? NO_BLOCKS;
@@ -87,20 +85,9 @@ export function useThinking({
   const open = useMemo(() => pages.filter(page => !page.archived), [pages]);
   const signs = useCallback((page: number) => thinkingSigns(pages, blocks, page), [blocks, pages]);
 
-  const change = useCallback(
-    (at: number[], write: Parameters<ManuscriptReview['changeNote']>[0]['write'], failure: string, onDone?: () => void) =>
-      changeNote({
-        pages: at,
-        write,
-        failure,
-        onDone: () => {
-          clear();
-          onChanged();
-          onDone?.();
-        },
-      }),
-    [changeNote, clear, onChanged],
-  );
+  const run = (change: NoteChange) => {
+    void changeNote(change);
+  };
 
   const goTo = (page: ThinkingPage) => {
     const wrong = planLinks(links, linkTargets(blocks.map(block => ({id: block.tagId, text: block.text, page: block.page}))));
@@ -109,7 +96,7 @@ export function useThinking({
       return;
     }
     // Pages moved in NOTE since: the links lead to their sections again before they are seen.
-    syncLinks(notePath)
+    inOrder(() => syncLinks(notePath))
       .catch(error => logWarn('Thinking', 'links not put right', error))
       .finally(() => onGoToPage(page.page));
   };
@@ -129,36 +116,13 @@ export function useThinking({
     newPage,
     newPageAbout,
     placeFor: (source, target) => checkThinkingPlace(notePath ?? '', source, target),
-    move: (source, place, from, target, onDone) =>
-      change(
-        [from, ...(target ? [target.lastPage] : [])],
-        progress =>
-          moveToThinkingPage(
-            {
-              notePath: notePath ?? '',
-              pageCount,
-              target: target ?? newPage(source, place),
-              source,
-              home: homeFor(blocks, source, place),
-            },
-            progress,
-          ),
-        'The text could not be moved. It is still where it was.',
-        onDone,
-      ),
-    make: block =>
-      change(
-        [block.page],
-        progress =>
-          moveToThinkingPage({notePath: notePath ?? '', pageCount, target: newPageAbout(block), source: null, home: block}, progress),
-        'The thinking page could not be made.',
-      ),
-    link: (block, target) =>
-      change(
-        [block.page],
-        () => linkToThinkingPage({notePath: notePath ?? '', pageCount, target, source: null, home: block}),
-        'The link could not be written.',
-      ),
+    move: (source, place, from, target, onDone) => {
+      const home = homeFor(blocks, source, place);
+      const request = {notePath: notePath ?? '', pageCount, target: target ?? newPage(source, place), source, home};
+      void changeNote(thinkingMove(request, from)).then(made => made && onDone());
+    },
+    make: block => run(thinkingMove({notePath: notePath ?? '', pageCount, target: newPageAbout(block), source: null, home: block}, block.page)),
+    link: (block, target) => run(thinkingLink({notePath: notePath ?? '', pageCount, target, source: null, home: block})),
     setArchived: (page, archived) => setStatus(page.block, archived ? 'final' : 'open'),
     goTo,
   };

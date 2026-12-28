@@ -137,7 +137,8 @@ jest.mock('../../src/actions/noteEdit', () => ({
 
 import {syncLinks} from '../../src/actions/ownElements';
 import {clearCacheForTests} from '../../src/actions/manuscriptCache';
-import {checkThinkingPlace, linkToThinkingPage, moveToThinkingPage, type MoveSource} from '../../src/actions/thinkingPages';
+import {writeChange, type NoteChange} from '../../src/actions/note/changeNote';
+import {checkThinkingPlace, thinkingLink, thinkingMove, type MoveSource} from '../../src/actions/thinkingPages';
 
 const textbox = (text: string, top: number, userData: string | null = null): FakeElement => ({
   type: TEXT_TYPE_NORMAL,
@@ -156,9 +157,14 @@ const texts = (page: number) => mockNote[page].filter(item => item.textBox).map(
 const links = (page: number) => mockNote[page].filter(item => item.type === ELEMENT_TYPE_LINK).map(item => item.link.showText);
 const comment: MoveSource = {kind: 'comment', id: 'c1', text: 'What is responsibility?'};
 
+const run = async (change: NoteChange) => {
+  const {message, problem = false} = await writeChange(change);
+  return {message, problem};
+};
+
 /** Moves with what the screens would pass now; the target by its number, or a new page. */
 const move = (source: MoveSource | null, homeText: string | null, onto: number | null = null) =>
-  moveToThinkingPage(
+  run(thinkingMove(
     {
       notePath: '/n.note',
       pageCount: mockNote.length,
@@ -166,8 +172,8 @@ const move = (source: MoveSource | null, homeText: string | null, onto: number |
       home: homeText === null ? null : find(homeText),
       target: onto === null ? newThinkingPage(outline(), homeText === null ? null : find(homeText), '') : pagesNow().filter(page => page.number === onto)[0],
     },
-    () => undefined,
-  );
+    0,
+  ));
 
 describe('thinking pages', () => {
   beforeEach(() => {
@@ -205,7 +211,7 @@ describe('thinking pages', () => {
     expect((await move(null, '# The first steps')).message).toBe('T1 · The first steps is on page 3.');
     expect(texts(2)).toEqual(['T1 · The first steps']);
     const link = () =>
-      linkToThinkingPage({notePath: '/n.note', pageCount: 3, source: null, home: find('Later on.'), target: pagesNow()[0]});
+      run(thinkingLink({notePath: '/n.note', pageCount: 3, source: null, home: find('Later on.'), target: pagesNow()[0]}));
     expect(await link()).toEqual({message: '“Later on.” is linked on T1 · The first steps.', problem: false});
     await link();
     expect(links(2)).toEqual(['The first steps · p. 1', 'Later on. · p. 2']);
@@ -261,7 +267,7 @@ describe('thinking pages', () => {
       mockAdd(2, stroke(176 + index * 24));
       mockAdd(2, {...stroke(176 + index * 24), recognizeResult: {up_left_point_x: 700, up_left_point_y: 176 + index * 24, key_point_x: 0, key_point_y: 0, down_right_point_x: 900, down_right_point_y: 200 + index * 24}});
     }
-    const result = await linkToThinkingPage({notePath: '/n.note', pageCount: 3, source: null, home: find('Later on.'), target: pagesNow()[0]});
+    const result = await run(thinkingLink({notePath: '/n.note', pageCount: 3, source: null, home: find('Later on.'), target: pagesNow()[0]}));
     expect(result).toEqual({message: expect.stringContaining('No room for another link'), problem: true});
   });
 
@@ -270,7 +276,7 @@ describe('thinking pages', () => {
     expect((await move(null, '# The first steps')).message).toContain('The link to “The first steps” could not be written: NOTE said no.');
     mockFail = null;
     const link = () =>
-      linkToThinkingPage({notePath: '/n.note', pageCount: 3, source: null, home: find('Later on.'), target: pagesNow()[0]});
+      run(thinkingLink({notePath: '/n.note', pageCount: 3, source: null, home: find('Later on.'), target: pagesNow()[0]}));
     mockLinkFate = 'dropped';
     expect(await link()).toEqual({message: expect.stringContaining('NOTE did not keep the link.'), problem: true});
     mockLinkFate = 'untagged';
@@ -279,7 +285,7 @@ describe('thinking pages', () => {
 
   it('refuses when pages came or went since the note was read', async () => {
     await expect(
-      moveToThinkingPage({notePath: '/n.note', pageCount: 9, source: comment, home: null, target: {number: 1, name: 'T1 · X'}}, () => undefined),
+      run(thinkingMove({notePath: '/n.note', pageCount: 9, source: comment, home: null, target: {number: 1, name: 'T1 · X'}}, 0)),
     ).rejects.toThrow('Pages were added or removed');
     expect(mockSteps).toEqual([]);
   });

@@ -16,12 +16,12 @@ import type {ManuscriptReview} from '../../src/screens/manuscript/useManuscriptR
 jest.mock('sn-plugin-lib', () => ({}));
 jest.mock('react-native-fs', () => ({}));
 jest.mock('../../src/utils/screenRefresh', () => ({requestEinkRefresh: jest.fn()}));
-const mockMove = jest.fn(async () => ({message: 'Moved.', problem: false}));
-const mockLink = jest.fn(async () => ({message: 'Linked.', problem: false}));
+const mockMove = jest.fn((...args: unknown[]) => ({made: 'move', args}));
+const mockLink = jest.fn((...args: unknown[]) => ({made: 'link', args}));
 const mockPlace = jest.fn(async (): Promise<unknown> => ({top: 500}));
 jest.mock('../../src/actions/thinkingPages', () => ({
-  moveToThinkingPage: (...args: unknown[]) => mockMove(...(args as [])),
-  linkToThinkingPage: (...args: unknown[]) => mockLink(...(args as [])),
+  thinkingMove: (...args: unknown[]) => mockMove(...args),
+  thinkingLink: (...args: unknown[]) => mockLink(...args),
   checkThinkingPlace: (...args: unknown[]) => mockPlace(...(args as [])),
 }));
 const mockSync = jest.fn(async () => 1);
@@ -51,18 +51,13 @@ const outlineWith = (statuses = {}): Outline =>
     setStatus: jest.fn(),
   }) as unknown as Outline;
 
-/** The Review runs a write at once here; its real order is `useReviewWrites`'. */
-const changeNote = jest.fn((change: Parameters<ManuscriptReview['changeNote']>[0]) => {
-  void change.write(() => undefined);
-  change.onDone();
-});
+const changeNote = jest.fn(async (_change: unknown) => true);
 const review = {note: {notePath: '/n.note', pageCount: 4, currentPage: 2}, loading: false, busy: false, checking: [], changeNote} as unknown as ManuscriptReview;
 const goToPage = jest.fn();
-const onChanged = jest.fn();
 
 /** Draws what `children` makes of the hook's answer. */
 async function draw(outline: Outline, children: (thinking: Thinking) => React.ReactNode) {
-  const Host = () => <>{children(useThinking({review, outline, onChanged, onGoToPage: goToPage}))}</>;
+  const Host = () => <>{children(useThinking({review, outline, onGoToPage: goToPage}))}</>;
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
     tree = renderer.create(<Host />);
@@ -100,11 +95,18 @@ describe('Move to a thinking page', () => {
     await press(tree, 'Move');
     expect(mockMove).toHaveBeenCalledWith(
       expect.objectContaining({target: {number: 3, name: 'T3 · The first steps'}, source: comment, home: outline.blocks?.[0], pageCount: 4}),
-      expect.anything(),
+      0,
     );
-    expect(outline.clear).toHaveBeenCalled();
-    expect(onChanged).toHaveBeenCalled();
+    expect(changeNote).toHaveBeenCalledWith(expect.objectContaining({made: 'move'}));
     expect(onMoved).toHaveBeenCalled();
+  });
+
+  it('stays open when the change could not be made', async () => {
+    changeNote.mockResolvedValueOnce(false);
+    const onMoved = jest.fn();
+    const tree = await show(outlineWith(), onMoved);
+    await press(tree, 'Move');
+    expect(onMoved).not.toHaveBeenCalled();
   });
 
   it('looks at an open page before it offers to move there', async () => {
@@ -117,8 +119,7 @@ describe('Move to a thinking page', () => {
     await act(async () => answer({newPage: 'content'}));
     expect(words(tree).join(' ')).toContain('on a new page after page 3, because that page has handwriting or pictures');
     await press(tree, 'Move');
-    expect(changeNote).toHaveBeenCalledWith(expect.objectContaining({pages: [0, 2]}));
-    expect(mockMove).toHaveBeenCalledWith(expect.objectContaining({target: expect.objectContaining({number: 1})}), expect.anything());
+    expect(mockMove).toHaveBeenCalledWith(expect.objectContaining({target: expect.objectContaining({number: 1})}), 0);
   });
 
   it('leaves out archived pages, and cancels without writing', async () => {
@@ -158,7 +159,7 @@ describe("a section's thinking pages", () => {
     await press(tree, 'New thinking page');
     expect(mockMove).not.toHaveBeenCalled();
     await press(tree, 'Make the page');
-    expect(mockMove).toHaveBeenCalledWith(expect.objectContaining({source: null, target: {number: 3, name: 'T3 · The first steps'}, home: outline.blocks?.[1]}), expect.anything());
+    expect(mockMove).toHaveBeenCalledWith(expect.objectContaining({source: null, target: {number: 3, name: 'T3 · The first steps'}, home: outline.blocks?.[1]}), 0);
   });
 
   it('puts the links right before it goes to a page whose sections moved', async () => {

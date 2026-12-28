@@ -5,10 +5,42 @@ import {getSettings} from '../../storage/settingsFile';
 import {readNotePageCount, readPageSizeForDiagnostics} from '../../supernote/noteElements';
 import {measureTextboxHeight} from '../../supernote/textboxMetrics';
 import {readNote, readPages} from './noteReader';
-import {heldNote, setPageCount, writtenSince} from './noteStore';
+import {heldNote, pagesToRead, setPageCount} from './noteStore';
 
 /** What was planned, and the note it was planned on. */
 export type Planned<T> = {context: PlanContext; plan: T};
+
+/** The note a change is planned on: as NOTE holds it, or as it will be when the changes before are written. */
+export interface PlanOn {
+  /** Plans on the whole note; `pagesOf`: the pages the plan is about, which must be as the note holds them. */
+  note<T>(plan: (context: PlanContext) => Promise<T> | T, pagesOf: (planned: T) => number[]): Promise<Planned<T>>;
+  /** Only these pages, for a change that needs no others. */
+  pages(numbers: number[]): Promise<NotePages>;
+}
+
+/** The note as NOTE holds it. */
+export const onWritten = (notePath: string): PlanOn => ({
+  note: (plan, pagesOf) => planOnNote(notePath, plan, pagesOf),
+  pages: numbers => readPages(notePath, numbers),
+});
+
+/** The note as it will be: `shown` holds all of it, and nothing is read. */
+export const onShown = (notePath: string, shown: NotePages): PlanOn => ({
+  note: async plan => {
+    const context: PlanContext = {...(await frameOf(notePath)), pages: shown};
+    return {context, plan: await plan(context)};
+  },
+  pages: async numbers => new Map(numbers.map(page => [page, shown.get(page) ?? []])),
+});
+
+async function frameOf(notePath: string): Promise<Omit<PlanContext, 'pages'>> {
+  return {
+    pageSize: await pageSizeOf(notePath),
+    settings: getSettings(),
+    measureHeight: ((text, width, fontSize, fontPath, addEmpty = true) =>
+      measureTextboxHeight(text, width, fontSize, fontPath, addEmpty)) as PlanContext['measureHeight'],
+  };
+}
 
 /**
  * Plans a change on the note in memory. What was read before the card opened will do to find out
@@ -20,12 +52,7 @@ export async function planOnNote<T>(
   plan: (context: PlanContext) => Promise<T> | T,
   pagesOf: (planned: T) => number[],
 ): Promise<Planned<T>> {
-  const frame = {
-    pageSize: await pageSizeOf(notePath),
-    settings: getSettings(),
-    measureHeight: ((text, width, fontSize, fontPath, addEmpty = true) =>
-      measureTextboxHeight(text, width, fontSize, fontPath, addEmpty)) as PlanContext['measureHeight'],
-  };
+  const frame = await frameOf(notePath);
   let {pages, asRead} = await knownNote(notePath);
   for (;;) {
     const context: PlanContext = {...frame, pages};
@@ -62,7 +89,7 @@ async function knownNote(notePath: string): Promise<{pages: NotePages; asRead: b
   if (!held) {
     return {pages: byNumber(await readNote(notePath)), asRead: true};
   }
-  return {pages: new Map([...byNumber(held), ...(await readPages(notePath, writtenSince(notePath)))]), asRead: false};
+  return {pages: new Map([...byNumber(held), ...(await readPages(notePath, pagesToRead(notePath, false)))]), asRead: false};
 }
 
 async function pageSizeOf(notePath: string): Promise<PlanContext['pageSize']> {

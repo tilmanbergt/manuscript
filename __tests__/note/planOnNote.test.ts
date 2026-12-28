@@ -1,8 +1,9 @@
-import {applyOutlineChange, checkOutlineChange} from '../../src/actions/outlineChange';
+import {writeChange} from '../../src/actions/note/changeNote';
+import {checkOutlineChange, outlineChange} from '../../src/actions/outlineChange';
 import {clearNotesForTests, openNoteSession} from '../../src/actions/note/noteStore';
 import {scanTextBoxes} from '../../src/actions/textboxScan';
 import {buildOutline, type OutlineBlock} from '../../src/domain/outlineModel';
-import {plannedOrder} from '../../src/domain/outlinePlan';
+import {plannedOrder, type PlannedChange} from '../../src/domain/outlinePlan';
 import {getSettings} from '../../src/storage/settingsFile';
 import {box, noteNow, NOTE_PATH, setNote, state, stroke, textsNow} from './fakeNote';
 
@@ -32,14 +33,14 @@ describe('planning on a note read before the card opened', () => {
     jest.restoreAllMocks();
   });
 
-  const rename = () => plannedOrder(blocks, [{kind: 'text', key: blocks[4].key, text: 'New name'}]);
+  const rename = (): PlannedChange[] => [{kind: 'text', key: blocks[4].key, text: 'New name'}];
 
   it('reads only the pages the change is about, for the check and for the change', async () => {
-    const planned = rename();
-    const check = await checkOutlineChange(NOTE_PATH, blocks, planned);
+    const plan = rename();
+    const check = await checkOutlineChange(NOTE_PATH, blocks, plannedOrder(blocks, plan));
     expect(check.pages).toEqual([2]);
     expect(pagesRead()).toEqual([2]);
-    await applyOutlineChange(NOTE_PATH, blocks, planned, check, () => undefined);
+    await writeChange(outlineChange(NOTE_PATH, blocks, plan, check));
     expect(pagesRead()).toEqual([2]);
     expect(textsNow()).toContain('# New name');
   });
@@ -52,13 +53,13 @@ describe('planning on a note read before the card opened', () => {
   });
 
   it('refuses a change of a textbox that says something else by now', async () => {
-    const planned = rename();
-    const check = await checkOutlineChange(NOTE_PATH, blocks, planned);
+    const plan = rename();
+    const check = await checkOutlineChange(NOTE_PATH, blocks, plannedOrder(blocks, plan));
     close();
     state.pages[2][0].textBox.textContentFull = '# Written over';
     close = openNoteSession();
     const before = noteNow();
-    await expect(applyOutlineChange(NOTE_PATH, blocks, planned, check, () => undefined)).rejects.toThrow('changed since');
+    await expect(writeChange(outlineChange(NOTE_PATH, blocks, plan, check))).rejects.toThrow('changed since');
     expect(noteNow()).toEqual(before);
   });
 });

@@ -17,6 +17,8 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 import {plural} from '../../domain/plural';
+import {userMessage} from '../../domain/userMessage';
+import {onNoteChange} from '../../actions/note/changeNote';
 import {filesHeldBack, type LinkedFile} from '../../actions/linkedFiles';
 import {FILE_STATE_LABEL} from '../../domain/fileState';
 import {blockName} from '../../domain/sourceBlocks';
@@ -47,6 +49,7 @@ import {useThinking} from './thinking/useThinking';
 import {useLinkedFiles, type LinkedFiles} from './useLinkedFiles';
 import ReviewNavBar from './review/ReviewNavBar';
 import {useReviewNav} from './review/useReviewNav';
+import {useClosing} from './useClosing';
 import {logWarn} from '../../utils/log';
 
 type Tab = 'review' | 'thinking' | 'files' | 'settings';
@@ -169,52 +172,53 @@ function ManuscriptCard({
     setDismissed(shownText.current);
   }, [nav.page]);
   const [jumpError, setJumpError] = useState<string | null>(null);
+  const closing = useClosing(review.note?.notePath ?? null, source.whenFollowed, onClose);
+  const {leave} = closing;
+  const close = useCallback(() => {
+    // What is going on is told on the card.
+    setView('card');
+    leave();
+  }, [leave]);
   // Go to a page: NOTE shows it, and the card closes so it can be seen.
   const goToPage = useCallback(
     (page: number) => {
       setJumpError(null);
-      jumpToNotePage(page).then(onClose, (error: unknown) =>
-        setJumpError(
-          error instanceof Error
-            ? error.message
-            : `Could not go to page ${page + 1}.`,
-        ),
+      leave(() =>
+        jumpToNotePage(page).catch((error: unknown) => {
+          setJumpError(userMessage(error, `Could not go to page ${page + 1}.`));
+          throw error;
+        }),
       );
     },
-    [onClose],
+    [leave],
   );
   const onBlockedChange = useCallback(
     (blocked: boolean) => setReviewBlocked(blocked),
     [],
   );
-  // An apply changes the textboxes: the outline is read again when needed, and the linked
-  // file follows.
-  const {clear: clearOutline} = outline;
-  const sourceAfterApply = useRef(source);
-  sourceAfterApply.current = source;
-  useEffect(() => {
-    if (review.appliedRound > 0) {
-      clearOutline();
-      sourceAfterApply.current.follow();
-    }
-  }, [clearOutline, review.appliedRound]);
-  // And a level change or a clean up moves textboxes: the Review checks its pages again (pages
-  // they didn't touch keep their analysis).
-  const refreshReview = useRef(review.recheck);
-  const shownPageRef = useRef(nav.page);
-  shownPageRef.current = nav.page;
-  refreshReview.current = review.recheck;
-  useEffect(() => {
-    if (outline.applied) {
-      refreshReview.current(shownPageRef.current);
-      sourceAfterApply.current.follow();
-    }
-  }, [outline.applied]);
+  // The linked files follow once the last change waiting is written.
+  const sourceNow = useRef(source);
+  sourceNow.current = source;
+  const textWritten = useRef(false);
+  const openPath = review.note?.notePath;
+  useEffect(
+    () =>
+      onNoteChange(event => {
+        if (event.notePath !== openPath) {
+          return;
+        }
+        textWritten.current ||= event.kind === 'written' && !event.change.quiet;
+        if (event.pending === 0 && textWritten.current) {
+          textWritten.current = false;
+          sourceNow.current.follow();
+        }
+      }),
+    [openPath],
+  );
 
   const thinking = useThinking({
     review,
     outline,
-    onChanged: useCallback(() => sourceAfterApply.current.follow(), []),
     onGoToPage: goToPage,
   });
 
@@ -223,7 +227,7 @@ function ManuscriptCard({
       <ImportScreen
         wholeFolder={importFolder}
         downloaded={downloaded}
-        onClose={onClose}
+        onClose={close}
         onOpenLayout={() => openSettings('layout')}
         onBack={(imported, message) => {
           setDownloaded(null);
@@ -236,7 +240,7 @@ function ManuscriptCard({
   if (view === 'url') {
     return (
       <UrlImportScreen
-        onClose={onClose}
+        onClose={close}
         onBack={() => setView('card')}
         onDownloaded={file => {
           setDownloaded(file);
@@ -248,7 +252,7 @@ function ManuscriptCard({
   }
 
   if (view === 'export') {
-    return <ExportScreen onClose={onClose} onBack={() => setView('card')} onOpenRules={() => openSettings('export')} />;
+    return <ExportScreen onClose={close} onBack={() => setView('card')} onOpenRules={() => openSettings('export')} />;
   }
 
   const {view: changes, loading, busy} = review;
@@ -289,7 +293,7 @@ function ManuscriptCard({
       ? {
           label: `Apply page ${pagePlan.page + 1}`,
           onPress: () => review.applyPage(pagePlan.page),
-          disabled: loading || reviewBlocked || source.busy,
+          disabled: loading || reviewBlocked,
           busy,
           busyLabel: 'Applying…',
         }
@@ -303,7 +307,7 @@ function ManuscriptCard({
       ? {
           label: `Apply ${plural(changes.readyCount, 'edit')}`,
           onPress: review.apply,
-          disabled: changes.plans.length === 0 || loading || reviewBlocked || source.busy,
+          disabled: changes.plans.length === 0 || loading || reviewBlocked,
           busy,
           busyLabel: 'Applying…',
         }
@@ -314,11 +318,11 @@ function ManuscriptCard({
         label="Apply All Edits"
         accessibilityLabel={`Apply all ${plural(changes.readyCount, 'edit')}`}
         onPress={review.apply}
-        disabled={loading || reviewBlocked || source.busy || busy}
+        disabled={loading || reviewBlocked || busy}
       />
     ) : null;
   // Shown while something waits for Apply: edits, or a planned heading, level or clean up.
-  const outlinePlanned = outline.plan.length > 0 && !outline.applied;
+  const outlinePlanned = outline.plan.length > 0;
   const textChanges = tab === 'review' ? changes.readyCount > 0 || outlinePlanned : tab === 'settings' && outlinePlanned;
   const alsoUpdate =
     source.note && textChanges ? (
@@ -346,19 +350,22 @@ function ManuscriptCard({
       : changes.toDecide.some(item => item.item.penEditId === focusPenEditId)
       ? 'Mark selected, but its place is still open: see To decide.'
       : null;
-  const raw = cheatSheetStatus
+  const raw = closing.status
+    ? closing.status
+    : cheatSheetStatus
     ? cheatSheetStatus
     : jumpError
     ? {kind: 'error' as const, text: jumpError}
     : tab === 'settings'
-    ? outline.status ?? source.status ?? review.status
+    ? outline.status ?? withFiles(review.status, source.status)
     : tab === 'thinking'
     ? (outline.status?.kind === 'error' ? outline.status : null) ?? review.status
     : tab === 'files'
     ? source.status ?? (notice ? {text: notice} : null) ?? upToDate(source, loading)
     : reviewStatus(review.status, source, focusNote, changes.readyCount, loading);
   // A message can be put away with its ×; a page turn puts it away too. A new message shows.
-  shownText.current = raw?.text ?? null;
+  // Only its × puts away one with something to do about it ("Try again").
+  shownText.current = raw && !raw.action ? raw.text : null;
   const status: FrameStatus | null =
     raw && raw.text !== dismissed ? {...raw, onDismiss: () => setDismissed(raw.text)} : null;
 
@@ -374,7 +381,7 @@ function ManuscriptCard({
         onFirstStartDone: markOnboardingSeen,
         onCheatSheet: putCheatSheet,
       }}
-      onClose={onClose}
+      onClose={close}
       // While a text is corrected, Adjust… is open or Drop asks, Close waits like the tabs.
       closeDisabled={tab === 'review' && reviewBlocked}
       status={status}
@@ -415,7 +422,7 @@ function ManuscriptCard({
       ) : tab === 'review' ? (
         <ReviewTab
           review={review}
-          onClose={onClose}
+          onClose={close}
           focusPenEditId={focusPenEditId}
           onBlockedChange={onBlockedChange}
           nav={nav}
@@ -462,6 +469,13 @@ function updateLabel(toWrite: LinkedFile[]): string {
     : `Update ${sourceFileName(file.record)} · ${plural(file.diff.changedBlocks, 'changed block')}`;
 }
 
+/** What the card says about the note, with what became of the linked files after it. */
+function withFiles(own: FrameStatus | null, files: FrameStatus | null): FrameStatus | null {
+  return own && files
+    ? {...own, kind: own.kind === 'error' || files.kind === 'error' ? 'error' : 'info', text: `${own.text} ${files.text}`}
+    : own ?? files;
+}
+
 /**
  * The Review's status line: the review's own (an apply, an error) with the files' after it, or the
  * files' alone; with nothing else to say, a hint that needs the Files tab, else nothing (§19).
@@ -473,15 +487,8 @@ function reviewStatus(
   readyCount: number,
   loading: boolean,
 ): FrameStatus | null {
-  if (own && source.status) {
-    return {
-      kind: own.kind === 'error' || source.status.kind === 'error' ? 'error' : 'info',
-      text: `${own.text} ${source.status.text}`,
-    };
-  }
   const shown =
-    own ??
-    source.status ??
+    withFiles(own, source.status) ??
     (focusNote ? {text: focusNote} : null) ??
     (source.note && source.note.crossings > 0 && !loading
       ? {text: `${plural(source.note.crossings, 'block')} under another file's title: Update asks whether to move them.`}
@@ -580,7 +587,7 @@ function outlinePrimary(
   reviewPage: (page: number) => void,
 ): FramePrimary | undefined {
   const count = outline.plan.length;
-  if (outline.applied || count === 0) {
+  if (count === 0) {
     return undefined;
   }
   const blockers = outline.check?.blockers ?? [];

@@ -155,9 +155,22 @@ export function heldNote(notePath: string, pageCount: number): NotePage[] | null
   return pageCount > 0 && pages.length === pageCount && elements.length === pageCount ? elements : null;
 }
 
-/** The pages the plugin has written on since they were read: what is held of them says nothing any more. */
-export function writtenSince(notePath: string): number[] {
-  return (notes.get(notePath)?.pages ?? []).flatMap((page, index) => (page?.state === 'changed' ? [index] : []));
+/** What is held of the note, by page, and whether that is all of it. */
+export function knownPages(notePath: string): {pages: Map<number, NotePage>; whole: boolean} {
+  const note = notes.get(notePath);
+  const pages = new Map((note?.pages ?? []).flatMap((page, index) => (page ? [[index, page.elements] as const] : [])));
+  return {pages, whole: !!note?.counted && pages.size > 0 && pages.size === note.pages.length};
+}
+
+/** The pages to read before what is held says what the note holds: written on since they were read; `all`: never read, too. */
+export function pagesToRead(notePath: string, all: boolean): number[] {
+  return (notes.get(notePath)?.pages ?? []).flatMap((page, index) => (page?.state === 'changed' || (all && page === null) ? [index] : []));
+}
+
+/** Changes with every change of the note, by the plugin or found from outside. */
+export function noteStamp(notePath: string): string {
+  const note = noteOf(notePath);
+  return `${note.moves}:${note.writes.reduce((sum, count) => sum + (count ?? 0), 0)}`;
 }
 
 /** Where the changes stand for a page: taken before reading it, given with what was read. */

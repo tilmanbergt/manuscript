@@ -57,7 +57,8 @@ export function usePageChecks(
 
   const run = useCallback(() => {
     const notePath = handlers.current.notePathOf();
-    if (running.current || paused.current || !notePath) {
+    // With nothing to do the loop would end before `running` is set, and hold the queue for good.
+    if (running.current || paused.current || !notePath || queue.current.length === 0) {
       return;
     }
     running.current = (async () => {

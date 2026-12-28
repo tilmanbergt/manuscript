@@ -128,20 +128,51 @@ export function relocatePreview(preview: EditMarkerPreview, page: number): EditM
   return {...assembleMarkerPreview(moved, base.penStates, preview.fontWarning), pageText: preview.pageText};
 }
 
-/** A page for the card's background queue: checked again (shown from the cache) or probed (not read). */
-export type CheckItem = {page: number; mode: 'check' | 'probe'};
+/** What a change being written took off a page: `applied`, all that was ready there; else these texts and strokes. */
+export type GoneMarks = 'applied' | Array<{penEditId?: string; markerNums?: number[]}>;
 
 /**
- * After an apply (technical-design-page-workspace-fixes.md F5): the pages it wrote are read again
- * at once, fresh; every other page read before is only checked in the background by its
- * fingerprint, nearest to `current` first, and keeps its analysis when unchanged.
+ * A page's reading while a change of it is written (technical-design-note-model.md §6.3): the text as it
+ * is now, without the marks the change takes off. What stays of them is only shown: the page is
+ * read again before they can be changed. `shown`: the reading as the user saw it.
  */
-export function afterWrite(read: number[], written: number[], current: number): {foreground: number[]; checks: CheckItem[]} {
-  const wrote = new Set(written);
-  const foreground = [...wrote].sort((a, b) => a - b);
-  const others = read.filter(page => !wrote.has(page));
-  return {foreground, checks: checkOrder(current, others).map(page => ({page, mode: 'check' as const}))};
+export function previewWhileSaving(
+  read: EditMarkerPreview,
+  shown: EditMarkerPreview,
+  pageText: EditMarkerPreview['pageText'],
+  gone: GoneMarks,
+): EditMarkerPreview {
+  const {base} = read;
+  if (!base) {
+    return {...read, pageText};
+  }
+  const stays = keptBy(gone);
+  const listed = new Set(shown.toDecide.map(item => item.key));
+  const applied = gone === 'applied';
+  return {
+    ...read,
+    pageText,
+    base: {
+      ...base,
+      changes: applied ? [] : base.changes.filter(change => stays(change.owner?.penEditId, change.strokes)),
+      insertions: applied ? [] : base.insertions.filter(item => stays(item.penEditId)),
+      penEdits: applied ? [] : base.penEdits.filter(item => stays(item.id)),
+      toDecide: base.toDecide.filter(item => listed.has(item.key) && stays(item.penEditId, item.removableNums)),
+      ...(base.notes ? {notes: base.notes.filter(row => stays(row.id))} : {}),
+    },
+  };
 }
+
+function keptBy(gone: GoneMarks): (penEditId?: string, strokes?: number[]) => boolean {
+  const items = gone === 'applied' ? [] : gone;
+  const ids = new Set(items.map(item => item.penEditId));
+  const nums = new Set(items.flatMap(item => item.markerNums ?? []));
+  return (penEditId, strokes = []) =>
+    penEditId === undefined ? strokes.length === 0 || !strokes.every(num => nums.has(num)) : !ids.has(penEditId);
+}
+
+/** A page for the card's background queue: checked again (shown from the cache) or probed (not read). */
+export type CheckItem = {page: number; mode: 'check' | 'probe'};
 
 /**
  * The background queue when the card opens (technical-design-review-speed.md §3.2, §5): every page

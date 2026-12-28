@@ -380,14 +380,25 @@ files, fonts and every plan work on the note's pages kept as plain values (`doma
 `actions/note/noteStore.ts`). `actions/note/noteReader.ts` is the one way to read them: a page is read once
 while the card is open, and again only after the plugin changed it. Every changing SDK call announces its
 page through `supernote/noteWrites.ts`, so the store knows; with the card closed nothing counts as
-checked. A change of headings, order, layout, status or thinking pages is planned as a `NoteEdit`
+checked. A change of headings, layout, status or thinking pages, Apply, Drop and an import are planned as a `NoteEdit`
 (`domain/note/edit.ts`, planners in `domain/note/plans/`, pure) and carried out by
 `actions/note/noteWriter.ts`, one edit at a time: save, find every textbox again (refused when it changed),
 backup when asked for, add pages, add the new textboxes and see that they are there, only then change and
 remove the old ones, titles and links, empty pages, and compare the pages with what they should hold.
 When a step fails before old text was touched, what was added is taken back; after that, text may be there
-twice but never missing, and the message says so. Apply and Drop in the Review, the import and the lasso
-actions still write on their own.
+twice but never missing, and the message says so. The lasso actions still write on their own.
+
+**Shown first, written behind.** The card's changes are `NoteChange`s: a plan, and what follows once it
+is written. `actions/note/changeNote.ts` plans one on the note as shown, shows it at once and
+writes it in turn; until then the note as shown is ahead of the note in memory, which only holds what was read.
+One that had to wait is planned again on the written note, so nothing is written from a guess.
+When NOTE refuses one, it and those after it are taken back, with Try again unless a part is on the note.
+An edit that adds or removes pages inside the note makes the next change wait, because page
+numbers move. `review/useSaving.ts` shows the events on the pages (`domain/manuscriptPages.ts` `previewWhileSaving`; a page
+being written keeps its signs, but they wait until it was read again), the outline follows by
+`domain/note/follow.ts`, `useClosing.ts` holds Close until the queue is empty, and the linked files are written
+once after the last change. The import, Restore titles and stored signs run through the same queue
+(`inOrder`) but are not shown ahead.
 
 **Thinking pages** (technical-design-thinking-pages.md) are parts of the aside area with a name:
 their title is an aside divider with a number (`t`, the 1 in "T1"), what follows up to the next divider is
@@ -399,8 +410,8 @@ links it, all as one edit (`domain/note/plans/thinking.ts`); a comment's handwri
 `actions/ownElements.ts` `syncLinks` writes a link anew when its section's page or title changed.
 On the card, `screens/manuscript/thinking/useThinking.ts` reads the outline in the background once the
 Review is done and gives it to the margin signs (`review/ThinkingSigns.tsx`), the panels
-(`review/panel/ThinkingLinks.tsx`, `MoveToThinkingPage.tsx`) and `thinking/ThinkingTab.tsx`; its writes run
-through the Review's `changeNote`, which reads the note again afterwards.
+(`review/panel/ThinkingLinks.tsx`, `MoveToThinkingPage.tsx`) and `thinking/ThinkingTab.tsx`; its changes
+go through the Review's `changeNote` like all others.
 
 **Folder mode:** "Whole folder" on the Import screen binds the chosen file's folder
 (`screens/import/FolderSetupScreen.tsx`: which files, ordered or not). The note record then holds

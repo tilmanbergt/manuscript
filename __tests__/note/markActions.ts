@@ -1,5 +1,6 @@
-import {dropItems, type DropItem} from '../../src/actions/editMarkerDrop';
-import {applyMarkerPlans} from '../../src/actions/markerApply';
+import {dropChange, type DropItem} from '../../src/actions/editMarkerDrop';
+import {marksChange} from '../../src/actions/markerApply';
+import {writeChange, type NoteChange} from '../../src/actions/note/changeNote';
 import type {EditMarkerApplyPlan, EditMarkerPreview, InsertionPlan, ReviewChange, TextMutationPlan} from '../../src/domain/markerTypes';
 import {newTextboxStyle} from '../../src/domain/importSettings';
 import {elementRect} from '../../src/supernote/elementRect';
@@ -125,18 +126,23 @@ function planOf({page, texts, strokes = [], insert = [], pens = []}: PageMarks):
   };
 }
 
+export const marksOf = (pages: PageMarks[], leftForLater = 0): NoteChange => marksChange(pages.map(planOf), leftForLater);
+
+const run = async (change: NoteChange): Promise<string> => {
+  const {message, backupPath} = await writeChange(change);
+  return withBackup(message, backupPath);
+};
+
 /** `meanwhile`: what happens on the note between the reading and Apply. */
 export async function applyMarks(pages: PageMarks[], leftForLater = 0, meanwhile: () => void = () => undefined): Promise<string> {
-  const plans = pages.map(planOf);
+  const change = marksOf(pages, leftForLater);
   meanwhile();
-  const {message, backupPath} = await applyMarkerPlans(plans, {leftForLater});
-  return withBackup(message, backupPath);
+  return run(change);
 }
 
 /** Drops plain strokes (by their order on the page) and tagged texts. */
 export async function dropMarks(page: number, strokes: number[], pens: PenName[], eraseHandwriting: boolean): Promise<string> {
   const nums = state.pages[page].filter(element => element.type === 0 && !element.userData).map(element => element.numInPage);
   const items: DropItem[] = [...strokes.map(index => ({markerNums: [nums[index]]})), ...pens.map(name => ({penEditId: PEN_IDS[name]}))];
-  const preview = {base: {notePath: NOTE_PATH, page}} as EditMarkerPreview;
-  return (await dropItems(preview, items, eraseHandwriting)).message;
+  return run(dropChange({base: {notePath: NOTE_PATH, page}} as EditMarkerPreview, items, eraseHandwriting));
 }

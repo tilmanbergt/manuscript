@@ -22,6 +22,7 @@ import {
   type PendingMove,
   type PendingRemoval,
 } from '../../actions/linkedFiles';
+import {inOrder, whenWritten} from '../../actions/note/changeNote';
 import {addLinkedFiles} from '../../actions/textImport';
 import {userMessage} from '../../domain/userMessage';
 import type {NoteInfo} from '../../supernote/noteElements';
@@ -57,6 +58,8 @@ export interface LinkedFiles {
   write: () => void;
   /** Every change of the note's text by the card ends here: the files follow it, unless "Also update" is off. */
   follow: () => void;
+  /** When the files have followed every change so far. */
+  whenFollowed: () => Promise<void>;
   saveCopy: (sourceId: string, mode: 'copy' | 'export') => void;
   unlink: (file: LinkedFile) => void;
   restoreTitles: () => void;
@@ -103,7 +106,9 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
         return Promise.resolve(null);
       }
       setFinding(true);
-      return readLinkedNote(info.notePath, info.pageCount)
+      // From the note as written, never from what is only shown: a file holds no text the note doesn't.
+      return whenWritten()
+        .then(() => readLinkedNote(info.notePath, info.pageCount))
         .then(found => {
           setNote(found);
           setWarnings(dryRunWarnings(found));
@@ -137,7 +142,7 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
       if (busy) {
         return;
       }
-      runBusy(label, work, {
+      runBusy(label, () => inOrder(work), {
         fallback: failure,
         log: ['SourceLink', 'step failed'],
         onDone: async text => {
@@ -203,6 +208,18 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
       follow();
     }
   }, [busy, follow]);
+  const following = useRef<Array<() => void>>([]);
+  useEffect(() => {
+    if (!busy && !waiting.current) {
+      following.current.splice(0).forEach(done => done());
+    }
+  });
+  const busyNow = useRef(busy);
+  busyNow.current = busy;
+  const whenFollowed = useCallback(
+    () => (busyNow.current || waiting.current ? new Promise<void>(resolve => following.current.push(resolve)) : Promise.resolve()),
+    [],
+  );
 
   const answer = useCallback(
     (yes: boolean) => {
@@ -326,6 +343,7 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
     answer,
     refind,
     follow,
+    whenFollowed,
     write,
     saveCopy,
     unlink,

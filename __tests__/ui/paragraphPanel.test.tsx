@@ -60,7 +60,6 @@ function fakeOutline(lines: string[], plan: PlannedChange[] = [], check: Outline
     undo: jest.fn(),
     undoLastChange: jest.fn(),
     apply: jest.fn(),
-    applied: false,
   };
 }
 

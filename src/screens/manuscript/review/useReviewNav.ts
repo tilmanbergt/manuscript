@@ -8,7 +8,9 @@
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import type {Hit} from '../../../domain/pageView/pageViewHits';
 import {navItemsOf, pageWithEdits, stepOnPage, topItemOfPage, type NavItem, type NavList} from '../../../domain/pageView/reviewNav';
+import {onNoteChange} from '../../../actions/note/changeNote';
 import {unreadPages} from '../../../domain/manuscriptPages';
+import {placeKey} from '../../../domain/note/follow';
 import {requestEinkRefresh} from '../../../utils/screenRefresh';
 import type {ManuscriptReview} from '../useManuscriptReview';
 
@@ -19,12 +21,13 @@ import type {ManuscriptReview} from '../useManuscriptReview';
  */
 export type Subject =
   | {kind: NavList; key: string}
-  | {kind: 'paragraph'; page: number; numInPage: number}
+  /** `opened`: where it was when its panel opened, once it has another number. */
+  | {kind: 'paragraph'; page: number; numInPage: number; opened?: string}
   | {kind: 'contents'};
 
 /** One string per subject, for effects that run when it changes. */
 export const subjectKey = (subject: Subject | null): string | null =>
-  !subject ? null : subject.kind === 'paragraph' ? `paragraph:${subject.page}:${subject.numInPage}` : subject.kind === 'contents' ? 'contents' : subject.key;
+  !subject ? null : subject.kind === 'paragraph' ? `paragraph:${subject.opened ?? placeKey(subject)}` : subject.kind === 'contents' ? 'contents' : subject.key;
 
 const isItem = (subject: Subject | null): subject is {kind: NavList; key: string} =>
   !!subject && subject.kind !== 'paragraph' && subject.kind !== 'contents';
@@ -94,6 +97,32 @@ export function useReviewNav(review: ManuscriptReview): ReviewNav {
       setSubject(null);
     }
   }, [items, subject]);
+
+  // A paragraph's panel stays with it when a change of the note gives it another number.
+  const notePath = note?.notePath;
+  useEffect(
+    () =>
+      onNoteChange(event => {
+        if (event.notePath === notePath) {
+          setSubject(current => {
+            if (current?.kind !== 'paragraph') {
+              return current;
+            }
+            const was = placeKey(current);
+            const place = event.places.get(was);
+            return place && placeKey(place) !== was ? {...current, page: place.page, numInPage: place.numInPage, opened: current.opened ?? was} : current;
+          });
+        }
+      }),
+    [notePath],
+  );
+  // The page shown was one a change added, and it is taken back.
+  useEffect(() => {
+    if (pageCount > 0 && page >= pageCount) {
+      setPage(pageCount - 1);
+      setSubject(null);
+    }
+  }, [page, pageCount]);
 
   const read = useCallback((at: number) => readPages([at]), [readPages]);
   const subjectOf = (item: NavItem | null): Subject | null => (item ? {kind: item.list, key: item.key} : null);

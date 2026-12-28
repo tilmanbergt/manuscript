@@ -41,6 +41,7 @@ function reviewWith(view: ManuscriptView, drop: jest.Mock): ManuscriptReview {
     view,
     loading: false,
     busy: false,
+    saving: new Set(),
     penStates: {},
     drop,
     readPages: jest.fn(),

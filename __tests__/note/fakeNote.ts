@@ -26,6 +26,10 @@ export const state = {
   changes: 0,
   failAt: null as number | null,
   failure: 'refuse' as 'refuse' | 'ignore',
+  /** A refusal says that NOTE is busy. */
+  busy: false,
+  /** While set, NOTE doesn't answer a changing call before this is done. */
+  gate: null as null | Promise<void>,
   /** Runs right before a page is read, for a change from outside. */
   onRead: null as null | ((page: number) => void),
 };
@@ -51,7 +55,7 @@ function change(call: string, ignored: unknown = true): unknown | null {
   state.calls.push(call);
   state.changes += 1;
   if (state.failAt === state.changes) {
-    return state.failure === 'refuse' ? no() : ok(ignored);
+    return state.failure === 'refuse' ? no(state.busy ? '105: busy' : undefined) : ok(ignored);
   }
   return null;
 }
@@ -125,6 +129,7 @@ const PluginFileAPI = {
 const PluginCommAPI = {
   getCurrentFilePath: async () => ok(NOTE_PATH),
   getCurrentPageNum: async () => ok(0),
+  jumpToPage: async () => ok(true),
   createElement: async (type: number) => ok({type, uuid: `c${++created}`, layerNum: 0}),
   recycleElement: () => undefined,
 };
@@ -135,6 +140,20 @@ const PluginNoteAPI = {
     return ok(true);
   },
 };
+
+/** The changing calls answer when the gate is open. */
+for (const [api, names] of [
+  [PluginFileAPI, ['modifyElements', 'deleteElements', 'insertElements', 'insertNotePage', 'removeNotePage']],
+  [PluginNoteAPI, ['saveCurrentNote']],
+] as Array<[Record<string, (...args: unknown[]) => Promise<unknown>>, string[]]>) {
+  names.forEach(name => {
+    const call = api[name];
+    api[name] = async (...args) => {
+      await state.gate;
+      return call(...args);
+    };
+  });
+}
 
 export const fakeSdk = {
   PluginFileAPI,
@@ -247,8 +266,10 @@ export function setNote(pages: FakeElement[][], files: Record<string, string> = 
   state.calls = [];
   state.changes = 0;
   state.failAt = null;
+  state.busy = false;
   state.failure = 'refuse';
   state.onRead = null;
+  state.gate = null;
 }
 
 // ---- What a note holds, for comparing ----------------------------------------------------------

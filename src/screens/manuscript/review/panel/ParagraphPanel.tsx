@@ -82,10 +82,6 @@ export default function ParagraphPanel({
   const block = blocks?.find(item => item.page === page && item.numInPage === numInPage) ?? null;
   const [ask, setAsk] = useState<0 | HeadingLevel | null>(null);
   const [moving, setMoving] = useState(false);
-  useEffect(() => {
-    setAsk(null);
-    setMoving(false);
-  }, [page, numInPage]);
   // A level or text chosen here but not applied goes with the panel: nothing waits where it can't be seen.
   const blockKey = block?.key ?? null;
   const latest = useRef(outline);
@@ -94,7 +90,7 @@ export default function ParagraphPanel({
     () => () => {
       const now = latest.current;
       const waiting = now.plan.some(change => isHere(change, blockKey));
-      if (blockKey && waiting && !now.busy && !now.applied) {
+      if (blockKey && waiting && !now.busy) {
         now.undo(blockKey);
       }
     },

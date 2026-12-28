@@ -3,8 +3,8 @@ import type {ExportClassificationConfig} from '../domain/exportConfig';
 import {scanOf} from '../domain/note/scan';
 import {getSettings} from '../storage/settingsFile';
 import {readNotePageCount} from '../supernote/noteElements';
+import {shownPages} from './note/changeNote';
 import {readPages} from './note/noteReader';
-import {heldNote} from './note/noteStore';
 
 /**
  * The textbox scan behind "Export DOCX" and the Manuscript Outline: which pages to read, and every
@@ -108,9 +108,9 @@ export async function scanTextBoxes(params: ScanParams): Promise<ScanSummary> {
   };
 }
 
-/** The scan of the note as last read, before its pages are checked; null unless every page was read. */
-export function heldScan(notePath: string, pageCount: number): NoteScan | null {
-  const pages = heldNote(notePath, pageCount);
+/** The scan of the note as the card shows it: as last read, with the changes still being written; null unless every page was read. */
+export function shownScan(notePath: string): NoteScan | null {
+  const pages = shownPages(notePath);
   const settings = getSettings();
-  return pages && scanOf([...pages.entries()], settings.export.rules, {defaultLevel: settings.outline.defaultHeadingLevel});
+  return pages && scanOf([...pages], settings.export.rules, {defaultLevel: settings.outline.defaultHeadingLevel});
 }

@@ -6,6 +6,7 @@
  * note). "Include comments" only filters the scan, so it doesn't scan again.
  */
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {whenWritten} from '../../actions/note/changeNote';
 import {scanTextBoxes} from '../../actions/textboxScan';
 import {
   getIncludedRoleCounts,
@@ -83,15 +84,18 @@ export function useExportScan(): ExportScan {
     const run = ++runRef.current;
     setScanning(true);
     const timer = setTimeout(() => {
-      scanTextBoxes({
-        notePath: note.filePath,
-        currentPage: note.page,
-        totalPages: note.totalPages,
-        scope,
-        config: scanRules,
-        pageRangeStart: range.start,
-        pageRangeEnd: range.end,
-      })
+      whenWritten()
+        .then(() =>
+          scanTextBoxes({
+            notePath: note.filePath,
+            currentPage: note.page,
+            totalPages: note.totalPages,
+            scope,
+            config: scanRules,
+            pageRangeStart: range.start,
+            pageRangeEnd: range.end,
+          }),
+        )
         .then(next => {
           if (run === runRef.current) {
             setScan(next);
