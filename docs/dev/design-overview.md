@@ -246,6 +246,9 @@ it) left of `[`, need no lasso. `domain/marks/shapes/bracket.ts` reads the shape
 entry when the Review reads the page (`markerPageAnalysis.ts` `readPage`, before anything else),
 the brackets and sign tagged with role `frame` (they go with the handwriting). Without a sign, or
 with a circle but no mark, the entry is "?" with its reason (`bracket` on the entry).
+Its picture is cut from a picture of the page behind the recognitions (`actions/handwritingPicture.ts`);
+until then the Review's panel draws the stored strokes (`domain/strokeDrawing.ts`, thinned by shape),
+says that the picture is being prepared and swaps it in when it is done; Try again cuts a missing one anew.
 `actions/sidemarkConvert.ts` changes a sidemark without a link between "?", comment and image
 (`domain/penEditModel.ts` `convertSidemarkEntry`): the entry first, then the sign
 (`supernote/penEditElements.ts` `replaceSnippetSign`), set back if the sign can't change.

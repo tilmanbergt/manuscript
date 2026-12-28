@@ -12,6 +12,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Changed
 
+- Text in brackets whose full picture isn't ready yet says so in the Review: "Full picture is being prepared" with Check again; the picture takes the drawing's place by itself once it is done. When it couldn't be made, Try again makes it anew.
 - Insertion or Replacement says what went wrong when the lasso holds too much. With a textbox in the lasso the button now works and a card says "Lasso only your new handwriting"; before, it was grey without a word. When the lasso seems to hold the mark along with the new words, nothing is tagged and the card says so; before, the text was tagged with a "?" and its mark couldn't be found any more.
 - Settings has one Layout tab for headings and pages: a table with each level's text size, NOTE title and new page, then margins, font and Clean up layout. The Structure tab is gone; your settings stay as they are.
 - The contents in the Review fill the whole panel instead of 12 lines at a time; ‹ › turn to the rest.
@@ -20,6 +21,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Fixed
 
+- Long handwriting without its full picture is readable in the Review; before, its letters were drawn as a few straight lines.
 - NOTE titles after Clean up layout: it now puts them right on every page of the note, also on pages it didn't lay out (switch it off in Settings → Layout → Clean up layout). A page whose titles can't be written no longer stops the pages after it, and Manuscript names the page; before, both went unnoticed.
 - A small stray mark away from the text (a dot, a slip of the pen) no longer blocks a level change as "handwriting outside textboxes": it stays where it is, and Manuscript says so. Written words, shapes and pictures still do.
 - Join and Split (lasso panel) keep what Manuscript knows about a textbox: its status, its place in a linked file and its heading. The joined textbox stays the first one, and after a split the first part stays the old one. Before, all of it was lost.

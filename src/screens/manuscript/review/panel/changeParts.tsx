@@ -52,7 +52,7 @@ export function PenText({
 
   return (
     <View style={styles.pen}>
-      <Handwriting view={pen.view} editing={editing} />
+      <Handwriting key={pen.view.id} view={pen.view} editing={editing} />
       <Text style={styles.label}>Read as</Text>
       <EditableText
         text={pen.text}
