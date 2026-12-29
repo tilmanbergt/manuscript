@@ -8,7 +8,7 @@ import {getTextboxActionPreview, performTextboxAction} from '../../actions/textb
 import {ACTION_ORDER, ACTION_PROGRESS_LABELS, type TextboxActionKind} from '../../domain/textboxActionKinds';
 import type {TextboxActionPreview} from '../../domain/textboxEditPlan';
 import {userMessage, withBackup} from '../../domain/userMessage';
-import type {FrameStatus} from '../../ui/ScreenFrame';
+import type {FrameStatus} from '../../ui/frameStatus';
 import {useBusyAction} from '../../ui/useBusyAction';
 import {logWarn} from '../../utils/log';
 
@@ -21,6 +21,7 @@ export interface TextboxTools {
   applied: boolean;
   action: ScreenAction | null;
   status: FrameStatus | null;
+  progress: string | null;
   select: (action: ScreenAction) => void;
   apply: () => void;
 }
@@ -37,7 +38,7 @@ export function useTextboxTools(): TextboxTools {
   const [loading, setLoading] = useState(true);
   const [applied, setApplied] = useState(false);
   const [action, setAction] = useState<ScreenAction | null>(null);
-  const {busy, status, setStatus, run: runBusy} = useBusyAction({text: 'Reading the lasso selection…'});
+  const {busy, progress, status, setStatus, run: runBusy} = useBusyAction();
 
   useEffect(() => {
     let active = true;
@@ -88,9 +89,9 @@ export function useTextboxTools(): TextboxTools {
     }
     run(action, (message, backupPath) => {
       setApplied(true);
-      setStatus({text: withBackup(message, backupPath)});
+      setStatus({kind: 'notice', text: withBackup(message, backupPath)});
     });
   }, [action, applied, busy, run, setStatus]);
 
-  return {preview, loading, busy, applied, action, status, select, apply};
+  return {preview, loading, busy, applied, action, status, progress: loading ? 'Reading the lasso selection…' : progress, select, apply};
 }

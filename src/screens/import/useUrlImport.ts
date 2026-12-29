@@ -12,7 +12,7 @@ import {
 } from '../../actions/urlImport';
 import {normalizeUrl} from '../../domain/urlImport';
 import {chooseTargetFolder} from '../../supernote/fileSelector';
-import type {FrameStatus} from '../../ui/ScreenFrame';
+import type {FrameStatus} from '../../ui/frameStatus';
 import {logError, logWarn} from '../../utils/log';
 
 export interface UrlImport {
@@ -26,6 +26,7 @@ export interface UrlImport {
   /** The last download failed: the primary button says Try again. */
   failed: boolean;
   status: FrameStatus | null;
+  progress: string | null;
   download: () => void;
   cancel: () => void;
 }
@@ -37,6 +38,7 @@ export function useUrlImport(onDownloaded: (file: Downloaded) => void): UrlImpor
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [status, setStatus] = useState<FrameStatus | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
   const mounted = useRef(true);
 
@@ -86,7 +88,8 @@ export function useUrlImport(onDownloaded: (file: Downloaded) => void): UrlImpor
     controller.current = abort;
     setBusy(true);
     setFailed(false);
-    setStatus({text: `Downloading from ${address.host}…`});
+    setStatus(null);
+    setProgress(`Downloading from ${address.host}…`);
     downloadToFile(url, folder, abort.signal)
       .then(outcome => {
         if (!mounted.current) {
@@ -111,11 +114,12 @@ export function useUrlImport(onDownloaded: (file: Downloaded) => void): UrlImpor
         controller.current = null;
         if (mounted.current) {
           setBusy(false);
+          setProgress(null);
         }
       });
   }, [folder, onDownloaded, url]);
 
   const cancel = useCallback(() => controller.current?.abort(), []);
 
-  return {url, setUrl, recent, forget, folder, chooseFolder, busy, failed, status, download, cancel};
+  return {url, setUrl, recent, forget, folder, chooseFolder, busy, failed, status: status && {...status, onDismiss: () => setStatus(null)}, progress, download, cancel};
 }

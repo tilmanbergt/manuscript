@@ -12,11 +12,13 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Changed
 
+- The row at the bottom has short buttons that always fit: Apply page, Apply all, Next edits, Update file, Go to page 3, Apply. File names and counts are gone from them. Messages stand in a line of their own above the row, only while there is something to say: a result goes by itself after a few seconds or when you turn the page, an error stays until you tap ×. The page's text doesn't move for it. Result messages are shorter, too.
+- "Also update <file>" next to Apply is now a setting in the Files tab, "Update linked files after every change": for all notes, on by default, and it stays as you set it. Before, it was ticked again every time Manuscript opened.
 - Text in brackets whose full picture isn't ready yet says so in the Review: "Full picture is being prepared" with Check again; the picture takes the drawing's place by itself once it is done. When it couldn't be made, Try again makes it anew.
 - Insertion or Replacement says what went wrong when the lasso holds too much. With a textbox in the lasso the button now works and a card says "Lasso only your new handwriting"; before, it was grey without a word. When the lasso seems to hold the mark along with the new words, nothing is tagged and the card says so; before, the text was tagged with a "?" and its mark couldn't be found any more.
 - Changes show at once: after Apply, Drop, a new heading text, level, status or thinking page the Review shows the result straight away and Manuscript writes the note behind it ("Saving…"). You can turn the page and make the next change meanwhile; only the signs of a page being written wait. If the Supernote refuses a change, it and those after it are taken back, the message says so, and Try again makes them again. Close waits until the note is written and then closes by itself; after 20 seconds without an answer it offers Close anyway.
 - Changing a heading, its level or a paragraph's status, cleaning up the layout and making thinking pages are faster: Manuscript reads the note once when it opens, and after a change only the pages it changed instead of the whole note. The check before Apply no longer waits for the rest of the note to be read, and Clean up layout and the import hand the Supernote all textboxes of a page together.
-- The linked text file follows every change Manuscript makes to the text, also headings, levels, Clean up layout and thinking pages, while "Also update" is ticked. Before, only Apply in the Review wrote it.
+- The linked text file follows every change Manuscript makes to the text, also headings, levels, Clean up layout and thinking pages, while "Update linked files after every change" is on (Files tab). Before, only Apply in the Review wrote it.
 - When Manuscript moves text, the new text is on its page before the old one is removed. If the Supernote refuses a step, nothing is lost: the change is taken back, or the message says that some text may be there twice. This now holds for Apply and Drop in the Review and for the import, too.
 - Settings has one Layout tab for headings and pages: a table with each level's text size, NOTE title and new page, then margins, font and Clean up layout. The Structure tab is gone; your settings stay as they are.
 - The contents in the Review fill the whole panel instead of 12 lines at a time; ‹ › turn to the rest.
@@ -25,6 +27,7 @@ All notable changes to Manuscript (formerly Textbox Tools) are listed here, newe
 
 ### Fixed
 
+- The button at the bottom right could be pushed off the screen by a long file name, and messages beside it could not be read.
 - The Review's background reading could stop for good after a change, so that pages kept their "?".
 - When Apply changes a heading's words, the NOTE title over it and the note's table of contents follow.
 - Long handwriting without its full picture is readable in the Review; before, its letters were drawn as a few straight lines.

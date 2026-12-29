@@ -1,12 +1,12 @@
-import {useCallback, useState} from 'react';
+import {useCallback, useMemo, useState} from 'react';
 import {userMessage} from '../domain/userMessage';
 import {logWarn} from '../utils/log';
-import type {FrameStatus} from './ScreenFrame';
+import type {FrameStatus} from './frameStatus';
 
 /**
- * The busy flag and status line of a screen that runs one action at a time: `run` sets busy and the
- * progress text, hands the work a way to report progress, and on failure logs the error and shows
- * `userMessage(error, fallback)` (or `errorText` of it); busy clears either way. `onDone` runs
+ * The busy flag, progress and status line of a screen that runs one action at a time: `run` sets
+ * busy and the progress text and clears the last status, hands the work a way to report progress, and on failure logs the error and shows
+ * `userMessage(error, fallback)` (or `errorText` of it); busy and progress clear either way. `onDone` runs
  * inside, so its own failure is shown the same way.
  */
 export type BusyRun = <T>(
@@ -23,18 +23,23 @@ export type BusyRun = <T>(
   },
 ) => void;
 
-export function useBusyAction(initialStatus: FrameStatus | null = null): {
+export function useBusyAction(): {
   busy: boolean;
+  /** What the running action does right now. */
+  progress: string | null;
+  /** With its ×, which clears it. */
   status: FrameStatus | null;
   setStatus: (status: FrameStatus | null) => void;
   run: BusyRun;
 } {
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<FrameStatus | null>(initialStatus);
-  const run = useCallback<BusyRun>((progress, work, {fallback, log, onDone, errorText}) => {
+  const [status, setStatus] = useState<FrameStatus | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
+  const run = useCallback<BusyRun>((first, work, {fallback, log, onDone, errorText}) => {
     setBusy(true);
-    setStatus({text: progress});
-    work(text => setStatus({text}))
+    setStatus(null);
+    setProgress(first);
+    work(setProgress)
       .then(async result => {
         await onDone?.(result);
       })
@@ -43,7 +48,11 @@ export function useBusyAction(initialStatus: FrameStatus | null = null): {
         const message = userMessage(error, fallback);
         setStatus({kind: 'error', text: errorText ? errorText(message) : message});
       })
-      .finally(() => setBusy(false));
+      .finally(() => {
+        setBusy(false);
+        setProgress(null);
+      });
   }, []);
-  return {busy, status, setStatus, run};
+  const shown = useMemo(() => status && {...status, onDismiss: () => setStatus(null)}, [status]);
+  return {busy, progress, status: shown, setStatus, run};
 }

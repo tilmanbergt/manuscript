@@ -60,7 +60,9 @@ export default function ExportScreen({onClose, onBack, onOpenRules}: Props): Rea
       context={context}
       help={{title: 'Export DOCX', text: EXPORT_HELP}}
       onClose={onClose}
-      status={flow.status ?? {text: 'Saved to the EXPORT folder. The note is not changed.'}}
+      status={flow.status}
+      progress={flow.progress}
+      hint={flow.hint ?? 'Saved to the EXPORT folder. The note is not changed.'}
       primary={{
         label: 'Export DOCX',
         onPress: flow.runExport,

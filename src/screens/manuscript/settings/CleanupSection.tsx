@@ -94,7 +94,7 @@ export default function CleanupSection({outline}: Props): React.JSX.Element {
               ? 'Clean up planned: checking the pages…'
               : outline.check.blockers.length > 0
               ? `Clean up planned, but page ${outline.check.blockers[0].page + 1} ${outline.check.blockers[0].reason}.`
-              : `Clean up planned: ${plural(outline.check.pages.length, 'page')} will be laid out again. ${note ? `${note}. ` : ''}Apply clean up below does it.`}
+              : `Clean up planned: ${plural(outline.check.pages.length, 'page')} will be laid out again. ${note ? `${note}. ` : ''}Apply below does it.`}
           </Text>
           <Row>
             <TextLink label="Cancel clean up" onPress={() => outline.undo(CLEANUP_KEY)} disabled={outline.busy} />

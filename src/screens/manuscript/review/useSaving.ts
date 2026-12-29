@@ -16,7 +16,7 @@ import {createEmptyPreview} from '../../../domain/markerText';
 import type {EditMarkerPreview} from '../../../domain/markerTypes';
 import {withBackup} from '../../../domain/userMessage';
 import type {NoteInfo} from '../../../supernote/noteElements';
-import type {FrameStatus} from '../../../ui/ScreenFrame';
+import {keepError, type FrameStatus} from '../../../ui/frameStatus';
 import type {PageChecks} from '../usePageChecks';
 
 export interface Saving {
@@ -39,7 +39,7 @@ type Options = {
   analyses: Pages;
   shown: Pages;
   setAnalyses: Dispatch<SetStateAction<Pages>>;
-  setStatus: (status: FrameStatus | null) => void;
+  setStatus: Dispatch<SetStateAction<FrameStatus | null>>;
   /** Loading or storing something: no page is read behind it. */
   held: boolean;
   checks: PageChecks;
@@ -94,7 +94,7 @@ export function useSaving(options: Options): Saving {
       problems.current.push(...(problem ? [message] : []));
       return null;
     }
-    const kind = problem || problems.current.length > 0 ? 'error' : 'info';
+    const kind = problem || problems.current.length > 0 ? 'error' : 'result';
     const text = [...problems.current, withBackup(message, backupPath)].filter(Boolean).join(' ');
     problems.current = [];
     return text ? {kind, text} : null;
@@ -142,6 +142,8 @@ export function useSaving(options: Options): Saving {
       return;
     }
     const status = statusOf(event);
+    // Something went wrong before: it stays while the next change is written, until that one has a result.
+    const say = () => setStatus(current => status ?? keepError(current));
     if (event.renumbered || renumbering) {
       setRenumbering(true);
       if (event.kind !== 'shown') {
@@ -152,12 +154,12 @@ export function useSaving(options: Options): Saving {
         void openAgain().finally(() => {
           setPages(NONE);
           setRenumbering(false);
-          setStatus(status);
+          say();
         });
       }
       return;
     }
-    setStatus(status);
+    say();
     // Pages added at the end show at once, and go again when they are taken back.
     const known = shownNow(event.notePath);
     const pageCount = known.whole ? known.pages.size : note.pageCount;

@@ -7,15 +7,18 @@
  * - Body: `flex: 1` and bounded, so paged children (PagedSection, PagedText) can measure the room
  *   they have. Help opens as a layer over the body: HelpOverlay for a text, MarkHelp for the
  *   edit-marker help with its pictures.
- * - Footer: the status line left, the one primary button right. A busy primary keeps its place
- *   and shows its busy label, disabled. A small accessory (a checkbox that belongs to the
- *   primary, e.g. Manuscript's "Also update <file>") can sit right before it.
+ * - Status line: what happened or needs attention, over the lower edge of the body
+ *   (technical-design-bottom-strip.md §3).
+ * - Footer: the screen's navigation left, the one primary button right, at most one second button
+ *   before it. The text between them (progress, else a hint) takes only the room that is left, so
+ *   it never pushes a button away. A busy primary keeps its place and shows its busy label,
+ *   disabled. Labels are short: a verb, no file names (§2 there).
  *
  * - The body sits in an ErrorBoundary: a crash of a screen shows "Something went wrong", Report a
  *   problem and Close instead of an empty card (technical-design-release-readiness.md §4.3).
  *
- * Header and footer have fixed minimum heights, so nothing in the body moves when the status or
- * the button label changes. A change of `screenKey`, the status text or the button label requests an
+ * Header and footer have fixed minimum heights, so nothing in the body moves when a text or a
+ * button label changes. A change of `screenKey`, a text or a button label requests an
  * e-ink refresh: progress arrives without a touch, and e-ink doesn't redraw by itself.
  */
 import React, {useEffect, useState} from 'react';
@@ -23,8 +26,9 @@ import {Pressable, StyleSheet, Text, View} from 'react-native';
 import ErrorBoundary from './ErrorBoundary';
 import HelpOverlay from './HelpOverlay';
 import MarkHelp from './MarkHelp';
+import type {FrameStatus} from './frameStatus';
 import PillButton from './PillButton';
-import TextLink from './TextLink';
+import StatusLine from './StatusLine';
 import {COLORS, FONT, SPACING} from './theme';
 import {requestEinkRefresh} from '../utils/screenRefresh';
 import {fileNameOf} from '../domain/userMessage';
@@ -37,21 +41,9 @@ export interface FrameButton {
   disabled?: boolean;
 }
 
-export interface FramePrimary {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
+export interface FramePrimary extends FrameButton {
   busy?: boolean;
   busyLabel?: string;
-}
-
-export interface FrameStatus {
-  text: string;
-  kind?: 'info' | 'error';
-  /** What can be done about it, as a link after the text ("Try again"). */
-  action?: {label: string; onPress: () => void};
-  /** A × after the text puts the message away. */
-  onDismiss?: () => void;
 }
 
 interface Props {
@@ -71,10 +63,16 @@ interface Props {
   /** Close waits (a text being typed or a question open that must be finished or cancelled first). */
   closeDisabled?: boolean;
   status?: FrameStatus | null;
+  /** Width the status line leaves free at the right, for an open panel. */
+  statusInset?: number;
+  /** What is going on right now, short: "Saving…". */
+  progress?: string | null;
+  /** Shown in the footer while there is no progress: "Nothing changes until you tap Import." */
+  hint?: string | null;
   primary?: FramePrimary;
-  /** Shown right before the primary button. */
-  accessory?: React.ReactNode;
-  /** Shown at the footer's start, before the status (the Review's ‹ Page › ‹ Edits ›). */
+  /** An outlined button right before the primary one. */
+  secondary?: FrameButton;
+  /** Shown at the footer's start (the Review's ‹ Page › ‹ Edits ›). */
   footerStart?: React.ReactNode;
   screenKey?: string;
   children: React.ReactNode;
@@ -89,8 +87,11 @@ export default function ScreenFrame({
   onClose,
   closeDisabled = false,
   status,
+  statusInset,
+  progress,
+  hint,
   primary,
-  accessory,
+  secondary,
   footerStart,
   screenKey,
   children,
@@ -108,11 +109,12 @@ export default function ScreenFrame({
     }
   };
 
-  // Status and button changes during a long run come without a touch, so they ask for a redraw.
+  const footerText = progress ?? hint ?? '';
+  // Text and button changes during a long run come without a touch, so they ask for a redraw.
   const primaryLabel = primary ? (primary.busy ? primary.busyLabel ?? primary.label : primary.label) : '';
   useEffect(() => {
     requestEinkRefresh();
-  }, [screenKey, helpOpen, status?.text, primaryLabel]);
+  }, [screenKey, helpOpen, status?.text, footerText, primaryLabel, secondary?.label]);
 
   return (
     <View style={styles.screen}>
@@ -146,6 +148,7 @@ export default function ScreenFrame({
         <ErrorBoundary onReport={reportCrash} onClose={onClose}>
           {children}
         </ErrorBoundary>
+        {status ? <StatusLine status={status} inset={statusInset} /> : null}
         {help && helpOpen && 'marks' in help && (
           <MarkHelp
             title={help.title}
@@ -167,23 +170,15 @@ export default function ScreenFrame({
       </View>
       <View style={styles.footer}>
         {footerStart}
-        <Text
-          style={[styles.status, status?.kind === 'error' && styles.statusError]}
-          numberOfLines={2}
-          accessibilityLiveRegion="polite">
-          {status?.text ?? ''}
+        <Text style={styles.footerText} numberOfLines={2} accessibilityLiveRegion="polite">
+          {footerText}
         </Text>
-        {status?.action ? <TextLink label={status.action.label} onPress={status.action.onPress} /> : null}
-        {status?.onDismiss ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Dismiss the message" onPress={status.onDismiss} style={styles.dismiss}>
-            <Text style={styles.dismissText}>×</Text>
-          </Pressable>
-        ) : null}
-        {accessory}
+        {secondary ? <PillButton {...secondary} /> : null}
         {primary && (
           <PillButton
             primary
-            label={primary.busy ? primary.busyLabel ?? primary.label : primary.label}
+            label={primaryLabel}
+            accessibilityLabel={primary.busy ? undefined : primary.accessibilityLabel}
             disabled={primary.disabled || primary.busy}
             onPress={primary.onPress}
           />
@@ -248,23 +243,10 @@ const styles = StyleSheet.create({
     borderTopColor: COLORS.accent,
     gap: SPACING.base,
   },
-  status: {
+  footerText: {
     flex: 1,
+    minWidth: 0,
     fontSize: FONT.small,
     color: COLORS.muted,
-  },
-  dismiss: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dismissText: {
-    fontSize: FONT.large,
-    color: COLORS.text,
-  },
-  statusError: {
-    color: COLORS.text,
-    fontWeight: '700',
   },
 });

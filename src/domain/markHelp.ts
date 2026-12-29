@@ -222,11 +222,11 @@ export const REVIEW_HELP: HelpBlock[] = [
   },
   {
     title: 'Apply',
-    text: 'Apply page n applies the ready changes of the page shown (Apply All Edits: of every page read); with Create a backup before changes on (Settings → Export), a backup of the pages is written first. Tagged text still being recognized stays on the page for another pass. Used marks, numbers and tagged handwriting are removed.',
+    text: 'Apply page applies the ready changes of the page shown (Apply all: of every page read); with nothing ready on the page, Next edits goes to the next page that has some; with Create a backup before changes on (Settings → Export), a backup of the pages is written first. Tagged text still being recognized stays on the page for another pass. Used marks, numbers and tagged handwriting are removed. What was done stands in a line above the buttons for a few seconds; when something went wrong, it stays until you tap ×.',
   },
   {
     title: 'Linked text files',
-    text: 'A note imported with "Link to file" names its file (or "3 files") in the header; each file starts with its name as a title. Apply also updates the files that changed ("Also update …", untick it for one Apply). With no marks waiting but the note changed - typed in a textbox, joined, moved - the button is "Update …". A file changed outside since the last write is not overwritten: Files → Save as copy. Deleting a framed "kept as is" block asks before it leaves the file.',
+    text: 'A note imported with "Link to file" names its file (or "3 files") in the header; each file starts with its name as a title. The files follow every change Manuscript makes, unless “Update linked files after every change” is off in the Files tab (for all notes). With no marks waiting but the note changed - typed in a textbox, joined, moved - the button is Update file. A file changed outside since the last write is not overwritten: Files → Save as copy. Deleting a framed "kept as is" block asks before it leaves the file.',
   },
   {
     title: 'Paragraphs and contents',

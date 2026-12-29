@@ -21,7 +21,7 @@ import {fileNameOf, userMessage} from '../../domain/userMessage';
 import {exportScannedDocx, MAX_EXPORT_ITEM_COUNT} from '../../storage/docxExport';
 import {getSettings, updateSettings} from '../../storage/settingsFile';
 import {refreshExportNoteContext, type ExportNoteContext} from '../../supernote/noteElements';
-import type {FrameStatus} from '../../ui/ScreenFrame';
+import type {FrameStatus} from '../../ui/frameStatus';
 import {useBusyAction} from '../../ui/useBusyAction';
 import {logWarn} from '../../utils/log';
 
@@ -40,6 +40,9 @@ export interface ExportScan {
   summary: string;
   busy: boolean;
   status: FrameStatus | null;
+  progress: string | null;
+  /** What is left out or too much, when something is. */
+  hint: string | null;
   setScope: (scope: ExportScope) => void;
   setIncludeComments: (value: boolean) => void;
   setRange: (start: number, end: number) => void;
@@ -56,7 +59,7 @@ export function useExportScan(): ExportScan {
   const [scan, setScan] = useState<ScanSummary | null>(null);
   const [scanning, setScanning] = useState(true);
   const [scanError, setScanError] = useState<string | null>(null);
-  const {busy, status, setStatus, run: runBusy} = useBusyAction();
+  const {busy, progress, status, setStatus, run: runBusy} = useBusyAction();
   const runRef = useRef(0);
 
   const remember = useCallback((next: Partial<typeof saved>) => {
@@ -147,16 +150,15 @@ export function useExportScan(): ExportScan {
     return parts.length > 0 ? `Will export ${parts.join(' · ')}` : 'Nothing to export';
   }, [includeComments, scan]);
 
-  // The status line names what is left out or too much - only when it applies.
-  const hint = useMemo<FrameStatus | null>(() => {
+  const hint = useMemo(() => {
     if (!scan) {
       return null;
     }
     if (included.length > MAX_EXPORT_ITEM_COUNT) {
-      return {kind: 'error', text: `More than ${MAX_EXPORT_ITEM_COUNT} textboxes: choose fewer pages.`};
+      return `More than ${MAX_EXPORT_ITEM_COUNT} textboxes: choose fewer pages.`;
     }
     const excluded = summarizeExcludedStyles(scan, includeComments).reduce((sum, item) => sum + item.count, 0);
-    return excluded > 0 ? {text: `${plural(excluded, 'textbox', 'textboxes')} not exported (meta, comments or other styles).`} : null;
+    return excluded > 0 ? `${plural(excluded, 'textbox', 'textboxes')} not exported (meta, comments or other styles).` : null;
   }, [includeComments, included.length, scan]);
 
   const runExport = useCallback(() => {
@@ -167,7 +169,7 @@ export function useExportScan(): ExportScan {
       fallback: 'The export failed.',
       log: ['Export', 'export failed'],
       onDone: result =>
-        setStatus({text: `Exported ${plural(result.exportedItemCount, 'textbox', 'textboxes')} to EXPORT: ${fileNameOf(result.exportPath)}`}),
+        setStatus({kind: 'notice', text: `Exported ${plural(result.exportedItemCount, 'textbox', 'textboxes')} to EXPORT: ${fileNameOf(result.exportPath)}`}),
     });
   }, [busy, includeComments, runBusy, scan, setStatus]);
 
@@ -183,7 +185,9 @@ export function useExportScan(): ExportScan {
     included,
     summary,
     busy,
-    status: status ?? hint,
+    status,
+    progress,
+    hint,
     setScope,
     setIncludeComments,
     setRange,

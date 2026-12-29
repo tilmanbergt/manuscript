@@ -3,7 +3,7 @@
  * Clear. Write Diagnostic Data writes their summary (technical-design-release-readiness.md §4).
  */
 import {useCallback, useState} from 'react';
-import type {FrameStatus} from '../../ui/ScreenFrame';
+import type {FrameStatus} from '../../ui/frameStatus';
 import {clearPerf, perfSummaryLine} from '../../utils/perf';
 
 export interface TimingsExport {
@@ -21,7 +21,7 @@ export function useTimingsExport(setStatus: (status: FrameStatus | null) => void
   const clear = useCallback(() => {
     clearPerf();
     update();
-    setStatus({text: 'Timings cleared.'});
+    setStatus({kind: 'result', text: 'Timings cleared.'});
   }, [setStatus, update]);
 
   return {summary, clear, update};

@@ -20,7 +20,7 @@ import type {ToDecideItem} from '../../../domain/marks/toDecide';
 import type {SidemarkKind} from '../../../domain/penEditModel';
 import {userMessage} from '../../../domain/userMessage';
 import {rememberIgnored} from '../../../storage/ignoredMarks';
-import type {FrameStatus} from '../../../ui/ScreenFrame';
+import type {FrameStatus} from '../../../ui/frameStatus';
 import type {ReviewOptions} from './useReviewOptions';
 import {logWarn} from '../../../utils/log';
 

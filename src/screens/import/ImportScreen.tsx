@@ -87,9 +87,10 @@ export default function ImportScreen({onClose, onBack, wholeFolder = false, onOp
     : undefined;
 
   const primary = imported
-    ? {label: 'Back to Manuscript', onPress: back}
+    ? {label: 'Done', accessibilityLabel: 'Back to Manuscript', onPress: back}
     : {
-        label: adding ? 'Add' : whole ? `Import ${plural(flow.folderImport?.names.length ?? 0, 'file')}` : 'Import',
+        label: adding ? 'Add' : 'Import',
+        accessibilityLabel: whole ? `Import ${plural(flow.folderImport?.names.length ?? 0, 'file')}` : undefined,
         onPress: flow.runImport,
         disabled: !preview || flow.previewing,
         busy,
@@ -107,7 +108,9 @@ export default function ImportScreen({onClose, onBack, wholeFolder = false, onOp
       context={context}
       help={{title: 'Import text file', text: IMPORT_HELP}}
       onClose={onClose}
-      status={flow.status ?? (imported ? null : {text: 'Nothing changes until you tap Import.'})}
+      status={flow.status}
+      progress={flow.progress}
+      hint={imported ? null : `Nothing changes until you tap ${adding ? 'Add' : 'Import'}.`}
       primary={primary}
       screenKey={`import-${pageIndex}`}>
       <View style={styles.columns}>

@@ -43,7 +43,7 @@ import type {SidemarkKind} from '../../domain/penEditModel';
 import {userMessage} from '../../domain/userMessage';
 import {updateSettings} from '../../storage/settingsFile';
 import {readNoteInfo, type NoteInfo} from '../../supernote/noteElements';
-import type {FrameStatus} from '../../ui/ScreenFrame';
+import {keepError, type FrameStatus} from '../../ui/frameStatus';
 import {perfEvent, startTiming, timed} from '../../utils/perf';
 import {usePageChecks, type CheckMode} from './usePageChecks';
 import {usePenEdits} from './review/usePenEdits';
@@ -113,6 +113,10 @@ export interface ManuscriptReview {
   loading: boolean;
   busy: boolean;
   status: FrameStatus | null;
+  /** Puts the message in `status` away. */
+  clearStatus: () => void;
+  /** What is read or written right now. */
+  progress: string | null;
   calibration: EditMarkerCalibration;
   changeCalibration: (next: Partial<EditMarkerCalibration>) => void;
   resetCalibration: () => void;
@@ -141,7 +145,8 @@ export function useManuscriptReview(): ManuscriptReview {
   const [analyses, setAnalyses] = useState<Record<number, PageReview>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<FrameStatus | null>({text: 'Reading the page…'});
+  const [status, setStatus] = useState<FrameStatus | null>(null);
+  const [progress, setProgress] = useState<string | null>('Reading the page…');
   const [calibration, setCalibration] = useState<EditMarkerCalibration>(getEditMarkerCalibration);
   const noteRef = useRef<NoteInfo | null>(null);
   // Pages checked after a write of the card's own, or with new paragraphs placed from the index:
@@ -178,13 +183,15 @@ export function useManuscriptReview(): ManuscriptReview {
         return;
       }
       setLoading(true);
+      if (!keepStatus) {
+        setStatus(keepError);
+      }
       let done = () => undefined as void;
       reading.current = new Promise(resolve => (done = resolve));
-      let failed = 0;
       for (const page of pages) {
         setAnalyses(current => ({...current, [page]: {state: 'reading'}}));
         if (!keepStatus) {
-          setStatus({text: pages.length > 1 ? `Reading page ${page + 1}…` : 'Reading the page…'});
+          setProgress(pages.length > 1 ? `Reading page ${page + 1}…` : 'Reading the page…');
         }
         try {
           const {preview, reused} = await readMarkerPage(info.notePath, page, {reuse});
@@ -196,16 +203,14 @@ export function useManuscriptReview(): ManuscriptReview {
           setAnalyses(current => ({...current, [page]: {state: 'read', preview}}));
           takeStates(preview.base?.penStates ?? {});
         } catch (error) {
-          failed += 1;
           logWarn('Manuscript', 'page not read', page, error);
           const message = userMessage(error, `Could not read page ${page + 1}.`);
           setAnalyses(current => ({...current, [page]: {state: 'failed', message}}));
-          setStatus({kind: 'error', text: message});
+          // The page's own place says so too, for as long as it holds.
+          setStatus({kind: 'notice', text: message});
         }
       }
-      if (!keepStatus && failed === 0) {
-        setStatus(null);
-      }
+      setProgress(null);
       setLoading(false);
       done();
     },
@@ -272,7 +277,7 @@ export function useManuscriptReview(): ManuscriptReview {
           await read([foreground]);
         } else {
           setLoading(false);
-          setStatus(null);
+          setProgress(null);
         }
         endFirstList({fromCache: foreground === null, patched: patched.length});
         log.firstListMs = Date.now() - openStart;
@@ -287,6 +292,7 @@ export function useManuscriptReview(): ManuscriptReview {
       .catch(error => {
         logWarn('Manuscript', 'note not read', error);
         setLoading(false);
+        setProgress(null);
         setStatus({kind: 'error', text: userMessage(error, 'Could not read this note.')});
       })
       .finally(release);
@@ -333,7 +339,7 @@ export function useManuscriptReview(): ManuscriptReview {
     setAnalyses(current => ({...current, [page]: {state: 'read', preview}}));
     const quiet = quietChecks.current.delete(page);
     if (mode === 'check' && !quiet && listChanged(before, preview)) {
-      setStatus({text: `Page ${page + 1} changed since it was read: its list is updated.`});
+      setStatus({kind: 'result', text: `Page ${page + 1} changed since it was read: its list is updated.`});
     }
   };
 
@@ -466,10 +472,6 @@ export function useManuscriptReview(): ManuscriptReview {
     [notePathNow],
   );
 
-  // Status: the font warning of a page read, unless something else is said.
-  const shownStatus =
-    status ?? (saving.pending > 0 || saving.renumbering ? {text: savingText(saving.pending)} : null) ?? (view.fontWarning ? {text: view.fontWarning} : null);
-
   const {nudgePlain} = options;
   const nudgePen = pen.nudge;
   const nudge = useCallback(
@@ -585,7 +587,9 @@ export function useManuscriptReview(): ManuscriptReview {
     loading,
     busy: busy || saving.renumbering,
     saving: saving.pages,
-    status: shownStatus,
+    status,
+    clearStatus: useCallback(() => setStatus(null), []),
+    progress: progress ?? (saving.pending > 0 || saving.renumbering ? savingText(saving.pending) : null),
     calibration,
     changeCalibration,
     resetCalibration,
@@ -599,5 +603,5 @@ export function useManuscriptReview(): ManuscriptReview {
   };
 }
 
-/** What the status line says while changes are written. */
+/** What the bottom row says while changes are written. */
 const savingText = (pending: number): string => (pending > 1 ? `Saving ${pending} changes…` : 'Saving…');

@@ -12,6 +12,8 @@ jest.mock('../../src/actions/linkedFiles', () => ({
   writeLinkedFiles: () => mockWrite(),
 }));
 
+import {DEFAULT_PLUGIN_SETTINGS} from '../../src/domain/settingsModel';
+import {getSettings, updateSettings} from '../../src/storage/settingsFile';
 import {useLinkedFiles, type LinkedFiles} from '../../src/screens/manuscript/useLinkedFiles';
 
 const INFO = {notePath: '/n.note', pageCount: 2, currentPage: 0} as never;
@@ -30,9 +32,15 @@ async function mount(): Promise<{current: () => LinkedFiles}> {
 
 /** Every change of the note's text ends in `follow` (technical-design-note-model.md, R9). */
 describe('the linked file after a change of the note', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    // The settings file is written after a pause: never here.
+    jest.useFakeTimers();
+    jest.clearAllMocks();
+    updateSettings(() => DEFAULT_PLUGIN_SETTINGS);
+  });
+  afterEach(() => jest.useRealTimers());
 
-  it('is written while "Also update" is on, and only compared when it is off', async () => {
+  it('is written while the setting is on, and only compared when it is off', async () => {
     mockLinked = {files: [], folder: null};
     const hook = await mount();
     await act(async () => hook.current().follow());
@@ -43,6 +51,18 @@ describe('the linked file after a change of the note', () => {
     await act(async () => hook.current().follow());
     expect(mockWrite).toHaveBeenCalledTimes(1);
     expect(mockRead).toHaveBeenCalledTimes(1);
+  });
+
+  it('is still left alone when the card opens again with the setting off', async () => {
+    mockLinked = {files: [], folder: null};
+    const before = await mount();
+    expect(before.current().alsoUpdate).toBe(true);
+    await act(async () => before.current().setAlsoUpdate(false));
+    expect(getSettings().linkedFiles.alsoUpdate).toBe(false);
+    const after = await mount();
+    expect(after.current().alsoUpdate).toBe(false);
+    await act(async () => after.current().follow());
+    expect(mockWrite).not.toHaveBeenCalled();
   });
 
   it('is written once more for changes made while it was being written', async () => {

@@ -62,6 +62,8 @@ interface Props {
   focusPenEditId: string | null;
   /** True while a text is being corrected or Drop asks: Apply waits. */
   onBlockedChange: (blocked: boolean) => void;
+  /** The open panel's width, 0 without one: the status line leaves it free. */
+  onPanelWidth: (width: number) => void;
   /** Close the card and show a page of the note in NOTE. */
   onGoToPage: (page: number) => void;
   /** The note's outline: a paragraph's status and level, the contents. */
@@ -76,6 +78,7 @@ export default function ReviewTab({
   onClose,
   focusPenEditId,
   onBlockedChange,
+  onPanelWidth,
   onGoToPage,
   outline,
   thinking,
@@ -458,6 +461,7 @@ export default function ReviewTab({
   const renderPanel = (frame: PageFrame) =>
     side ? (
       <HandwritingZoomArea panelX={frame.panelX} panelWidth={frame.panelWidth}>
+        <PanelRoom width={frame.panelWidth} onWidth={onPanelWidth} />
         <View style={[styles.panel, {left: frame.panelX, width: frame.panelWidth}]}>
           <View style={styles.panelBody}>{side}</View>
           <View style={styles.panelFoot}>
@@ -575,6 +579,15 @@ function penStatusOf(state: PenTextState | undefined): PenDetail['status'] {
     return 'recognizing';
   }
   return state.status === 'done' ? 'ready' : state.status;
+}
+
+/** Says how wide the panel is while it is open. */
+function PanelRoom({width, onWidth}: {width: number; onWidth: (width: number) => void}): null {
+  useEffect(() => {
+    onWidth(width);
+    return () => onWidth(0);
+  }, [onWidth, width]);
+  return null;
 }
 
 const styles = StyleSheet.create({

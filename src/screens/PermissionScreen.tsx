@@ -19,7 +19,7 @@ interface Props {
 }
 
 export default function PermissionScreen({onAsk, onGranted, onClose}: Props): React.JSX.Element {
-  const {busy, status, setStatus, run} = useBusyAction();
+  const {busy, progress, status, setStatus, run} = useBusyAction();
   const askAgain = () =>
     run('Waiting for your answer…', onAsk, {
       fallback: STILL_MISSING,
@@ -31,6 +31,7 @@ export default function PermissionScreen({onAsk, onGranted, onClose}: Props): Re
       title="Manuscript"
       onClose={onClose}
       status={status}
+      progress={progress}
       primary={{label: 'Ask again', busy, busyLabel: 'Asking…', onPress: askAgain}}>
       <View style={styles.body}>
         <Text style={styles.lead}>Manuscript needs access to your files.</Text>

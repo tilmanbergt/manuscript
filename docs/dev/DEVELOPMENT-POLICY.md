@@ -126,13 +126,15 @@ The architecture as built is described in `design-overview.md`. These rules are 
 
 - **Target:** the Supernote NOTE app, developed and tested on the A5 X. Grayscale only: color never carries meaning.
 - **No scrolling.** Every screen is a bounded flex column in `src/ui/ScreenFrame.tsx` (header,
-  body, footer with the status line and one primary button). Long lists page with
+  body with the status line over its lower edge, footer with progress and one primary button). Long lists page with
   `ui/PagedSection.tsx`, long text with `ui/PagedText.tsx`; arrows show only when there is more.
   ESLint forbids `ScrollView`, `FlatList` and `SectionList`. Styles come from `ui/theme.ts`;
   meaning is carried by weight, underline and strikethrough, never by colour.
-- **Destructive actions** go through a review screen whose primary button names the change
-  ("Apply 4 changes", "Apply Join Text Boxes"); the result message names the backup file when one was written. A review
+- **Destructive actions** go through a review screen that shows the change; its primary button is the verb
+  ("Apply page", "Apply"), and the result message says what was done and names the backup file when one was written. A review
   screen stays open after the change with the result, its primary button turning into Close.
+- **Footer buttons** have at most 14 characters, no file names, and no numbers except a page to go
+  to; the details are in the accessibility label and in the status line (`domain/footerButtons.ts`).
 - **Labels** are short, English and the same everywhere (toolbar button, dialog title, status
   text). `src/domain/textboxActionKinds.ts` holds one label and one progress text per action kind.
 - **Logging:** log lines start with the module in brackets, e.g. `[EditMarkerActions] stage`.

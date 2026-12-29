@@ -42,6 +42,8 @@ function fakeOutline(lines: string[], plan: PlannedChange[] = [], check: Outline
     loading: false,
     busy: false,
     status: null,
+    clearStatus: jest.fn(),
+    progress: null,
     selectedKey: null,
     select: jest.fn(),
     load: jest.fn(),

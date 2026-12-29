@@ -37,7 +37,9 @@ export default function UrlImportScreen({onBack, onClose, onDownloaded}: Props):
       back={{label: 'Manuscript', onPress: onBack}}
       help={{title: 'Import from URL', text: URL_IMPORT_HELP}}
       onClose={onClose}
-      status={flow.status ?? {text: 'Uses the network once: one download of this address.'}}
+      status={flow.status}
+      progress={flow.progress}
+      hint="Uses the network once: one download of this address."
       primary={primary}
       screenKey="url-import">
       <View style={styles.columns}>

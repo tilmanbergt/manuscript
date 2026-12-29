@@ -11,6 +11,7 @@ import type {LinkedFile} from '../../../actions/linkedFiles';
 import {FILE_STATE_GLYPH, FILE_STATE_LABEL} from '../../../domain/fileState';
 import {plural} from '../../../domain/plural';
 import {sourceFileName, sourceFolder} from '../../../domain/sourceRecord';
+import Checkbox from '../../../ui/Checkbox';
 import PillButton from '../../../ui/PillButton';
 import TextChoices from '../../../ui/TextChoices';
 import PagedSection from '../../../ui/PagedSection';
@@ -59,6 +60,8 @@ export default function FilesSection({source}: {source: LinkedFiles}): React.JSX
       {orphans > 0 && (
         <Text style={styles.hint}>⚠ {plural(orphans, 'textbox', 'textboxes')} before the first file title belong to no linked file.</Text>
       )}
+      <Checkbox label="Update linked files after every change" checked={source.alsoUpdate} disabled={source.busy} onChange={source.setAlsoUpdate} />
+      <Text style={styles.hint}>For all notes. Off: the button Update file writes them.</Text>
       {source.note?.folder && <FolderPart source={source} />}
       {chosen && <FileDetails source={source} file={chosen} />}
     </View>
@@ -72,7 +75,7 @@ function names(list: string[]): string {
 
 const INDEX_LINE: Record<string, string> = {
   inSync: 'index.txt follows the note.',
-  stale: 'index.txt is written at the next Update.',
+  stale: 'index.txt is written at the next Update file.',
   changedOutside: 'index.txt was changed in Obsidian; it is only overwritten on request.',
 };
 

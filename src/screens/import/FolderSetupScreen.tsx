@@ -13,7 +13,8 @@ import {startOrder} from '../../domain/noteLinks';
 import {plural} from '../../domain/plural';
 import Checkbox from '../../ui/Checkbox';
 import PagedSection from '../../ui/PagedSection';
-import ScreenFrame, {type FrameStatus} from '../../ui/ScreenFrame';
+import type {FrameStatus} from '../../ui/frameStatus';
+import ScreenFrame from '../../ui/ScreenFrame';
 import TextChoices from '../../ui/TextChoices';
 import {COLORS, FONT, LINE_HEIGHT, SPACING} from '../../ui/theme';
 import type {FolderSetup} from './useTextImport';
@@ -48,7 +49,8 @@ export default function FolderSetupScreen({folder, setup, onChange, status, onBa
       context={`${chosen} of ${plural(files.length, 'file')}`}
       back={{label: 'Import', onPress: onBack}}
       onClose={onClose}
-      status={status ?? {text: 'The note is bound to this folder: its new files can be added later.'}}
+      status={status}
+      hint="The note is bound to this folder: its new files can be added later."
       primary={{label: 'Done', onPress: onBack}}
       screenKey="import-folder">
       <View style={styles.body}>

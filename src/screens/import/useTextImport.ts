@@ -20,7 +20,7 @@ import {userMessage} from '../../domain/userMessage';
 import {getSettings, updateSettings} from '../../storage/settingsFile';
 import {chooseImportFile} from '../../supernote/fileSelector';
 import {readNoteInfo} from '../../supernote/noteElements';
-import type {FrameStatus} from '../../ui/ScreenFrame';
+import type {FrameStatus} from '../../ui/frameStatus';
 import {useBusyAction} from '../../ui/useBusyAction';
 import {logWarn} from '../../utils/log';
 
@@ -34,6 +34,7 @@ export interface TextImport {
   busy: boolean;
   imported: boolean;
   status: FrameStatus | null;
+  progress: string | null;
   change: (next: TextboxImportSettings) => void;
   chooseFile: () => void;
   runImport: () => void;
@@ -63,7 +64,7 @@ export function useTextImport(initialWholeFolder = false): TextImport {
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [imported, setImported] = useState(false);
-  const {busy, status, setStatus, run: runBusy} = useBusyAction();
+  const {busy, progress, status, setStatus, run: runBusy} = useBusyAction();
   const runRef = useRef(0);
   const [wholeFolder, setWholeFolder] = useState(initialWholeFolder);
   const [folder, setFolder] = useState<ImportFolder | null>(null);
@@ -181,7 +182,7 @@ export function useTextImport(initialWholeFolder = false): TextImport {
       log: ['TextImport', 'import failed'],
       onDone: result => {
         setImported(true);
-        setStatus({text: result.message});
+        setStatus({kind: 'notice', text: result.message});
       },
     });
   }, [busy, folderImport, preview, runBusy, setStatus, settings]);
@@ -194,6 +195,7 @@ export function useTextImport(initialWholeFolder = false): TextImport {
     busy,
     imported,
     status,
+    progress,
     change,
     chooseFile,
     runImport,

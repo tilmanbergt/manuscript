@@ -49,9 +49,8 @@ export function marksChange(plans: EditMarkerApplyPlan[], leftForLater = 0): Not
 
 function appliedMessage(plans: EditMarkerApplyPlan[], moved: number, leftForLater: number): string {
   const changes = plans.reduce((sum, plan) => sum + plan.changes.length, 0);
-  const marks = plans.reduce((sum, plan) => sum + plan.recognizedMarkerNums.length, 0);
   const where = plans.length > 1 ? ` on ${plural(plans.length, 'page')}` : '';
-  const left = leftForLater > 0 ? ` ${plural(leftForLater, 'pen edit')} left for later.` : '';
-  const movedNote = moved > 0 ? ` Moved ${plural(moved, 'paragraph')} below down to make room.` : '';
-  return `Applied ${plural(changes, 'change')}${where} and removed ${plural(marks, 'marker')}.${left}${movedNote}`;
+  const left = leftForLater > 0 ? ` ${leftForLater} left for later.` : '';
+  const movedNote = moved > 0 ? ` ${plural(moved, 'paragraph')} moved down.` : '';
+  return `${plural(changes, 'change')} applied${where}.${left}${movedNote}`;
 }

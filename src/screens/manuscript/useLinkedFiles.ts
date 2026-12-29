@@ -1,7 +1,7 @@
 /**
  * The Manuscript card's linked files (technical-design-linked-files.md §3): which files the note's
  * dividers and tags point to and how each stands, read in the background once the current page is
- * shown; "Also update changed files" (on every time the card opens, not remembered); the write
+ * shown; whether they follow every change (a setting, technical-design-bottom-strip.md §4); the write
  * after an Apply or from "Update"; the question before protected blocks leave their files; and
  * what the Files tab offers per file (Save as copy, Save to EXPORT, Unlink) and for the note (Restore titles).
  */
@@ -26,9 +26,10 @@ import {inOrder, whenWritten} from '../../actions/note/changeNote';
 import {addLinkedFiles} from '../../actions/textImport';
 import {userMessage} from '../../domain/userMessage';
 import type {NoteInfo} from '../../supernote/noteElements';
-import type {FrameStatus} from '../../ui/ScreenFrame';
+import type {FrameStatus} from '../../ui/frameStatus';
 import {useBusyAction} from '../../ui/useBusyAction';
 import {restoreTitles as restoreNoteTitles} from '../../actions/ownElements';
+import {getSettings, updateSettings} from '../../storage/settingsFile';
 import {logWarn} from '../../utils/log';
 
 export interface LinkedFiles {
@@ -43,9 +44,12 @@ export interface LinkedFiles {
   finding: boolean;
   busy: boolean;
   status: FrameStatus | null;
+  /** Puts the message in `status` away. */
+  clearStatus: () => void;
+  progress: string | null;
   /** The warnings of the last write (or the dry run until then). */
   warnings: string[];
-  /** "Also update changed files" next to Apply. */
+  /** The setting: the files are written after every change of the note's text, in all notes. */
   alsoUpdate: boolean;
   setAlsoUpdate: (on: boolean) => void;
   /** Protected blocks deleted on the page, waiting for Remove / Keep before the write. */
@@ -56,7 +60,7 @@ export interface LinkedFiles {
   refind: () => void;
   /** Writes every file that changed here. */
   write: () => void;
-  /** Every change of the note's text by the card ends here: the files follow it, unless "Also update" is off. */
+  /** Every change of the note's text by the card ends here: the files follow it, unless `alsoUpdate` is off. */
   follow: () => void;
   /** When the files have followed every change so far. */
   whenFollowed: () => Promise<void>;
@@ -78,6 +82,9 @@ export interface LinkedFiles {
  */
 export type Question = {kind: 'moves'; moves: PendingMove[]} | {kind: 'protected'; pending: PendingRemoval[]};
 
+/** What a step says when it is done; a text alone is a result. */
+type Said = Pick<FrameStatus, 'kind' | 'text'>;
+
 type Answers = {protectedAnswer?: 'remove' | 'keep'; movesAnswer?: 'move' | 'keep'};
 
 function dryRunWarnings(note: LinkedNote | null): string[] {
@@ -92,9 +99,9 @@ function dryRunWarnings(note: LinkedNote | null): string[] {
 export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFiles {
   const [note, setNote] = useState<LinkedNote | null>(null);
   const [finding, setFinding] = useState(false);
-  const {busy, status, setStatus, run: runBusy} = useBusyAction();
+  const {busy, progress, status, setStatus, run: runBusy} = useBusyAction();
   const [warnings, setWarnings] = useState<string[]>([]);
-  const [alsoUpdate, setAlsoUpdate] = useState(true);
+  const [alsoUpdate, setAlsoUpdateState] = useState(() => getSettings().linkedFiles.alsoUpdate);
   const [confirm, setConfirm] = useState<Question | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
   const [added, setAdded] = useState(false);
@@ -138,16 +145,16 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
 
   /** Runs a step that changes files or the note, then reads the note again. */
   const step = useCallback(
-    (label: string, work: () => Promise<string | null>, failure: string) => {
+    (label: string, work: () => Promise<Said | string | null>, failure: string) => {
       if (busy) {
         return;
       }
       runBusy(label, () => inOrder(work), {
         fallback: failure,
         log: ['SourceLink', 'step failed'],
-        onDone: async text => {
-          if (text !== null) {
-            setStatus({text});
+        onDone: async said => {
+          if (said !== null) {
+            setStatus(typeof said === 'string' ? {kind: 'result', text: said} : said);
           }
           await find();
         },
@@ -176,18 +183,23 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
             setConfirm(
               result.moves.length > 0 ? {kind: 'moves', moves: result.moves} : {kind: 'protected', pending: result.pending},
             );
-            return writeResultText(result);
+            return {kind: 'notice', text: writeResultText(result)};
           }
           setConfirm(null);
           setAnswers({});
           setWarnings(result.warnings);
-          return writeResultText(result);
+          return {kind: result.skipped.length > 0 || result.warnings.length > 0 ? 'notice' : 'result', text: writeResultText(result)};
         },
         'The text files could not be written.',
       );
     },
     [info, note, step],
   );
+
+  const setAlsoUpdate = useCallback((on: boolean) => {
+    updateSettings(settings => ({...settings, linkedFiles: {...settings.linkedFiles, alsoUpdate: on}}));
+    setAlsoUpdateState(on);
+  }, []);
 
   const write = useCallback(() => run({}), [run]);
 
@@ -276,11 +288,10 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
           await setFilesLeftOut(info.notePath, names, false);
           const result = await addLinkedFiles(names.map(name => `${folderPath}/${name}`));
           setAdded(true);
-          return `${result.message} ${
-            ordered
-              ? 'Move them to their place with the lasso, then open Manuscript again; Update then writes index.txt.'
-              : 'Open Manuscript again to see them.'
-          }`;
+          const next = ordered
+            ? 'Move them to their place with the lasso, then open Manuscript again; Update file then writes index.txt.'
+            : 'Open Manuscript again to see them.';
+          return {kind: 'notice', text: `${result.message} ${next}`};
         },
         'The files could not be added.',
       );
@@ -312,7 +323,7 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
           async () => {
             await setFolderOrdered(info.notePath, next);
             return next
-              ? 'Ordered: Update writes the note\'s order to index.txt.'
+              ? 'Ordered: Update file writes the note\'s order to index.txt.'
               : 'Unordered: index.txt is no longer written (the file stays).';
           },
           'Could not change the folder.',
@@ -336,6 +347,8 @@ export function useLinkedFiles(info: NoteInfo | null, ready: boolean): LinkedFil
     finding,
     busy,
     status,
+    clearStatus: useCallback(() => setStatus(null), [setStatus]),
+    progress,
     warnings,
     alsoUpdate,
     setAlsoUpdate,

@@ -5,6 +5,7 @@ import {clearChangesForTests} from '../../src/actions/note/changeNote';
 import {clearNotesForTests} from '../../src/actions/note/noteStore';
 import ManuscriptScreen from '../../src/screens/manuscript/ManuscriptScreen';
 import ReviewTab from '../../src/screens/manuscript/review/ReviewTab';
+import StatusLine, {RESULT_SHOWN_MS} from '../../src/ui/StatusLine';
 import {updateSettings} from '../../src/storage/settingsFile';
 import {essay, linkedFile, type ExampleNote} from './exampleNotes';
 import {box, setNote, state, stroke, textsNow} from './fakeNote';
@@ -158,7 +159,7 @@ describe('Close', () => {
     await rename('# The first steps', 'First steps');
     await press('Close');
     expect(onClose).not.toHaveBeenCalled();
-    expect(words().join(' ')).toContain('Manuscript closes by itself');
+    expect(words().join(' ')).toContain('Saving, then closing…');
     open();
     await settle();
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -292,14 +293,58 @@ describe('Apply in the Review', () => {
     expect(pageTexts(0)?.[0]).not.toContain('two');
     expect(tab().review.view.entries.map(entry => entry.page)).toEqual([1]);
     expect([...tab().review.saving]).toEqual([0]);
-    await press('Next page with edits: 2 ›');
-    await press('Apply page 2');
+    await press('Next edits');
+    await press('Apply page');
     expect(tab().review.view.entries).toEqual([]);
     open();
     await settle();
     expect(textsNow().join(' ')).not.toMatch(/two|sixes/);
     expect(tab().review.saving.size).toBe(0);
-    expect(words().join(' ')).toContain('Applied 1 change');
+    expect(words().join(' ')).toContain('1 change applied');
+  });
+
+  /** The status line's text. */
+  const said = () => tree.root.findAllByType(StatusLine)[0]?.props.status.text ?? null;
+
+  it('has short buttons, and says the same result again after the next change', async () => {
+    await start(twoPages);
+    await act(async () => tab().review.readPages([1]));
+    await settle();
+    expect(words()).toEqual(expect.arrayContaining(['Apply all', 'Apply page']));
+    await press('Apply page 1');
+    await settle();
+    expect(said()).toBe('1 change applied. 1 paragraph moved down.');
+    await settle(RESULT_SHOWN_MS);
+    expect(said()).toBeNull();
+    await press('Next page with edits: 2');
+    await press('Apply page 2');
+    await settle();
+    expect(said()).toBe('1 change applied. 1 paragraph moved down.');
+    // Turning the page puts it away.
+    await press('Previous page');
+    expect(said()).toBeNull();
+  });
+
+  it('keeps an error when the page is turned and while the next change is written', async () => {
+    await start(twoPages);
+    await act(async () => tab().review.readPages([1]));
+    await settle();
+    state.failAt = 1;
+    await press('Apply page 1');
+    await settle();
+    const error = said();
+    expect(button('Try again')).toBeDefined();
+    await press('Next page');
+    expect(said()).toBe(error);
+    await settle(RESULT_SHOWN_MS * 2);
+    expect(said()).toBe(error);
+    slowNote();
+    await press('Apply page 2');
+    await settle(50);
+    expect(words()).toContain('Saving…');
+    expect(said()).toBe(error);
+    await press('Dismiss the message');
+    expect(said()).toBeNull();
   });
 
   it('brings the marks back when NOTE refuses it', async () => {

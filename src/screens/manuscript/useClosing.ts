@@ -6,12 +6,14 @@
  */
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {isWriting, onNoteChange, whenWritten} from '../../actions/note/changeNote';
-import type {FrameStatus} from '../../ui/ScreenFrame';
+import type {FrameStatus} from '../../ui/frameStatus';
 
 export interface Closing {
   /** Closes the card as soon as the note is written; `first` runs right before (going to a page). When it fails the card stays. */
   leave: (first?: () => Promise<void>) => void;
-  /** What the status line says while the card waits. */
+  /** What the bottom row says while the card waits. */
+  progress: string | null;
+  /** When the wait gets long: what could be lost, and Close anyway. */
   status: FrameStatus | null;
 }
 
@@ -66,14 +68,14 @@ export function useClosing(notePath: string | null, whenFollowed: () => Promise<
   );
 
   const status: FrameStatus | null =
-    waiting === 'no'
+    waiting !== 'long'
       ? null
-      : waiting === 'short'
-      ? {text: 'Saving… Manuscript closes by itself when the note is written.'}
       : {
           kind: 'error',
           text: 'NOTE is still writing. What you write with the pen before it is done may be lost.',
           action: {label: 'Close anyway', onPress: () => close.current()},
+          // Put away: the card goes on waiting, and says so again after a while.
+          onDismiss: () => setWaiting('short'),
         };
-  return {leave, status};
+  return {leave, progress: waiting === 'no' ? null : 'Saving, then closing…', status};
 }

@@ -129,6 +129,15 @@ describe('parseSettings', () => {
     expect(parseSettings('{}').import.structure.fontPath).toBe('/system/fonts/DroidSansFallbackFull.ttf');
   });
 
+  it('linked files follow every change unless switched off', () => {
+    expect(parseSettings(null).linkedFiles).toEqual({alsoUpdate: true});
+    expect(parseSettings('{"version":3}').linkedFiles).toEqual({alsoUpdate: true});
+    expect(parseSettings('{"linkedFiles":{"alsoUpdate":"no"}}').linkedFiles).toEqual({alsoUpdate: true});
+    const off = parseSettings('{"linkedFiles":{"alsoUpdate":false}}');
+    expect(off.linkedFiles).toEqual({alsoUpdate: false});
+    expect(parseSettings(serializeSettings(off)).linkedFiles).toEqual({alsoUpdate: false});
+  });
+
   it('writes backups before changes only when switched on', () => {
     expect(parseSettings(null).backup).toEqual({beforeChanges: false});
     expect(parseSettings('{"version":2}').backup).toEqual({beforeChanges: false});

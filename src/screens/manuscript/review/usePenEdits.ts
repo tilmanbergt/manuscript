@@ -15,7 +15,7 @@ import {nudgeShift, type EdgeShift} from '../../../domain/edgeShift';
 import {isBeingRead, mergeCheckedStates, reportedState} from '../../../domain/penTextStates';
 import {readPages as readPageList, type PageReview} from '../../../domain/manuscriptPages';
 import type {PenTextState} from '../../../domain/markerTypes';
-import type {FrameStatus} from '../../../ui/ScreenFrame';
+import type {FrameStatus} from '../../../ui/frameStatus';
 import {usePenRecognitionQueue} from '../usePenRecognitionQueue';
 import {logWarn} from '../../../utils/log';
 
@@ -60,7 +60,7 @@ export function usePenEdits({analyses, loading, busy, setStatus, stop}: Options)
   const updatePenState = useCallback(
     (id: string, state: PenTextState) => {
       if (state.keptEarlier) {
-        setStatus({text: 'Could not read it again: the earlier text stays.'});
+        setStatus({kind: 'result', text: 'Could not read it again: the earlier text stays.'});
       }
       setPenStates(current => ({...current, [id]: state}));
     },
@@ -87,7 +87,7 @@ export function usePenEdits({analyses, loading, busy, setStatus, stop}: Options)
   const reportRecognition = useCallback(
     (id: string, state: PenTextState) => {
       if (state.keptEarlier) {
-        setStatus({text: 'Could not read it again: the earlier text stays.'});
+        setStatus({kind: 'result', text: 'Could not read it again: the earlier text stays.'});
       }
       const meanwhile = correctedMeanwhile.current.has(id);
       if (!isBeingRead(state)) {

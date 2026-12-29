@@ -37,7 +37,8 @@ export default function TextboxToolsScreen({onClose}: Props): React.JSX.Element 
   const primary = applied
     ? {label: 'Close', onPress: onClose}
     : {
-        label: action ? `Apply ${ACTION_LABELS[action]}` : 'Choose an action',
+        label: 'Apply',
+        accessibilityLabel: action ? `Apply ${ACTION_LABELS[action]}` : 'Choose an action first',
         onPress: tools.apply,
         disabled: !action || loading,
         busy,
@@ -51,6 +52,7 @@ export default function TextboxToolsScreen({onClose}: Props): React.JSX.Element 
       help={{title: 'Textbox Tools', text: TEXTBOX_TOOLS_HELP}}
       onClose={onClose}
       status={tools.status}
+      progress={tools.progress}
       primary={primary}
       screenKey={`tools-${shownTab}-${action ?? ''}`}>
       <View style={styles.columns}>

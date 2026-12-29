@@ -83,6 +83,11 @@ export type PluginSettings = {
    */
   backup: {beforeChanges: boolean};
   /**
+   * Files → Update linked files after every change (technical-design-bottom-strip.md §4): the text
+   * files a note is linked to follow its text; on unless switched off, for all notes.
+   */
+  linkedFiles: {alsoUpdate: boolean};
+  /**
    * Settings → Diagnostics → Calm tagging (technical-design-pen-up-record.md,
    * technical-design-drawn-numbers-and-index.md): fallbacks, on unless switched off.
    */
@@ -122,6 +127,7 @@ export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = {
   onboarding: {seen: false},
   diagnostics: {logTagSteps: true, tagStepsAtOnce: false, keepRawRecognition: false},
   backup: {beforeChanges: false},
+  linkedFiles: {alsoUpdate: true},
   experimental: {penUpRecord: true, markFromRecord: true, backgroundRecognition: true, drawnNumbers: true, bracketText: true},
 };
 
@@ -338,6 +344,7 @@ export function parseSettings(json: string | null): PluginSettings {
       keepRawRecognition: asObject(raw.diagnostics).keepRawRecognition === true,
     },
     backup: {beforeChanges: asObject(raw.backup).beforeChanges === true},
+    linkedFiles: {alsoUpdate: bool(asObject(raw.linkedFiles).alsoUpdate, true)},
     experimental: {
       penUpRecord: asObject(raw.experimental).penUpRecord !== false,
       markFromRecord: asObject(raw.experimental).markFromRecord !== false,

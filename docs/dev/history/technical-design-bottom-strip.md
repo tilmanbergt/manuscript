@@ -1,7 +1,7 @@
 # Technical design: short buttons at the bottom, messages in their own line (#128)
 
-Refs #128. Requirements and screens agreed with Tilman; not built. The code named here is that of
-`feature/note-model` (#124), which merges into `release/0.6.0` first (§9).
+Refs #128. Requirements and screens agreed with Tilman. Built on `feature/note-model` (#124); what
+differs from this design is in §10.
 
 ![Today and proposed](images/bottom-strip-mockup.png)
 
@@ -215,3 +215,19 @@ moves to another file are not touched.
 On `release/0.6.0` after `feature/note-model` is merged. That branch rewrote the messages and the
 closing of the card (`useSaving.ts`, `useClosing.ts`); building beside it would change the same
 lines twice. Fits 0.6.0 as the last step before the release.
+
+## 10. As built
+
+- **Branch.** Tilman chose to build it on `feature/note-model` right away, to test both together.
+- **Kinds.** `progress` and `hint` are no kinds of `FrameStatus` but texts of their own
+  (`ScreenFrame` props `progress`, `hint`; `useBusyAction` returns `progress`). They stand in another
+  place and are never put away. `FrameStatus` is in `ui/frameStatus.ts` with `result`, `notice`, `error`.
+- **Choosing the message** is `screens/manuscript/cardStatus.ts` (`joined`, `fileNotices`).
+- **Errors** also end when a later change has a result: its text would otherwise stay unseen
+  behind the error. While that change is written the error stays.
+- **A page that could not be read** is a notice, because the page itself says so too.
+- **Results of Import, Export DOCX and Textbox Tools** are notices: they are the last thing the screen has to
+  say, so they don't go by themselves.
+- **"… is up to date"** on the Files tab is gone: the list there shows each file's state.
+- **Go to page n** for a clean up has no notice: the Clean up section says what is in the way.
+- **Changing the tab** puts a message away like turning the page.

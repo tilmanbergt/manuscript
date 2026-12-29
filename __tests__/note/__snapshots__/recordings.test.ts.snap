@@ -147,7 +147,7 @@ title [100,200,1300,260] style 1"
 `;
 
 exports[`recorded actions apply a change in a paragraph 1`] = `
-"Applied 1 change and removed 1 marker. Moved 2 paragraphs below down to make room.
+"1 change applied. 2 paragraphs moved down.
 --- page 1
 ink   [100,440,500,448]
 ink   [200,500,240,530] tbh:pe:pe-20260101-100000-001:mark
@@ -183,7 +183,7 @@ tagged text instead: active"
 `;
 
 exports[`recorded actions apply a change that makes a paragraph longer 1`] = `
-"Applied 1 change and removed 1 marker. 2 pen edits left for later. Moved 2 paragraphs below down to make room.
+"1 change applied. 2 left for later. 2 paragraphs moved down.
 --- page 1
 ink   [100,440,500,448]
 ink   [200,500,240,530] tbh:pe:pe-20260101-100000-001:mark
@@ -219,7 +219,7 @@ tagged text instead: active"
 `;
 
 exports[`recorded actions apply a tagged heading at the top 1`] = `
-"Applied 1 change and removed 0 markers. Moved 4 paragraphs below down to make room.
+"1 change applied. 4 paragraphs moved down.
 --- page 1
 ink   [100,440,500,448]
 ink   [260,1400,290,1430] tbh:pe:pe-20260101-100000-003:snippet
@@ -252,7 +252,7 @@ tagged text instead: active"
 `;
 
 exports[`recorded actions apply a tagged text between two paragraphs 1`] = `
-"Applied 1 change and removed 0 markers. Moved 1 paragraph below down to make room.
+"1 change applied. 1 paragraph moved down.
 --- page 1
 ink   [100,440,500,448]
 ink   [260,1400,290,1430] tbh:pe:pe-20260101-100000-003:snippet
@@ -321,7 +321,7 @@ tagged text instead: active"
 `;
 
 exports[`recorded actions apply on two pages 1`] = `
-"Applied 3 changes on 2 pages and removed 2 markers. Moved 3 paragraphs below down to make room.
+"3 changes applied on 2 pages. 3 paragraphs moved down.
 --- page 1
 ink   [100,440,500,448]
 ink   [260,1400,290,1430] tbh:pe:pe-20260101-100000-003:snippet
@@ -346,7 +346,7 @@ tagged text instead: applied"
 `;
 
 exports[`recorded actions apply two paragraph breaks 1`] = `
-"Applied 1 change and removed 1 marker. Moved 2 paragraphs below down to make room.
+"1 change applied. 2 paragraphs moved down.
 --- page 1
 ink   [100,440,500,448]
 ink   [200,500,240,530] tbh:pe:pe-20260101-100000-001:mark
@@ -581,7 +581,7 @@ text  [100,200,1300,260] "Last." (36 /f.ttf)"
 `;
 
 exports[`recorded actions delete a paragraph 1`] = `
-"Applied 1 change and removed 1 marker. Moved 1 paragraph below down to make room.
+"1 change applied. 1 paragraph moved down.
 --- page 1
 ink   [200,500,240,530] tbh:pe:pe-20260101-100000-001:mark
 ink   [240,500,270,530] tbh:pe:pe-20260101-100000-001:markring
@@ -776,7 +776,7 @@ tagged text instead: active"
 `;
 
 exports[`recorded actions join two paragraphs 1`] = `
-"Applied 2 changes and removed 1 marker. Moved 1 paragraph below down to make room.
+"2 changes applied. 1 paragraph moved down.
 --- page 1
 ink   [200,500,240,530] tbh:pe:pe-20260101-100000-001:mark
 ink   [240,500,270,530] tbh:pe:pe-20260101-100000-001:markring

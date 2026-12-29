@@ -39,7 +39,7 @@ import {userMessage} from '../../../domain/userMessage';
 import {readBlockStatuses, writeBlockStatus} from '../../../storage/blockStatusStore';
 import {getSettings} from '../../../storage/settingsFile';
 import type {NoteInfo} from '../../../supernote/noteElements';
-import type {FrameStatus} from '../../../ui/ScreenFrame';
+import type {FrameStatus} from '../../../ui/frameStatus';
 import {perfEvent, timed} from '../../../utils/perf';
 import {readNoteEntries} from '../../../actions/notesRead';
 import {noteCounts} from '../../../domain/notes/outlineNotes';
@@ -53,6 +53,10 @@ export interface Outline {
   loading: boolean;
   busy: boolean;
   status: FrameStatus | null;
+  /** Puts the message in `status` away. */
+  clearStatus: () => void;
+  /** While the outline is read or checked. */
+  progress: string | null;
   selectedKey: string | null;
   select: (key: string) => void;
   load: () => void;
@@ -97,6 +101,7 @@ export function useOutline(
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setFrameStatus] = useState<FrameStatus | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [plan, setPlan] = useState<PlannedChange[]>([]);
   const [pageCheck, setPageCheck] = useState<OutlineCheck | null>(null);
@@ -126,7 +131,8 @@ export function useOutline(
       perfEvent('outline.cacheShown', {blocks: cached.items.length});
     }
     setLoading(!cached);
-    setFrameStatus({text: cached ? 'Checking the outline…' : 'Reading the outline…'});
+    setFrameStatus(null);
+    setProgress(cached ? 'Checking the outline…' : 'Reading the outline…');
     const reading = Promise.all([
       timed(
         'outline.scan',
@@ -156,19 +162,21 @@ export function useOutline(
         if (ahead) {
           // Changed by the card while it was read: what the card shows is ahead of the reading.
           setScanned(ahead);
-          setFrameStatus(null);
           return;
         }
         const read: NoteScan = {items: scan.items, links: scan.links};
         const changed = !cached || JSON.stringify(cached) !== JSON.stringify(read);
         if (changed && cached && planRef.current.length > 0) {
           setFrameStatus({
+            kind: 'notice',
             text: 'The note changed since the outline was read. Apply checks every page first.',
           });
           return;
         }
         setScanned(read);
-        setFrameStatus(changed && cached ? {text: 'The note changed: the outline is updated.'} : null);
+        if (changed && cached) {
+          setFrameStatus({kind: 'result', text: 'The note changed: the outline is updated.'});
+        }
       })
       .catch(error => {
         logWarn('Outline', 'not read', error);
@@ -180,6 +188,7 @@ export function useOutline(
       .finally(() => {
         scanning.current = false;
         setLoading(false);
+        setProgress(null);
       });
   }, [loading, notePath, pageCount]);
 
@@ -364,6 +373,8 @@ export function useOutline(
     loading,
     busy: busy || moving,
     status,
+    clearStatus: useCallback(() => setFrameStatus(null), []),
+    progress,
     selectedKey,
     select: setSelectedKey,
     load,
