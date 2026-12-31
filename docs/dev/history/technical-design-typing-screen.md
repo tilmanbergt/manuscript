@@ -163,8 +163,12 @@ As designed, with these details:
   key, no looking for the cursor while the last line is in sight, a field that is only as high as its text and grows
   four lines at a time, no spell check (so the on-screen keyboard offers no suggestions here).
 - `utils/typingPace.ts` times how long the screen takes to answer while typing. If `typing.fast` is much slower
-  than `typing.slow` in the problem report, the work between key and screen piles up and a native field would help;
-  if both are fast, the display is the limit.
+  than `typing.slow` in the problem report, work piles up between key and screen: in the bridge or in drawing the
+  field. If both are fast, the display is the limit.
+- On Android 8.0 and 8.1 React Native draws every text field through a software layer (`ReactEditText`, a workaround
+  for an Android crash), so each change redraws the whole field and costs more the higher it is. Android doesn't
+  draw such a layer when it is larger than the screen, so text may turn invisible from about 40 lines in the field.
+  Read in the sources, not seen on the device yet.
 - Several texts can be on their way to the note. If NOTE refuses them, their typing screens come back one
   after the other.
 
