@@ -49,7 +49,8 @@ export type RebuildLayout = {
 };
 
 const MIN_GAP = 8;
-const MAX_GAP = 120;
+/** More space than this above a block isn't kept when it moves. */
+export const MAX_GAP = 120;
 const DEFAULT_GAP = 24;
 
 const height = (rect: Rect) => rect.bottom - rect.top;

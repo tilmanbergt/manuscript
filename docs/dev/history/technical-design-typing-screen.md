@@ -95,7 +95,7 @@ One plain Android text field, as in the typing test that was fast enough. React 
 under a window by whole lines, because no screen may scroll. The cursor's line comes from the text's
 height while typing at the end, else from a hidden copy laid out after a short pause.
 
-A plain field has one text style and no space between paragraphs. See D1.
+A plain field has one text style and no space between paragraphs (D1).
 
 The line at the bottom ("moves to a new page 5") is found with the real plan after a pause of about a
 second, never per key.
@@ -113,8 +113,7 @@ Nothing is stored. A crash or an empty battery loses what was typed since the la
 ## 6. Deviation from the policy
 
 `DEVELOPMENT-POLICY.md` §2 asks for a preview before every change. Here the typing screen itself is
-the preview: it shows the text, and the line at the bottom names a new page. The policy gets a sentence
-about it when this is built.
+the preview: it shows the text, and the line at the bottom names a new page. The policy says so.
 
 ## 7. Tests
 
@@ -127,7 +126,7 @@ about it when this is built.
 
 ## 8. Quality (`QUALITY-STANDARDS.md` §9)
 
-- Agreed: requirements and screens; D1 is open, so the code waits.
+- Agreed: requirements, screens and D1.
 - Reuse: §2. New is only what typing needs: its text, its sheet, its plan.
 - UI: from `src/ui/`; one new element, `TypingSheet`.
 - Layers: pure logic in `domain/`, one thin action, one hook; every new file well below 1,000 lines.
@@ -136,12 +135,29 @@ about it when this is built.
 - P0: old text is removed only once the new one is on the page (`noteWriter`).
 - Host calls: none per key; Apply reads and writes only this page and the new ones.
 
-## 9. Open
+## 9. Decision and risk
 
-- **D1 How text looks while typing.** The screens show space between paragraphs and headings in bold.
-  - A (recommended): one plain field. Every paragraph starts on a new line without space between, and
+- **D1 How text looks while typing: A.** The screens show space between paragraphs and headings in bold.
+  - A (chosen by Tilman): one plain field. Every paragraph starts on a new line without space between, and
     a heading reads `## The first steps` in normal type until Apply. Small and fast.
   - B: a field per paragraph, as drawn. The cursor, Enter, Backspace and selections would have to
     work across fields. Much more code, slower, and a selection can't span two paragraphs.
 - **Risk:** the sheet moves the field itself. If the cursor's line is not found reliably on the
   device, the way back is Android's own scrolling inside the field, which moves line by line.
+
+## 10. As built
+
+As designed, with these details:
+
+- "Type here ›" under the last paragraph opens that paragraph's panel when something is in the way: the
+  reason and the link to the edit stand there, not on the page.
+- Handwriting in the way is looked for on the tap, because it needs the page's elements.
+- The section on top changes to a heading typed meanwhile once that heading is above the sheet.
+- When both a new page and following pages exist, the line at the bottom says "Next on page 6 · a new
+  page 5 comes before it"; without following text "Continues on a new page 5".
+- Apply is off until something was changed; under a heading or on an empty page until there are words.
+- Several texts can be on their way to the note. If NOTE refuses them, their typing screens come back one
+  after the other.
+
+Not verifiable without the device: the field's own scrolling when much text is pasted at once, the cursor's line
+from the text layout, and the on-screen keyboard's height.

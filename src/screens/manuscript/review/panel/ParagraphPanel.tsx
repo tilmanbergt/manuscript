@@ -60,6 +60,8 @@ interface Props {
   onReviewPage?: (page: number) => void;
   /** The paragraph went to a thinking page. */
   onMoved: () => void;
+  /** The way into the typing screen, for a block that has one. */
+  renderTyping?: (block: OutlineBlock) => React.ReactNode;
 }
 
 export default function ParagraphPanel({
@@ -72,6 +74,7 @@ export default function ParagraphPanel({
   onEditing,
   onReviewPage,
   onMoved,
+  renderTyping,
 }: Props): React.JSX.Element {
   const {blocks, loading, load} = outline;
   useEffect(() => {
@@ -161,6 +164,7 @@ export default function ParagraphPanel({
           {block.text}
         </Text>
       )}
+      {!asking && !planned && ask === null && !editing ? renderTyping?.(block) : null}
       {asking ? (
         <MoveToThinkingPage
           thinking={thinking}

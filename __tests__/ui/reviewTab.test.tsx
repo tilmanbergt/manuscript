@@ -76,7 +76,7 @@ function findPress(tree: renderer.ReactTestRenderer, label: string): ReactTestIn
 function draw(review: ManuscriptReview, onBlockedChange = jest.fn()) {
   const element = (next: ManuscriptReview) => (
     <ReviewTab review={next} nav={nav} onClose={jest.fn()} focusPenEditId={null} onBlockedChange={onBlockedChange}
-      onPanelWidth={jest.fn()} onGoToPage={jest.fn()} outline={{load: jest.fn()} as never} thinking={{signs: () => new Map()} as never} />
+      onPanelWidth={jest.fn()} onGoToPage={jest.fn()} outline={{load: jest.fn()} as never} thinking={{signs: () => new Map()} as never} typing={{offer: jest.fn()} as never} />
   );
   let tree!: renderer.ReactTestRenderer;
   act(() => {

@@ -67,7 +67,11 @@ export function useSaving(options: Options): Saving {
 
   const statusOf = (event: NoteEvent): FrameStatus | null => {
     if (event.kind === 'failed') {
-      const {message, retry} = event;
+      const {message, retry, lost} = event;
+      if (problems.current.length === 0 && lost.every(change => change.returned)) {
+        // The screen it goes back to says it.
+        return null;
+      }
       const text = [...problems.current, message].join(' ');
       problems.current = [];
       return {
@@ -89,7 +93,7 @@ export function useSaving(options: Options): Saving {
     if (event.kind === 'shown') {
       return null;
     }
-    const {message, backupPath, problem} = event.done;
+    const {message, backupPath, problem, showPage} = event.done;
     if (event.pending > 0) {
       problems.current.push(...(problem ? [message] : []));
       return null;
@@ -97,7 +101,7 @@ export function useSaving(options: Options): Saving {
     const kind = problem || problems.current.length > 0 ? 'error' : 'result';
     const text = [...problems.current, withBackup(message, backupPath)].filter(Boolean).join(' ');
     problems.current = [];
-    return text ? {kind, text} : null;
+    return text ? {kind, text, ...(showPage === undefined ? {} : {page: showPage})} : null;
   };
 
   /** What puts the pages' text as it is shown now into readings. */

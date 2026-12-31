@@ -44,6 +44,8 @@ export const RADII = {
 
 /** One line of body text; PagedText and list rows use it so measured and drawn lines agree. */
 export const LINE_HEIGHT = {
+  /** Text being typed (ui/TypingSheet). */
+  large: 32,
   medium: 26,
   small: 20,
 } as const;

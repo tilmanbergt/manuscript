@@ -47,6 +47,8 @@ import {useManuscriptReview} from './useManuscriptReview';
 import {useOutline} from './outline/useOutline';
 import ThinkingTab from './thinking/ThinkingTab';
 import {useThinking} from './thinking/useThinking';
+import TypingScreen from './typing/TypingScreen';
+import {useTyping} from './typing/useTyping';
 import {useLinkedFiles, type LinkedFiles} from './useLinkedFiles';
 import ReviewNavBar from './review/ReviewNavBar';
 import {useReviewNav} from './review/useReviewNav';
@@ -243,6 +245,11 @@ function ManuscriptCard({
     onGoToPage: goToPage,
   });
 
+  const typing = useTyping(review, outline);
+  if (typing.session) {
+    return <TypingScreen key={typing.session.id} typing={typing} session={typing.session} />;
+  }
+
   if (view === 'import') {
     return (
       <ImportScreen
@@ -339,7 +346,12 @@ function ManuscriptCard({
   /** Something that holds, unless it was put away before. */
   const holds = (text: string | null | undefined, more: Partial<CardMessage> = {}): CardMessage | null =>
     text && !told.has(text) ? {status: {kind: 'notice', text}, forget: () => setTold(current => new Set([...current, text])), ...more} : null;
-  const inReview = messageOf(review);
+  const said = messageOf(review);
+  const saidPage = said?.status.page;
+  const inReview: CardMessage | null =
+    said && saidPage !== undefined
+      ? {...said, status: {...said.status, action: {label: `Show page ${saidPage + 1}`, onPress: () => reviewPage(saidPage)}}}
+      : said;
   const message: CardMessage | null =
     messageOf({status: closing.status, clearStatus: closing.status?.onDismiss ?? (() => undefined)}) ??
     messageOf({status: cheatSheet.status, clearStatus: () => setCheatSheetStatus(null)}) ??
@@ -423,6 +435,7 @@ function ManuscriptCard({
           onGoToPage={goToPage}
           outline={outline}
           thinking={thinking}
+          typing={typing}
         />
       ) : tab === 'thinking' ? (
         <ThinkingTab thinking={thinking} outline={outline} openedOn={review.note?.currentPage ?? null} onReviewPage={reviewPage} />

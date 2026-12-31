@@ -2,14 +2,13 @@ import {commentTextTag, formatBlockTag, linkTag, newBlockId, parseBlockTag, thin
 import {rectHeight, rectWidth} from '../../geometry';
 import {newTextboxStyle} from '../../importSettings';
 import type {OutlineBlock} from '../../outlineModel';
-import {textArea} from '../../pageLayout';
 import type {StyledTextboxInsert} from '../../textboxInsert';
 import type {Rect} from '../../textboxModel';
 import {belowLinks, freeSlot, linkSlots, linkText, placeOnPage, statedRect, type TextPlace} from '../../thinkingLinks';
 import type {NewThinkingPage, ThinkingPage} from '../../thinkingPages';
 import {editOn, pageAfterInsert, pagesAfter, textboxOf, withStaleTitles, type NewLink, type NoteEdit} from '../edit';
 import {linksOf} from '../scan';
-import type {PlanContext} from './pageCheck';
+import {textAreaOf, type PlanContext} from './pageCheck';
 
 /**
  * Making a thinking page, moving a comment or a paragraph there, and linking to it, as one edit of the
@@ -39,13 +38,6 @@ export type ThinkingPlan = {
 };
 
 const opened = (target: ThinkingChange['target']): ThinkingPage | null => ('block' in target ? target : null);
-
-function areaOf({pageSize, settings}: PlanContext): Rect {
-  if (!pageSize) {
-    throw new Error('Could not read the current page size.');
-  }
-  return textArea(pageSize, settings.layout);
-}
 
 /** A comment's text as a new textbox, at the area's top. */
 async function commentText({settings, measureHeight}: PlanContext, text: string, area: Rect, startsPage: boolean, now: Date): Promise<StyledTextboxInsert> {
@@ -85,14 +77,14 @@ function placeFor({pages, settings}: PlanContext, target: ThinkingPage, height: 
 
 /** The place a text would get on an open thinking page, for the question before it moves. */
 export async function thinkingPlace(context: PlanContext, source: MoveSource, target: ThinkingPage): Promise<TextPlace> {
-  const area = areaOf(context);
+  const area = textAreaOf(context);
   const {rect} = source.kind === 'paragraph' ? source.block : await commentText(context, source.text, area, false, new Date());
   return placeFor(context, target, rectHeight(rect), area);
 }
 
 export async function planThinking(context: PlanContext, {target, source, home}: ThinkingChange, now: Date): Promise<ThinkingPlan> {
   const {pages, settings} = context;
-  const area = areaOf(context);
+  const area = textAreaOf(context);
   const open = opened(target);
   const moving = source?.kind === 'paragraph' ? source.block : null;
   const edit = editOn(pages, moving ? [moving.page] : [], now);

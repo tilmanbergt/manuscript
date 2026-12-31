@@ -416,6 +416,16 @@ Review is done and gives it to the margin signs (`review/ThinkingSigns.tsx`), th
 (`review/panel/ThinkingLinks.tsx`, `MoveToThinkingPage.tsx`) and `thinking/ThinkingTab.tsx`; its changes
 go through the Review's `changeNote` like all others.
 
+**Typing** (technical-design-typing-screen.md) is a sub-screen of the card. `domain/typingStart.ts` says where it
+can start, what the screen shows around the text and which open edit it waits for; `domain/typedText.ts`
+turns the field's text into paragraphs, where line breaks a textbox had already stay its own.
+`domain/note/plans/typing.ts` plans the text, pushes what is below it in the same column and puts the rest on
+new pages; `actions/typing.ts` runs it on the note as shown. On the card,
+`screens/manuscript/typing/useTyping.ts` holds the open typing and commits it with `commitChange`. Its change
+is marked `returned`: when NOTE refuses it, the `failed` event names it and the typing screen opens again
+with the words, so "Try again" leaves it out. `typing/TypingScreen.tsx` is drawn around `ui/TypingSheet.tsx`, a
+field React doesn't hold the text of, which moves under a window by whole lines (`domain/typingSheet.ts`).
+
 **Folder mode:** "Whole folder" on the Import screen binds the chosen file's folder
 (`screens/import/FolderSetupScreen.tsx`: which files, ordered or not). The note record then holds
 the folder (`LinkedFolder`: path, ordered, files left out, the index as last written).

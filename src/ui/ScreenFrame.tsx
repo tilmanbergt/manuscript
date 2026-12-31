@@ -39,6 +39,8 @@ export interface FrameButton {
   onPress: () => void;
   accessibilityLabel?: string;
   disabled?: boolean;
+  /** The main action of a screen that has it in the header. */
+  primary?: boolean;
 }
 
 export interface FramePrimary extends FrameButton {
@@ -137,6 +139,7 @@ export default function ScreenFrame({
               label={action.label}
               accessibilityLabel={action.accessibilityLabel}
               disabled={action.disabled}
+              primary={action.primary}
               onPress={action.onPress}
             />
           ))}

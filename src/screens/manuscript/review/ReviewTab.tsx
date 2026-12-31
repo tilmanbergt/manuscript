@@ -24,6 +24,7 @@ import {pickCandidates, pickKey, type PickCandidate} from '../../../domain/marks
 import type {Hit} from '../../../domain/pageView/pageViewHits';
 import type {NoteRow} from '../../../domain/notes/noteRows';
 import {plural} from '../../../domain/plural';
+import {startAt, startAtEnd} from '../../../domain/typingStart';
 import EmptyState from '../../../ui/EmptyState';
 import {HandwritingZoomArea} from '../../../ui/HandwritingZoom';
 import TextLink from '../../../ui/TextLink';
@@ -38,9 +39,11 @@ import {DropConfirm, type PenDetail} from './panel/changeParts';
 import ContentsPanel from './panel/ContentsPanel';
 import ParagraphPanel from './panel/ParagraphPanel';
 import PickPanel from './panel/PickPanel';
+import TypingLink from './panel/TypingLink';
 import {subjectKey, type ReviewNav} from './useReviewNav';
 import type {Outline} from '../outline/useOutline';
 import type {Thinking} from '../thinking/useThinking';
+import type {Typing} from '../typing/useTyping';
 import MoveToThinkingPage from './panel/MoveToThinkingPage';
 
 /**
@@ -70,6 +73,8 @@ interface Props {
   outline: Outline;
   /** The note's thinking pages: their signs, and what the panels offer. */
   thinking: Thinking;
+  /** Typing into the note: where it can start. */
+  typing: Typing;
 }
 
 export default function ReviewTab({
@@ -82,6 +87,7 @@ export default function ReviewTab({
   onGoToPage,
   outline,
   thinking,
+  typing,
 }: Props): React.JSX.Element {
   const {note, pages, view, loading} = review;
   const [editing, setEditing] = useState(false);
@@ -444,6 +450,14 @@ export default function ReviewTab({
       onEditing={setEditing}
       onReviewPage={showPage}
       onMoved={nav.close}
+      renderTyping={block => {
+        const start = startAt(block);
+        return (
+          start && (
+            <TypingLink label={start.kind === 'in' ? 'Type from here ›' : 'Type below ›'} offer={typing.offer(start)} disabled={disabled} onOpen={nav.openHit} />
+          )
+        );
+      }}
     />
   ) : subject?.kind === 'contents' ? (
     <ContentsPanel
@@ -456,6 +470,28 @@ export default function ReviewTab({
       }}
     />
   ) : null;
+
+  // Under the page's last text, or on an empty page. What typing waits for is said in the paragraph's panel.
+  const end = blocks && !picking && viewReview?.state === 'read' ? startAtEnd(blocks, page) : null;
+  const endOffer = end && typing.offer(end);
+  const foot =
+    !end || !endOffer ? null : end.kind === 'page' ? (
+      <TypingLink label="Type here ›" offer={endOffer} disabled={disabled} onOpen={nav.openHit} />
+    ) : (
+      <TextLink
+        label="Type here ›"
+        accessibilityLabel="Type under the last paragraph"
+        onPress={() => {
+          const explain = () => nav.open({kind: 'paragraph', page, numInPage: end.block.numInPage});
+          if (endOffer.wait) {
+            explain();
+          } else {
+            endOffer.begin().then(opened => opened || explain());
+          }
+        }}
+        disabled={disabled || endOffer.disabled || !!side}
+      />
+    );
 
   const locked = editing || adjusting || !!pendingDrop || droppingNote || !!picking;
   const renderPanel = (frame: PageFrame) =>
@@ -526,6 +562,7 @@ export default function ReviewTab({
             holdSize={locked}
             unsure={unsure}
             pick={pickSet}
+            foot={foot}
           />
         )}
       </View>

@@ -43,6 +43,8 @@ const NO_SIGNS: ReadonlyMap<string, string[]> = new Map();
 
 /** The line at a part's foot ("▾ Below") and top ("▴ Above"), in dp. */
 const PART_LINE = 40;
+/** The place under the last paragraph (`foot`), in dp. */
+const FOOT_LINE = 52;
 /** Where a To decide row's sign sits below the row's top: beside its first line. */
 const DECIDE_SIGN_Y = 18;
 /** The ring around a sign that can be picked, in dp. */
@@ -77,6 +79,8 @@ interface Props {
    * they answer a tap; the text itself stays as it is.
    */
   pick?: ReadonlySet<string> | null;
+  /** What stands under the page's last paragraph, or on a page without text ("Type here ›"). */
+  foot?: React.ReactNode;
 }
 
 export default function PageBody({
@@ -92,6 +96,7 @@ export default function PageBody({
   holdSize = false,
   unsure = NO_UNSURE,
   pick = null,
+  foot = null,
 }: Props): React.JSX.Element {
   const [room, setRoom] = useState<{width: number; height: number} | null>(null);
   const data = useMemo(() => (preview ? pageViewInputOf(preview) : null), [preview]);
@@ -108,7 +113,11 @@ export default function PageBody({
   // A page without text can still hold something to decide (tagged text waiting for a place, a
   // comment without a paragraph): listed under the hint, opened in the panel as anywhere else.
   if (paragraphs.length === 0 && data.toDecide.length === 0) {
-    return <Centered onLayout={onLayout} text="No text on this page." />;
+    return (
+      <Centered onLayout={onLayout} text="No text on this page.">
+        {foot}
+      </Centered>
+    );
   }
   return (
     <View style={styles.body} onLayout={onLayout}>
@@ -128,16 +137,18 @@ export default function PageBody({
           holdSize={holdSize}
           unsure={unsure}
           pick={pick}
+          foot={paragraphs.length > 0 ? foot : null}
         />
       ) : null}
     </View>
   );
 }
 
-function Centered({text, onLayout}: {text: string; onLayout: (event: LayoutChangeEvent) => void}): React.JSX.Element {
+function Centered({text, onLayout, children}: {text: string; onLayout: (event: LayoutChangeEvent) => void; children?: React.ReactNode}): React.JSX.Element {
   return (
     <View style={[styles.body, styles.centered]} onLayout={onLayout}>
       <Text style={styles.hint}>{text}</Text>
+      {children}
     </View>
   );
 }
@@ -158,6 +169,8 @@ type Layout = {
   signs: ColumnSign[];
   /** The text's and the list's height in the column. */
   height: number;
+  /** Where the place under the last paragraph starts, or null. */
+  footTop: number | null;
 };
 
 function layoutOf(
@@ -167,6 +180,7 @@ function layoutOf(
   flowed: Map<string, Flowed>,
   places: Map<string, {y: number; height: number}>,
   frame: PageFrame,
+  withFoot: boolean,
 ): Layout {
   const origins = new Map<string, {x: number; y: number; height: number}>();
   const frameLines: FrameLine[] = [];
@@ -187,6 +201,12 @@ function layoutOf(
       frameLines.push({top: origin.y + line.y, bottom: origin.y + line.y + line.height, opIds});
     });
   });
+  // The foot is a row like a line, so a part of the page never cuts it.
+  const footTop = withFoot ? FRAME.textTop + textHeight : null;
+  if (footTop !== null) {
+    textHeight += FOOT_LINE;
+    frameLines.push({top: footTop, bottom: footTop + FOOT_LINE, opIds: []});
+  }
   const heading = places.get(HEADING_KEY);
   const decide = rows.map((row, index) => {
     const place = places.get(row.key) ?? {y: 0, height: 0};
@@ -207,6 +227,7 @@ function layoutOf(
     decide: decide.map(({key, top, bottom}) => ({key, top, bottom})),
     signs: columnSigns(frameLines, others, frame.columnX),
     height,
+    footTop,
   };
 }
 
@@ -255,6 +276,7 @@ function DrawnPage({
   holdSize,
   unsure,
   pick,
+  foot,
 }: {
   paragraphs: ViewParagraph[];
   data: NonNullable<ReturnType<typeof pageViewInputOf>>;
@@ -269,10 +291,12 @@ function DrawnPage({
   holdSize: boolean;
   unsure: ReadonlySet<string>;
   pick: ReadonlySet<string> | null;
+  foot: React.ReactNode;
 }): React.JSX.Element {
   const frame = useMemo(() => flowFrame(room), [room]);
   const rows = useMemo(() => decideRows(data.toDecide), [data.toDecide]);
   const bodySize = useMemo(() => bodySizeOf(paragraphs), [paragraphs]);
+  const withFoot = !!foot;
   const available = room.height - FRAME.textTop;
   // The step the page starts at: the largest whose estimated height fits (one layout for most pages).
   const estimated = useMemo(
@@ -289,10 +313,10 @@ function DrawnPage({
               ...rows.map(row => ({text: `${row.head}\n${row.segments.map(segment => segment.text).join('')}`, fontSize: FLOW.body * scale, gapBefore: 16})),
             ],
             frame.textWidth,
-          ),
+          ) + (withFoot ? FOOT_LINE : 0),
         available,
       ),
-    [available, bodySize, frame.textWidth, paragraphs, rows],
+    [available, bodySize, frame.textWidth, paragraphs, rows, withFoot],
   );
   const [step, setStep] = useState(estimated);
   const scale = FLOW.steps[step];
@@ -358,10 +382,10 @@ function DrawnPage({
       return null;
     }
     const end = startTiming('pageView.layout', {paragraphs: paragraphs.length});
-    const result = layoutOf(paragraphs, data, rows, flowed, places, frame);
+    const result = layoutOf(paragraphs, data, rows, flowed, places, frame, withFoot);
     end();
     return result;
-  }, [data, flowed, frame, paragraphs, places, rows]);
+  }, [data, flowed, frame, paragraphs, places, rows, withFoot]);
   useEffect(() => {
     if (!layout) {
       return;
@@ -500,6 +524,7 @@ function DrawnPage({
                   unsure={unsure}
                 />
               ))}
+              {withFoot ? <View style={styles.foot} /> : null}
               <DecideList rows={rows} fontSize={FLOW.body * scale} onPlace={reportPlace} headingKey={HEADING_KEY} />
             </View>
             {pickFrames.map(item => (
@@ -530,6 +555,9 @@ function DrawnPage({
               </View>
             ))}
           </View>
+          {layout && layout.footTop !== null && inPart(layout.footTop) ? (
+            <View style={[styles.abs, styles.foot, {left: FRAME.textLeft, top: layout.footTop}]}>{foot}</View>
+          ) : null}
           {(layout?.decide ?? []).filter(row => inPart(row.top)).map(row => {
             const item = rows.find(entry => entry.key === row.key);
             return (
@@ -641,6 +669,10 @@ const styles = StyleSheet.create({
   },
   partLine: {
     height: PART_LINE,
+    justifyContent: 'center',
+  },
+  foot: {
+    height: FOOT_LINE,
     justifyContent: 'center',
   },
   noteSign: {

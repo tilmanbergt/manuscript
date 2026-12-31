@@ -3,17 +3,19 @@
  * technical-design-consolidation-package-3.md §3.2): pages the Review hasn't read, edits waiting,
  * and whatever the planner asks of each page. Answered from the note in memory. Pure.
  */
+import {rectsOverlap} from '../../geometry';
 import {planTakeover} from '../../noteTitlesPlan';
+import {textArea} from '../../pageLayout';
 import type {MeasureTextboxHeight} from '../../paginationCore';
 import {isPenEditDecoration, isPenEditElement} from '../../penEditTags';
 import {plural} from '../../plural';
 import type {PluginSettings} from '../../settingsModel';
 import {strayStrokes} from '../../strayMarks';
 import {isNormalTextElement} from '../../textboxEditPlan';
-import {ELEMENT_TYPE_STROKE, ELEMENT_TYPE_TITLE} from '../../textboxModel';
-import {isOwnLink} from '../../thinkingLinks';
+import {ELEMENT_TYPE_STROKE, ELEMENT_TYPE_TITLE, type Rect} from '../../textboxModel';
+import {isOwnLink, statedRect} from '../../thinkingLinks';
 import type {NotePages} from '../edit';
-import type {NotePage} from '../model';
+import type {NoteElement, NotePage} from '../model';
 
 /** What the Review knows about the pages. */
 export type ReviewPages = {
@@ -41,9 +43,9 @@ export type RebuildBlocker = {
 /**
  * What would stay where it is while the text moves: strokes, shapes and pictures outside textboxes
  * are in the way (`inTheWay`), except small stray marks (`stray`, their number; `strayMarks.ts`). Only
- * an untagged stroke whose place is known can be stray.
+ * an untagged stroke whose place is known can be stray. `within`: only what reaches into this part of the page counts.
  */
-export function looseHandwriting(elements: NotePage): {inTheWay: boolean; stray: number} {
+export function looseHandwriting(elements: NotePage, within?: Rect): {inTheWay: boolean; stray: number} {
   const loose = elements.filter(
     element =>
       !isNormalTextElement(element) &&
@@ -51,14 +53,25 @@ export function looseHandwriting(elements: NotePage): {inTheWay: boolean; stray:
       element.type !== ELEMENT_TYPE_TITLE &&
       !isOwnLink(element),
   );
-  const strokes = loose.flatMap(element =>
-    element.type === ELEMENT_TYPE_STROKE && !isPenEditElement(element) && element.drawnRect ? [element.drawnRect] : [],
-  );
+  const strokes = loose.filter(element => element.type === ELEMENT_TYPE_STROKE && !isPenEditElement(element) && element.drawnRect);
   const stray = strayStrokes(
-    strokes,
+    strokes.map(element => element.drawnRect as Rect),
     elements.filter(isNormalTextElement).map(element => element.textBox.textRect),
-  ).size;
-  return {inTheWay: stray < loose.length, stray};
+  );
+  const strays = new Set(strokes.filter((_, index) => stray.has(index)));
+  const reaches = (element: NoteElement) => {
+    const rect = statedRect(element) ?? element.drawnRect;
+    return !within || !rect || rectsOverlap(rect, within);
+  };
+  return {inTheWay: loose.some(element => !strays.has(element) && reaches(element)), stray: stray.size};
+}
+
+/** The part of a page text is placed in; throws when NOTE doesn't say how big the page is. */
+export function textAreaOf({pageSize, settings}: PlanContext): Rect {
+  if (!pageSize) {
+    throw new Error('Could not read the current page size.');
+  }
+  return textArea(pageSize, settings.layout);
 }
 
 export const HANDWRITING_IN_THE_WAY =

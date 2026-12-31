@@ -241,12 +241,9 @@ export function outlineEdit(
   );
   const edit = editOn(pages, check.pages, now);
   const written = new Set<number>();
-  const add = (page: number, insert: Parameters<typeof edit.add>[1]) => {
-    written.add(page);
-    edit.add(page, insert);
-  };
   if (check.divider) {
-    add(check.divider.page, asideDividerInsert(settings, check.divider, now));
+    written.add(check.divider.page);
+    edit.add(check.divider.page, asideDividerInsert(settings, check.divider, now));
   }
   for (const block of changed) {
     if (removed.has(block.key)) {
@@ -255,24 +252,19 @@ export function outlineEdit(
     }
     const heading = check.headings.get(block.key);
     const place = placements.get(block.key);
-    const {element, textBox, userData: tag, style} = edit.textbox(block);
+    const {element, userData: tag} = edit.textbox(block);
     // The text says what a heading is: it needs no mark, not even one for a title taken over.
     const userData = heading ? withHeadingMark(element.userData, false, now) ?? element.userData : tag;
     const box = heading ? headingBox(heading) : {};
-    // A textbox that stays on its page only gets its new place; one that goes is written there again.
-    if (!place || place.page === shiftedPage(shift, block.page)) {
-      edit.update(block, {userData, textBox: place ? {...box, textRect: place.rect} : box});
+    if (!place) {
+      edit.update(block, {userData, textBox: box});
       continue;
     }
-    edit.remove(block);
-    add(place.page, {
-      text: heading?.text ?? textBox.textContentFull ?? '',
-      rect: place.rect,
-      userData,
-      style: heading
-        ? {...style, fontSize: heading.style.fontSize, textBold: heading.style.bold ? 1 : 0, fontPath: heading.style.fontPath ?? null}
-        : style,
-    });
+    const stays = place.page === shiftedPage(shift, block.page);
+    if (!stays) {
+      written.add(place.page);
+    }
+    edit.place(block, {...place, stays}, {userData, textBox: box});
   }
   return withStaleTitles(
     edit.finish({

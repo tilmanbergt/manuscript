@@ -21,7 +21,13 @@ import {onShown, onWritten, planOnNote, type PlanOn} from './planContext';
  */
 
 /** What a change comes to; `problem`: it is on the note, but not everything went well. */
-export type ChangeDone = {message: string; backupPath: string | null; problem?: boolean};
+export type ChangeDone = {
+  message: string;
+  backupPath: string | null;
+  problem?: boolean;
+  /** A page the message names, to go to. */
+  showPage?: number;
+};
 
 export type PlannedChange = {
   /** Null: nothing of the note has to change (a status of a textbox that has its id). */
@@ -39,6 +45,8 @@ export type NoteChange = {
   failure: string;
   /** Changes no text (a status): it shows itself where it was made, and nothing has to follow it. */
   quiet?: boolean;
+  /** When it is taken back, the screen it was made on opens again with it: `retry` leaves it out. */
+  returned?: boolean;
   /** What happens to the marks on a page besides its text: applied, or these taken off. */
   marks?: Array<{page: number; gone: 'applied' | DropItem[]}>;
 };
@@ -57,8 +65,11 @@ export type NoteEvent = {
 } & (
   | {kind: 'shown'; change: NoteChange}
   | {kind: 'written'; change: NoteChange; done: ChangeDone}
-  /** `retry` makes the same changes again; null when a part is on the note, so that nothing gets there twice. */
-  | {kind: 'failed'; message: string; retry: (() => Promise<void>) | null}
+  /**
+   * `lost`: the changes taken back. `retry` makes them again, without those that are `returned`; null when none is
+   * left, or when a part is on the note, so that nothing gets there twice.
+   */
+  | {kind: 'failed'; message: string; lost: NoteChange[]; retry: (() => Promise<void>) | null}
 );
 
 type Shown = {pages: NotePages; whole: boolean};
@@ -196,7 +207,7 @@ async function show(change: NoteChange): Promise<void> {
   }
 }
 
-type Told = {kind: 'shown'; change: NoteChange} | {kind: 'written'; change: NoteChange; done: ChangeDone} | {kind: 'failed'; message: string; retry: (() => Promise<void>) | null};
+type Told = {kind: 'shown'; change: NoteChange} | {kind: 'written'; change: NoteChange; done: ChangeDone} | {kind: 'failed'; message: string; lost: NoteChange[]; retry: (() => Promise<void>) | null};
 
 /** Tells the screens; `before`: what they show until now. */
 function tell(notePath: string, told: Told, pages: number[], renumbered: boolean, before: NotePages): void {
@@ -245,12 +256,13 @@ async function write(entry: Waiting): Promise<void> {
     perfEvent('change.failed', {partly, lost: lost.length});
     const later = lost.length - 1;
     const message = `${userMessage(error, change.failure)}${later > 0 ? ` ${plural(later, 'later change')} ${later === 1 ? 'was' : 'were'} not made either.` : ''}`;
+    const again = lost.filter(item => !item.change.returned);
     const retry = async () => {
-      for (const item of lost) {
+      for (const item of again) {
         await commitChange(item.change);
       }
     };
-    tell(notePath, {kind: 'failed', message, retry: partly ? null : retry}, [...new Set(lost.flatMap(item => item.pages))], lost.some(item => item.renumbers), shown);
+    tell(notePath, {kind: 'failed', message, lost: lost.map(item => item.change), retry: partly || again.length === 0 ? null : retry}, [...new Set(lost.flatMap(item => item.pages))], lost.some(item => item.renumbers), shown);
   }
 }
 

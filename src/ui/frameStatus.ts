@@ -12,6 +12,8 @@ export interface FrameStatus {
   text: string;
   /** What can be done about it, as a link after the text ("Try again"). */
   action?: {label: string; onPress: () => void};
+  /** A page the text names: the owner's screen offers to show it. */
+  page?: number;
   /** Its × and, for a result, the time running out: the owner forgets the message. */
   onDismiss?: () => void;
 }

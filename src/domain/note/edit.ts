@@ -82,9 +82,9 @@ type EditFrame = {
 /**
  * Collects an edit on `touched` pages. NOTE titles of others over a textbox there are taken over
  * (technical-design-note-title-takeover.md §4): the title goes, and the textbox carries the mark
- * wherever it is written.
+ * wherever it is written. `takes`: only over these textboxes, when not all of a page is laid out again.
  */
-export function editOn(pages: NotePages, touched: number[], now: Date) {
+export function editOn(pages: NotePages, touched: number[], now: Date, takes: (textbox: NoteElement) => boolean = () => true) {
   const add = new Map<number, StyledTextboxInsert[]>();
   const update: TextboxUpdate[] = [];
   const remove: ElementAt[] = [];
@@ -93,7 +93,7 @@ export function editOn(pages: NotePages, touched: number[], now: Date) {
   const written = new Set<NoteElement>();
   for (const page of touched) {
     const elements = pages.get(page) ?? [];
-    const plan = planTakeover(elements, now);
+    const plan = planTakeover(elements.filter(element => !isNormalTextElement(element) || takes(element)), now);
     for (const element of elements) {
       if (plan.textboxes.has(element.numInPage)) {
         marks.set(element, plan.textboxes.get(element.numInPage) ?? null);
@@ -104,6 +104,9 @@ export function editOn(pages: NotePages, touched: number[], now: Date) {
       }
     }
   }
+  const addTo = (page: number, insert: StyledTextboxInsert) => {
+    add.set(page, [...(add.get(page) ?? []), insert]);
+  };
   const tagOf = (element: NoteElement) => (marks.has(element) ? marks.get(element) ?? null : element.userData);
   return {
     /** The block's textbox, its tag as it is after the takeover, and its style. */
@@ -121,8 +124,23 @@ export function editOn(pages: NotePages, touched: number[], now: Date) {
       written.add(element);
       remove.push({page: block.page, element});
     },
-    add(page: number, insert: StyledTextboxInsert) {
-      add.set(page, [...(add.get(page) ?? []), insert]);
+    add: addTo,
+    /**
+     * The block's textbox at its new place, with what changes of it. One that stays on its page (`stays`)
+     * keeps its number and tag; one that goes is written there again and removed from where it was.
+     */
+    place(block: BlockAt, {page, rect, stays}: {page: number; rect: Rect; stays: boolean}, to: {userData?: string | null; textBox?: Partial<TextboxData>} = {}) {
+      const element = textboxOf(pages, block);
+      const userData = to.userData !== undefined ? to.userData : tagOf(element);
+      const textBox = {...to.textBox, textRect: rect};
+      written.add(element);
+      if (stays) {
+        update.push({page: block.page, element, to: {userData, textBox}});
+        return;
+      }
+      remove.push({page: block.page, element});
+      const after = {...element.textBox, ...textBox};
+      addTo(page, {text: after.textContentFull ?? '', rect, userData, style: textboxStyle(after)});
     },
     finish({reason, insert, append, emptied, own}: EditFrame): NoteEdit {
       for (const page of touched) {
