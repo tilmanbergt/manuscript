@@ -4,6 +4,7 @@
  */
 import {headingLevelOf} from './headingText';
 import type {EditMarkerPreview} from './markerTypes';
+import {splitIntoSentenceCandidates} from './textSplitting';
 import {startTyped, type TypedText} from './typedText';
 import type {OutlineBlock} from './outlineModel';
 import type {Hit} from './pageView/pageViewHits';
@@ -40,13 +41,17 @@ export function startAtEnd(blocks: OutlineBlock[], page: number): TypingStart | 
 export type TypingSurroundings = {
   /** The heading, file name or thinking page the text belongs to. */
   section: string | null;
-  /** The paragraphs of the section before it, nearest last. */
-  before: string[];
+  /** How the paragraph before it in the section ends; null right under the heading. */
+  before: string | null;
   /** What comes after it in the note. */
   next: {page: number; lines: string[]} | null;
 };
 
-const PARAGRAPHS_BEFORE = 5;
+/** The text's last sentence, "… " before it when there is more. */
+export function lastSentenceOf(text: string): string {
+  const sentences = splitIntoSentenceCandidates(text);
+  return `${sentences.length > 1 ? '… ' : ''}${sentences.at(-1) ?? ''}`;
+}
 
 export function surroundingsOf(blocks: OutlineBlock[], start: TypingStart): TypingSurroundings {
   const own = start.kind === 'page' ? -1 : blocks.findIndex(block => block.key === start.block.key);
@@ -60,7 +65,7 @@ export function surroundingsOf(blocks: OutlineBlock[], start: TypingStart): Typi
   const following = follows && follows.kind !== 'paragraph' ? blocks[after + 1] : undefined;
   return {
     section: above[sectionAt]?.text ?? null,
-    before: above.slice(sectionAt + 1).slice(-PARAGRAPHS_BEFORE).map(block => block.text),
+    before: above.length > sectionAt + 1 ? lastSentenceOf(above[above.length - 1].text) : null,
     next: follows && {
       page: follows.page,
       lines: [follows.text, ...(following?.kind === 'paragraph' ? [following.text] : [])],

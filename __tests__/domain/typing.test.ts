@@ -1,6 +1,6 @@
 import {followTyped, startTyped, typedParagraphs} from '../../src/domain/typedText';
 import {firstTop, turnedTop} from '../../src/domain/typingSheet';
-import {editInTheWay, startAt, startAtEnd, surroundingsOf, lastHeadingIn} from '../../src/domain/typingStart';
+import {editInTheWay, startAt, startAtEnd, surroundingsOf, lastHeadingIn, lastSentenceOf} from '../../src/domain/typingStart';
 import type {OutlineBlock} from '../../src/domain/outlineModel';
 
 describe('typed text', () => {
@@ -64,11 +64,17 @@ describe('where typing starts', () => {
   });
 
   it('shows the section, the paragraphs before and what comes next', () => {
-    expect(surroundingsOf(BLOCKS, {kind: 'in', block: BLOCKS[2]})).toEqual({section: '# A', before: ['a1'], next: {page: 0, lines: ['## B', 'b1']}});
-    expect(surroundingsOf(BLOCKS, {kind: 'after', block: BLOCKS[0]})).toEqual({section: '# A', before: [], next: {page: 0, lines: ['a1']}});
-    expect(surroundingsOf(BLOCKS, {kind: 'after', block: BLOCKS[2]}).before).toEqual(['a1', 'a2']);
-    expect(surroundingsOf(BLOCKS, {kind: 'page', page: 2})).toEqual({section: '## B', before: ['b1'], next: null});
-    expect(surroundingsOf([], {kind: 'page', page: 0})).toEqual({section: null, before: [], next: null});
+    expect(surroundingsOf(BLOCKS, {kind: 'in', block: BLOCKS[2]})).toEqual({section: '# A', before: 'a1', next: {page: 0, lines: ['## B', 'b1']}});
+    expect(surroundingsOf(BLOCKS, {kind: 'after', block: BLOCKS[0]})).toEqual({section: '# A', before: null, next: {page: 0, lines: ['a1']}});
+    expect(surroundingsOf(BLOCKS, {kind: 'after', block: BLOCKS[2]}).before).toBe('a2');
+    expect(surroundingsOf(BLOCKS, {kind: 'page', page: 2})).toEqual({section: '## B', before: 'b1', next: null});
+    expect(surroundingsOf([], {kind: 'page', page: 0})).toEqual({section: null, before: null, next: null});
+  });
+
+  it('shows only how the paragraph before ends', () => {
+    expect(lastSentenceOf('One. Two is here! And that is “why.”')).toBe('… And that is “why.”');
+    expect(lastSentenceOf('Only one sentence here.')).toBe('Only one sentence here.');
+    expect(lastSentenceOf('- a list of things to do\n- its last line without an end')).toBe('… - its last line without an end');
   });
 
   it('finds the last heading typed', () => {

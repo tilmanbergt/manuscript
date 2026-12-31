@@ -12,13 +12,12 @@ const LINE = LINE_HEIGHT.large;
 describe('TypingSheet', () => {
   let tree: renderer.ReactTestRenderer;
   const onTurned = jest.fn();
-  const draw = (text: string, before: string[] = []) => {
+  const draw = (text: string) => {
     act(() => {
-      tree = renderer.create(<TypingSheet text={text} before={before} name="Text" onChangeText={jest.fn()} onTurned={onTurned} />);
+      tree = renderer.create(<TypingSheet text={text} name="Text" onChangeText={jest.fn()} onTurned={onTurned} />);
     });
     const layouts = tree.root.findAll(node => node.type === View && !!node.props.onLayout);
     act(() => layouts[0].props.onLayout({nativeEvent: {layout: {height: 10 * LINE + 5}}}));
-    act(() => layouts[1].props.onLayout({nativeEvent: {layout: {height: before.length * 2 * LINE}}}));
   };
   const field = () => tree.root.findByType(TextInput);
   const lines = (count: number) => act(() => field().props.onContentSizeChange({nativeEvent: {contentSize: {height: count * LINE}}}));
@@ -41,19 +40,41 @@ describe('TypingSheet', () => {
   });
 
   it('stands still until the sheet is full, then turns once and tells what is above', () => {
-    draw('a', ['Before.']);
+    draw('a');
     lines(1);
     expect(top()).toBe(0);
     type('a…');
-    lines(8);
+    lines(10);
     expect(top()).toBe(0);
-    lines(9);
+    lines(11);
     expect(top()).toBe(7);
-    const typed = Array.from({length: 9}, (_, index) => `line ${index}\n`);
+    const typed = Array.from({length: 11}, (_, index) => `line ${index}\n`);
     layProbe(typed);
-    expect(onTurned).toHaveBeenCalledWith(typed.slice(0, 5).join(''));
+    expect(onTurned).toHaveBeenCalledWith(typed.slice(0, 7).join(''));
     expect(top()).toBe(7);
     expect(probe()).toBeUndefined();
+  });
+
+  it('has room for the next line, and grows a few lines at a time', () => {
+    draw('a');
+    const height = () => [field().props.style].flat(2).find((style: {height?: number}) => style.height !== undefined).height / LINE;
+    lines(3);
+    expect(height()).toBe(4);
+    lines(4);
+    expect(height()).toBe(8);
+    lines(7);
+    expect(height()).toBe(8);
+  });
+
+  it('looks for the cursor only when it is not on the last line in sight', () => {
+    draw('text');
+    lines(2);
+    type('text and more');
+    act(() => jest.advanceTimersByTime(1000));
+    expect(probe()).toBeUndefined();
+    cursor(2);
+    act(() => jest.advanceTimersByTime(1000));
+    expect(probe()).toBeDefined();
   });
 
   it('comes back when the cursor goes up, once the keys rest', () => {

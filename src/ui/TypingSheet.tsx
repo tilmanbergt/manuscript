@@ -1,9 +1,10 @@
 /**
- * A sheet to type on (technical-design-typing-screen.md §4.2): a text field as high as its text, with
- * the text before it in grey above, seen through a window that never scrolls. The text stands still
+ * A sheet to type on (technical-design-typing-screen.md §4.2): a text field about as high as its
+ * text, seen through a window that never scrolls. The text stands still
  * while the cursor is in sight; when it leaves, the sheet turns once (`domain/typingSheet.ts`).
  *
- * React doesn't hold the text (`defaultValue`), so a key redraws nothing but the field. The cursor's
+ * Fast typing needs little work per key: React doesn't hold the text (`defaultValue`), the field grows
+ * a few lines at a time, and nothing is looked for while the last line is in sight. The cursor's
  * line is the field's last one while typing at the end; elsewhere a hidden copy of the text up to
  * the cursor is laid out after a short pause to find it.
  */
@@ -11,13 +12,12 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Keyboard, StyleSheet, Text, TextInput, View} from 'react-native';
 import {firstTop, turnedTop} from '../domain/typingSheet';
 import {requestEinkRefresh} from '../utils/screenRefresh';
+import {typingPace} from '../utils/typingPace';
 import {COLORS, FONT, LINE_HEIGHT, SPACING} from './theme';
 
 interface Props {
   /** The text the field starts with. */
   text: string;
-  /** Paragraphs shown in grey above it. */
-  before: string[];
   /** The field's name for screen readers. */
   name: string;
   onChangeText: (text: string) => void;
@@ -27,18 +27,17 @@ interface Props {
 }
 
 const LINE = LINE_HEIGHT.large;
-/** The field is this much higher than its text, so it never scrolls inside itself before it has grown. */
-const SPARE_LINES = 3;
+/** The field grows this many lines at a time and always has one free, so it never scrolls inside itself. */
+const GROW_LINES = 4;
 /** A cursor moved with the keys is looked for this long after the first key. */
 const LOOK_AFTER_MS = 250;
 /** Counts as a line of its own where the text ends with a line break. */
 const CURSOR = '\u200b';
 
-export default function TypingSheet({text, before, name, onChangeText, onTurned, disabled = false}: Props): React.JSX.Element {
+export default function TypingSheet({text, name, onChangeText, onTurned, disabled = false}: Props): React.JSX.Element {
   const [height, setHeight] = useState(0);
   /** The part of the window the on-screen keyboard covers. */
   const [covered, setCovered] = useState(0);
-  const [beforeLines, setBeforeLines] = useState(before.length === 0 ? 0 : null);
   const [lines, setLines] = useState<number | null>(null);
   const [top, setTop] = useState<number | null>(null);
   /** The text up to the cursor, while its line is looked for. */
@@ -50,7 +49,7 @@ export default function TypingSheet({text, before, name, onChangeText, onTurned,
   const room = Math.max(1, Math.floor((height - covered) / LINE));
 
   const atEnd = () => now.current.cursor >= now.current.text.length;
-  const lastLine = beforeLines === null || lines === null ? null : beforeLines + lines - 1;
+  const lastLine = lines === null ? null : lines - 1;
 
   /** Shows the cursor's line. */
   const show = useCallback(
@@ -82,7 +81,11 @@ export default function TypingSheet({text, before, name, onChangeText, onTurned,
     },
     [],
   );
+  const inSight = (line: number | null) => line !== null && top !== null && line >= top && line < top + room;
   const look = () => {
+    if (atEnd() && inSight(lastLine)) {
+      return;
+    }
     looking.current ??= setTimeout(() => {
       looking.current = null;
       if (!atEnd()) {
@@ -104,6 +107,12 @@ export default function TypingSheet({text, before, name, onChangeText, onTurned,
     };
   }, []);
 
+  const [paceKey] = useState(() =>
+    typingPace(done => {
+      field.current?.measure(() => done());
+    }),
+  );
+
   // The cursor starts at the text's end.
   useEffect(() => {
     field.current?.setSelection?.(text.length, text.length);
@@ -113,12 +122,12 @@ export default function TypingSheet({text, before, name, onChangeText, onTurned,
 
   const found = (laidOut: string[]) => {
     setProbe(null);
-    if (beforeLines === null || top === null) {
+    if (top === null) {
       return;
     }
-    const next = turnedTop(top, beforeLines + laidOut.length - 1, room);
+    const next = turnedTop(top, laidOut.length - 1, room);
     setTop(next);
-    onTurned(laidOut.slice(0, Math.max(0, next - beforeLines)).join(''));
+    onTurned(laidOut.slice(0, next).join(''));
   };
 
   const first = top ?? 0;
@@ -126,19 +135,13 @@ export default function TypingSheet({text, before, name, onChangeText, onTurned,
     <View ref={windowRef} style={styles.window} onLayout={event => setHeight(event.nativeEvent.layout.height)}>
       <View style={[styles.sheet, {height: room * LINE}]}>
         <View style={[styles.column, {top: -first * LINE}]}>
-          <View onLayout={event => setBeforeLines(Math.round(event.nativeEvent.layout.height / LINE))}>
-            {before.map((paragraph, index) => (
-              <Text key={index} style={[styles.text, styles.before]}>
-                {paragraph}
-              </Text>
-            ))}
-          </View>
           <TextInput
             ref={field}
-            style={[styles.text, styles.field, {height: (Math.max(lines ?? 1, room) + SPARE_LINES) * LINE}]}
+            style={[styles.text, styles.field, {height: Math.ceil(((lines ?? 1) + 1) / GROW_LINES) * GROW_LINES * LINE}]}
             defaultValue={text}
             onChangeText={next => {
               now.current.text = next;
+              paceKey();
               onChangeText(next);
             }}
             onContentSizeChange={event => setLines(Math.max(1, Math.round(event.nativeEvent.contentSize.height / LINE)))}
@@ -149,6 +152,9 @@ export default function TypingSheet({text, before, name, onChangeText, onTurned,
             editable={!disabled}
             multiline
             autoFocus
+            // Checking the spelling is work after every word.
+            autoCorrect={false}
+            importantForAutofill="no"
             scrollEnabled={false}
             textAlignVertical="top"
             accessibilityLabel={name}
@@ -185,11 +191,6 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     includeFontPadding: false,
     padding: 0,
-  },
-  before: {
-    color: COLORS.muted,
-    // A whole line, so every line of the sheet stands on the same grid.
-    marginBottom: LINE,
   },
   field: {
     borderWidth: 0,

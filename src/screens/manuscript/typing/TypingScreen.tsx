@@ -1,13 +1,13 @@
 /**
- * The typing screen (technical-design-typing-screen.md §4): the section on top, the sheet, and at
- * the bottom the start of the text that comes next, with its page. Apply writes the text and goes
+ * The typing screen (technical-design-typing-screen.md §4): the section and how the paragraph before
+ * ends, then the paragraph typed in, and at the bottom the start of the text that comes next, with its page. Apply writes the text and goes
  * back to the Review, Discard leaves the note as it is; there is no third way out, so nothing typed
  * stays open. Both are in the header, where the on-screen keyboard doesn't cover them.
  */
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 import {newPagesName} from '../../../domain/note/plans/typing';
-import {followTyped, typedParagraphs, type TypedText} from '../../../domain/typedText';
+import {followTyped, type TypedText} from '../../../domain/typedText';
 import {lastHeadingIn, pageOfStart} from '../../../domain/typingStart';
 import PillButton from '../../../ui/PillButton';
 import ScreenFrame from '../../../ui/ScreenFrame';
@@ -34,14 +34,23 @@ export default function TypingScreen({typing, session}: {typing: Typing; session
 
   const alive = useRef(true);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastKeyAt = useRef(0);
   const latest = useRef(typing);
   latest.current = typing;
   /** Works out where the text goes, once the keys rest. */
   const workOut = useCallback(() => {
+    lastKeyAt.current = Date.now();
     if (timer.current) {
-      clearTimeout(timer.current);
+      return;
     }
-    timer.current = setTimeout(() => {
+    // One timer runs for all keys: setting one for each would be work per key.
+    const whenResting = () => {
+      const left = lastKeyAt.current + OUTCOME_AFTER_MS - Date.now();
+      if (left > 0) {
+        timer.current = setTimeout(whenResting, left);
+        return;
+      }
+      timer.current = null;
       const asked = typed.current;
       latest.current.outcome(asked).then(
         next => {
@@ -52,7 +61,8 @@ export default function TypingScreen({typing, session}: {typing: Typing; session
         },
         reason => logWarn('Typing', 'place not worked out', reason),
       );
-    }, OUTCOME_AFTER_MS);
+    };
+    timer.current = setTimeout(whenResting, OUTCOME_AFTER_MS);
   }, []);
   useEffect(() => {
     alive.current = true;
@@ -93,16 +103,22 @@ export default function TypingScreen({typing, session}: {typing: Typing; session
           {section}
         </Text>
       ) : null}
+      {around.before ? (
+        <View style={styles.before}>
+          <Text style={styles.beforeText} numberOfLines={2} ellipsizeMode="head">
+            {around.before}
+          </Text>
+        </View>
+      ) : null}
       <View style={styles.sheet}>
         <TypingSheet
           text={session.typed.text}
-          before={around.before}
           name={`Text on page ${page + 1}`}
           disabled={applying}
           onChangeText={text => {
             typed.current = followTyped(typed.current, text);
             setChanged(text !== before.text);
-            setWrites(text !== before.text && (start.kind === 'in' || typedParagraphs(typed.current).length > 0));
+            setWrites(text !== before.text && (start.kind === 'in' || /\S/.test(text)));
             workOut();
           }}
           onTurned={above => setSection(lastHeadingIn(above) ?? around.section)}
@@ -166,6 +182,17 @@ const styles = StyleSheet.create({
     fontSize: FONT.medium,
     fontWeight: '700',
     color: COLORS.text,
+  },
+  before: {
+    marginHorizontal: SPACING.xl,
+    paddingVertical: SPACING.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  beforeText: {
+    fontSize: FONT.small,
+    fontStyle: 'italic',
+    color: COLORS.muted,
   },
   sheet: {
     flex: 1,

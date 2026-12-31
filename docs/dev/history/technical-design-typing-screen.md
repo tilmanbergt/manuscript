@@ -12,8 +12,8 @@ Refs #129. Requirements and screens agreed with Tilman, milestone 0.6.0. Builds 
 - R3 What no longer fits goes to a new page right after this one. The pages after it stay as they
   are. The new page may stay half empty; typing on a full page again adds another one.
 - R4 Apply or Discard, nothing else: no drafts, no preview step. Discard asks when something was typed.
-- R5 Shown: the section on top, the text before in grey, the start of what comes next at the bottom
-  with its page. No word count. The text stands still; the sheet turns once when it is full.
+- R5 Shown: the section on top, only the last sentence of the paragraph before ("… " before it), the
+  paragraph typed in, the start of what comes next at the bottom with its page. No word count. The text stands still; the sheet turns once when it is full.
 - R6 When NOTE refuses the text, the typing screen returns with the words in it.
 
 Not included: a whole section as running text, a lasso shortcut, the Review by keyboard, shortcuts
@@ -91,7 +91,7 @@ Three thin functions on the note as shown: whether something is in the way, wher
 ### 4.2 The field and the sheet
 
 One plain Android text field, as in the typing test that was fast enough. React does not hold the text
-(uncontrolled field), so a key redraws nothing else. The field is as high as its text and is moved
+(uncontrolled field), so a key redraws nothing else. The field is about as high as its text and is moved
 under a window by whole lines, because no screen may scroll. The cursor's line comes from the text's
 height while typing at the end, else from a hidden copy laid out after a short pause.
 
@@ -156,6 +156,15 @@ As designed, with these details:
 - When both a new page and following pages exist, the line at the bottom says "Next on page 6 · a new
   page 5 comes before it"; without following text "Continues on a new page 5".
 - Apply is off until something was changed; under a heading or on an empty page until there are words.
+- After the first device test (Tilman): the grey paragraphs above the field looked editable on e-ink and took the
+  focus away. Only the last sentence before is shown now, small and above a line of its own.
+- Fast typing lagged there. Per key React Native copies the whole text, sends it to JS and lays the screen out
+  again; that can't be left out with its field. Our own work per key is down to a minimum: no timers per
+  key, no looking for the cursor while the last line is in sight, a field that is only as high as its text and grows
+  four lines at a time, no spell check (so the on-screen keyboard offers no suggestions here).
+- `utils/typingPace.ts` times how long the screen takes to answer while typing. If `typing.fast` is much slower
+  than `typing.slow` in the problem report, the work between key and screen piles up and a native field would help;
+  if both are fast, the display is the limit.
 - Several texts can be on their way to the note. If NOTE refuses them, their typing screens come back one
   after the other.
 

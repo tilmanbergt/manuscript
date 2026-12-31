@@ -425,6 +425,8 @@ new pages; `actions/typing.ts` runs it on the note as shown. On the card,
 is marked `returned`: when NOTE refuses it, the `failed` event names it and the typing screen opens again
 with the words, so "Try again" leaves it out. `typing/TypingScreen.tsx` is drawn around `ui/TypingSheet.tsx`, a
 field React doesn't hold the text of, which moves under a window by whole lines (`domain/typingSheet.ts`).
+While typing, `utils/typingPace.ts` times now and then how long the screen takes to answer; the problem
+report has it as `typing.fast` and `typing.slow`.
 
 **Folder mode:** "Whole folder" on the Import screen binds the chosen file's folder
 (`screens/import/FolderSetupScreen.tsx`: which files, ordered or not). The note record then holds

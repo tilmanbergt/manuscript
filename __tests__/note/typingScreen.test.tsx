@@ -87,6 +87,7 @@ describe('typing from a paragraph', () => {
     await press('Type from here ›');
     expect(fields()[0].props.defaultValue).toBe('Two.');
     expect(words()).toEqual(expect.arrayContaining(['Page 1', '# Start', 'One.', 'Next on page 2', 'Next.']));
+    expect(words()).not.toContain('Two.');
     expect(buttons('Apply')[0].props.disabled).toBe(true);
     await type('Two, too.\nThree.');
     await press('Apply');
@@ -152,7 +153,7 @@ describe('where new text starts', () => {
     await start(short);
     await act(async () => foot().props.onPress());
     expect(fields()[0].props.defaultValue).toBe('');
-    expect(words()).toEqual(expect.arrayContaining(['One.', 'Two.', 'Next on page 2']));
+    expect(words()).toEqual(expect.arrayContaining(['Two.', 'Next on page 2']));
   });
 
   it('is an empty page', async () => {
