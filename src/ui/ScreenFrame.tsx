@@ -21,7 +21,7 @@
  * button label changes. A change of `screenKey`, a text or a button label requests an
  * e-ink refresh: progress arrives without a touch, and e-ink doesn't redraw by itself.
  */
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import ErrorBoundary from './ErrorBoundary';
 import HelpOverlay from './HelpOverlay';
@@ -30,6 +30,7 @@ import type {FrameStatus} from './frameStatus';
 import PillButton from './PillButton';
 import StatusLine from './StatusLine';
 import {COLORS, FONT, SPACING} from './theme';
+import {useKeyboardClearance} from './useKeyboardClearance';
 import {requestEinkRefresh} from '../utils/screenRefresh';
 import {fileNameOf} from '../domain/userMessage';
 import {writeProblemReport} from '../actions/problemReport';
@@ -77,6 +78,8 @@ interface Props {
   /** Shown at the footer's start (the Review's ‹ Page › ‹ Edits ›). */
   footerStart?: React.ReactNode;
   screenKey?: string;
+  /** The screen is typed on: its lower edge, with the footer, stays above any keyboard (useKeyboardClearance). */
+  aboveKeyboard?: boolean;
   children: React.ReactNode;
 }
 
@@ -96,6 +99,7 @@ export default function ScreenFrame({
   secondary,
   footerStart,
   screenKey,
+  aboveKeyboard = false,
   children,
 }: Props): React.JSX.Element {
   const startsWithHelp = !!help && 'marks' in help && !!help.firstStart;
@@ -111,6 +115,10 @@ export default function ScreenFrame({
     }
   };
 
+  const screen = useRef<View>(null);
+  const [height, setHeight] = useState(0);
+  const clearance = useKeyboardClearance(screen, height, aboveKeyboard);
+
   const footerText = progress ?? hint ?? '';
   // Text and button changes during a long run come without a touch, so they ask for a redraw.
   const primaryLabel = primary ? (primary.busy ? primary.busyLabel ?? primary.label : primary.label) : '';
@@ -119,7 +127,10 @@ export default function ScreenFrame({
   }, [screenKey, helpOpen, status?.text, footerText, primaryLabel, secondary?.label]);
 
   return (
-    <View style={styles.screen}>
+    <View
+      ref={screen}
+      style={[styles.screen, {paddingBottom: clearance}]}
+      onLayout={event => setHeight(event.nativeEvent.layout.height)}>
       <View style={styles.header}>
         {back && (
           <Pressable accessibilityRole="button" onPress={back.onPress} hitSlop={8} style={styles.back}>

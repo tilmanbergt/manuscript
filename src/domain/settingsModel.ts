@@ -87,6 +87,8 @@ export type PluginSettings = {
    * files a note is linked to follow its text; on unless switched off, for all notes.
    */
   linkedFiles: {alsoUpdate: boolean};
+  /** Settings → Advanced → Bluetooth keyboard: y and z as on a German keyboard; off unless switched on. */
+  keyboard: {swapYAndZ: boolean};
   /**
    * Settings → Diagnostics → Calm tagging (technical-design-pen-up-record.md,
    * technical-design-drawn-numbers-and-index.md): fallbacks, on unless switched off.
@@ -128,6 +130,7 @@ export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = {
   diagnostics: {logTagSteps: true, tagStepsAtOnce: false, keepRawRecognition: false},
   backup: {beforeChanges: false},
   linkedFiles: {alsoUpdate: true},
+  keyboard: {swapYAndZ: false},
   experimental: {penUpRecord: true, markFromRecord: true, backgroundRecognition: true, drawnNumbers: true, bracketText: true},
 };
 
@@ -345,6 +348,7 @@ export function parseSettings(json: string | null): PluginSettings {
     },
     backup: {beforeChanges: asObject(raw.backup).beforeChanges === true},
     linkedFiles: {alsoUpdate: bool(asObject(raw.linkedFiles).alsoUpdate, true)},
+    keyboard: {swapYAndZ: bool(asObject(raw.keyboard).swapYAndZ, false)},
     experimental: {
       penUpRecord: asObject(raw.experimental).penUpRecord !== false,
       markFromRecord: asObject(raw.experimental).markFromRecord !== false,

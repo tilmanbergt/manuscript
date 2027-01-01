@@ -3,7 +3,7 @@ import {DEFAULT_TEXTBOX_MEASUREMENT_CALIBRATION} from '../domain/textboxLayout';
 import {logEditMarker, markerDiagnostics} from '../utils/editMarkerLog';
 
 /**
- * The edit-marker calibration (where NOTE draws a textbox's text, tuned in Settings → Calibration)
+ * The edit-marker calibration (where NOTE draws a textbox's text, tuned in Settings → Advanced)
  * and the pages in the diagnostics trace of the last marker preview (Write Diagnostic Data writes it). The calibration is kept for the session here and
  * stored by the review in `settings.json`.
  */

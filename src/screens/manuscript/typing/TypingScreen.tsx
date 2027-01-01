@@ -2,7 +2,8 @@
  * The typing screen (technical-design-typing-screen.md §4): the section and how the paragraph before
  * ends, then the paragraph typed in, and at the bottom the start of the text that comes next, with its page. Apply writes the text and goes
  * back to the Review, Discard leaves the note as it is; there is no third way out, so nothing typed
- * stays open. Both are in the header, where the on-screen keyboard doesn't cover them.
+ * stays open. The whole screen stays above the keyboard, or the bar the Supernote shows with a
+ * Bluetooth one.
  */
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
@@ -90,6 +91,7 @@ export default function TypingScreen({typing, session}: {typing: Typing; session
 
   return (
     <ScreenFrame
+      aboveKeyboard
       title={`Page ${page + 1}`}
       actions={[
         {label: 'Discard…', onPress: () => (changed ? setAsking(true) : typing.close()), disabled: held},

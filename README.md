@@ -92,7 +92,7 @@ For a quick reference on the page, use **Put cheat sheet on this page** in Getti
 - Put in punctuation with a caret and a small circle holding the mark, without tagging
 - Support both freehand strokes and Supernote straight-line geometry
 - Review all changes before applying them, on the page as it will read after Apply
-- Calibrate the text measurement (Manuscript → Settings → Calibration); Write Diagnostic Data (Settings → Diagnostics) saves how the last marks were read, for bug reports
+- Calibrate the text measurement (Manuscript → Settings → Advanced); Write Diagnostic Data (Settings → Diagnostics) saves how the last marks were read, for bug reports
 
 ### Replacement and Insertion
 

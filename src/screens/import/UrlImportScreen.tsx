@@ -5,12 +5,13 @@
  * the saved file; the note changes only there.
  */
 import React, {useRef} from 'react';
-import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {Pressable, StyleSheet, Text, View, type TextInput} from 'react-native';
 import type {Downloaded} from '../../actions/urlImport';
 import {URL_IMPORT_HELP} from '../../domain/helpTexts';
 import {GLYPH} from '../../ui/glyphs';
 import PillButton from '../../ui/PillButton';
 import ScreenFrame from '../../ui/ScreenFrame';
+import TextField from '../../ui/TextField';
 import {COLORS, FONT, LINE_HEIGHT, RADII, SPACING} from '../../ui/theme';
 import {useUrlImport} from './useUrlImport';
 
@@ -45,7 +46,7 @@ export default function UrlImportScreen({onBack, onClose, onDownloaded}: Props):
       <View style={styles.columns}>
         <View style={styles.left}>
           <Text style={[styles.label, styles.firstLabel]}>Address</Text>
-          <TextInput
+          <TextField
             ref={field}
             style={styles.field}
             value={flow.url}

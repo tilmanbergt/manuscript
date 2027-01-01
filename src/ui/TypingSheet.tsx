@@ -9,10 +9,11 @@
  * the cursor is laid out after a short pause to find it.
  */
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {Keyboard, StyleSheet, Text, TextInput, View} from 'react-native';
+import {StyleSheet, Text, View, type TextInput} from 'react-native';
 import {firstTop, turnedTop} from '../domain/typingSheet';
 import {requestEinkRefresh} from '../utils/screenRefresh';
 import {typingPace} from '../utils/typingPace';
+import TextField from './TextField';
 import {COLORS, FONT, LINE_HEIGHT, SPACING} from './theme';
 
 interface Props {
@@ -36,8 +37,6 @@ const CURSOR = '\u200b';
 
 export default function TypingSheet({text, name, onChangeText, onTurned, disabled = false}: Props): React.JSX.Element {
   const [height, setHeight] = useState(0);
-  /** The part of the window the on-screen keyboard covers. */
-  const [covered, setCovered] = useState(0);
   const [lines, setLines] = useState<number | null>(null);
   const [top, setTop] = useState<number | null>(null);
   /** The text up to the cursor, while its line is looked for. */
@@ -45,8 +44,7 @@ export default function TypingSheet({text, name, onChangeText, onTurned, disable
   const now = useRef({text, cursor: text.length});
   const looking = useRef<ReturnType<typeof setTimeout> | null>(null);
   const field = useRef<TextInput>(null);
-  const windowRef = useRef<View>(null);
-  const room = Math.max(1, Math.floor((height - covered) / LINE));
+  const room = Math.max(1, Math.floor(height / LINE));
 
   const atEnd = () => now.current.cursor >= now.current.text.length;
   const lastLine = lines === null ? null : lines - 1;
@@ -96,17 +94,6 @@ export default function TypingSheet({text, name, onChangeText, onTurned, disable
     }, LOOK_AFTER_MS);
   };
 
-  useEffect(() => {
-    const opened = Keyboard.addListener('keyboardDidShow', event => {
-      windowRef.current?.measureInWindow((_x, y, _width, high) => setCovered(Math.max(0, y + high - event.endCoordinates.screenY)));
-    });
-    const closed = Keyboard.addListener('keyboardDidHide', () => setCovered(0));
-    return () => {
-      opened.remove();
-      closed.remove();
-    };
-  }, []);
-
   const [paceKey] = useState(() =>
     typingPace(done => {
       field.current?.measure(() => done());
@@ -132,10 +119,10 @@ export default function TypingSheet({text, name, onChangeText, onTurned, disable
 
   const first = top ?? 0;
   return (
-    <View ref={windowRef} style={styles.window} onLayout={event => setHeight(event.nativeEvent.layout.height)}>
+    <View style={styles.window} onLayout={event => setHeight(event.nativeEvent.layout.height)}>
       <View style={[styles.sheet, {height: room * LINE}]}>
         <View style={[styles.column, {top: -first * LINE}]}>
-          <TextInput
+          <TextField
             ref={field}
             style={[styles.text, styles.field, {height: Math.ceil(((lines ?? 1) + 1) / GROW_LINES) * GROW_LINES * LINE}]}
             defaultValue={text}

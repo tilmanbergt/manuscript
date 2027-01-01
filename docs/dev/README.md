@@ -92,6 +92,7 @@ fails when they are older than the script. `index.js` registers the toolbar icon
 | `.github/workflows/` | `check.yml`: checks and a test build on every push. `beta.yml`: a beta pre-release by button. |
 | `src/generated/` | `buildInfo.ts`: version, label and commit of the build; `changelog.ts`: the CHANGELOG sections Settings → About shows (both written by `scripts/version.mjs`, not committed). |
 | `docs/user/marks/`, `docs/user/images/marks/` | The help pictures' spec and the drawn PNGs. |
+| `android/.../com/textboxhelper/HardwareKeysModule.kt` | Native module: y and z swapped on a Bluetooth keyboard, in the text fields `ui/TextField.tsx` names. |
 | `android/.../com/textboxhelper/TextboxMetricsModule.kt` | Native module: Android `StaticLayout` text measurement for textbox sizes and hit testing. |
 
 ## Documents

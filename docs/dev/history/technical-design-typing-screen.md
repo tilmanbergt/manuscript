@@ -82,7 +82,7 @@ Three thin functions on the note as shown: whether something is in the way, wher
 
 - `screens/manuscript/typing/useTyping.ts`: the open typing and the words that came back.
 - `screens/manuscript/typing/TypingScreen.tsx`: a sub-screen of the card like Import. Discard and Apply
-  are in the header, where the on-screen keyboard doesn't cover them; the next text is in the footer.
+  are in the header; the next text is in the footer. The screen stays above the keyboard (§11).
 - `ui/TypingSheet.tsx`: the field and its sheets.
 - `domain/typingSheet.ts`: which line is on top (pure).
 - `ParagraphPanel` gets "Type from here ›" or "Type below ›", or what it waits for; `PageBody` gets a
@@ -174,3 +174,28 @@ As designed, with these details:
 
 Not verifiable without the device: the field's own scrolling when much text is pasted at once, the cursor's line
 from the text layout, and the on-screen keyboard's height.
+
+## 11. Bluetooth keyboard: free lower edge and y/z (#130, #131)
+
+Agreed with Tilman after the second device test.
+
+**Free lower edge (#130).** With a Bluetooth keyboard the Supernote sometimes shows a bar over the lower edge,
+on top of the line that says what comes next. React Native reports a keyboard only when it is higher than
+60 dp. So `ScreenFrame` with `aboveKeyboard` always keeps 60 dp free under the footer, and more when
+something higher is reported (`ui/useKeyboardClearance.ts`). The screen shrinks as a whole; `TypingSheet` only
+knows its own height, so nothing is taken off twice. Price: one or two lines of text less.
+
+**y and z (#131).** A switch in Settings → Advanced (the former Calibration tab), off by default, stored as
+`keyboard.swapYAndZ`. React Native doesn't report hardware keys, and a letter already in the text doesn't say
+which keyboard it came from, so the swap is native: `HardwareKeysModule.kt` sets a key listener on the field that
+has the focus and hands it the other key. Only keys of a real device are exchanged. With Ctrl the
+shortcut of the other key runs. `ui/TextField.tsx` sets this on every focus, so the setting counts at once.
+
+- Alternatives: exchanging letters in the text after the fact (fails for pasted text and the on-screen
+  keyboard); a German layout in Android's settings (changes all keys, also outside Manuscript).
+- State: the setting in `settings.json`; the listener lives with the field.
+- Failures: without the native module, or when the field is gone, the letters stay as they are and a
+  warning is logged.
+- Jest: the free height with and without a keyboard, the setting, the call on focus. Only on the device: the bar's
+  height, and whether the Supernote's keyboard app leaves the keys to the field. If it writes the
+  letters itself, the listener never sees them.

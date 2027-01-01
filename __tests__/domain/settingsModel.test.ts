@@ -202,4 +202,11 @@ describe('export rules check', () => {
   it('shows the note name without folder and extension', () => {
     expect(noteNameOf('/storage/emulated/0/Note/3 Resources/20261115_144717.note')).toBe('20261115_144717');
   });
+
+  it('swaps y and z only when switched on', () => {
+    expect(parseSettings(null).keyboard).toEqual({swapYAndZ: false});
+    expect(parseSettings('{"keyboard":{"swapYAndZ":"yes"}}').keyboard).toEqual({swapYAndZ: false});
+    const on = parseSettings('{"keyboard":{"swapYAndZ":true}}');
+    expect(parseSettings(serializeSettings(on)).keyboard).toEqual({swapYAndZ: true});
+  });
 });

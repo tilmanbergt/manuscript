@@ -1,7 +1,7 @@
 # Manuscript - notes for agents and reviewers
 
-Manuscript (formerly Textbox Tools) is a Supernote NOTE plugin (React Native + `sn-plugin-lib`, one native Kotlin
-module). The rules for every change are in `docs/dev/DEVELOPMENT-POLICY.md`; this file doesn't
+Manuscript (formerly Textbox Tools) is a Supernote NOTE plugin (React Native + `sn-plugin-lib`, two small native Kotlin
+modules). The rules for every change are in `docs/dev/DEVELOPMENT-POLICY.md`; this file doesn't
 repeat them: it says what a code review looks for.
 
 ## Review guidelines

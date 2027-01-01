@@ -1,9 +1,11 @@
 import React from 'react';
-import {Keyboard, Text, TextInput, View} from 'react-native';
+import {Text, TextInput, View} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import TypingSheet from '../../src/ui/TypingSheet';
 import {LINE_HEIGHT} from '../../src/ui/theme';
 
+jest.mock('react-native-fs', () => ({}));
+jest.mock('sn-plugin-lib', () => ({}));
 jest.mock('../../src/utils/screenRefresh', () => ({requestEinkRefresh: jest.fn()}));
 
 /** The sheet stands still and turns once (technical-design-typing-screen.md §4.2); ten lines high here. */
@@ -89,17 +91,12 @@ describe('TypingSheet', () => {
     expect(top()).toBe(0);
   });
 
-  it('keeps the cursor above the on-screen keyboard', () => {
-    const listeners: Record<string, (event: object) => void> = {};
-    jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, listener: () => void) => {
-      listeners[name] = listener;
-      return {remove: jest.fn()};
-    }) as never);
+  it('keeps the cursor in sight when a keyboard leaves it less room', () => {
     draw('text');
     lines(5);
     expect(top()).toBe(0);
-    jest.spyOn(View.prototype as never, 'measureInWindow' as never).mockImplementation(((done: (...at: number[]) => void) => done(0, 100, 500, 10 * LINE)) as never);
-    act(() => listeners.keyboardDidShow({endCoordinates: {screenY: 100 + 4 * LINE}}));
+    const sheet = tree.root.findAll(node => node.type === View && !!node.props.onLayout)[0];
+    act(() => sheet.props.onLayout({nativeEvent: {layout: {height: 4 * LINE}}}));
     expect(top()).toBeGreaterThan(0);
   });
 });

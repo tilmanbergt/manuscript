@@ -5,7 +5,8 @@
  * while it is open.
  */
 import React, {useEffect, useState} from 'react';
-import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
+import TextField from './TextField';
 import TextLink from './TextLink';
 import {COLORS, FONT, SPACING} from './theme';
 
@@ -49,7 +50,7 @@ export default function EditableText({
   if (editing) {
     return (
       <View style={styles.box}>
-        <TextInput
+        <TextField
           style={[styles.field, height > 0 ? {height: Math.max(44, height)} : null]}
           value={draft}
           onChangeText={setDraft}

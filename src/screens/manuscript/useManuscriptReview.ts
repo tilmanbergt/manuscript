@@ -120,7 +120,7 @@ export interface ManuscriptReview {
   calibration: EditMarkerCalibration;
   changeCalibration: (next: Partial<EditMarkerCalibration>) => void;
   resetCalibration: () => void;
-  /** Reads every page read so far again, from scratch (Settings → Calibration: Refresh preview). */
+  /** Reads every page read so far again, from scratch (Settings → Advanced: Refresh preview). */
   refresh: () => void;
   timings: ReturnType<typeof useTimingsExport>;
   /** Applies the ready changes of every read page. */

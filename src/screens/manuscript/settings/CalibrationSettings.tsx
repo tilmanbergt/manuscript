@@ -1,5 +1,5 @@
 /**
- * Settings → Calibration: moves the measured text lines against the drawn ones. Shares the
+ * Settings → Advanced → Calibration: moves the measured text lines against the drawn ones. Shares the
  * review's state, so a change re-reads the page the review shows when going back.
  */
 import React from 'react';

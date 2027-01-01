@@ -211,7 +211,7 @@ Library: `sn-plugin-lib` 0.2.3.
   (`widthAdjustment`), calibrated on the device (A5 X, Andika 36): with 30 px a paragraph wrapped
   one word later than in NOTE, with 38 px a 13-line paragraph wrapped one word earlier from line 7
   on; 35–38 and 36–37 matched in the two cases. The native module measures letters in whole
-  pixels unless Settings → Calibration → "Subpixel letter widths" is on; whether NOTE measures
+  pixels unless Settings → Advanced → "Subpixel letter widths" is on; whether NOTE measures
   in whole pixels or in fractions is not known yet (issue #107; with fractions, that paragraph
   needs about 42 px). Each measurement's line breaks are in Write Diagnostic Data
   (`measuredLines`). Systematic measurement across fonts and devices: issue #89.

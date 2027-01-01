@@ -97,7 +97,7 @@ inserted or removed before the next file (`supernote/noteTextInsertion.ts` `inse
 `removeNotePages`); handwriting stays where it is. It is planned on its own and written by the same writer as the Outline plan.
 
 What the plugin remembers between sessions - the import settings, the page layout, the export
-scope and rules, the edit-marker calibration, the structure's heading settings - is `domain/settingsModel.ts`, stored by `storage/settingsFile.ts`
+scope and rules, the edit-marker calibration, the structure's heading settings, the keyboard - is `domain/settingsModel.ts`, stored by `storage/settingsFile.ts`
 as `settings.json` in the plugin folder: read once at start (before the first screen), written
 1 s after the last change, read field by field so a bad value never resets the rest.
 `src/domain/textboxActionKinds.ts` holds one label and one progress text per action kind
@@ -426,7 +426,12 @@ is marked `returned`: when NOTE refuses it, the `failed` event names it and the 
 with the words, so "Try again" leaves it out. `typing/TypingScreen.tsx` is drawn around `ui/TypingSheet.tsx`, a
 field React doesn't hold the text of, which moves under a window by whole lines (`domain/typingSheet.ts`).
 While typing, `utils/typingPace.ts` times now and then how long the screen takes to answer; the problem
-report has it as `typing.fast` and `typing.slow`.
+report has it as `typing.fast` and `typing.slow`. The screen stays above the keyboard: `ScreenFrame`'s
+`aboveKeyboard` keeps the height from `ui/useKeyboardClearance.ts` free at its lower edge.
+
+**Bluetooth keyboard.** Fields for words are `ui/TextField.tsx`. On focus it tells the native module
+`HardwareKeys` (`supernote/hardwareKeys.ts`) whether y and z change places in that field (Settings →
+Advanced); the module exchanges the key before the field handles it.
 
 **Folder mode:** "Whole folder" on the Import screen binds the chosen file's folder
 (`screens/import/FolderSetupScreen.tsx`: which files, ordered or not). The note record then holds
